@@ -12,6 +12,11 @@ Installs to `~/.local/bin`, no `sudo`, and installs nothing if the archive fails
 
 **Nothing to write first.** Three commands in any repository, and its findings come back as one list, most urgent first.
 
+- **The whole system in one run.** Code, dependencies, container images, infrastructure and [cloud accounts](#what-it-checks), with each finding ranked higher where its part of the app is more exposed and more critical.
+- **One short list for the team.** A flaw several scanners report is counted once, and each part of the app gets its own pass or FAIL, so nobody reads scanner output to see where the risk is.
+- **Self-hosted and open source.** Apache-2.0, run in your terminal and your CI with no account or service of ours, and nothing about your code goes to a third party unless you turn on [a scanner that sends it](docs/trust-and-operations/what-a-scan-does.md), which `draugr doctor` names before a scan.
+- **Every exception on record.** A finding set aside stays in the report with its reason and the last commit to change it.
+
 [![CI](https://github.com/draugr-dev/draugr/actions/workflows/ci.yml/badge.svg)](https://github.com/draugr-dev/draugr/actions/workflows/ci.yml)
 [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/draugr-dev/draugr/badge)](https://scorecard.dev/viewer/?uri=github.com/draugr-dev/draugr)
 [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/13631/badge)](https://www.bestpractices.dev/projects/13631)
