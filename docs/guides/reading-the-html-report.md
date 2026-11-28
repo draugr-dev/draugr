@@ -69,7 +69,7 @@ critical. The link in the **This run** column lists the findings each signal mov
 
 **Components** shows what the descriptor declares about each part of the application:
 
-![The Components pane: api and storefront are public and important with verdict ERROR; platform and worker are internal and supporting with verdict PASS](../assets/html-report-components.png)
+![The Components pane: api and storefront are public and important with verdict FAIL; platform and worker are internal and supporting with verdict PASS](../assets/html-report-components.png)
 
 `storefront` is `public` and `important`, which puts it in tier C1, and a critical finding in C1
 is P1. The same finding in `worker` (`internal`, `supporting`, tier C4) would rank lower.
