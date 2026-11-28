@@ -47,8 +47,8 @@ A new organization opens on three steps.
    the project, then **Setup**, and issue another there.
 3. **Publish a run.** The console shows the install line, `draugr init` for a repository with no
    Saga, the four lines below with your project's identifier in place of `payments`, the two values
-   again, and `draugr tools install` and `draugr scan .`. The same two values publish a run from a
-   laptop as from a pipeline.
+   again, and `draugr tools install`, `draugr feeds update` and `draugr scan .`. The same two values
+   publish a run from a laptop as from a pipeline.
 
 The token is write-only and scoped to this one project.
 
