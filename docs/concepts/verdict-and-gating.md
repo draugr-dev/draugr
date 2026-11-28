@@ -23,8 +23,8 @@ Describe ─► Plan ─► Scan ─► Aggregate ─► Judge ─► Report
 - **Scan**. Run jobs with bounded concurrency; results normalized to SARIF.
 - **Aggregate**, merge and **deduplicate** each control's findings, then **correlate**: a flaw
   two scanners both found is counted once, with both accounts kept.
-- **Judge (the gate)**. Apply policy thresholds to produce a pass/fail verdict per control
-  and overall.
+- **Judge (the gate)**. Apply policy thresholds to produce a pass/fail verdict per control, per
+  component and overall.
 - **Report**. Render the run: a human summary to stdout (console by default, or `markdown`),
   plus machine formats (`json`, `sarif`); `-o/--output` writes `report.json` and
   `results.sarif`.
