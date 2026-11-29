@@ -1,0 +1,1 @@
+- **`draugr config keys` says when `output.palette` applies.** Its row now notes that the palette applies only on a terminal that announces full color in `$COLORTERM`, so a setting that changes nothing on another terminal comes with the reason.

@@ -43,6 +43,8 @@ type configKey struct {
 	accepts string
 	// def is the value in effect when no file sets the key, or "-" where the schema declares none.
 	def string
+	// note is a condition the key's value depends on, printed under its row, or empty.
+	note string
 }
 
 // machineKeys says what each key outside `controls` accepts and defaults to, by the dotted key
@@ -71,6 +73,12 @@ var machineKeys = map[string]struct{ accepts, def string }{
 	"scan.shareWorkers":     {acceptsBool, "false"},
 	"scan.toolMemory":       {toolexec.MemoryBoundAccepts, "none"},
 	"tools.<tool>.version":  {"a release, such as 0.69.3", "Draugr's pin"},
+}
+
+// machineKeyNotes are the conditions a key's value depends on that its row cannot show, printed
+// under the row, in the words docs/reference/cli.md describes the key with.
+var machineKeyNotes = map[string]string{
+	"output.palette": "Applies only on a terminal that announces full color in $COLORTERM. Others keep their own sixteen colors.",
 }
 
 // viewNames is every value output.view takes.
@@ -136,7 +144,7 @@ func machineRows() []configKey {
 			// Listed rather than hidden, so a key nobody described is still a key somebody can find.
 			facts.accepts, facts.def = "-", "-"
 		}
-		out = append(out, configKey{key: name, accepts: facts.accepts, def: facts.def})
+		out = append(out, configKey{key: name, accepts: facts.accepts, def: facts.def, note: machineKeyNotes[name]})
 	}
 	return out
 }
@@ -355,7 +363,7 @@ func runConfigKeys(w io.Writer, reg *engine.Registry, prefix string, all bool) e
 func writeKeyTable(w io.Writer, col tui.Painter, rows []configKey) {
 	t := tui.NewTable(col, "Key", "Accepts", "Default")
 	for _, r := range rows {
-		t.Row(tui.PlainCell(r.key), tui.PlainCell(r.accepts), tui.PlainCell(r.def))
+		t.RowWithNote(r.note, tui.PlainCell(r.key), tui.PlainCell(r.accepts), tui.PlainCell(r.def))
 	}
 	t.Render(w)
 }
