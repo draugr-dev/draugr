@@ -11,7 +11,7 @@ Draugr turns a description of your app into trustworthy, audit-ready security ev
 starting point is the **Saga**.
 
 `draugr.saga.yaml` is the source of truth, a *security bill of materials for a running application*.
-It lists your **components** (repositories, images, hosts, Kubernetes clusters) and which **controls**
+It lists your **components** (repositories, images, hosts, Kubernetes clusters, cloud accounts) and which **controls**
 must pass. You write what you know; Draugr works out the rest.
 
 ## Why a descriptor at all
@@ -39,7 +39,7 @@ A descriptor moves that decision out of the pipeline and into a file that lives 
 
 ```yaml
 project: acme-platform
-release:                      # required. What is being qualified
+release:                      # optional. What is being qualified
   version: "1.4.0"
 
 config:                       # optional, controls, thresholds, reports, publishers
@@ -54,7 +54,7 @@ components:                   # the app's parts
       - url: https://github.com/acme/web.git
     images:
       - image: registry.example.com/acme/web:1.4.0
-        digest: sha256:…
+        digest: sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
     hosts:
       - url: https://acme.example.com
 
@@ -66,12 +66,13 @@ shape a run most are below.
 
 ### `release`
 
-What this run qualifies. `version` is required. It's what the evidence is filed under.
+What this run qualifies. `version` is what the evidence is filed under. Without one, a report
+names the project alone.
 
 ### `components`
 
 One entry per logical part of the app, each listing whatever surface applies:
-`repositories`, `images`, `hosts`, `kubernetes`. All are optional and a component may have
+`repositories`, `images`, `hosts`, `kubernetes`, `cloud`. All are optional and a component may have
 only one. A Kubernetes cluster with no code of its own is a perfectly good component with
 nothing but a `kubernetes` entry.
 
