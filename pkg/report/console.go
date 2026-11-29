@@ -212,13 +212,16 @@ func (r consoleReporter) Render(w io.Writer, d Data) error {
 			// The files the control did not read in full, counted on its own row: a pass over files
 			// it could not read is a pass over less than the tree, and the caveats below name them.
 			counts := controlCounts(col, s, c.Control)
+			lead := fmt.Sprintf("  %s  %s  ", fmt.Sprintf("%-*s", width, c.Control), col.Paint(vc, fmt.Sprintf("%-5s", v)))
 			if note := unreadNote(d.Run.Inputs, c.Control); note != "" {
-				counts += col.Paint(cDim, " · "+note)
+				// On a terminal too narrow for the note beside the counts, under them, so neither is cut.
+				if cols := tui.Columns(w); cols > 0 && tui.Width(lead+counts+" · "+note) > cols {
+					counts += "\n" + strings.Repeat(" ", tui.Width(lead)) + col.Paint(cDim, note)
+				} else {
+					counts += col.Paint(cDim, " · "+note)
+				}
 			}
-			_, _ = fmt.Fprintf(w, "  %s  %s  %s\n",
-				fmt.Sprintf("%-*s", width, c.Control),
-				col.Paint(vc, fmt.Sprintf("%-5s", v)),
-				counts)
+			_, _ = fmt.Fprintf(w, "%s%s\n", lead, counts)
 			why(c.Control, false)
 		}
 		// Controls that produced nothing at all have no verdict entry, so they're listed here.
@@ -449,7 +452,7 @@ func writeEffects(w io.Writer, col tui.Painter, s summary, d Data) {
 		label := string(e.Kind) + ": "
 		// On a terminal, wrapped between words and hung under the detail, so the kind still starts
 		// each receipt and a wrapped line does not read as the next one.
-		for i, line := range wrapLines(e.Detail, max(cols-len(label), minTitleWidth), 0) {
+		for i, line := range tui.Wrap(e.Detail, max(cols-len(label), minWrapWidth)) {
 			if i == 0 {
 				line = label + line
 			} else {
@@ -1601,15 +1604,30 @@ const minWrapWidth = 20
 // it, and within messageWidth where the terminal is wider or there is none. However many lines that
 // takes: these are Draugr's own sentences rather than a scanner's output, so none runs to a usage
 // screen, and a narrow terminal would otherwise cut off the end a wide one shows.
+//
+// On a terminal the facts flow between their separators, so a fact such as `commit: not stated`
+// keeps its key and its value on one line.
 func writeUnder(w io.Writer, col tui.Painter, width int, control, text string) {
 	room := messageWidth
-	if cols := tui.Columns(w); cols > 0 {
+	cols := tui.Columns(w)
+	if cols > 0 {
 		room = min(room, cols)
 	}
-	for i, line := range wrapLines(text, max(room-width-4, minWrapWidth), 0) {
+	textRoom := max(room-width-4, minWrapWidth)
+	lines := wrapLines(text, textRoom, 0)
+	if cols > 0 {
+		lines = flowText(text, textRoom)
+	}
+	for i, line := range lines {
 		name := fmt.Sprintf("%-*s", width, control)
 		if i > 0 {
 			name = strings.Repeat(" ", width)
+		}
+		// A fact too wide for the column, such as a digest after its key, starts one gap in from the
+		// edge instead, where it has the line's width.
+		if cols > 0 && i > 0 && utf8.RuneCountInString(line) > textRoom {
+			_, _ = fmt.Fprintf(w, "    %s\n", col.Paint(cDim, line))
+			continue
 		}
 		_, _ = fmt.Fprintf(w, "  %s  %s\n", name, col.Paint(cDim, line))
 	}
@@ -2101,7 +2119,7 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 	// Every action and every finding, across the lists. Each list says what it holds and how much of
 	// it is not shown, so the heading speaks for the whole and the lists account for the rest.
 	if total := acrossLists(actions, byKind); total != "" {
-		_, _ = fmt.Fprintf(w, "%s  %s\n", heading(col, "What to do"), col.Paint(cDim, total))
+		writeHeadline(w, col, heading(col, "What to do"), cDim, total, 2)
 	} else {
 		_, _ = fmt.Fprintf(w, "%s\n", heading(col, "What to do"))
 	}
@@ -2120,7 +2138,10 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 		if limit >= 0 && len(shown) > limit && kind != skald.KindImage {
 			shown = shown[:limit]
 		}
-		_, _ = fmt.Fprintf(w, "\n%s  %s\n", listName(kind), col.Paint(cDim, countLine(as)))
+		// On a terminal too narrow for the count beside the list's name, on the line under it, at the
+		// rows' indent.
+		_, _ = fmt.Fprintln(w)
+		writeHeadline(w, col, listName(kind), cDim, countLine(as), 2)
 		// Counted over the rows listed, so the note never speaks for rows it does not show.
 		for _, note := range policyNotes(shown) {
 			writeWrapped(w, col, cDim, "  ", note)
@@ -2373,7 +2394,8 @@ func writeSignals(w io.Writer, col tui.Painter, d Data, s summary, onlyUnread bo
 	if len(rows) == 0 && len(notes) == 0 {
 		return
 	}
-	t := tui.NewTable(col).Indent("  ")
+	// Bounded to the terminal, where what a signal did wraps under itself rather than past the edge.
+	t := tui.NewTable(col).Indent("  ").Fit(tui.Columns(w)).WrapLast()
 	for _, sig := range rows {
 		t.Row(tui.Styled(tui.StyleStrong, sig.Name), tui.Styled(cDim, sig.Did))
 	}
@@ -2871,16 +2893,26 @@ func renderActionRows(w io.Writer, col tui.Painter, actions []action, compact, n
 		var under []string
 		if label != "" {
 			if cols > 0 && !compact && utf8.RuneCountInString(title+"  "+label) > titleRoom {
-				under = wrapLines(label, titleRoom, 0)
+				under = tui.Wrap(label, titleRoom)
 				label = ""
 			} else {
 				titleRoom -= len(label) + 2
 				label = "  " + col.Paint(cDim, label)
 			}
 		}
+		// On a terminal, an instruction too long for the line wraps between words under itself rather
+		// than losing its end, which is often what to do. A title quoting the scanner's description
+		// of a rule is cut instead, as the scanner's words are everywhere in this listing: the rule it
+		// names stands before the quotation, whole.
+		titles := []string{elideTitle(title, max(titleRoom, minTitleWidth))}
+		if wrapped := tui.Wrap(title, max(titleRoom, minWrapWidth)); cols > 0 && !compact && !strings.HasSuffix(title, "”") && len(wrapped) > 0 {
+			titles = wrapped
+		}
 		_, _ = fmt.Fprintf(w, "  %s  %s%s\n",
-			col.Paint(priorityColor(a.priority), fmt.Sprintf("%-2s", band)),
-			elideTitle(title, max(titleRoom, minTitleWidth)), label)
+			col.Paint(priorityColor(a.priority), fmt.Sprintf("%-2s", band)), titles[0], label)
+		for _, line := range titles[1:] {
+			_, _ = fmt.Fprintf(w, "      %s\n", line)
+		}
 		if compact {
 			continue
 		}
@@ -2891,11 +2923,17 @@ func renderActionRows(w io.Writer, col tui.Painter, actions []action, compact, n
 		// scanner's description of the problem and the line above is the instruction.
 		if a.summary != "" {
 			room := max(width-6, minTitleWidth)
-			shown := elide(a.summary, room)
-			if len(a.findings) > 0 && a.findings[0].detail != "" {
-				shown = elideOccurrence(a, room)
+			shown := []string{elide(a.summary, room)}
+			switch {
+			case cols > 0 && strings.HasPrefix(a.summary, alsoPrefix):
+				// What another rule on the line asks for is an instruction too, and wraps like one.
+				shown = tui.Wrap(a.summary, max(width-6, minWrapWidth))
+			case len(a.findings) > 0 && a.findings[0].detail != "":
+				shown = []string{elideOccurrence(a, room)}
 			}
-			_, _ = fmt.Fprintf(w, "      %s\n", col.Paint(cDim, shown))
+			for _, line := range shown {
+				_, _ = fmt.Fprintf(w, "      %s\n", col.Paint(cDim, line))
+			}
 		}
 		// Every rule a line of code is flagged by, under a title quoting one of them. Each rule is
 		// one more scanner agreeing the line is wrong, and the reader following a link chooses
@@ -2972,6 +3010,7 @@ func writeFactLines(w io.Writer, col tui.Painter, a action, meta, plain []string
 	if ok && detailPlain != "" {
 		meta, plain = append(slices.Clone(meta), detail), append(slices.Clone(plain), detailPlain)
 	}
+	plain, meta = holdQualifiers(col, plain, meta)
 	lines := flowParts(col, plain, meta, line)
 	if !ok {
 		lines = append(lines, detailLines(col, a, line, named)...)
@@ -2979,6 +3018,21 @@ func writeFactLines(w io.Writer, col tui.Painter, a action, meta, plain []string
 	for _, l := range lines {
 		_, _ = fmt.Fprintf(w, "      %s\n", l)
 	}
+}
+
+// holdQualifiers joins each qualifier of an action's count, upstream and from cache, to the fact
+// before it, so a facts line that wraps keeps them on the count's line. On a line of its own, a
+// qualifier reads as the place the action is.
+func holdQualifiers(col tui.Painter, plain, painted []string) (heldPlain, heldPainted []string) {
+	for i, p := range plain {
+		if n := len(heldPlain); n > 0 && (p == "upstream" || p == "from cache") {
+			heldPlain[n-1] += partsSep + p
+			heldPainted[n-1] += col.Paint(cDim, partsSep) + painted[i]
+			continue
+		}
+		heldPlain, heldPainted = append(heldPlain, p), append(heldPainted, painted[i])
+	}
+	return heldPlain, heldPainted
 }
 
 // wholeDetail is an action's detail in room with nothing in it cut, painted and plain: with named
@@ -3063,10 +3117,67 @@ func flowParts(col tui.Painter, plain, painted []string, room int) []string {
 func writeWrapped(w io.Writer, col tui.Painter, style tui.Style, indent, text string) {
 	lines := []string{text}
 	if cols := tui.Columns(w); cols > 0 && text != "" {
-		lines = wrapLines(text, max(cols-utf8.RuneCountInString(indent), minTitleWidth), 0)
+		lines = tui.Wrap(text, max(cols-utf8.RuneCountInString(indent), minWrapWidth))
 	}
 	for _, line := range lines {
 		_, _ = fmt.Fprintf(w, "%s%s\n", indent, col.Paint(style, line))
+	}
+}
+
+// partsSep is what a line of facts puts between them.
+const partsSep = " · "
+
+// flowText folds text whose facts are separated by " · " onto lines of at most width: as many facts
+// to a line as fit, breaking between them, where a reader expects a break, and dropping the
+// separator there. A fact wider than the line wraps between its words, never parting a key from
+// its value or a count from its noun, and the fact after it may finish its last line.
+func flowText(text string, width int) []string {
+	var lines []string
+	line := ""
+	for _, part := range strings.Split(text, partsSep) {
+		switch {
+		case line == "":
+		case utf8.RuneCountInString(line+partsSep+part) <= width:
+			line += partsSep + part
+			continue
+		default:
+			lines, line = append(lines, line), ""
+		}
+		if wrapped := tui.Wrap(part, width); len(wrapped) > 0 {
+			lines = append(lines, wrapped[:len(wrapped)-1]...)
+			line = wrapped[len(wrapped)-1]
+		}
+	}
+	if line != "" {
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+// writeHeadline writes a heading and the text beside it, text in style after two spaces. On a
+// terminal too narrow for both, the text's facts flow onto lines starting under the first of them,
+// or at hang where not even the first fits beside the heading; a file or a pipe gets one line.
+func writeHeadline(w io.Writer, col tui.Painter, head string, style tui.Style, text string, hang int) {
+	cols := tui.Columns(w)
+	lead := tui.Width(head) + 2
+	if cols <= 0 || lead+utf8.RuneCountInString(text) <= cols {
+		_, _ = fmt.Fprintf(w, "%s  %s\n", head, col.Paint(style, text))
+		return
+	}
+	first := strings.Split(text, partsSep)[0]
+	if lead+utf8.RuneCountInString(first) > cols {
+		_, _ = fmt.Fprintln(w, head)
+		for _, line := range flowText(text, max(cols-hang, minWrapWidth)) {
+			_, _ = fmt.Fprintf(w, "%s%s\n", strings.Repeat(" ", hang), col.Paint(style, line))
+		}
+		return
+	}
+	for i, line := range flowText(text, cols-lead) {
+		prefix := head + "  "
+		if i > 0 {
+			prefix = strings.Repeat(" ", lead)
+		}
+		_, _ = fmt.Fprintf(w, "%s%s\n", prefix, col.Paint(style, line))
 	}
 }
 

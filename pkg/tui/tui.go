@@ -434,6 +434,65 @@ func Truncate(s string, width int) string {
 	return s
 }
 
+// Width is how many character cells s occupies on screen: its runes, with the escape sequences a
+// painted string carries costing nothing.
+func Width(s string) int {
+	n := 0
+	for i := 0; i < len(s); {
+		if s[i] == 0x1b {
+			i = escapeEnd(s, i)
+			continue
+		}
+		_, size := utf8.DecodeRuneInString(s[i:])
+		n++
+		i += size
+	}
+	return n
+}
+
+// Wrap folds text onto lines of at most width cells, breaking only between words, and never where
+// the break would part two words a reader takes as one: a key ending in a colon from its value, a
+// count from the noun it counts, or a word from the " · " after it. A word, or such a pair, wider
+// than the line has a line to itself, whole, since one broken at the margin is no longer something
+// a reader can copy. Runs of white space read as one. An empty text is no lines.
+func Wrap(text string, width int) []string {
+	words := strings.Fields(text)
+	var units []string
+	for i := 0; i < len(words); i++ {
+		unit := words[i]
+		for i+1 < len(words) && (holdsNext(words[i]) || words[i+1] == "·") {
+			i++
+			unit += " " + words[i]
+		}
+		units = append(units, unit)
+	}
+	var lines []string
+	line := ""
+	for _, u := range units {
+		if line != "" && utf8.RuneCountInString(line)+1+utf8.RuneCountInString(u) > width {
+			lines = append(lines, line)
+			line = ""
+		}
+		if line != "" {
+			line += " "
+		}
+		line += u
+	}
+	if line != "" {
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+// holdsNext reports whether a word stays on the line of the word after it: a key, such as
+// `config.gate.failOnCaveats:`, whose value follows, and a count, such as 2 in "2 caveats".
+func holdsNext(word string) bool {
+	if len(word) > 1 && strings.HasSuffix(word, ":") {
+		return true
+	}
+	return strings.Trim(word, "0123456789") == ""
+}
+
 // escapeEnd returns the index just past the escape sequence starting at i.
 //
 // CSI (`ESC [` … a letter) and OSC (`ESC ]` … BEL or `ESC \`) are the two a painted line contains:

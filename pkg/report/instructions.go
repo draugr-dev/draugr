@@ -133,10 +133,13 @@ func instructionFor(fs []finding) (instruction, also string) {
 		add(f)
 	}
 	if len(others) > 0 {
-		also = "Also: " + strings.Join(others, " · ")
+		also = alsoPrefix + strings.Join(others, " · ")
 	}
 	return instruction, also
 }
+
+// alsoPrefix opens the line naming what the other rules on a line ask for, under its title.
+const alsoPrefix = "Also: "
 
 // findingInstruction is the instruction for one finding, where it flags a line of code.
 func findingInstruction(f finding) string {

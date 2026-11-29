@@ -1,0 +1,1 @@
+- **`draugr scan --view actions` reads cleanly in a 50-column terminal.** Long lines wrap between words instead of running past the edge or being cut, so TRY says what each entry does, caveat notes stay whole, and a setting stays on the line with its value and a count with its noun. Output to a file or a pipe is unchanged.

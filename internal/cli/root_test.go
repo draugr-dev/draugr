@@ -122,3 +122,24 @@ func TestTheExitErrorFitsTheTerminal(t *testing.T) {
 		t.Errorf("last line %q lost the indent of the line it wrapped from", last)
 	}
 }
+
+// On a terminal as narrow as a phone-sized recording, the closing error still fits, and no line ends
+// on a key whose value went to the next one or a count whose noun did.
+func TestTheExitErrorKeepsKeysAndCountsWhole(t *testing.T) {
+	err := errors.New("policy verdict: fail; the scan is also incomplete: 2 caveats fail it under config.gate.failOnCaveats")
+	for _, cols := range []string{"50", "60"} {
+		t.Setenv("COLUMNS", cols)
+		var b bytes.Buffer
+		writeExitError(&b, err)
+		for _, line := range strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n") {
+			fields := strings.Fields(line)
+			last := fields[len(fields)-1]
+			if n := utf8.RuneCountInString(line); n > 60 || cols == "50" && n > 50 {
+				t.Errorf("at %s columns, line %q is %d wide", cols, line, n)
+			}
+			if strings.HasSuffix(last, ":") || strings.Trim(last, "0123456789") == "" {
+				t.Errorf("at %s columns, line %q ends apart from what follows it:\n%s", cols, line, b.String())
+			}
+		}
+	}
+}

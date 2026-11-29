@@ -248,7 +248,8 @@ func execute(ctx context.Context, args []string) int {
 
 // writeExitError writes the error a command ended on, the last line of a failing run. On a
 // terminal each of its lines wraps between words to the width, so a setting it names is never split
-// at the edge; a file or a pipe gets each line as the error wrote it.
+// at the edge, nor parted from its value, nor a count from its noun; a file or a pipe gets each line
+// as the error wrote it.
 func writeExitError(w io.Writer, err error) {
 	msg := "draugr: " + err.Error()
 	if cols := tui.Columns(w); cols > 0 {
@@ -261,7 +262,7 @@ func writeExitError(w io.Writer, err error) {
 			// line it wraps to.
 			body := strings.TrimLeft(line, " ")
 			indent := line[:len(line)-len(body)]
-			wrapped := strings.Split(wrapWords(body, max(cols-len(indent), 20)), "\n")
+			wrapped := tui.Wrap(body, max(cols-len(indent), 20))
 			lines[i] = indent + strings.Join(wrapped, "\n"+indent)
 		}
 		msg = strings.Join(lines, "\n")

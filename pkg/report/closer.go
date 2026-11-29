@@ -70,7 +70,15 @@ func writeCloser(e *endWriter, col tui.Painter, s summary, d Data, first *findin
 	_, _ = fmt.Fprintln(e, line)
 
 	if why := closerWhy(s, d, tui.Columns(e)); why != "" {
-		_, _ = fmt.Fprintf(e, "  %s\n", col.Paint(cDim, why))
+		// Where even the shortest form is wider than the terminal, its parts flow onto lines of their
+		// own, so the edge never cuts through a control's name or a count.
+		lines := []string{why}
+		if cols := tui.Columns(e); cols > 0 {
+			lines = flowText(why, max(cols-2, minWrapWidth))
+		}
+		for _, line := range lines {
+			_, _ = fmt.Fprintf(e, "  %s\n", col.Paint(cDim, line))
+		}
 	}
 	if first != nil {
 		writeCloserFix(e, col, *first, blobs)

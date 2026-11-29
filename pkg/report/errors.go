@@ -793,21 +793,23 @@ func writeCaveats(w io.Writer, col tui.Painter, d Data) {
 		return
 	}
 	failing, _ := splitCaveats(d)
-	note := col.Paint(cDim, "do not fail the run · config.gate.failOnCaveats lists the kinds that do")
+	note, style := "do not fail the run · config.gate.failOnCaveats lists the kinds that do", cDim
 	if len(failing) > 0 {
 		setting := caveatSetting(d)
 		verb := "fail"
 		if len(failing) == 1 {
 			verb = "fails"
 		}
-		note = col.Paint(cFail, fmt.Sprintf("%d %s the run · %s", len(failing), verb, setting))
+		note, style = fmt.Sprintf("%d %s the run · %s", len(failing), verb, setting), cFail
 		// Accepted, they are reported as an error accepted, which is what the verdict's own note
 		// says beside PASS.
 		if d.AcceptedErrors {
-			note = col.Paint(cAccent, fmt.Sprintf("%d accepted by --allow-scan-errors · %s", len(failing), setting))
+			note, style = fmt.Sprintf("%d accepted by --allow-scan-errors · %s", len(failing), setting), cAccent
 		}
 	}
-	_, _ = fmt.Fprintf(w, "%s  %s\n", heading(col, "Caveats"), note)
+	// On a narrow terminal the setting goes under the count, whole, so the key a reader changes
+	// keeps its value.
+	writeHeadline(w, col, heading(col, "Caveats"), style, note, 2)
 	// The mark only where something is marked, so a run with nothing failing reads as it always did,
 	// and the kinds stay aligned under one another when something is. The mark goes where the kind
 	// is named: on the line over the groups where every group is of one kind. The rows sit two
@@ -892,7 +894,10 @@ func writeCaveatGroupRows(w io.Writer, col tui.Painter, cols int, indent string,
 		byReason[r.reason()] = append(byReason[r.reason()], r)
 	}
 	for _, reason := range order {
-		_, _ = fmt.Fprintf(w, "%s%s\n", indent, col.Paint(cDim, truncate(reason, max(cols-len(indent), minBelow))))
+		// Wrapped rather than cut: the reason is what to do about the rows under it.
+		for _, line := range tui.Wrap(reason, max(cols-len(indent), minWrapWidth)) {
+			_, _ = fmt.Fprintf(w, "%s%s\n", indent, col.Paint(cDim, line))
+		}
 		for _, r := range byReason[reason] {
 			_, _ = fmt.Fprintf(w, "%s  %s\n", indent, col.Paint(tui.StyleStrong, r.what))
 		}
