@@ -301,3 +301,32 @@ func TestDeclaringContextReportsTheFindingsItReranked(t *testing.T) {
 		t.Errorf("named a component whose findings kept their band:\n%s", got)
 	}
 }
+
+// A rule id longer than the terminal leaves room for goes on a line of its own under its row, in
+// the reranked and the changed tables, so no row is wider than the terminal; draugr-demo's
+// Semgrep ids are about 90 characters.
+func TestLongRuleIDsKeepEveryRowInsideTheTerminal(t *testing.T) {
+	t.Setenv("COLUMNS", "138")
+	const repo = "https://github.com/acme/shop"
+	const long = "yaml.kubernetes.security.allow-privilege-escalation-true.allow-privilege-escalation-true"
+	short, wide := finding("CVE-2026-4800", "worker/package-lock.json", 73), finding(long, "deploy/pod.yaml", 13)
+	rerank := Compare(
+		sarif.Report{Results: []sarif.Result{in(short, "worker", repo, "P1"), in(wide, "platform", repo, "P2")}},
+		sarif.Report{Results: []sarif.Result{in(short, "worker", repo, "P2"), in(wide, "platform", repo, "P4")}})
+	added := Compare(sarif.Report{}, sarif.Report{Results: []sarif.Result{in(short, "worker", repo, "P1"), in(wide, "platform", repo, "P2")}})
+	for name, r := range map[string]Result{"reranked": rerank, "new": added} {
+		got := renderAs(t, "console", r, Options{})
+		for line := range strings.SplitSeq(got, "\n") {
+			if n := len([]rune(line)); n > 138 {
+				t.Errorf("%s: a line is %d columns, past 138: %q", name, n, line)
+			}
+		}
+		alone := false
+		for line := range strings.SplitSeq(got, "\n") {
+			alone = alone || strings.TrimSpace(line) == long
+		}
+		if !alone || !lineHas(got, "CVE-2026-4800", "worker/package-lock.json:73") {
+			t.Errorf("%s: want the long id whole on its own line and the short one in its row:\n%s", name, got)
+		}
+	}
+}

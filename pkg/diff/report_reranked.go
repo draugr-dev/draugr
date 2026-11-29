@@ -89,7 +89,7 @@ func writeReranked(w io.Writer, col tui.Painter, r Result, opts Options) {
 	if withComponent {
 		cols = append(cols, "Component")
 	}
-	t := tui.NewTable(col, append(cols, "Location")...).Indent("  ").StyledNotes()
+	t := tui.NewTable(col, append(cols, "Location")...).Indent("  ").StyledNotes().Fit(tui.Columns(w)).Lift(2)
 	for i, rr := range shown {
 		cells := []tui.Cell{
 			tui.Styled(tui.PriorityStyle(rr.Priority), rerankBand(rr)),

@@ -282,22 +282,24 @@ RERANKED  27 · 27 lowered
   worker: exposure public (assumed) → internal, criticality critical (assumed) → supporting
   platform: exposure public (assumed) → internal, criticality critical (assumed) → supporting
 
-  Priority  Severity  Rule                                                                                      Scanner      Component  Location
-  P1 → P2   critical  CVE-2026-4800                                                                             trivy        worker     worker/package-lock.json:73
+  Priority  Severity  Rule            Scanner      Component  Location
+  P1 → P2   critical  CVE-2026-4800   trivy        worker     worker/package-lock.json:73
             Arbitrary code execution via untrusted input in template imports
-  P1 → P3   high      CVE-2025-13465                                                                            trivy        worker     worker/package-lock.json:73
+  P1 → P3   high      CVE-2025-13465  trivy        worker     worker/package-lock.json:73
             prototype pollution in _.unset and _.omit functions
-  P1 → P3   high      KSV-0014                                                                                  Trivy        platform   deploy/pod.yaml:8
+  P1 → P3   high      KSV-0014        Trivy        platform   deploy/pod.yaml:8
             Root file system is not read-only
 …
-  P1 → P3   high      CVE-2021-23337                                                                            trivy        worker     worker/package-lock.json:73
+  P1 → P3   high      CVE-2021-23337  trivy        worker     worker/package-lock.json:73
             nodejs-lodash: command injection via template
-  P1 → P3   high      javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret                        Semgrep OSS  worker     worker/reconcile.js:33
+  P1 → P3   high      ↓               Semgrep OSS  worker     worker/reconcile.js:33
+            javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret
             A hard-coded credential was detected. It is not recommended to store credentials in source-code…
 …
-  P2 → P4   medium    CVE-2020-28500                                                                            trivy        worker     worker/package-lock.json:73
+  P2 → P4   medium    CVE-2020-28500  trivy        worker     worker/package-lock.json:73
             nodejs-lodash: ReDoS via the toNumber, trim and trimEnd functions
-  P2 → P4   medium    javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell                Semgrep OSS  worker     worker/reconcile.js:54
+  P2 → P4   medium    ↓               Semgrep OSS  worker     worker/reconcile.js:54
+            javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell
             Detected non-literal calls to spawn(). This could lead to a command injection vulnerability.
 …
 ```

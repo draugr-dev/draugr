@@ -395,7 +395,7 @@ func writeChanged(w io.Writer, col tui.Painter, r Result, entries []Entry, opts 
 	if withUpgrade {
 		cols = append(cols, "Upgrade")
 	}
-	t := tui.NewTable(col, cols...).Indent("  ").StyledNotes()
+	t := tui.NewTable(col, cols...).Indent("  ").StyledNotes().Fit(tui.Columns(w)).Lift(3)
 
 	for _, e := range shown {
 		// Bold is what a reader reads first and costs no color, which keeps the ramp the band's.
