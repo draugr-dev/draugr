@@ -337,3 +337,57 @@ func TestMoveLastStartsAMovedCellWhereItIsWhole(t *testing.T) {
 		}
 	}
 }
+
+// A long identifier in one row widens its column for every row, and every row then runs past the
+// terminal's edge. Lift writes that one identifier whole on a line of its own under its row, so the
+// rest stay in their columns and the identifier is still whole to copy.
+func TestLiftPutsATooWideCellOnALineOfItsOwn(t *testing.T) {
+	const long = "javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret"
+	build := func(width int) []string {
+		return render(t, NewTable(Plain(), "Band", "Rule", "Location").Indent("  ").Fit(width).Lift(1).
+			RowWithNotes([]string{"a note"}, PlainCell("P1"), PlainCell("CVE-2021-23337"), PlainCell("worker/package-lock.json:73")).
+			RowWithNotes([]string{"its sentence"}, PlainCell("P3"), PlainCell(long), PlainCell("worker/reconcile.js:33")))
+	}
+	lines := build(80)
+	for _, line := range lines {
+		if n := utf8.RuneCountInString(line); n > 80 {
+			t.Errorf("line is %d cells, past the 80 it was given: %q", n, line)
+		}
+	}
+	at := -1
+	for i, line := range lines {
+		if strings.TrimSpace(line) == long {
+			at = i
+		}
+	}
+	if at < 1 || !strings.Contains(lines[at-1], "P3    ↓") || strings.Contains(lines[at-1], "jwt") {
+		t.Fatalf("want the long rule whole on the line under its own row, out of the row:\n%s", strings.Join(lines, "\n"))
+	}
+	if at+1 >= len(lines) || strings.TrimSpace(lines[at+1]) != "its sentence" {
+		t.Errorf("want the lifted cell before the row's notes:\n%s", strings.Join(lines, "\n"))
+	}
+	if !strings.Contains(lines[1], "CVE-2021-23337") {
+		t.Errorf("a cell that fits should stay in its column:\n%s", strings.Join(lines, "\n"))
+	}
+	// Wide enough, or no width to respect: nothing moves.
+	for _, width := range []int{200, 0} {
+		if got := build(width); !strings.Contains(got[3], "P3") || !strings.Contains(got[3], long) {
+			t.Errorf("width %d: a table that fits lifted a cell:\n%s", width, strings.Join(got, "\n"))
+		}
+	}
+}
+
+// Lifting stops at the header's width, where taking a cell out narrows nothing, and leaves the
+// rest to the last column's trim.
+func TestLiftStopsWhereItNarrowsNothing(t *testing.T) {
+	lines := render(t, NewTable(Plain(), "A long heading", "Summary").Fit(30).Lift(0).
+		Row(PlainCell("short"), PlainCell("a sentence long enough to be cut at the edge")))
+	if !strings.Contains(lines[1], "short") {
+		t.Errorf("a cell narrower than its header should stay:\n%s", strings.Join(lines, "\n"))
+	}
+	// A column past the table's end lifts nothing.
+	got := render(t, NewTable(Plain(), "Rule").Fit(10).Lift(4).Row(PlainCell("a-rule-wider-than-ten")))
+	if !strings.Contains(got[1], "a-rule-wider-than-ten") {
+		t.Errorf("an out-of-range column should change nothing:\n%s", strings.Join(got, "\n"))
+	}
+}

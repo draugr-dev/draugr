@@ -156,7 +156,8 @@ func writeMoved(w io.Writer, col tui.Painter, r Result, opts Options) {
 	}
 	shown, heading := capMoves(re, opts.Top)
 	_, _ = fmt.Fprintf(w, "\n%s  %s\n", col.Paint(tui.StyleMuted, "PRIORITY CHANGED"), col.Paint(tui.StyleMuted, heading))
-	t := tui.NewTable(col, "Priority", "Severity", "Rule", "Scanner", "Component", "Location").Indent("  ").StyledNotes()
+	t := tui.NewTable(col, "Priority", "Severity", "Rule", "Scanner", "Component", "Location").Indent("  ").StyledNotes().
+		Fit(tui.Columns(w)).Lift(2)
 	for _, m := range shown {
 		cells := []tui.Cell{
 			tui.Styled(tui.PriorityStyle(m.Priority), movePriority(m)),

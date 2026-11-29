@@ -331,12 +331,13 @@ RERANKED  5 · 5 lowered
   worker: exposure public (assumed) → internal, criticality critical (assumed) → supporting
   platform: exposure public (assumed) → internal, criticality critical (assumed) → supporting
 
-  Priority  Severity  Rule                                                                        Scanner      Component  Location
-  P1 → P2   critical  CVE-2026-4800                                                               trivy        worker     worker/package-lock.json:73
-  P1 → P3   high      KSV-0014                                                                    Trivy        platform   deploy/pod.yaml:8
-  P2 → P4   medium    CVE-2020-28500                                                              trivy        worker     worker/package-lock.json:73
-  P2 → P4   medium    javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell  Semgrep OSS  worker     worker/reconcile.js:54
-  P3 → P4   low       KSV-0110                                                                    Trivy        platform   deploy/pod.yaml:4
+  Priority  Severity  Rule            Scanner      Component  Location
+  P1 → P2   critical  CVE-2026-4800   trivy        worker     worker/package-lock.json:73
+  P1 → P3   high      KSV-0014        Trivy        platform   deploy/pod.yaml:8
+  P2 → P4   medium    CVE-2020-28500  trivy        worker     worker/package-lock.json:73
+  P2 → P4   medium    ↓               Semgrep OSS  worker     worker/reconcile.js:54
+            javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell
+  P3 → P4   low       KSV-0110        Trivy        platform   deploy/pod.yaml:4
 
 TRY
   --format markdown  the comment a pull request gets
@@ -344,7 +345,8 @@ TRY
 
 A component whose reranked rows all moved because it declared a new exposure or criticality gets
 one line under the heading. `(assumed)` marks a value it had not declared, which Draugr ranks as
-`public` and `critical`. What moved a single finding goes on the line under its row:
+`public` and `critical`. What moved a single finding goes on a line under its row, after the rule id
+when the id was too long for its column and moved there:
 
 - `↑ KEV` or `↑ EPSS`: an exploitation signal raised the severity.
 - `↓ unreachable`: reachability analysis found no path from the code to it, so the severity was

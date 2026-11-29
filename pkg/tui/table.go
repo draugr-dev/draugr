@@ -45,6 +45,8 @@ func cellWidth(c Cell) int {
 
 type row struct {
 	cells []Cell
+	// lifted is a cell taken out of its column by Lift, written on a line of its own under the row.
+	lifted *Cell
 	// notes are supporting lines printed under the row, indented past the first column and
 	// dimmed. It's how a table says more than its columns have room for.
 	notes []string
@@ -70,6 +72,9 @@ type Table struct {
 	// moveLast says a row too wide to sit beside the others puts its last cell on a line of its
 	// own, rather than every row's last cell being cut to make room for it.
 	moveLast bool
+	// lift is the column, counted from one, whose too-wide cells go on a line of their own under
+	// their row; zero lifts none.
+	lift int
 }
 
 // Fit bounds the table's width, trimming the last column's text to what is left after the others.
@@ -92,6 +97,18 @@ func (t *Table) Fit(width int) *Table {
 // cut to what is left. A row moves only while the rest would otherwise not fit, widest first.
 func (t *Table) MoveLast() *Table {
 	t.moveLast = true
+	return t
+}
+
+// Lift names column col (counted from zero) as the one whose too-wide cells move. In a table
+// bounded by Fit, a row too wide to fit has that cell written whole on a line of its own under the
+// row, before its notes, and a ↓ left in the cell to say where it went. The widest cells move
+// first, and only while the rows would otherwise not fit; without Fit, Lift does nothing.
+//
+// Use it for identifiers such as rule ids. One long value would widen the column for every row and
+// push each row past the terminal's edge, and a shortened one would no longer name anything.
+func (t *Table) Lift(col int) *Table {
+	t.lift = col + 1
 	return t
 }
 
@@ -154,6 +171,7 @@ func (t *Table) Render(w io.Writer) {
 		return
 	}
 
+	t.liftCells(cols)
 	t.shorten(cols)
 	moved := t.moveRows(cols)
 	widths := t.widths(cols, moved)
@@ -185,6 +203,9 @@ func (t *Table) Render(w io.Writer) {
 		// longest text in the table, and an indent that tracks a wide first column pushes the end
 		// of it off an ordinary terminal to keep an alignment nobody is checking.
 		pad := strings.Repeat(" ", min(widths[0], noteIndent)+columnGap)
+		if c := r.lifted; c != nil {
+			_, _ = fmt.Fprintf(w, "%s%s%s\n", t.indent, pad, t.painter.Link(c.URL, t.painter.Paint(c.Style, c.Text)))
+		}
 		for _, n := range r.notes {
 			if !t.styledNotes {
 				n = t.painter.Paint(StyleMuted, n)
@@ -250,6 +271,42 @@ func (t *Table) shorten(cols int) {
 		}
 	}
 }
+
+// liftCells takes the widest cells of the Lift column out of their rows while the rows do not fit,
+// every cell tied for the widest at once. A cell no wider than the column's header stays, since
+// lifting it would not narrow the column.
+func (t *Table) liftCells(cols int) {
+	col := t.lift - 1
+	if col < 0 || col >= cols || t.fit <= 0 {
+		return
+	}
+	floor := 0
+	if col < len(t.headers) {
+		floor = width(t.headers[col])
+	}
+	for !t.fits(t.widths(cols, nil)) {
+		most := 0
+		for _, r := range t.rows {
+			if col < len(r.cells) {
+				most = max(most, cellWidth(r.cells[col]))
+			}
+		}
+		if most <= floor {
+			return
+		}
+		for j := range t.rows {
+			r := &t.rows[j]
+			if col < len(r.cells) && cellWidth(r.cells[col]) == most {
+				c := r.cells[col]
+				r.lifted = &c
+				r.cells[col] = Styled(StyleMuted, liftedMark)
+			}
+		}
+	}
+}
+
+// liftedMark stands in a lifted cell's place, so the cell reads as moved below rather than empty.
+const liftedMark = "↓"
 
 // moveRows picks the rows whose last cell goes on a line of its own, under MoveLast: while the rows
 // left do not fit, the one whose leading cells are widest, where moving it narrows those columns.
