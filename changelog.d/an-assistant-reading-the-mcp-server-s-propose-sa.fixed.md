@@ -1,0 +1,1 @@
+- **An assistant reading the MCP server's `propose_saga` is told what it returns.** Its descriptions still promised a scanner per file found, each with a comment naming the files. Since 0.196.0 the descriptor sets `config.detect: true`, and the controls a scan turns on come back beside it.
