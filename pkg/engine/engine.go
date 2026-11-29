@@ -136,6 +136,10 @@ type Priority struct {
 	// Empty when nothing lowered it, which is every finding that is reachable, unanalyzed, or
 	// already at the bottom band.
 	RankedAs sarif.Severity
+	// ShippedAs is the severity the band was computed from when no binary built from the finding's
+	// dependency file installs its version. Empty when that did not lower it, which includes every
+	// finding reachability already lowered: a finding moves down one step at most.
+	ShippedAs sarif.Severity
 	// SeverityFloor is the control's minimum severity, set only where it raised the rating the band
 	// was computed from. Empty where the control declares no floor or the rating was already at or
 	// above it.
@@ -1911,6 +1915,9 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// Reachability first, so a suppression decision is made against a fully enriched finding and
 	// an excused finding still carries the evidence about whether anything could reach it.
 	res.Reachability = e.applyReachability(res.Controls, model)
+	// After reachability, so a finding an analyzer already lowered is not lowered a second time, and
+	// one it found reachable is not lowered at all (see scanpolicy).
+	e.applyShipped(res.Controls, model)
 
 	// Every scanner's copy of a package in a file takes the development and provided marks one of
 	// them carries, before anything decides what to set aside, so the decision reads the same mark on
@@ -2138,6 +2145,13 @@ func (e *Engine) stampJobFields(report sarif.Report, pj PlannedJob) sarif.Report
 			inventory[i].Component = pj.Component
 		}
 		report.Inventory = inventory
+	}
+	if len(report.Images) > 0 {
+		images := slices.Clone(report.Images)
+		for i := range images {
+			images[i].Component = pj.Component
+		}
+		report.Images = images
 	}
 	// A coverage note is about the tree this job read, so it carries the component the tree belongs
 	// to. Merged per control without it, a note that one component's paths hold no Go code reads as
@@ -3110,6 +3124,9 @@ func (e *Engine) reband(res *sarif.Result, control string, model saga.Model) {
 	res.SeverityFloor = p.SeverityFloor
 	if res.Reachability != nil {
 		res.Reachability.RankedAs = p.RankedAs
+	}
+	if res.Shipped != nil {
+		res.Shipped.RankedAs = p.ShippedAs
 	}
 }
 

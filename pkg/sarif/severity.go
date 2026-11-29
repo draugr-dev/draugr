@@ -141,9 +141,11 @@ func (r Result) Severity(floor Severity) Severity {
 //  1. the rating, the score, the scanner's rating or the SARIF level as Severity resolves it, held
 //     at SeverityFloor where the control's floor raised it;
 //  2. Escalation.To, where exploitability data or dependency health raised it;
-//  3. Reachability.RankedAs, where an unreachable verdict lowered it. Last because reachability is
+//  3. Reachability.RankedAs, where an unreachable verdict lowered it, or Shipped.RankedAs, where no
+//     binary built from the finding's dependency file installs its version. Last because these are
 //     applied last: a deprecated package can raise a low finding to medium and a proof that nothing
-//     reaches it can then lower it back, and the band was computed from the lowered value.
+//     reaches it can then lower it back, and the band was computed from the lowered value. At most
+//     one of the two is set, since a finding is lowered one step at most.
 //
 // This is the severity the console, markdown and HTML print beside the band, and the one a
 // severity gate judges. The machine formats carry the scanner's own rating unchanged beside the
@@ -151,6 +153,9 @@ func (r Result) Severity(floor Severity) Severity {
 func (r Result) RankedSeverity() Severity {
 	if r.Reachability != nil && r.Reachability.State == ReachabilityUnreachable && r.Reachability.RankedAs != "" {
 		return r.Reachability.RankedAs
+	}
+	if r.Shipped != nil && r.Shipped.State == ShippedAbsent && r.Shipped.RankedAs != "" {
+		return r.Shipped.RankedAs
 	}
 	if r.Escalation != nil && r.Escalation.To != "" {
 		return r.Escalation.To

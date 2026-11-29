@@ -17,7 +17,7 @@ order: 160
 
 ## What it does
 
-Runs `trivy image --quiet --format json <ref>` to find known vulnerabilities in a
+Runs `trivy image --quiet --format json --list-all-pkgs <ref>` to find known vulnerabilities in a
 container image's OS packages and bundled libraries, and converts the result to SARIF. Trivy's JSON
 names the package, the image and its operating system as fields, where its SARIF names the package
 only in prose.
@@ -31,6 +31,13 @@ A scan narrowed to libraries with `pkgTypes: [library]` asked for no OS packages
 **A library finding keeps the other identifiers Trivy lists for its vulnerability**, as a
 [`trivy-fs`](trivy-fs.md) finding does. An OS package finding keeps none: Trivy lists the
 distribution's errata there (`DSA-…`, `RHSA-…`), and one erratum fixes several flaws.
+
+**Every Go binary in the image is listed**, with the module its build information names and the
+modules it was linked with, vulnerable or not. A Go dependency finding in a repository of the same
+component is compared with the binaries built from its `go.mod`, as
+[Shipped](../../docs/concepts/prioritization.md#shipped)
+describes. A scan narrowed to `pkgTypes: [os]` lists no binaries, and its image counts as not read
+for that comparison.
 
 ## Links
 

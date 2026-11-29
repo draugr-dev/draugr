@@ -57,6 +57,18 @@ func marksData() Data {
 			Reachability: &sarif.Reachability{State: sarif.ReachabilityNotBuilt, Analyzer: "govulncheck",
 				Method: sarif.MethodNotBuilt, AsOf: "2026-11-16",
 				Build: &sarif.AnalyzedBuild{Platforms: []string{"linux/amd64"}}}},
+		// No binary built from the go.mod installs the version, so it ranks one step lower.
+		{RuleID: "CVE-2099-0005", Level: sarif.LevelError, Score: 7.5, HasScore: true, Priority: "P2",
+			Tool: "trivy", Repository: repoA, Component: "api",
+			Location: sarif.Location{URI: "go.mod", StartLine: 7}, Message: "not in the image",
+			Shipped: &sarif.Shipped{State: sarif.ShippedAbsent, RankedAs: sarif.SeverityMedium,
+				Binaries: []sarif.ShippedBinary{{Image: "app:1@sha256:0123456789abcdef", Path: "usr/local/bin/app", Version: "v0.9.0"}}}},
+		// A binary built from the go.mod installs it, so it stays where it is and carries no mark.
+		{RuleID: "CVE-2099-0006", Level: sarif.LevelError, Score: 7.5, HasScore: true, Priority: "P1",
+			Tool: "trivy", Repository: repoB, Component: "worker",
+			Location: sarif.Location{URI: "go.mod", StartLine: 8}, Message: "in the image",
+			Shipped: &sarif.Shipped{State: sarif.ShippedInstalled,
+				Binaries: []sarif.ShippedBinary{{Image: "worker:1", Path: "usr/local/bin/worker", Version: "v0.3.0"}}}},
 	}
 	return Data{
 		Project:     "acme",
@@ -87,6 +99,8 @@ var markCases = []markCase{
 	{rule: "CVE-2099-0003", severity: "low", mark: "↓ unreachable", absent: "deprecated"},
 	{rule: "CVE-2021-44228", severity: "critical", mark: "↑ KEV", absent: "unreachable"},
 	{rule: "CVE-2099-0004", severity: "high", absent: "unreachable"},
+	{rule: "CVE-2099-0005", severity: "medium", mark: "↓ not shipped"},
+	{rule: "CVE-2099-0006", severity: "high", absent: "shipped"},
 }
 
 // The console names the mark at the head of the line under the row.
@@ -127,7 +141,12 @@ func TestTheConsoleMarksTheMoveThatDecidedTheSeverity(t *testing.T) {
 		if len(mark) >= 2 && (mark[0] == "↑" || mark[0] == "↓" || mark[0] == "↩") {
 			got = mark[0] + " " + mark[1]
 		}
-		if got != c.mark {
+		// The first word of the label, which is all the row's first two fields hold of one of two.
+		want := c.mark
+		if f := strings.Fields(want); len(f) > 2 {
+			want = f[0] + " " + f[1]
+		}
+		if got != want {
 			t.Errorf("%s: console mark %q, want %q, in\n%s\n%s", c.rule, got, c.mark, row, under)
 		}
 		if c.absent != "" && strings.Contains(under, c.absent) {
@@ -184,6 +203,8 @@ func TestTheMovementMenuFilesAFindingUnderTheMarkItsRowShows(t *testing.T) {
 		"cve-2099-0003":  "unreachable",
 		"cve-2021-44228": "escalation",
 		"cve-2099-0004":  "untouched",
+		"cve-2099-0005":  "not-shipped",
+		"cve-2099-0006":  "untouched",
 	} {
 		if got, ok := rows[rule]; !ok {
 			t.Errorf("%s: no row", rule)
@@ -199,10 +220,12 @@ func TestTheMovementMenuFilesAFindingUnderTheMarkItsRowShows(t *testing.T) {
         <span class="c">1</span>`,
 		`value="unreachable" data-label="lowered as unreachable">lowered as unreachable</span>
         <span class="c">1</span>`,
+		`value="not-shipped" data-label="lowered as not shipped">lowered as not shipped</span>
+        <span class="c">1</span>`,
 		`value="minimum" data-label="raised to a minimum severity">raised to a minimum severity</span>
         <span class="c">2</span>`,
 		`value="untouched" data-label="ranked from severity alone">ranked from severity alone</span>
-        <span class="c">2</span>`,
+        <span class="c">3</span>`,
 	} {
 		if !strings.Contains(menu, want) {
 			t.Errorf("the Movement menu is missing\n%s\nin\n%s", want, menu)

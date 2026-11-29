@@ -104,7 +104,7 @@ func PrioritizerWith(expl *exploit.Source, health *dephealth.Source) engine.Prio
 				// finding about to be ranked down, rather than applied and then undone. Raising and
 				// lowering the same finding leaves an escalation claiming a band the report does not
 				// show, and a record that disagrees with the number beside it is worse than none.
-				applies := stands || res.Reachability.RankAt(sev) == sev
+				applies := stands || (res.Reachability.RankAt(sev) == sev && res.Shipped.RankAt(sev) == sev)
 				if applies && hsev.Rank() > sev.Rank() {
 					sev, esc = hsev, hesc
 				}
@@ -126,10 +126,16 @@ func PrioritizerWith(expl *exploit.Source, health *dephealth.Source) engine.Prio
 		// predicted it. This pair answers two questions about two subjects: exploitation is about
 		// the world, reachability is about this codebase, and neither is automatically the stronger
 		// claim. What decides it is which claim is easier to be wrong about.
-		var rankedAs sarif.Severity
+		//
+		// A finding no binary built from its dependency file installs is lowered for the same reason
+		// and under the same rule, and only where reachability did not already lower it: both say the
+		// vulnerable code does not run, so the two together are still one step.
+		var rankedAs, shippedAs sarif.Severity
 		if !overrules {
 			if lowered := res.Reachability.RankAt(sev); lowered != sev {
 				sev, rankedAs = lowered, lowered
+			} else if lowered := res.Shipped.RankAt(sev); lowered != sev {
+				sev, shippedAs = lowered, lowered
 			}
 		}
 		band, floorReason, capped := bandOf(matrices, control, exposure, criticality, sev, res)
@@ -141,6 +147,7 @@ func PrioritizerWith(expl *exploit.Source, health *dephealth.Source) engine.Prio
 			CVELookup:     lookup,
 			Floor:         floorReason,
 			RankedAs:      rankedAs,
+			ShippedAs:     shippedAs,
 			SeverityFloor: held,
 		}
 	}

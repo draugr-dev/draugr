@@ -165,7 +165,7 @@ func (r trivyVulnResult) inventory(path string) []sarif.InventoryPackage {
 		if p.Identifier.PURL == "" {
 			continue
 		}
-		pkg := sarif.InventoryPackage{PURL: p.Identifier.PURL, Path: path}
+		pkg := sarif.InventoryPackage{PURL: p.Identifier.PURL, Path: path, Root: p.Relationship == "root"}
 		if len(p.Locations) > 0 {
 			pkg.Line = p.Locations[0].StartLine
 		}
@@ -667,7 +667,46 @@ func parseTrivyImage(out []byte, target plugin.Target, cfg plugin.Config) (sarif
 	if in, ok := unsupportedOS(doc, target, cfg); ok {
 		rep.Inputs = append(rep.Inputs, in)
 	}
+	if contents, ok := trivyImageContents(doc, cfg); ok {
+		rep.Images = []sarif.ImageContents{contents}
+	}
 	return rep, nil
+}
+
+// trivyTypeGoBinary is the result type Trivy gives a Go binary it found in an image.
+const trivyTypeGoBinary = "gobinary"
+
+// trivyImageContents is the Go binaries Trivy found in an image, each with the module it was built
+// from and the modules it was linked with. The image itself is named afterwards, by
+// imageRefLocations, which knows which reference was pulled.
+//
+// False for a scan that did not ask for library packages, since Trivy then lists no binaries at
+// all and an empty list would read as an image that holds none. Returned for every other scan, an
+// image with no Go binary in it included, because that the image was read is itself the answer: a
+// finding can be compared with an image only once it is known what the image holds.
+func trivyImageContents(doc trivyVulnDoc, cfg plugin.Config) (sarif.ImageContents, bool) {
+	if types := stringList(cfg, "pkgTypes"); len(types) > 0 && !slices.Contains(types, "library") {
+		return sarif.ImageContents{}, false
+	}
+	contents := sarif.ImageContents{Scanner: "trivy"}
+	for _, res := range doc.Results {
+		if res.Type != trivyTypeGoBinary {
+			continue
+		}
+		bin := sarif.Binary{Path: res.Target}
+		for _, p := range res.Packages {
+			if p.Identifier.PURL == "" {
+				continue
+			}
+			if p.Relationship == "root" {
+				bin.Root = p.Identifier.PURL
+				continue
+			}
+			bin.Packages = append(bin.Packages, p.Identifier.PURL)
+		}
+		contents.Binaries = append(contents.Binaries, bin)
+	}
+	return contents, true
 }
 
 // unsupportedOS reports an image whose operating system Trivy identified and has no advisory data

@@ -18,6 +18,7 @@ const (
 	causeEscalation   = "escalation"
 	causeFloor        = "floor"
 	causeReachability = "reachability"
+	causeShipped      = "shipped"
 	causeCap          = "cap"
 )
 
@@ -32,7 +33,7 @@ type Cause struct {
 	// Input is what changed: exposure, criticality, severity (the scanner's own rating), minimum
 	// (the control's minimum severity), escalation (a signal that raised the severity), floor (a
 	// band held up by the control or a converter), reachability (an unreachable verdict that lowered
-	// it) or cap (a band held down because a lockfile pins the reference).
+	// it), shipped (lowered because no binary built from its dependency file installs it) or cap (a band held down because a lockfile pins the reference).
 	Input string `json:"input"`
 	// From and To are the input as the base and the head recorded it. Empty where that scan recorded
 	// none: a component that declared no exposure, a finding no signal raised.
@@ -82,6 +83,7 @@ func causes(was, now sarif.Result, withClass bool) []Cause {
 	add(markCause(causeEscalation, escalationOf(was), escalationOf(now), "↑", asRecorded))
 	add(markCause(causeFloor, floorOf(was), floorOf(now), "↑", asRecorded))
 	add(markCause(causeReachability, unreachableOf(was), unreachableOf(now), "↓", asRecorded))
+	add(markCause(causeShipped, notShippedOf(was), notShippedOf(now), "↓", asRecorded))
 	// The cap records why the lockfile pins the reference, and the mark is the same whatever it says.
 	add(markCause(causeCap, was.PriorityCap, now.PriorityCap, "↓", func(string) string { return "pinned" }))
 	return out
@@ -167,7 +169,7 @@ func asRecorded(v string) string { return v }
 // escalationOf names the signal that raised the finding's severity, as `draugr scan` marks it, or
 // "" where none did or an unreachable verdict lowered it again.
 func escalationOf(r sarif.Result) string {
-	if r.Escalation == nil || r.Escalation.To == "" || unreachableOf(r) != "" {
+	if r.Escalation == nil || r.Escalation.To == "" || unreachableOf(r) != "" || notShippedOf(r) != "" {
 		return ""
 	}
 	switch s := r.Escalation.Signal; s {
@@ -195,6 +197,15 @@ func floorOf(r sarif.Result) string {
 func unreachableOf(r sarif.Result) string {
 	if r.Reachability != nil && r.Reachability.State == sarif.ReachabilityUnreachable && r.Reachability.RankedAs != "" {
 		return "unreachable"
+	}
+	return ""
+}
+
+// notShippedOf is "not shipped" where no binary built from the finding's dependency file installs
+// its version and that lowered its severity.
+func notShippedOf(r sarif.Result) string {
+	if r.Shipped != nil && r.Shipped.State == sarif.ShippedAbsent && r.Shipped.RankedAs != "" {
+		return "not shipped"
 	}
 	return ""
 }

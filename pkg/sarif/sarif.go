@@ -331,6 +331,9 @@ type sarifProperties struct {
 	// one more: a reachability verdict without its evidence is the claim readers are told to
 	// reject, and the evidence is the part a platform has no other way to get.
 	Reachability *Reachability `json:"reachability,omitempty"`
+	// Shipped is what the binaries built from the finding's dependency file install of its package.
+	// It survives the file for the reason Reachability does: it moved the band.
+	Shipped *Shipped `json:"shipped,omitempty"`
 	// Escalation is why a finding's band is higher than its own severity would give, the dataset that
 	// fired, the fact it asserted, and the day it was fetched.
 	//
@@ -637,6 +640,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 				Repository:        res.Repository, Package: res.Package, Module: res.Module,
 				Image: res.Image, OperatingSystem: res.OperatingSystem, Layer: res.Layer,
 				Reachability:          res.Reachability,
+				Shipped:               res.Shipped,
 				PrivilegeDrop:         res.PrivilegeDrop,
 				Correlation:           res.Correlation,
 				OSEndOfLife:           res.OSEndOfLife,
@@ -1045,6 +1049,7 @@ func (rr runReader) result(sr sarifResult) Result {
 		res.Module = sr.Properties.Module
 		res.PrivilegeDrop = sr.Properties.PrivilegeDrop
 		res.Reachability = sr.Properties.Reachability
+		res.Shipped = sr.Properties.Shipped
 		res.Correlation = sr.Properties.Correlation
 		res.Escalation = sr.Properties.Escalation
 		res.Exploited = sr.Properties.Exploited

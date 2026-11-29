@@ -379,7 +379,12 @@ func trivyScanRun() func(context.Context, []string) ([]byte, error) {
 	})
 }
 
-// trivyArgv builds `trivy image --quiet --format json <ref>` for an image target.
+// trivyArgv builds `trivy image --quiet --format json --list-all-pkgs <ref>` for an image target.
+//
+// --list-all-pkgs so the report lists every Go binary in the image and the modules it was built
+// from and with, vulnerable or not (trivyImageContents). A finding in a go.mod is compared with
+// them, and a binary listed only when it holds a vulnerable module would read as one that installs
+// nothing.
 func trivyArgv(target plugin.Target, cfg plugin.Config) ([]string, error) {
 	img, ok := target.(plugin.ImageTarget)
 	if !ok {
@@ -389,7 +394,7 @@ func trivyArgv(target plugin.Target, cfg plugin.Config) ([]string, error) {
 	if ref == "" {
 		return nil, errors.New("trivy: image target has neither ref nor digest")
 	}
-	argv := []string{"trivy", "image", "--quiet", "--format", "json"}
+	argv := []string{"trivy", "image", "--quiet", "--format", "json", "--list-all-pkgs"}
 	return trivyNetworkArgs(append(trivyOptions(argv, cfg), ref), false), nil
 }
 
@@ -421,6 +426,15 @@ func imageRefLocations(target plugin.Target, report sarif.Report) sarif.Report {
 		// "which image is this finding about" should not have to parse a location string and
 		// guess whether it happens to be an image reference this time.
 		report.Results[i].Image = ref
+	}
+	// And the image whose programs the scan listed, which Trivy's report names only by the
+	// reference with its tag dropped.
+	if len(report.Images) > 0 {
+		images := slices.Clone(report.Images)
+		for i := range images {
+			images[i].Image = ref
+		}
+		report.Images = images
 	}
 	return report
 }

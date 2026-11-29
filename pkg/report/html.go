@@ -1334,6 +1334,7 @@ var movementMenu = []struct{ key, label string }{
 	{moveEscalation, "raised by a signal"},
 	{moveFloor, "floored by a control"},
 	{moveUnreachable, "lowered as unreachable"},
+	{moveNotShipped, "lowered as not shipped"},
 	{movePinned, "held at P3, pinned by actions.lock"},
 	{moveMinimum, "raised to a minimum severity"},
 	{moveUntouched, "ranked from severity alone"},

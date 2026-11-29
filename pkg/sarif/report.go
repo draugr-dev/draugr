@@ -396,6 +396,10 @@ type Result struct {
 	//
 	// Only ever set on a finding about a dependency, so it is nil wherever Package is.
 	Reachability *Reachability `json:"reachability,omitempty"`
+	// Shipped is what the binaries built from the finding's dependency file install of its package,
+	// where the component declares images and a binary in one was built from that file. Nil wherever
+	// no binary was paired with the file.
+	Shipped *Shipped `json:"shipped,omitempty"`
 	// Correlation is set when more than one scanner reported this same flaw: on the finding that
 	// is counted it names who else found it, and on the others it names the one they are counted
 	// under. Nil when only one scanner reported it.
@@ -1292,6 +1296,9 @@ type Report struct {
 	// the findings alone would never ask about it. Kept with a cached result so a cache hit carries
 	// it too. Empty for a scanner that does not list what it read.
 	Inventory []InventoryPackage `json:"inventory,omitempty"`
+	// Images are the programs an image scan read in each image, kept with a cached result as
+	// Inventory is. Empty for a scanner that does not list them.
+	Images []ImageContents `json:"images,omitempty"`
 	// PackageVerdicts are reachability verdicts about a whole package in one dependency file, for a
 	// package the analyzer has no finding of its own on: a Go module govulncheck's build never
 	// compiled. Folded onto other scanners' findings with the per-advisory verdicts, and kept with a
@@ -1385,6 +1392,9 @@ type InventoryPackage struct {
 	// first line of its entry there, or 0 where the scanner did not say.
 	Path string `json:"path,omitempty"`
 	Line int    `json:"line,omitempty"`
+	// Root marks the package the dependency file itself declares, such as a go.mod's own module,
+	// rather than one it depends on.
+	Root bool `json:"root,omitempty"`
 }
 
 // Input is one dependency file as a scan accounted for it.
@@ -1768,6 +1778,7 @@ func Merge(reports ...Report) Report {
 		out.UnsettledChecks = append(out.UnsettledChecks, rep.UnsettledChecks...)
 		out.addInputs(rep.Inputs)
 		out.addInventory(rep.Inventory)
+		out.addImages(rep.Images)
 		out.addPackageVerdicts(rep.PackageVerdicts)
 		out.addUnchecked(rep.Unchecked)
 		for _, res := range rep.Results {
