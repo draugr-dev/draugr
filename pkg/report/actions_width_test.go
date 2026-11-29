@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -50,6 +51,14 @@ func demoActionsRun() Data {
 	d.View = ViewActions
 	d.TopN = 10
 	d.Run.Controls["sast"] = plugin.ControlResult{Control: "sast", Report: sarif.Report{Tool: "semgrep", Results: sast}}
+	// One rule in two manifests: one action, whose ids are the rule and a count of the other finding.
+	pod := func(uri string) sarif.Result {
+		return sarif.Result{Tool: "trivy", RuleID: "KSV-0118", Level: sarif.LevelError, Priority: "P1", Component: "api",
+			Repository: demoRepository, Location: sarif.Location{URI: uri, StartLine: 6},
+			Message: "Default security context configured"}
+	}
+	d.Run.Controls["iac"] = plugin.ControlResult{Control: "iac", Report: sarif.Report{Tool: "trivy",
+		Results: []sarif.Result{pod("deploy/pod.yaml"), pod("deploy/worker-pod.yaml")}}}
 	d.Run.Effects = []plugin.Effect{{Kind: "disclosure", Detail: "the digest of each image checked, to the registry " +
 		"holding it and, where a signature carries no inclusion proof, to the Sigstore transparency log"}}
 	return d
@@ -81,6 +90,11 @@ func TestTheActionsViewFitsTheTerminal(t *testing.T) {
 			t.Logf("actions:\n%s", a.String())
 			if over := wider(b.String(), cols); len(over) > 0 {
 				t.Errorf("wider than %d:\n%s", cols, strings.Join(over, "\n"))
+			}
+			// A row too narrow for its location and its ids moves them under its facts, and drops
+			// neither: the count says how many more rules the action clears.
+			if !strings.Contains(a.String(), "deploy/pod.yaml:6") || !regexp.MustCompile(`KSV-0118 \+1`).MatchString(a.String()) {
+				t.Errorf("the manifest row lost its location or its rule ids at %d columns:\n%s", cols, a.String())
 			}
 		})
 	}

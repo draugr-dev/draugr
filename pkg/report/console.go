@@ -2982,8 +2982,9 @@ func writeFactLines(w io.Writer, col tui.Painter, a action, meta, plain []string
 }
 
 // wholeDetail is an action's detail in room with nothing in it cut, painted and plain: with named
-// locations, then with one and the rule, then with one alone, the order fitDetail gives way in short
-// of cutting. ok is false where none of them fits, or only the rule could and does not.
+// locations, then with one and the rule. ok is false where neither fits, and the detail then goes
+// on lines of its own. Unlike fitDetail it never gives way by dropping the rule ids: the count
+// beside the first one says how many more the action clears, which the title alone does not.
 func wholeDetail(col tui.Painter, a action, room, named int) (painted, plain string, ok bool) {
 	width := utf8.RuneCountInString
 	if p := actionDetail(tui.Plain(), a, named); width(p) <= room {
@@ -2991,12 +2992,6 @@ func wholeDetail(col tui.Painter, a action, room, named int) (painted, plain str
 	}
 	if p := actionDetail(tui.Plain(), a, 1); width(p) <= room {
 		return actionDetail(col, a, 1), p, true
-	}
-	if a.upstream {
-		return "", "", false
-	}
-	if p := strings.Join(a.where(1), " · "); p != "" && width(p) <= room {
-		return p, p, true
 	}
 	return "", "", false
 }
