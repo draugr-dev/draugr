@@ -12,6 +12,12 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.196.1] - 2026-11-29
+
+### Fixed
+
+- **`draugr scan --view actions` reads cleanly in a 50-column terminal.** Lines wrap between words instead of running past the edge. Each entry under TRY keeps its description, on the line below. Caveat notes are no longer cut short, and a `key: value` pair or a number and its noun stays on one line. Output to a file or a pipe is unchanged.
+
 ## [0.196.0] - 2026-11-29
 
 ### Added
@@ -7737,7 +7743,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.196.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.196.1...HEAD
+[0.196.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.196.1
 [0.196.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.196.0
 [0.195.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.195.0
 [0.194.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.194.0
