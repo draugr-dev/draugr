@@ -878,6 +878,9 @@ type finding struct {
 	rating *sarif.Rating
 	// reachability is what analysis concluded about this finding, when an analyzer covered it.
 	reachability *sarif.Reachability
+	// shipped is what the binaries built from the finding's dependency file install of its package,
+	// where the component's images hold one.
+	shipped *sarif.Shipped
 	// alsoFoundBy is what the other scanners said about this same flaw, when more than one did.
 	alsoFoundBy []sarif.Observation
 	// priorityFloor is why this finding outranks what the component's classification alone would
@@ -1211,6 +1214,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		exploited:     exploitedOf(res),
 		rating:        res.Rating,
 		reachability:  res.Reachability,
+		shipped:       res.Shipped,
 		alsoFoundBy:   alsoFoundBy(res),
 		priorityFloor: res.PriorityFloor,
 		converter:     res.Converter,
@@ -2621,4 +2625,39 @@ func excludedCounts(d Data) (findings, locations int) {
 		return d.Run.Suppressed, d.Run.Suppressed
 	}
 	return findings, locations
+}
+
+// shippedEvidence names the version of a finding's package each binary built from its dependency
+// file installs, for the line under a row the `↓ not shipped` mark lowered: "dockerd in docker:dind
+// installs v1.46.0", "app in app:1.2 does not install it". Every binary where two at most were built from the file, and
+// their count beyond that. "" for a finding the verdict did not lower: one a binary installs stands
+// where it is, and so does one an unread image leaves in doubt, whose image the run's errors name.
+func shippedEvidence(s *sarif.Shipped) string {
+	if s == nil || s.State != sarif.ShippedAbsent || s.RankedAs == "" {
+		return ""
+	}
+	if len(s.Binaries) > 2 {
+		return fmt.Sprintf("in none of the %d binaries built from it", len(s.Binaries))
+	}
+	parts := make([]string, 0, len(s.Binaries))
+	for _, b := range s.Binaries {
+		installs := "does not install it"
+		if b.Version != "" {
+			installs = "installs " + b.Version
+		}
+		parts = append(parts, path.Base(b.Path)+" in "+shortImage(b.Image)+" "+installs)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// shortImage is an image reference without its digest, which is 71 characters a reader does not
+// compare by eye, or the digest's first twelve hex digits where the image is named by digest alone.
+func shortImage(ref string) string {
+	if name, _, ok := strings.Cut(ref, "@"); ok && name != "" {
+		return name
+	}
+	if d, ok := strings.CutPrefix(ref, "sha256:"); ok && len(d) > 12 {
+		return "sha256:" + d[:12]
+	}
+	return ref
 }

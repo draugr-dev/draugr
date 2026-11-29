@@ -28,7 +28,8 @@ func TestTrivyArgv(t *testing.T) {
 	}
 	// JSON, not SARIF: Trivy's SARIF names the package only in prose and carries no operating
 	// system at all, so an image finding built from it cannot say what it is about.
-	want := []string{"trivy", "image", "--quiet", "--format", "json", "--offline-scan", "repo/app:1.0"}
+	// --list-all-pkgs so the report lists the image's Go binaries, vulnerable or not.
+	want := []string{"trivy", "image", "--quiet", "--format", "json", "--list-all-pkgs", "--offline-scan", "repo/app:1.0"}
 	if len(argv) != len(want) {
 		t.Fatalf("argv = %v", argv)
 	}

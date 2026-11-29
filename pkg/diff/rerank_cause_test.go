@@ -255,3 +255,16 @@ func TestEachMarkIsNamedWhereOneScanHasIt(t *testing.T) {
 		}
 	}
 }
+
+// A finding the images built from its go.mod stopped installing names that as what lowered it, and
+// the raise it had is not named beside it, the lowering having decided the severity.
+func TestARerankNamesTheImagesThatStoppedInstallingIt(t *testing.T) {
+	was := finding("CVE-9", "go.mod", 4)
+	was.Escalation = &sarif.Escalation{From: sarif.SeverityLow, To: sarif.SeverityMedium, Signal: "deprecated"}
+	now := was
+	now.Shipped = &sarif.Shipped{State: sarif.ShippedAbsent, RankedAs: sarif.SeverityLow}
+	got := causeTexts(causes(was, now, false))
+	if strings.Join(got, "|") != "no longer deprecated|↓ not shipped" {
+		t.Errorf("causes = %q", got)
+	}
+}

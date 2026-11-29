@@ -1,0 +1,1 @@
+- **A Go dependency finding no image ships ranks a level lower.** Where a component declares images, Draugr compares each finding in a `go.mod` with the Go binaries built from that module. A finding no binary installs at its version drops one level, marked `↓ not shipped`, and names the version each binary installs.

@@ -963,6 +963,7 @@ func reasoning(col tui.Painter, f finding) []notePart {
 		notBuiltEvidence(f.reachability),
 		unreachableCredit(f.reachability),
 		unreachableStanding(f.reachability),
+		shippedEvidence(f.shipped),
 		sarif.AgreementNote(f.alsoFoundBy, f.severity, f.reporter),
 		controlFloorNote(f),
 		historicalNote(f.historical),
@@ -1158,6 +1159,14 @@ func loweredAsUnreachable(f finding) bool {
 	return r != nil && r.State == sarif.ReachabilityUnreachable && r.RankedAs != ""
 }
 
+// loweredAsNotShipped reports whether the images built from the finding's dependency file moved its
+// band down, none of their binaries installing its version. RankedAs is set only where that changed
+// the severity the band was computed from, as loweredAsUnreachable's is.
+func loweredAsNotShipped(f finding) bool {
+	s := f.shipped
+	return s != nil && s.State == sarif.ShippedAbsent && s.RankedAs != ""
+}
+
 // band is the priority cell.
 //
 // What argued with the band is on the line under the row rather than in this column: a column is
@@ -1183,6 +1192,7 @@ const (
 	moveEscalation  = "escalation"
 	moveFloor       = "floor"
 	moveUnreachable = "unreachable"
+	moveNotShipped  = "not-shipped"
 	movePinned      = "pinned"
 	moveMinimum     = "minimum"
 	moveHistory     = "history"
@@ -1204,7 +1214,8 @@ const (
 // that overruled the verdict leaves no RankedAs, so it stands.
 func marks(f finding) []movement {
 	var out []movement
-	lowered := loweredAsUnreachable(f)
+	unreachable := loweredAsUnreachable(f)
+	lowered := unreachable || loweredAsNotShipped(f)
 	if e := f.escalation; e != nil && !lowered {
 		out = append(out, movement{key: moveEscalation, glyph: "↑", label: signalLabel(e), style: signalColor(e.Signal), cve: e.CVE})
 	}
@@ -1218,8 +1229,12 @@ func marks(f finding) []movement {
 	if f.controlFloor() {
 		out = append(out, movement{key: moveFloor, glyph: "↑", label: "floor", style: cHigh})
 	}
-	if lowered {
+	if unreachable {
 		out = append(out, movement{key: moveUnreachable, glyph: "↓", label: "unreachable", style: cInfo})
+	}
+	// No binary built from the finding's dependency file installs its version.
+	if loweredAsNotShipped(f) {
+		out = append(out, movement{key: moveNotShipped, glyph: "↓", label: "not shipped", style: cInfo})
 	}
 	// Held at P3 because the repository's lockfile pins the reference the finding is about.
 	if f.priorityCap != "" {

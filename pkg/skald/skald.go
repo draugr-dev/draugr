@@ -290,6 +290,10 @@ type findingReport struct {
 	// the call path when it can. Same reason as Escalation, in the other direction: a consumer
 	// acting on a band that reachability lowered can say what lowered it.
 	Reachability *sarif.Reachability `json:"reachability,omitempty"`
+	// Shipped is what the Go binaries built from the finding's go.mod install of its package, where
+	// the component's images hold one, so a consumer can say what lowered a band it moved and which
+	// image a finding it left alone ships in.
+	Shipped *sarif.Shipped `json:"shipped,omitempty"`
 	// Rating is the scanner's own rating where it decided the severity, the fields as the scanner
 	// wrote them beside the severity they gave. `level` stays the scanner's word, and without this
 	// a consumer holding a P1 on a `warning` has nothing to account for it. A `secrets` finding's
@@ -1480,6 +1484,7 @@ func toFinding(control string, res sarif.Result) findingReport {
 		Exploited:     res.Exploited,
 		CVELookup:     res.CVELookup,
 		Reachability:  res.Reachability,
+		Shipped:       res.Shipped,
 		Rating:        res.Rating,
 		SeverityFloor: res.SeverityFloor,
 		PriorityCap:   res.PriorityCap,

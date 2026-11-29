@@ -11,6 +11,11 @@
 Plans one scan per image declared on a component, runs the image scanner(s), and
 aggregates + deduplicates findings into a per-control result with a severity summary.
 
+What [`trivy`](../scanners/trivy.md) reads of each image's Go binaries also ranks the component's
+Go dependency findings: one that no binary built from its `go.mod` installs drops a level, as
+[Shipped](../../docs/concepts/prioritization.md#shipped)
+describes.
+
 ## Scanning an image before it is pushed
 
 [`trivy`](../scanners/trivy.md) reads an image from the local Docker daemon where the daemon holds
