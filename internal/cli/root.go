@@ -4,10 +4,13 @@ package cli
 import (
 	"context"
 	"fmt"
+	"io"
 	"os"
 	"os/signal"
+	"strings"
 	"sync"
 	"syscall"
+	"unicode/utf8"
 
 	"github.com/spf13/cobra"
 	"go.opentelemetry.io/otel"
@@ -237,8 +240,31 @@ func execute(ctx context.Context, args []string) int {
 	defer func() { _ = closeLogFile() }()
 	if err := root.ExecuteContext(ctx); err != nil {
 		span.RecordError(err)
-		fmt.Fprintln(os.Stderr, "draugr: "+err.Error())
+		writeExitError(os.Stderr, err)
 		return 1
 	}
 	return 0
+}
+
+// writeExitError writes the error a command ended on, the last line of a failing run. On a
+// terminal each of its lines wraps between words to the width, so a setting it names is never split
+// at the edge; a file or a pipe gets each line as the error wrote it.
+func writeExitError(w io.Writer, err error) {
+	msg := "draugr: " + err.Error()
+	if cols := tui.Columns(w); cols > 0 {
+		lines := strings.Split(msg, "\n")
+		for i, line := range lines {
+			if utf8.RuneCountInString(line) <= cols {
+				continue
+			}
+			// An indented line, such as an item in a list of problems, keeps its indent on each
+			// line it wraps to.
+			body := strings.TrimLeft(line, " ")
+			indent := line[:len(line)-len(body)]
+			wrapped := strings.Split(wrapWords(body, max(cols-len(indent), 20)), "\n")
+			lines[i] = indent + strings.Join(wrapped, "\n"+indent)
+		}
+		msg = strings.Join(lines, "\n")
+	}
+	_, _ = fmt.Fprintln(w, msg)
 }

@@ -439,9 +439,24 @@ func bandChips(col tui.Painter, s summary) string {
 // findings above and wants this on the way past.
 func writeEffects(w io.Writer, col tui.Painter, s summary, d Data) {
 	wrote := false
+	cols := tui.Columns(w)
 	for _, e := range s.effects {
-		_, _ = fmt.Fprintf(w, "%s\n", col.Paint(cDim, fmt.Sprintf("%s: %s", e.Kind, e.Detail)))
 		wrote = true
+		if cols <= 0 {
+			_, _ = fmt.Fprintf(w, "%s\n", col.Paint(cDim, fmt.Sprintf("%s: %s", e.Kind, e.Detail)))
+			continue
+		}
+		label := string(e.Kind) + ": "
+		// On a terminal, wrapped between words and hung under the detail, so the kind still starts
+		// each receipt and a wrapped line does not read as the next one.
+		for i, line := range wrapLines(e.Detail, max(cols-len(label), minTitleWidth), 0) {
+			if i == 0 {
+				line = label + line
+			} else {
+				line = strings.Repeat(" ", len(label)) + line
+			}
+			_, _ = fmt.Fprintf(w, "%s\n", col.Paint(cDim, line))
+		}
 	}
 	// What the descriptor asked for and this run could not deliver. With the receipts because it
 	// is one: a record of what did not happen, where somebody would otherwise assume it did.
@@ -450,7 +465,7 @@ func writeEffects(w io.Writer, col tui.Painter, s summary, d Data) {
 	// Not dim, unlike its neighbors here: a reader deciding whether to trust these findings
 	// should not have to notice it.
 	if line := unpinnedCacheLine(d.Run.Stats.UnpinnedCacheHits); line != "" {
-		_, _ = fmt.Fprintf(w, "%s\n", col.Paint(cMedium, line))
+		writeWrapped(w, col, cMedium, "", line)
 		wrote = true
 	}
 	if wrote {
@@ -2064,7 +2079,8 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 	if len(actions) == 0 {
 		// Everything found belongs to somebody else. Saying "no findings" would be false and
 		// saying nothing would be worse, so say exactly that.
-		_, _ = fmt.Fprintf(w, "%s\n\n", col.Paint(cDim, externalLine(external)))
+		writeWrapped(w, col, cDim, "", externalLine(external))
+		_, _ = fmt.Fprintln(w)
 		return 0
 	}
 
@@ -2093,7 +2109,7 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 	// every check: a check that finds nothing wrong leaves the code as it is, and the finding returns
 	// on every scan until somebody records that decision.
 	if _, checks := splitChecks(actions); len(checks) > 0 {
-		_, _ = fmt.Fprintf(w, "  %s\n", col.Paint(cDim, checkEnding))
+		writeWrapped(w, col, cDim, "  ", checkEnding)
 	}
 	for _, kind := range listKinds(byKind) {
 		as := byKind[kind]
@@ -2107,7 +2123,7 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 		_, _ = fmt.Fprintf(w, "\n%s  %s\n", listName(kind), col.Paint(cDim, countLine(as)))
 		// Counted over the rows listed, so the note never speaks for rows it does not show.
 		for _, note := range policyNotes(shown) {
-			_, _ = fmt.Fprintf(w, "  %s\n", col.Paint(cDim, note))
+			writeWrapped(w, col, cDim, "  ", note)
 		}
 		renderActionRows(w, col, shown, d.View == ViewCompact, nameComponents, nameControls)
 		if len(shown) < len(rows) {
@@ -2117,7 +2133,7 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 		}
 	}
 	if len(external) > 0 {
-		_, _ = fmt.Fprintln(w, col.Paint(cDim, externalLine(external)))
+		writeWrapped(w, col, cDim, "", externalLine(external))
 	}
 	_, _ = fmt.Fprintln(w)
 	return listed
@@ -2364,7 +2380,7 @@ func writeSignals(w io.Writer, col tui.Painter, d Data, s summary, onlyUnread bo
 	_, _ = fmt.Fprintln(w, heading(col, "Signals"))
 	t.Render(w)
 	for _, note := range notes {
-		_, _ = fmt.Fprintf(w, "  %s\n", col.Paint(cDim, note))
+		writeWrapped(w, col, cDim, "  ", note)
 	}
 	_, _ = fmt.Fprintln(w)
 }
@@ -2826,7 +2842,10 @@ func renderActionRows(w io.Writer, col tui.Painter, actions []action, compact, n
 	// Two named locations is a count, and two long paths are 160 characters. The cap has to be a
 	// width as well: `where` already counts whatever it does not name, so naming one instead of two
 	// costs a reader nothing they cannot get from the link.
-	width := tui.Columns(w)
+	// cols is the terminal's width, or 0 where there is none, which keeps the layout a file or a
+	// pipe has always had.
+	cols := tui.Columns(w)
+	width := cols
 	if width <= 0 {
 		width = messageWidth + 6
 	}
@@ -2844,18 +2863,29 @@ func renderActionRows(w io.Writer, col tui.Painter, actions []action, compact, n
 		// The title has the line to itself. It is the sentence saying what to do, it is the longest
 		// thing here, and it was sharing the line with a control and a count that pushed it into an
 		// ellipsis on every action whose instruction ran past half the terminal.
-		// A step past the component's fixes.upgrade says so beside the instruction it qualifies.
+		// A step past the component's fixes.upgrade says so beside the instruction it qualifies, and
+		// on a terminal too narrow for both, on the line under it: the qualifier names the setting a
+		// reader changes, so neither it nor the instruction is cut to make room for the other.
 		label := a.step.label()
 		titleRoom := width - 6
+		var under []string
 		if label != "" {
-			titleRoom -= len(label) + 2
-			label = "  " + col.Paint(cDim, label)
+			if cols > 0 && !compact && utf8.RuneCountInString(title+"  "+label) > titleRoom {
+				under = wrapLines(label, titleRoom, 0)
+				label = ""
+			} else {
+				titleRoom -= len(label) + 2
+				label = "  " + col.Paint(cDim, label)
+			}
 		}
 		_, _ = fmt.Fprintf(w, "  %s  %s%s\n",
 			col.Paint(priorityColor(a.priority), fmt.Sprintf("%-2s", band)),
 			elideTitle(title, max(titleRoom, minTitleWidth)), label)
 		if compact {
 			continue
+		}
+		for _, line := range under {
+			_, _ = fmt.Fprintf(w, "      %s\n", col.Paint(cDim, line))
 		}
 		// What the rule found, under a title that only names the rule. Dim, because it is the
 		// scanner's description of the problem and the line above is the instruction.
@@ -2877,35 +2907,166 @@ func renderActionRows(w io.Writer, col tui.Painter, actions []action, compact, n
 			}
 		}
 
-		// Labeled and lit the way a finding's facts line is, so the two listings read alike. The
-		// count carries the accent: it is what ranks one action above another, and a line of one
-		// flat grey gives a reader nothing to find.
-		meta := []string{col.Paint(tui.StyleFixed, english.Count(a.count(), "finding"))}
-		if namesLines(a) {
-			meta = append([]string{col.Paint(tui.StyleFixed, english.Count(a.lines, "line"))}, meta...)
-		}
-		if nameControls {
-			meta = append([]string{col.Paint(cDim, "control") + " " + a.control}, meta...)
-		}
-		if nameComponents && a.component != "" {
-			meta = append([]string{col.Paint(cDim, "component") + " " + a.component}, meta...)
-		}
-		if a.upstream {
-			meta = append(meta, col.Paint(cDim, "upstream"))
-		}
-		if a.cached {
-			meta = append(meta, col.Paint(cDim, "from cache"))
-		}
+		meta := factParts(col, a, nameComponents, nameControls)
 		// Budgeted against the whole line rather than against the detail alone. The control and the
 		// count sit in front of it now, and measuring only the tail is how a 75-finding action came
 		// to draw 137 columns.
 		room := width - 6 - metaWidth(a, len(meta), nameComponents, nameControls)
+		if cols > 0 {
+			writeFactLines(w, col, a, meta, factParts(tui.Plain(), a, nameComponents, nameControls),
+				room, width-6, namedLocations)
+			continue
+		}
 		if a.lines > 1 {
 			meta = append(meta, col.Paint(cDim, foldedPlaces(a, room)))
 		} else if detail := fitDetail(col, a, room, namedLocations); detail != "" {
 			meta = append(meta, col.Paint(cDim, detail))
 		}
 		_, _ = fmt.Fprintf(w, "      %s\n", strings.Join(meta, col.Paint(cDim, " · ")))
+	}
+}
+
+// factParts are an action's labeled facts, in the order its facts line gives them, before the
+// detail: the component, the control, the lines and the findings, and whether it is upstream or
+// from the cache.
+//
+// Labeled and lit the way a finding's facts line is, so the two listings read alike. The count
+// carries the accent: it is what ranks one action above another, and a line of one flat grey gives
+// a reader nothing to find.
+func factParts(col tui.Painter, a action, nameComponents, nameControls bool) []string {
+	meta := []string{col.Paint(tui.StyleFixed, english.Count(a.count(), "finding"))}
+	if namesLines(a) {
+		meta = append([]string{col.Paint(tui.StyleFixed, english.Count(a.lines, "line"))}, meta...)
+	}
+	if nameControls {
+		meta = append([]string{col.Paint(cDim, "control") + " " + a.control}, meta...)
+	}
+	if nameComponents && a.component != "" {
+		meta = append([]string{col.Paint(cDim, "component") + " " + a.component}, meta...)
+	}
+	if a.upstream {
+		meta = append(meta, col.Paint(cDim, "upstream"))
+	}
+	if a.cached {
+		meta = append(meta, col.Paint(cDim, "from cache"))
+	}
+	return meta
+}
+
+// writeFactLines writes an action's facts line on a terminal, line wide: the facts painted as meta
+// and measured as plain, and the detail beside them where it fits in room whole, and otherwise on
+// lines of its own under them, the way FIX FIRST moves its location. Nothing is cut: a location and
+// a rule id are what a reader copies into config.exclude, which matches them only whole.
+func writeFactLines(w io.Writer, col tui.Painter, a action, meta, plain []string, room, line, named int) {
+	detail, detailPlain, ok := "", "", true
+	if a.lines > 1 {
+		if ok = room >= foldedRoom(a); ok {
+			detailPlain = foldedPlaces(a, room)
+			detail = col.Paint(cDim, detailPlain)
+		}
+	} else if d, p, fits := wholeDetail(col, a, room, named); fits {
+		detail, detailPlain = col.Paint(cDim, d), p
+	} else {
+		ok = false
+	}
+	if ok && detailPlain != "" {
+		meta, plain = append(slices.Clone(meta), detail), append(slices.Clone(plain), detailPlain)
+	}
+	lines := flowParts(col, plain, meta, line)
+	if !ok {
+		lines = append(lines, detailLines(col, a, line, named)...)
+	}
+	for _, l := range lines {
+		_, _ = fmt.Fprintf(w, "      %s\n", l)
+	}
+}
+
+// wholeDetail is an action's detail in room with nothing in it cut, painted and plain: with named
+// locations, then with one and the rule. ok is false where neither fits, and the detail then goes
+// on lines of its own. Unlike fitDetail it never gives way by dropping the rule ids: the count
+// beside the first one says how many more the action clears, which the title alone does not.
+func wholeDetail(col tui.Painter, a action, room, named int) (painted, plain string, ok bool) {
+	width := utf8.RuneCountInString
+	if p := actionDetail(tui.Plain(), a, named); width(p) <= room {
+		return actionDetail(col, a, named), p, true
+	}
+	if p := actionDetail(tui.Plain(), a, 1); width(p) <= room {
+		return actionDetail(col, a, 1), p, true
+	}
+	return "", "", false
+}
+
+// foldedRoom is the least room in which foldedPlaces names a folded row's first line whole, with
+// the count of the rest beside it.
+func foldedRoom(a action) int {
+	// With no room at all, foldedPlaces gives the first line alone and uncut.
+	n := utf8.RuneCountInString(foldedPlaces(a, 0))
+	seen := map[string]bool{}
+	for _, f := range a.findings {
+		seen[f.location] = true
+	}
+	if len(seen) > 1 {
+		n += utf8.RuneCountInString(fmt.Sprintf(" · and %d more", len(seen)-1))
+	}
+	return n
+}
+
+// detailLines are an action's detail on lines of its own, under its facts, within room: on one line
+// where it fits with named locations, and otherwise the first location, the count of the rest and
+// the rule id, as many to a line as fit. Nothing is cut, so a part wider than room has a line to
+// itself and runs past it.
+func detailLines(col tui.Painter, a action, room, named int) []string {
+	if a.lines > 1 {
+		return []string{col.Paint(cDim, foldedPlaces(a, max(room, foldedRoom(a))))}
+	}
+	if utf8.RuneCountInString(actionDetail(tui.Plain(), a, named)) <= room {
+		return []string{col.Paint(cDim, actionDetail(col, a, named))}
+	}
+	var plain, painted []string
+	if !a.upstream {
+		for _, p := range a.where(1) {
+			plain, painted = append(plain, p), append(painted, col.Paint(cDim, p))
+		}
+	}
+	if ref := actionRef(tui.Plain(), a); ref != "" {
+		plain, painted = append(plain, ref), append(painted, col.Paint(cDim, actionRef(col, a)))
+	}
+	return flowParts(col, plain, painted, room)
+}
+
+// flowParts joins parts with " · ", as many to a line as fit in room, and breaks only between them.
+// plain is each part as it is measured and painted as it is printed. A part wider than room has a
+// line to itself, whole.
+func flowParts(col tui.Painter, plain, painted []string, room int) []string {
+	var lines []string
+	var line, measured string
+	for i, p := range plain {
+		if measured != "" && utf8.RuneCountInString(measured+" · "+p) > room {
+			lines = append(lines, line)
+			line, measured = "", ""
+		}
+		if measured != "" {
+			line += col.Paint(cDim, " · ")
+			measured += " · "
+		}
+		line += painted[i]
+		measured += p
+	}
+	if measured != "" {
+		lines = append(lines, line)
+	}
+	return lines
+}
+
+// writeWrapped writes text at indent in style, and on a terminal, wrapped between words to its
+// width, each line under the first. A file or a pipe gets it on one line, as it always has.
+func writeWrapped(w io.Writer, col tui.Painter, style tui.Style, indent, text string) {
+	lines := []string{text}
+	if cols := tui.Columns(w); cols > 0 && text != "" {
+		lines = wrapLines(text, max(cols-utf8.RuneCountInString(indent), minTitleWidth), 0)
+	}
+	for _, line := range lines {
+		_, _ = fmt.Fprintf(w, "%s%s\n", indent, col.Paint(style, line))
 	}
 }
 
