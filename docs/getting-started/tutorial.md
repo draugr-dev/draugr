@@ -248,7 +248,7 @@ FIX FIRST  1 of 1277 findings, by priority
       web/package-lock.json:12 · and 1 more · also found by retirejs
 …
 DRAUGR  FAIL  300 P1 707 P2 250 P3 20 P4
-  iac, images, licenses, sast, sca and secrets fail · 2 caveats fail the run
+  iac, images, licenses, sast, sca and secrets fail · unread-files in api and storefront fail the run
   FIX FIRST  CVE-2020-11023 · jquery 1.8.3 → 3.5.0 · web/package-lock.json:12
 ```
 

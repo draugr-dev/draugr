@@ -3,11 +3,13 @@ package report
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"unicode/utf8"
 
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/pkg/norn"
+	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/tui"
 )
 
@@ -67,7 +69,7 @@ func writeCloser(e *endWriter, col tui.Painter, s summary, d Data, first *findin
 	}
 	_, _ = fmt.Fprintln(e, line)
 
-	if why := closerWhy(s, d); why != "" {
+	if why := closerWhy(s, d, tui.Columns(e)); why != "" {
 		_, _ = fmt.Fprintf(e, "  %s\n", col.Paint(cDim, why))
 	}
 	if first != nil {
@@ -76,8 +78,11 @@ func writeCloser(e *endWriter, col tui.Painter, s summary, d Data, first *findin
 }
 
 // closerWhy names what fails the run: the controls that found something past the gate, the ones a
-// scan error left incomplete, and the caveats the gate fails on. Empty for a run nothing fails.
-func closerWhy(s summary, d Data) string {
+// scan error left incomplete, and the caveats the gate fails on, each by its kind and the components
+// it is in. Empty for a run nothing fails. Where that would take the line past width, the caveats are
+// named by kind alone, and where that would too, counted, since the report names them in full; a
+// width of zero is no bound.
+func closerWhy(s summary, d Data, width int) string {
 	var failed, errored []string
 	for _, c := range d.Verdict.Controls {
 		switch {
@@ -96,10 +101,66 @@ func closerWhy(s summary, d Data) string {
 	if len(errored) > 0 {
 		parts = append(parts, english.And(errored)+" errored")
 	}
-	if failing, _ := splitCaveats(d); len(failing) > 0 {
-		parts = append(parts, english.Count(len(failing), "caveat")+" "+english.Choose(len(failing), "fails", "fail")+" the run")
+	failing, _ := splitCaveats(d)
+	if len(failing) == 0 {
+		return strings.Join(parts, " · ")
 	}
-	return strings.Join(parts, " · ")
+	kinds, where := caveatKinds(failing)
+	named, many := caveatsNamed(kinds, where)
+	kindsOnly := make([]string, len(kinds))
+	for i, k := range kinds {
+		kindsOnly[i] = string(k)
+	}
+	line := ""
+	for _, form := range []struct {
+		text string
+		many bool
+	}{
+		{named, many},
+		{strings.Join(kindsOnly, ", "), len(kinds) > 1},
+		{english.Count(len(failing), "caveat"), len(failing) > 1},
+	} {
+		line = strings.Join(append(slices.Clone(parts), form.text+" "+map[bool]string{true: "fail", false: "fails"}[form.many]+" the run"), " · ")
+		if width <= 0 || utf8.RuneCountInString("  "+line) <= width {
+			break
+		}
+	}
+	return line
+}
+
+// caveatKinds are the kinds of the failing caveats in the order the run met them, each with the
+// components it is in. A caveat about a repository rather than a component adds no name.
+func caveatKinds(failing []caveat) ([]saga.CaveatKind, map[saga.CaveatKind][]string) {
+	var kinds []saga.CaveatKind
+	where := map[saga.CaveatKind][]string{}
+	for _, c := range failing {
+		names, seen := where[c.key]
+		if !seen {
+			kinds = append(kinds, c.key)
+		}
+		if c.component != "" && !c.repository && !slices.Contains(names, c.component) {
+			names = append(names, c.component)
+		}
+		where[c.key] = names
+	}
+	return kinds, where
+}
+
+// caveatsNamed names each kind with its components, "unread-files in api and storefront, not-checked
+// in worker", and says whether that reads as more than one, so the verb agrees with what is printed
+// rather than with a count the reader cannot see.
+func caveatsNamed(kinds []saga.CaveatKind, where map[saga.CaveatKind][]string) (string, bool) {
+	out := make([]string, 0, len(kinds))
+	many := len(kinds) > 1
+	for _, k := range kinds {
+		clause := string(k)
+		if names := where[k]; len(names) > 0 {
+			clause += " in " + english.And(names)
+			many = many || len(names) > 1
+		}
+		out = append(out, clause)
+	}
+	return strings.Join(out, ", "), many
 }
 
 // writeCloserFix is the closer's third line: the first FIX FIRST row, its rule, its fix in the row's

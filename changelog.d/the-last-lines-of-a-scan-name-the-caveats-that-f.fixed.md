@@ -1,0 +1,1 @@
+- **The last lines of a scan name the caveats that fail it.** The closer says which kind failed and where, such as `unread-files in api and storefront fail the run`, where it only counted them. Where that would not fit the terminal, it names the kinds alone, then counts them.
