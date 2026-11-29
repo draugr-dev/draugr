@@ -16,7 +16,7 @@ _Nothing yet._
 
 ### Fixed
 
-- **`draugr scan --view actions` reads cleanly in a 50-column terminal.** Long lines wrap between words instead of running past the edge or being cut, so TRY says what each entry does, caveat notes stay whole, and a setting stays on the line with its value and a count with its noun. Output to a file or a pipe is unchanged.
+- **`draugr scan --view actions` reads cleanly in a 50-column terminal.** Lines wrap between words instead of running past the edge. Each entry under TRY keeps its description, on the line below. Caveat notes are no longer cut short, and a `key: value` pair or a number and its noun stays on one line. Output to a file or a pipe is unchanged.
 
 ## [0.196.0] - 2026-11-29
 
