@@ -1,0 +1,1 @@
+- **`propose_saga` now describes its output correctly to AI assistants.** Its descriptions said the descriptor listed each scanner with a comment naming the files behind it. Since 0.196.0 it sets `config.detect: true` instead, and the controls a scan turns on are returned in a separate `controls` field.

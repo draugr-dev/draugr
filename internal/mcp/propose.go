@@ -27,7 +27,7 @@ type ProposeInput struct {
 // ProposeOutput is a descriptor to look at, the same shape survey returns.
 type ProposeOutput struct {
 	// Saga is the descriptor as YAML, byte for byte what `draugr init` would write.
-	Saga string `json:"saga" jsonschema:"the descriptor draugr init would write for this directory, as YAML: its components and repositories, and config.detect: true, under which each scan turns on the controls listed in controls"`
+	Saga string `json:"saga" jsonschema:"the descriptor draugr init would write for this directory, as YAML. It sets config.detect: true and lists no controls; the controls a scan turns on are in controls"`
 	// Path is where the descriptor belongs: its repositories are written relative to it.
 	Path string `json:"path" jsonschema:"the file to save the descriptor as; its repository URLs are relative to this directory"`
 	// Components and Controls describe what the proposal asks for without parsing it.
