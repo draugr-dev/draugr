@@ -27,7 +27,7 @@ type ProposeInput struct {
 // ProposeOutput is a descriptor to look at, the same shape survey returns.
 type ProposeOutput struct {
 	// Saga is the descriptor as YAML, byte for byte what `draugr init` would write.
-	Saga string `json:"saga" jsonschema:"the descriptor draugr init would write for this directory, as YAML, with a comment naming the files behind each scanner it enables"`
+	Saga string `json:"saga" jsonschema:"the descriptor draugr init would write for this directory, as YAML. It sets config.detect: true and lists no controls; the controls a scan turns on are in controls"`
 	// Path is where the descriptor belongs: its repositories are written relative to it.
 	Path string `json:"path" jsonschema:"the file to save the descriptor as; its repository URLs are relative to this directory"`
 	// Components and Controls describe what the proposal asks for without parsing it.
@@ -47,14 +47,19 @@ const sagaFile = "draugr.saga.yaml"
 // addProposeSaga registers propose_saga, confined to root.
 func addProposeSaga(s *mcp.Server, root string) {
 	mcp.AddTool(s, &mcp.Tool{
-		Name: "propose_saga",
-		Description: "Return the Saga descriptor `draugr init` would write for a directory, as " +
-			"YAML, with the controls its dependency files, infrastructure code and Dockerfiles " +
-			"call for. Call this when a project has no descriptor, before writing one from " +
-			"get_saga_schema. It writes nothing; show the proposal to the user, who decides " +
-			"whether and where to save it.",
+		Name:        "propose_saga",
+		Description: proposeSagaDescription,
 	}, ProposeSagaTool(root))
 }
+
+// proposeSagaDescription is what an assistant reads before calling propose_saga. The descriptor
+// sets config.detect and names no control, so the controls a scan turns on come back beside it
+// rather than in its text.
+const proposeSagaDescription = "Return the Saga descriptor `draugr init` would write for a " +
+	"directory, as YAML, and the controls a scan of it turns on for the directory's dependency " +
+	"files, infrastructure code and Dockerfiles. Call this when a project has no descriptor, " +
+	"before writing one from get_saga_schema. It writes nothing; show the proposal to the user, " +
+	"who decides whether and where to save it."
 
 // ProposeSagaTool reads a directory and returns the descriptor `draugr init` would write for it.
 //
