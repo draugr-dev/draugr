@@ -56,11 +56,59 @@ func TestAFailingRunEndsOnItsVerdictAndWhereToStart(t *testing.T) {
 	got := closer(t, renderConsole(t, d))
 	want := []string{
 		"DRAUGR  FAIL  1 P1 1 P2 0 P3 0 P4",
-		"  sast and sca fail · dast errored · 1 caveat fails the run",
+		"  sast and sca fail · dast errored · unread-files in api fails the run",
 		"  FIX FIRST  CVE-2019-10906 · jinja2 2.10 → 2.10.1 · app/requirements.txt:5",
 	}
 	if strings.Join(got, "\n") != strings.Join(want, "\n") {
 		t.Errorf("closer:\n%s\nwant:\n%s", strings.Join(got, "\n"), strings.Join(want, "\n"))
+	}
+}
+
+// The closer names each failing caveat by its kind and the components it is in, since the reader of
+// the last lines no longer has CAVEATS on screen. The verb agrees with what is printed. Where the
+// names would not fit the terminal it gives the kinds alone, and where those would not either, a
+// count.
+func TestTheCloserNamesTheFailingCaveats(t *testing.T) {
+	named := func(failing []caveat) (string, bool) { return caveatsNamed(caveatKinds(failing)) }
+	for _, tc := range []struct {
+		name    string
+		failing []caveat
+		want    string
+		many    bool
+	}{
+		{"two kinds", []caveat{
+			{component: "api", key: saga.CaveatUnreadFiles},
+			{component: "storefront", key: saga.CaveatUnreadFiles},
+			{component: "api", key: saga.CaveatUnreadFiles},
+			{component: "worker", key: saga.CaveatNotChecked},
+			{component: "shop", key: saga.CaveatNotChecked, repository: true},
+		}, "unread-files in api and storefront, not-checked in worker", true},
+		{"one kind in one component, twice", []caveat{
+			{component: "api", key: saga.CaveatUnreadFiles}, {component: "api", key: saga.CaveatUnreadFiles},
+		}, "unread-files in api", false},
+		{"a repository's", []caveat{{component: "shop", key: saga.CaveatNotChecked, repository: true}}, "not-checked", false},
+	} {
+		if got, many := named(tc.failing); got != tc.want || many != tc.many {
+			t.Errorf("%s: caveatsNamed = %q, %v; want %q, %v", tc.name, got, many, tc.want, tc.many)
+		}
+	}
+	unread := func(component, repo, path string) engine.InputCoverage {
+		return engine.InputCoverage{Component: component, Control: "licenses",
+			Unread: []engine.UnreadInput{{Repository: repo, Path: path, Reason: "no lockfile"}}}
+	}
+	d := Data{
+		FailOnCaveats: []saga.CaveatKind{saga.CaveatUnreadFiles},
+		Run:           engine.Result{Inputs: []engine.InputCoverage{unread("api", "api", "a/go.mod"), unread("storefront", "web", "w/package.json")}},
+	}
+	for width, want := range map[int]string{
+		0:   "unread-files in api and storefront fail the run",
+		120: "unread-files in api and storefront fail the run",
+		40:  "unread-files fails the run",
+		20:  "2 caveats fail the run",
+	} {
+		if got := closerWhy(summary{}, d, width); got != want {
+			t.Errorf("width %d: closerWhy = %q, want %q", width, got, want)
+		}
 	}
 }
 
