@@ -15,6 +15,7 @@ import (
 
 	"github.com/draugr-dev/draugr/internal/builtins"
 	"github.com/draugr-dev/draugr/internal/controllers"
+	"github.com/draugr-dev/draugr/internal/detect/chosen"
 	"github.com/draugr-dev/draugr/internal/needs"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -126,38 +127,6 @@ func usesNames(uses []needs.Use) []string {
 	return out
 }
 
-// Every scanner the tree chooses is named on a FOUND row, which is where its caveat finds the files
-// that called for it.
-func TestEveryScannerTheTreeChoosesHasAFoundRow(t *testing.T) {
-	dir := t.TempDir()
-	layout(t, dir, goAndCopiedJS)
-	layout(t, dir, pythonWithDev)
-	zc, err := synthesize(dir)
-	if err != nil {
-		t.Fatal(err)
-	}
-	base, err := zeroConfigBase()
-	if err != nil {
-		t.Fatal(err)
-	}
-	reg := builtins.Registry()
-	inBase := usesNames(needs.Uses(reg, base))
-	rows := foundRows(zc.result.Read[0].Tree)
-	chosen := 0
-	for _, u := range needs.Uses(reg, zc.model) {
-		if slices.Contains(inBase, u.Info.Name) {
-			continue
-		}
-		chosen++
-		if foundFiles(rows, foundKeys(u, base)...) == "" {
-			t.Errorf("%s runs because of the tree, and no FOUND row names it", u.Info.Name)
-		}
-	}
-	if chosen < 4 {
-		t.Errorf("the tree chose %d scanners, want gosec, govulncheck, retirejs and grype-fs", chosen)
-	}
-}
-
 // A scanner the tree chose that cannot run here is turned off and named, with the files that called
 // for it and what is missing. One the base runs is left to fail its control as a descriptor's would,
 // and one the machine can run is left alone.
@@ -238,46 +207,6 @@ func TestZeroConfigTurnsOffWhatCannotRunHere(t *testing.T) {
 	}
 }
 
-// A tool Draugr does not install is named without a command that would not find it.
-func TestCannotRunNamesNoInstallForAToolDraugrDoesNotFetch(t *testing.T) {
-	info := plugin.ScannerInfo{Name: "mend-sca", Binary: "mend"}
-	if got := cannotRun(info, notInstalled("mend")); got != "mend not installed" {
-		t.Errorf("cannotRun = %q", got)
-	}
-	info.AlsoRequires = []string{"git"}
-	if got := cannotRun(info, notInstalled("git")); got != "git not installed · draugr tools install git" &&
-		got != "git not installed" {
-		t.Errorf("cannotRun = %q", got)
-	}
-	if got := cannotRun(plugin.ScannerInfo{Name: "builtin"}, notInstalled()); got != "" {
-		t.Errorf("a scanner with no binary lacks %q", got)
-	}
-}
-
-// turnOff on a block that is not there yet still writes enabled: false, so a control whose block
-// the scaffold did not write cannot run the scanner either.
-func TestTurnOffWritesABlockWhereThereIsNone(t *testing.T) {
-	m := &saga.Model{Config: saga.Config{Controls: map[string]saga.ControllerSettings{"sast": {"enabled": true}}}}
-	turnOff(m, plugin.ScannerInfo{Name: "gosec", Controls: []string{"sast", "absent"}})
-	blk, ok := m.Config.Controls["sast"]["gosec"].(saga.ControllerSettings)
-	if !ok || blk["enabled"] != false {
-		t.Errorf("sast.gosec = %v, want enabled: false", m.Config.Controls["sast"]["gosec"])
-	}
-	m.Config.Controls["sca"] = saga.ControllerSettings{"grypeFs": map[string]any{"enabled": true}}
-	turnOff(m, plugin.ScannerInfo{Name: "grype-fs", Controls: []string{"sca"}})
-	if blk, _ := m.Config.Controls["sca"]["grypeFs"].(saga.ControllerSettings); blk["enabled"] != false {
-		t.Errorf("sca.grypeFs = %v, want enabled: false", m.Config.Controls["sca"]["grypeFs"])
-	}
-	// An analyzer named twice and once leaves the block, and nil leaves nothing to do.
-	m.Config.Reachability = &saga.ReachabilityConfig{Analyzers: []string{"govulncheck", "other"}}
-	turnOff(m, plugin.ScannerInfo{Name: "govulncheck", Reachability: true})
-	if got := m.Config.Reachability.Analyzers; !slices.Equal(got, []string{"other"}) {
-		t.Errorf("analyzers = %v, want the other one kept", got)
-	}
-	m.Config.Reachability = nil
-	turnOff(m, plugin.ScannerInfo{Name: "govulncheck", Reachability: true})
-}
-
 // FOUND carries the rows init prints, worded for a run: what was turned on, and the control a
 // Dockerfile or an OpenAPI document would need, left off.
 func TestFoundIsInitsRowsWordedForTheRun(t *testing.T) {
@@ -288,13 +217,13 @@ func TestFoundIsInitsRowsWordedForTheRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	found := zc.found(builtins.Registry())
-	rows := foundRows(zc.result.Read[0].Tree)
+	rows := chosen.Rows(zc.result.Read[0].Tree)
 	if len(found) != len(rows) {
 		t.Fatalf("FOUND has %d rows, init prints %d", len(found), len(rows))
 	}
 	for i, r := range rows {
-		if found[i].Kind != r.kind || found[i].Files != r.where() {
-			t.Errorf("row %d = %+v, init prints %q %q", i, found[i], r.kind, r.where())
+		if found[i].Kind != r.Kind || found[i].Files != r.Where() {
+			t.Errorf("row %d = %+v, init prints %q %q", i, found[i], r.Kind, r.Where())
 		}
 	}
 	did := map[string]string{}

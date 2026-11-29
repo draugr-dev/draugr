@@ -125,6 +125,10 @@ A `scan` result names:
 - any surface your descriptor declares that no enabled control looked at
 - the files no scanner read: dependency files no scanner took packages from, Terraform files
   calling a module no scanner loaded, and files the secrets scanner skipped
+- under `notChecked`, the files that called for a scanner `config.detect` turned on and this machine
+  cannot run, such as a `go.mod` on a machine without Go, each with what is missing. The scan turns
+  that scanner off and passes or fails on the rest, as `draugr scan` does. A scanner your descriptor
+  names still fails its control when it cannot run.
 - the classes a control-based scan does not cover at all: trust boundaries, build-context hygiene,
   how credentials reach a subprocess, protocol assumptions
 
@@ -211,6 +215,10 @@ Given a descriptor, it checks the tools `draugr doctor` requires for it:
   selects Semgrep for `sast`;
 - `git`, for a repository;
 - `syft`, when `config.sbom` is on.
+
+A tool needed only by a scanner that `config.detect` turned on is marked `optional`, as `draugr
+doctor` marks it, and is never in `missing`: without it, the scan names that scanner's files as not
+checked.
 
 **There is no install tool, deliberately.** Installing binaries is a write to your machine, and your
 assistant's client already has a permission model for running commands, one you already understand

@@ -10,10 +10,10 @@ import (
 	"sort"
 	"strconv"
 	"strings"
-	"sync"
 
 	"github.com/draugr-dev/draugr/internal/builtins"
 	"github.com/draugr-dev/draugr/internal/detect"
+	"github.com/draugr-dev/draugr/internal/detect/chosen"
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/internal/inventory"
@@ -195,17 +195,11 @@ func promptForDescriptor(found []string) (string, bool) {
 	return found[n-1], true
 }
 
-// zeroConfigBase is what a zero-config scan runs on a tree that holds nothing a scanner is chosen for:
-// the controls `draugr init` turns on whatever the tree holds, each with its default scanners.
-var zeroConfigBase = sync.OnceValues(func() (*saga.Model, error) {
-	return scaffold.Model(inventory.Tree{}, "app")
-})
-
-// zeroConfigControls are the controls a zero-config scan enables on any tree, read off zeroConfigBase,
+// zeroConfigControls are the controls a zero-config scan enables on any tree, read off chosen.Base,
 // in name order. The help text and `draugr tools install` render them rather than restating them,
 // so a control the scaffold gains cannot leave stale prose behind.
 func zeroConfigControls() []string {
-	m, err := zeroConfigBase()
+	m, err := chosen.Base()
 	if err != nil {
 		return nil
 	}
