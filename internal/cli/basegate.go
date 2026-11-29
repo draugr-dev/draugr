@@ -103,7 +103,7 @@ func (g baseGate) noteUnapplied(w io.Writer) {
 	note := fmt.Sprintf("%s is %s and no --base names a scan to compare against, so no finding was judged as new.",
 		g.from, g.setting())
 	if cols := tui.Columns(w); cols > 0 {
-		note = wrapWords(note, cols)
+		note = strings.Join(tui.Wrap(note, cols), "\n")
 	}
 	_, _ = fmt.Fprintln(w, note)
 }

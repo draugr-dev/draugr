@@ -3,6 +3,7 @@ package tui
 import (
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 	"unicode/utf8"
 )
@@ -72,6 +73,8 @@ type Table struct {
 	// moveLast says a row too wide to sit beside the others puts its last cell on a line of its
 	// own, rather than every row's last cell being cut to make room for it.
 	moveLast bool
+	// wrapLast says a last cell wider than its column wraps between words rather than being cut.
+	wrapLast bool
 	// lift is the column, counted from one, whose too-wide cells go on a line of their own under
 	// their row; zero lifts none.
 	lift int
@@ -95,8 +98,23 @@ func (t *Table) Fit(width int) *Table {
 // For a table whose last column is a sentence a reader needs whole, such as what a command does.
 // Without it, one long command widens the first column for every row, and every description is
 // cut to what is left. A row moves only while the rest would otherwise not fit, widest first.
+//
+// Nothing in the last column is cut either, as under WrapLast.
 func (t *Table) MoveLast() *Table {
 	t.moveLast = true
+	t.wrapLast = true
+	return t
+}
+
+// WrapLast tells a table bounded by Fit to wrap a last cell wider than its column between words,
+// each line under the first, instead of cutting it. Where the bound leaves the column narrower than
+// minLastColumn, every row's last cell goes under its row, one gap in from the table's edge, where
+// it has the line's width.
+//
+// For a table whose last column is a sentence or a list of facts a reader needs whole. Dropping
+// the column instead would leave each row without what it says.
+func (t *Table) WrapLast() *Table {
+	t.wrapLast = true
 	return t
 }
 
@@ -181,6 +199,18 @@ func (t *Table) Render(w io.Writer) {
 	for _, n := range widths[:cols-1] {
 		start += n
 	}
+	// Under WrapLast, a terminal too narrow to hold the last column beside the rows that stay moves
+	// every row's last cell under its row, one gap in from the edge, where it has the line's width.
+	// Dropping the column instead would leave each row without what it says.
+	if t.wrapLast && t.fit > 0 && cols > 1 && t.fit-start < minLastColumn {
+		for j, r := range t.rows {
+			if len(r.cells) == cols && r.cells[cols-1].Text != "" {
+				moved[j] = true
+			}
+		}
+		widths = t.widths(cols, moved)
+		start = width(t.indent) + columnGap
+	}
 	widths = widths[:t.trimToFit(widths, moved)]
 
 	if len(t.headers) > 0 {
@@ -191,9 +221,12 @@ func (t *Table) Render(w io.Writer) {
 		t.writeLine(w, widths, cells)
 	}
 	for i, r := range t.rows {
-		if moved[i] {
+		switch {
+		case moved[i]:
 			t.writeMoved(w, widths, r.cells, start)
-		} else {
+		case t.wraps(widths, r.cells):
+			t.writeWrapped(w, widths, r.cells, start)
+		default:
 			t.writeLine(w, widths, r.cells)
 		}
 		// Align notes under the second column: far enough in to read as subordinate to the
@@ -371,16 +404,42 @@ func (t *Table) writeMoved(w io.Writer, widths []int, cells []Cell, start int) {
 	}
 	t.writeLine(w, own, cells[:last])
 	c := cells[last]
+	lines := []string{c.Text}
 	if t.fit > 0 {
 		// Under the last column where it is whole there. Where the rows left hold that column too far
 		// in, it starts one gap in from the table's edge, as a note does, so it is read whole rather
-		// than cut or pushed past the bound.
+		// than cut or pushed past the bound, and wraps between words where even that line is too
+		// short for it.
 		if start+cellWidth(c) > t.fit {
 			start = width(t.indent) + columnGap
 		}
-		c.Text = clip(c.Text, max(t.fit-start, minLastColumn))
+		lines = Wrap(c.Text, max(t.fit-start, minLastColumn))
 	}
-	_, _ = fmt.Fprintf(w, "%s%s\n", strings.Repeat(" ", start), t.painter.Link(c.URL, t.painter.Paint(c.Style, c.Text)))
+	for _, line := range lines {
+		_, _ = fmt.Fprintf(w, "%s%s\n", strings.Repeat(" ", start), t.painter.Link(c.URL, t.painter.Paint(c.Style, line)))
+	}
+}
+
+// wraps reports whether a row's last cell is wrapped under its column rather than cut: in a table
+// bounded by Fit under WrapLast, a last cell wider than the column, with nothing set after its text.
+func (t *Table) wraps(widths []int, cells []Cell) bool {
+	last := len(widths) - 1
+	return t.wrapLast && t.fit > 0 && last > 0 && last < len(cells) && cells[last].Note == "" &&
+		cellWidth(cells[last]) > widths[last]
+}
+
+// writeWrapped writes a row whose last cell wraps between words within its column, the first line
+// beside the row's other cells and the rest under it, starting where the column starts.
+func (t *Table) writeWrapped(w io.Writer, widths []int, cells []Cell, start int) {
+	last := len(widths) - 1
+	c := cells[last]
+	lines := Wrap(c.Text, widths[last])
+	first := slices.Clone(cells)
+	first[last].Text = lines[0]
+	t.writeLine(w, widths, first)
+	for _, line := range lines[1:] {
+		_, _ = fmt.Fprintf(w, "%s%s\n", strings.Repeat(" ", start), t.painter.Link(c.URL, t.painter.Paint(c.Style, line)))
+	}
 }
 
 // trimToFit shortens the last column so the whole row fits, and returns how many columns are left.
@@ -406,7 +465,8 @@ func (t *Table) trimToFit(widths []int, moved map[int]bool) int {
 	}
 	widths[last] = room
 	for j, r := range t.rows {
-		if last < len(r.cells) && !moved[j] {
+		// Under WrapLast a cell wider than the column wraps when it is written, and keeps its words.
+		if last < len(r.cells) && !moved[j] && !t.wraps(widths, r.cells) {
 			r.cells[last].Text = clip(r.cells[last].Text, room)
 		}
 	}
@@ -453,6 +513,11 @@ func (t *Table) writeLine(w io.Writer, widths []int, cells []Cell) {
 		painted := t.painter.Link(c.URL, t.painter.Paint(c.Style, text))
 		if c.Note != "" {
 			painted += " " + t.painter.Paint(c.NoteStyle, c.Note)
+		}
+		// On a bounded table, an empty last cell writes nothing, not even a color that ends at once,
+		// so the padding before it is trimmed and the line ends where its text does.
+		if last && t.fit > 0 && text == "" && c.Note == "" {
+			painted = ""
 		}
 		if !last {
 			// Pad after painting, measured on the text: escape codes have no width on screen but
