@@ -335,8 +335,8 @@ type CaveatKind string
 // The kinds of caveat, in the order the report names them.
 const (
 	// CaveatNotChecked is a part of the component the run did not examine: a surface it declares
-	// that no enabled control looks at, or, on a scan with no descriptor, a file whose scanner could
-	// not run on this machine.
+	// that no enabled control looks at, or a file that needs a scanner this machine cannot run,
+	// where config.detect turned the scanner on or the scan has no descriptor.
 	CaveatNotChecked CaveatKind = "not-checked"
 	// CaveatNotMeasured is a scanner that cannot honor a component's scope, so it did not run
 	// for that component.

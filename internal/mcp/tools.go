@@ -743,6 +743,9 @@ type ScanInput struct {
 // controls that ran and the surfaces nothing looked at makes the floor visible as a floor.
 type ScanOutput struct {
 	Verdict string `json:"verdict" jsonschema:"pass or fail, by the same policy the CI gate applies"`
+	// FailedCaveats are why a verdict with no finding over the gate fails: what the scan did not
+	// cover, of a kind the descriptor asks to fail the run on.
+	FailedCaveats []report.FailedCaveat `json:"failedCaveats,omitempty" jsonschema:"gaps in the scan that the descriptor's config.gate.failOnCaveats says must fail the run; any entry makes the verdict fail even when no finding is over the gate, so report them as the reason; kind is the caveat kind, what the surface, scanner or files, and detail why"`
 	// Controls that actually ran, so the caller can see the scope rather than infer it.
 	Controls []string `json:"controls" jsonschema:"the controls this scan ran; nothing outside them was examined"`
 	// Uncovered names surfaces the descriptor declares that no enabled control looked at.
@@ -938,13 +941,18 @@ func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHan
 		// asking for the opposite. Honoring the controls, the exclusions and the gate from a
 		// descriptor while dropping two of its blocks is also the silent no-op this project
 		// refuses everywhere else.
-		delivered, publishErr := deliver(ctx, model, run, verdict, in.MinPriority, feedProv, notChecked)
+		data := reportData(ctx, model, run, verdict, in.MinPriority, feedProv, notChecked)
+		// A caveat of a kind the descriptor's gate lists fails the run, as it fails `draugr scan`, before
+		// the reports are delivered, so a delivered report and this answer give one verdict.
+		failedCaveats := failOnCaveats(&data)
+		delivered, publishErr := deliver(ctx, model, data)
 
 		// The run names what the prioritizer consulted; the per-control reports do not carry it.
 		merged := sarif.Merge(collect(reports)...)
 		merged.Consulted = run.Consulted
 		out := ScanOutput{
-			Verdict:         string(verdict.Verdict),
+			Verdict:         string(data.Verdict.Verdict),
+			FailedCaveats:   failedCaveats,
 			Controls:        controls,
 			Uncovered:       surfaces.Uncovered(model),
 			Unread:          unreadFiles(run.Inputs),

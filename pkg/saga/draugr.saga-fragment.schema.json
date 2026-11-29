@@ -2876,7 +2876,7 @@
             "anyOf": [
               {
                 "const": "not-checked",
-                "description": "A part of the component the run did not examine: a surface it declares that no enabled control looks at, or, on a scan with no descriptor, a file whose scanner could not run on this machine."
+                "description": "A part of the component the run did not examine: a surface it declares that no enabled control looks at, or a file that needs a scanner this machine cannot run, where config.detect turned the scanner on or the scan has no descriptor."
               },
               {
                 "const": "not-measured",

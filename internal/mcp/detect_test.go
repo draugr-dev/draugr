@@ -175,6 +175,52 @@ func TestScanNamesTheFilesADetectScannerCannotRunOn(t *testing.T) {
 	}
 }
 
+// A descriptor whose gate lists not-checked fails on the files a detect scanner could not check, as
+// `draugr scan` fails on them: the verdict is fail with no finding over the gate, the answer names
+// each caveat that failed it, and the report the publisher delivers gives the same verdict.
+func TestScanFailsOnTheNotCheckedFilesTheGateLists(t *testing.T) {
+	path := detectRepository(t)
+	reports := t.TempDir()
+	gated := "project: app\nconfig:\n  detect: true\n  gate:\n    failOnCaveats: [not-checked]\n" +
+		"  publishers:\n    - kind: file\n      dir: " + reports + "\n      reports:\n        - format: json\n" +
+		"components:\n  - name: app\n    repositories:\n      - url: .\n"
+	if err := os.WriteFile(path, []byte(gated), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	withoutGo(t)
+	reg, _ := goRegistry()
+	_, out, err := scanTool(reg, ScanAlways, nil)(context.Background(), nil, ScanInput{Path: path})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if out.Verdict != "fail" {
+		t.Errorf("verdict = %q, want fail: the gate lists not-checked and go.mod was not checked", out.Verdict)
+	}
+	var got []string
+	for _, c := range out.FailedCaveats {
+		got = append(got, c.Component+" "+string(c.Kind)+": "+c.Detail)
+	}
+	slices.Sort(got)
+	if want := []string{"app not-checked: gosec needs Go", "app not-checked: govulncheck needs Go"}; !slices.Equal(got, want) {
+		t.Errorf("failedCaveats = %q, want %q", got, want)
+	}
+
+	data, err := os.ReadFile(filepath.Join(reports, "report.json")) // #nosec G304 -- this test's own temp file
+	if err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Verdict       string            `json:"verdict"`
+		FailedCaveats []json.RawMessage `json:"failedCaveats"`
+	}
+	if err := json.Unmarshal(data, &doc); err != nil {
+		t.Fatal(err)
+	}
+	if doc.Verdict != "fail" || len(doc.FailedCaveats) != 2 {
+		t.Errorf("the delivered report.json gives %q with %d failed caveats, want fail with 2", doc.Verdict, len(doc.FailedCaveats))
+	}
+}
+
 // A scanner the descriptor names is somebody's choice, and missing its runtime still fails its
 // control: gosec is attempted and no caveat stands in for it.
 func TestScanStillFailsAScannerTheDescriptorNames(t *testing.T) {
