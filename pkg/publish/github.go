@@ -58,7 +58,7 @@ func newGithubPublisher(cfg saga.PublisherConfig) (Publisher, error) {
 	// same Saga locally), skip instead of failing. There is no commit/ref to publish against. Any
 	// resolvable field (from config or env) means publishing is intended, so validate strictly.
 	if os.Getenv("GITHUB_ACTIONS") != "true" && g.repo == "" && g.commit == "" && g.ref == "" && g.token == "" {
-		return skipPublisher{kind: "github", reason: "not a GitHub Actions environment"}, nil
+		return skipPublisher{kind: "github", reason: reasonNotGitHubActions}, nil
 	}
 	var missing []string
 	if g.repo == "" {

@@ -55,7 +55,7 @@ func newGitLabMRCommentPublisher(cfg saga.PublisherConfig) (Publisher, error) {
 	}
 	// A branch pipeline, or a laptop. Nothing to comment on is not a failure.
 	if p.mr == 0 && os.Getenv("GITLAB_CI") != "true" {
-		return skipPublisher{kind: "gitlab-mr-comment", reason: "not a GitLab CI environment"}, nil
+		return skipPublisher{kind: "gitlab-mr-comment", reason: reasonNotGitLabCI}, nil
 	}
 	if p.mr == 0 {
 		return skipPublisher{kind: "gitlab-mr-comment", reason: "no merge request in context"}, nil

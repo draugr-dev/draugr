@@ -1,0 +1,1 @@
+- **A local scan ends on its closer and exit message.** Outside any CI system, the record that publishers needing GitHub Actions, GitLab CI or Azure Pipelines stood aside is now debug, so it no longer prints after the closer. On a CI system it stays at info, and `--log-level debug` shows it locally.

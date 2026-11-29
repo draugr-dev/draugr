@@ -3,6 +3,7 @@ package publish
 import (
 	"context"
 	"log/slog"
+	"os"
 
 	"github.com/draugr-dev/draugr/pkg/report"
 )
@@ -83,10 +84,35 @@ func (s *skips) log() {
 // logSkip writes the record for one reason. The kinds are a group of kind to count, so a console
 // reads `kinds.github=1 kinds.github-issue=3` and --log-format json carries an object a machine
 // can sum.
+//
+// It is a debug record when the run is on no CI system and the reason is only that the publisher
+// needs one: on a laptop that is expected and gives the reader nothing to do, and an info record
+// there lands after the console's last lines. On any CI system it stays at info, since a CI that
+// Draugr does not recognize as the one a publisher needs is a delivery that did not happen.
 func logSkip(reason string, kc *kindCounts) {
 	kinds := make([]any, 0, len(kc.kinds))
 	for _, k := range kc.kinds {
 		kinds = append(kinds, slog.Int(k, kc.counts[k]))
 	}
-	slog.Info("publishers skipped", slog.Group("kinds", kinds...), "reason", reason)
+	level := slog.LevelInfo
+	if needsCI[reason] && os.Getenv("CI") == "" {
+		level = slog.LevelDebug
+	}
+	slog.Log(context.Background(), level, "publishers skipped", slog.Group("kinds", kinds...), "reason", reason)
 }
+
+// needsCI are the reasons a publisher stands aside only because the run is not on the CI system it
+// delivers through. Every CI system those publishers support sets CI, so a run without it is local.
+var needsCI = map[string]bool{
+	reasonNotGitHubActions:  true,
+	reasonNotGitLabCI:       true,
+	reasonNotAzurePipelines: true,
+}
+
+// The reasons a publisher stands aside outside the CI system it needs, in the words the record
+// prints.
+const (
+	reasonNotGitHubActions  = "not a GitHub Actions environment"
+	reasonNotGitLabCI       = "not a GitLab CI environment"
+	reasonNotAzurePipelines = "not an Azure Pipelines environment"
+)

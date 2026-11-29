@@ -63,7 +63,7 @@ func newAzurePRCommentPublisher(cfg saga.PublisherConfig) (Publisher, error) {
 	}
 	// A push build, or a laptop. Nothing to comment on is not a failure.
 	if p.pr == 0 && os.Getenv("TF_BUILD") != "True" {
-		return skipPublisher{kind: "azure-pr-comment", reason: "not an Azure Pipelines environment"}, nil
+		return skipPublisher{kind: "azure-pr-comment", reason: reasonNotAzurePipelines}, nil
 	}
 	if p.pr == 0 {
 		return skipPublisher{kind: "azure-pr-comment", reason: "no pull request in context"}, nil

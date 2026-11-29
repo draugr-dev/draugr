@@ -61,7 +61,7 @@ func newGithubPRCommentPublisher(cfg saga.PublisherConfig) (Publisher, error) {
 	// No PR to comment on (push build, local run, or non-PR event) → no-op, so a Saga that
 	// carries this publisher still runs cleanly outside a pull request.
 	if p.pr == 0 && os.Getenv("GITHUB_ACTIONS") != "true" {
-		return skipPublisher{kind: "github-pr-comment", reason: "not a GitHub Actions environment"}, nil
+		return skipPublisher{kind: "github-pr-comment", reason: reasonNotGitHubActions}, nil
 	}
 	if p.pr == 0 {
 		return skipPublisher{kind: "github-pr-comment", reason: "no pull request in context"}, nil

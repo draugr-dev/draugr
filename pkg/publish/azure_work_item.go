@@ -82,7 +82,7 @@ func newAzureWorkItemPublisher(cfg saga.PublisherConfig) (Publisher, error) {
 		defaults: map[string]string{},
 	}
 	if os.Getenv("TF_BUILD") != "True" && cfg.Org == "" && p.token == "" {
-		return skipPublisher{kind: "azure-work-item", reason: "not an Azure Pipelines environment"}, nil
+		return skipPublisher{kind: "azure-work-item", reason: reasonNotAzurePipelines}, nil
 	}
 	var missing []string
 	if collection == "" {

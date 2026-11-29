@@ -45,7 +45,7 @@ func newGithubIssuePublisher(cfg saga.PublisherConfig) (Publisher, error) {
 		client: newIssueClient(http.DefaultClient),
 	}
 	if os.Getenv("GITHUB_ACTIONS") != "true" && cfg.Repo == "" && p.token == "" {
-		return skipPublisher{kind: "github-issue", reason: "not a GitHub Actions environment"}, nil
+		return skipPublisher{kind: "github-issue", reason: reasonNotGitHubActions}, nil
 	}
 	var missing []string
 	if p.repo == "" {
