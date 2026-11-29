@@ -278,6 +278,14 @@ alike, so a finding records which repository it came from, that is part of what 
 finding, and the report grows a `Repository` column when findings span more than one. The same
 applies to repositories a [fragment](../guides/saga-fragments.md) contributes from another project.
 
+**Declared images are taken as everything the component ships.** Where a component declares
+`images`, a Go dependency finding that no binary built from its `go.mod` installs drops one level
+([Shipped](../concepts/prioritization.md#shipped)). A program shipped outside those images, such as
+a command only a release archive carries, is not compared, so a finding on a package only that
+program uses is lowered though it ships. Declare the image that carries the program, or, where none
+does, declare the images on a separate component: a component with no images is compared with none
+and its findings keep their band.
+
 **Who publishes it:** `builtBy` says whether this team publishes the thing being scanned (`self`,
 the default) or somebody else does (`upstream`). It may be declared on a **repository**, on an
 **image**, or on the **component**, where it covers every target that does not say otherwise. Most
