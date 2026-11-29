@@ -492,6 +492,16 @@ import, is the module of no binary. Neither is compared with that `go.mod`, so n
 findings. A binary whose build information names no module is compared with no `go.mod`. A
 `package-lock.json`, `requirements.txt` or `Cargo.lock` keeps its band whatever the images install.
 
+**A lowering assumes the declared images are everything the component ships.** A finding is compared
+only with the binaries in its own component's images. If the component also ships a program that is
+not in any declared image, the comparison cannot see it, and a finding on a package only that
+program uses is lowered although it ships. go-ethereum is an example: its `Dockerfile` builds
+only the `geth` command, while its release archives also carry its other commands, so a component
+declaring only the `geth` image lowers a finding on a package only those other commands use. If
+the program is in an image, declare that image too. If it ships some other way, declare the images
+on a separate component: a component with no images is compared with none, so its findings keep
+their band.
+
 The line under a lowered finding names the version each binary installs, as
 `app in app:1.4 installs v0.9.0`, and `report.json` carries it as `shipped`. A finding reachability
 already lowered is not lowered again. Exploitation (KEV, EPSS) and a malicious package keep a
