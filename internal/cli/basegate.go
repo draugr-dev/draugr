@@ -15,6 +15,7 @@ import (
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/skald"
+	"github.com/draugr-dev/draugr/pkg/tui"
 )
 
 // thisScan names the run in progress where a message compares it with its base, in the place
@@ -92,12 +93,19 @@ func (g baseGate) setting() string {
 // report.json states the setting with no comparison beside it, and this is the same fact where a
 // person reads the run. Without it a pipeline that sets the gate and never passes --base reads as
 // one whose changes introduce nothing.
+//
+// On a terminal it wraps between words to the width, so the key it names is never split across
+// the edge; a file or a pipe gets it on one line.
 func (g baseGate) noteUnapplied(w io.Writer) {
 	if g.setting() == "" || g.basePath != "" {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "%s is %s and no --base names a scan to compare against, so no finding was judged as new.\n",
+	note := fmt.Sprintf("%s is %s and no --base names a scan to compare against, so no finding was judged as new.",
 		g.from, g.setting())
+	if cols := tui.Columns(w); cols > 0 {
+		note = wrapWords(note, cols)
+	}
+	_, _ = fmt.Fprintln(w, note)
 }
 
 // comparison is a run's comparison with its base.

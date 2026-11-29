@@ -9,6 +9,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -446,11 +447,30 @@ func TestAGateOnNewFindingsWithNoBaseIsStated(t *testing.T) {
 		t.Errorf("new = %v with no --base", gate["new"])
 	}
 
+	// No terminal width, whatever the shell running the tests thinks.
+	t.Setenv("COLUMNS", "")
 	var note bytes.Buffer
 	baseGate{band: "P2", from: "config.gate.failOnNew"}.noteUnapplied(&note)
 	if want := "config.gate.failOnNew is P2 and no --base"; !strings.Contains(note.String(), want) {
 		t.Errorf("note = %q, want it to say %q", note.String(), want)
 	}
+	if strings.Count(note.String(), "\n") != 1 {
+		t.Errorf("note = %q, want one line where there is no terminal", note.String())
+	}
+	// On an 80-column terminal it wraps between words, and no line runs past the edge.
+	t.Setenv("COLUMNS", "80")
+	note.Reset()
+	baseGate{band: "P1", from: "config.gate.failOnNew"}.noteUnapplied(&note)
+	for _, line := range strings.Split(strings.TrimSuffix(note.String(), "\n"), "\n") {
+		if n := utf8.RuneCountInString(line); n > 80 || strings.HasPrefix(line, " ") {
+			t.Errorf("note line %q is %d wide, want at most 80 and starting at a word", line, n)
+		}
+	}
+	if got := strings.Join(strings.Fields(note.String()), " "); !strings.HasPrefix(got, "config.gate.failOnNew is P1 and no --base") ||
+		!strings.HasSuffix(got, "so no finding was judged as new.") {
+		t.Errorf("note = %q, want the whole sentence", note.String())
+	}
+	t.Setenv("COLUMNS", "")
 	note.Reset()
 	baseGate{band: "P2", from: "--fail-on-new", basePath: "main/results.sarif"}.noteUnapplied(&note)
 	baseGate{}.noteUnapplied(&note)

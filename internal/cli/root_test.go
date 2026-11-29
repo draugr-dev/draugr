@@ -3,9 +3,11 @@ package cli
 import (
 	"bytes"
 	"context"
+	"errors"
 	"os"
 	"strings"
 	"testing"
+	"unicode/utf8"
 )
 
 func TestExecuteUsesProcessArgs(t *testing.T) {
@@ -88,5 +90,35 @@ func TestVersionFlagMatchesTheVersionCommand(t *testing.T) {
 	}
 	if !strings.Contains(flag, "draugr") {
 		t.Errorf("--version output = %q", flag)
+	}
+}
+
+// The error a failing run ends on wraps between words on a terminal, keeping each line's indent,
+// and reaches a file or a pipe as the error wrote it.
+func TestTheExitErrorFitsTheTerminal(t *testing.T) {
+	err := errors.New("policy verdict: fail; the scan is also incomplete: 2 caveats fail it under config.gate.failOnCaveats\n" +
+		"  - a problem listed under it that runs on well past the edge of an eighty-column terminal window")
+
+	t.Setenv("COLUMNS", "")
+	var b bytes.Buffer
+	writeExitError(&b, err)
+	if want := "draugr: " + err.Error() + "\n"; b.String() != want {
+		t.Errorf("with no terminal:\n%s\nwant it as the error wrote it", b.String())
+	}
+
+	t.Setenv("COLUMNS", "80")
+	b.Reset()
+	writeExitError(&b, err)
+	lines := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\n")
+	for _, line := range lines {
+		if n := utf8.RuneCountInString(line); n > 80 {
+			t.Errorf("line %q is %d wide, want at most 80", line, n)
+		}
+	}
+	if got, want := strings.Join(strings.Fields(b.String()), " "), strings.Join(strings.Fields("draugr: "+err.Error()), " "); got != want {
+		t.Errorf("words = %q, want %q", got, want)
+	}
+	if last := lines[len(lines)-1]; !strings.HasPrefix(last, "  ") {
+		t.Errorf("last line %q lost the indent of the line it wrapped from", last)
 	}
 }
