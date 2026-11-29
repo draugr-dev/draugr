@@ -94,6 +94,53 @@ func TestACaveatTheGateListsFailsTheRun(t *testing.T) {
 	}
 }
 
+// An assistant's scan fails on the caveat `draugr scan` fails on, and names it: one descriptor, a
+// host on web that no enabled control examines, and a gate listing not-checked. Without the gate,
+// both pass.
+func TestAnMCPScanFailsOnTheCaveatsTheCLIFailsOn(t *testing.T) {
+	for _, tc := range []struct {
+		gate, verdict string
+		failed        []string
+	}{
+		{gate: failOnNotChecked, verdict: "fail", failed: []string{"web hosts not-checked"}},
+		{gate: "", verdict: "pass"},
+	} {
+		path := caveatSaga(t, tc.gate)
+		var buf bytes.Buffer
+		err := runScan(context.Background(), path, scanOptions{format: "json"}, caveatRegistry(), &buf)
+		if (err != nil) != (tc.verdict == "fail") {
+			t.Errorf("gate %q: draugr scan ended %v, want verdict %s", tc.gate, err, tc.verdict)
+		}
+		var cli struct {
+			Verdict       string                `json:"verdict"`
+			FailedCaveats []report.FailedCaveat `json:"failedCaveats"`
+		}
+		if err := json.Unmarshal(buf.Bytes(), &cli); err != nil {
+			t.Fatal(err)
+		}
+		out := mcpScan(t, caveatRegistry(), path)
+		rows := func(cs []report.FailedCaveat) []string {
+			var s []string
+			for _, c := range cs {
+				s = append(s, c.Component+" "+c.What+" "+string(c.Kind))
+			}
+			return s
+		}
+		for side, got := range map[string]struct {
+			verdict string
+			failed  []string
+		}{
+			"draugr scan":  {cli.Verdict, rows(cli.FailedCaveats)},
+			"the MCP scan": {out.Verdict, rows(out.FailedCaveats)},
+		} {
+			if got.verdict != tc.verdict || !slices.Equal(got.failed, tc.failed) {
+				t.Errorf("gate %q: %s gave %s failing on %q, want %s failing on %q",
+					tc.gate, side, got.verdict, got.failed, tc.verdict, tc.failed)
+			}
+		}
+	}
+}
+
 // A run whose caveats the console cuts short is offered the HTML report, with -o where it writes no
 // report files and with the formats it already writes where it does, and not offered it where it
 // already writes one. Twelve components each declaring a host and an image no enabled control looks

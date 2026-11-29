@@ -129,6 +129,10 @@ A `scan` result names:
   cannot run, such as a `go.mod` on a machine without Go, each with what is missing. The scan turns
   that scanner off and passes or fails on the rest, as `draugr scan` does. A scanner your descriptor
   names still fails its control when it cannot run.
+- under `failedCaveats`, the caveats of a kind
+  [`config.gate.failOnCaveats`](../reference/saga-schema.md#configgate) lists, each with its
+  component, kind and why. One is enough to fail the verdict, as it fails `draugr scan`, even with
+  no finding over the gate.
 - the classes a control-based scan does not cover at all: trust boundaries, build-context hygiene,
   how credentials reach a subprocess, protocol assumptions
 
