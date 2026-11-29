@@ -1,1 +1,0 @@
-- **`draugr diff` rows fit the terminal.** A rule id too wide for the Rule column, such as a Semgrep id, is written whole on a line under its row, with `↓` left in the cell, so one long id no longer pushes every row of the RERANKED, CHANGED and PRIORITY CHANGED tables past the edge. Piped output is unchanged.

@@ -12,6 +12,26 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.196.0] - 2026-11-29
+
+### Added
+
+- **`draugr init` writes a short descriptor that keeps up with your files.** It sets `config.detect: true` instead of listing controls, so each run turns on what the files call for, such as `iac` once a Dockerfile appears, as `draugr scan .` does. Controls you write still apply as written. `draugr doctor` lists what was turned on and why.
+
+### Fixed
+
+- **A local scan ends on its closer and exit message.** Outside any CI system, the record that publishers needing GitHub Actions, GitLab CI or Azure Pipelines stood aside is now debug, so it no longer prints after the closer. On a CI system it stays at info, and `--log-level debug` shows it locally.
+
+- **An assistant's scan on a machine missing a scanner now matches `draugr scan`.** When `config.detect` turns on a scanner such as gosec or retire.js and this machine can't run it, the MCP `scan` tool lists the files it skipped under `notChecked` instead of failing the control. `check_tools` marks that tool optional, as `draugr doctor` does.
+
+- **`draugr config keys` says when `output.palette` applies.** Its row now notes that the palette applies only on a terminal that announces full color in `$COLORTERM`, so a setting that changes nothing on another terminal comes with the reason.
+
+- **`draugr diff` rows fit the terminal.** A rule id too wide for the Rule column, such as a Semgrep id, is written whole on a line under its row, with `↓` left in the cell, so one long id no longer pushes every row of the RERANKED, CHANGED and PRIORITY CHANGED tables past the edge. Piped output is unchanged.
+
+- **`draugr scan --view actions` fits an 80-column terminal.** Long notes, receipts and the closing error wrap between words instead of running off the edge, and on a narrow terminal an action's location moves to a line of its own rather than being cut, so it can still be copied into `config.exclude` whole.
+
+- **The last lines of a scan name the caveats that fail it.** The closer says which kind failed and where, such as `unread-files in api and storefront fail the run`, where it only counted them. Where that would not fit the terminal, it names the kinds alone, then counts them.
+
 ## [0.195.0] - 2026-11-28
 
 ### Added
@@ -7717,7 +7737,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.195.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.196.0...HEAD
+[0.196.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.196.0
 [0.195.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.195.0
 [0.194.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.194.0
 [0.193.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.193.0

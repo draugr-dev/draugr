@@ -1,1 +1,0 @@
-- **`draugr scan --view actions` fits an 80-column terminal.** Long notes, receipts and the closing error wrap between words instead of running off the edge, and on a narrow terminal an action's location moves to a line of its own rather than being cut, so it can still be copied into `config.exclude` whole.
