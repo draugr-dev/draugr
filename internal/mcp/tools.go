@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"os/exec"
 	"slices"
 	"sort"
 	"strings"
@@ -11,6 +12,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
 	"github.com/draugr-dev/draugr/internal/detect"
+	"github.com/draugr-dev/draugr/internal/detect/chosen"
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/enrich"
 	"github.com/draugr-dev/draugr/internal/exploitdata"
@@ -727,6 +729,10 @@ type ScanOutput struct {
 	// Terraform files calling a module no scanner loaded, the files the secrets scan skipped, and
 	// the source files Semgrep skipped or did not finish.
 	Unread []UnreadFile `json:"unread,omitempty" jsonschema:"dependency files no scanner took packages from, Terraform files calling a module no scanner loaded, Helm charts Trivy could not render, files the secrets scanner skipped, and source files Semgrep skipped or did not finish; what they declare or hold was not checked"`
+	// NotChecked names the files that called for a scanner config.detect turned on and this
+	// machine cannot run. The scan turned that scanner off rather than failing a control the
+	// descriptor never named, so the verdict says nothing about these files.
+	NotChecked []NotCheckedFiles `json:"notChecked,omitempty" jsonschema:"files whose scanner config.detect turned on and this machine cannot run, so the scan turned it off and did not check them; the verdict says nothing about them, and installing what reason names checks them on the next scan"`
 	// Unexamined is the same sentence for everything no control covers at all.
 	Unexamined string `json:"unexamined" jsonschema:"what a Draugr scan does not examine, whatever the verdict"`
 	// Delivered names where the descriptor's publishers put the report, so a caller can point
@@ -744,6 +750,23 @@ type UnreadFile struct {
 	Path       string   `json:"path"`
 	Reason     string   `json:"reason" jsonschema:"no lockfile, no pinned versions, a count of requirements not pinned or not read with their names where few, for a pom.xml a count of dependency versions not resolved or transitive dependencies not resolved, no packages read, 'not parsed:' and the parser's error, modules not loaded, 'archive extension, not read' with what to do, no files read, 'over 1 MB, not scanned' with what to do, or a count of rules that timed out with their ids"`
 	Controls   []string `json:"controls" jsonschema:"the controls whose scanners did not read it"`
+}
+
+// NotCheckedFiles are the files in one component that called for a scanner this machine cannot
+// run, the not-checked caveat `draugr scan` reports for them.
+type NotCheckedFiles struct {
+	Component string   `json:"component"`
+	Paths     []string `json:"paths"`
+	Reason    string   `json:"reason" jsonschema:"what this machine lacks, such as 'gosec needs Go', with the command that installs it where draugr tools install can"`
+}
+
+// notCheckedFiles is each caveat as the scan returns it.
+func notCheckedFiles(unexamined []report.Unexamined) []NotCheckedFiles {
+	var out []NotCheckedFiles
+	for _, u := range unexamined {
+		out = append(out, NotCheckedFiles{Component: u.Component, Paths: u.Paths, Reason: u.Why})
+	}
+	return out
 }
 
 // unreadFiles lists each unread file once per component, with every control that missed it.
@@ -773,6 +796,10 @@ const unexaminedNote = "This verdict covers the controls above and nothing else.
 	"the question was whether this is safe to ship rather than whether it passes the gate, read " +
 	"the code as well."
 
+// lookPath finds a binary as the scan's scanners will, to tell which scanner config.detect chose
+// cannot run here. A var so a test can stand for a machine without a tool.
+var lookPath = exec.LookPath
+
 // scanTool builds the scan handler over reg. It's a closure rather than a bare function because
 // the registry is the one thing a scan can't derive from its arguments.
 func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHandlerFor[ScanInput, ScanOutput] {
@@ -789,7 +816,8 @@ func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHan
 		}
 		// The controls config.detect turns on, as `draugr scan` turns them on, before the consent
 		// below describes what will run.
-		if _, err := detect.Apply(model); err != nil {
+		detected, err := detect.Apply(model)
+		if err != nil {
 			return nil, ScanOutput{}, fmt.Errorf("load %s: %w", in.Path, err)
 		}
 		// The configuration merged in before the plan, so the consent below describes the scan that
@@ -799,6 +827,14 @@ func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHan
 		if err != nil {
 			return nil, ScanOutput{}, err
 		}
+		// A scanner detect chose that this machine cannot run is turned off and its files named, by
+		// the function `draugr scan` calls, so the same tree passes with the same caveat from either
+		// side rather than failing a control nobody named here. After the configuration is merged, as
+		// `draugr scan` orders it, so it judges the scanners that would run, and before the plan, so
+		// the consent does not describe a scanner that will not run. Every control is in scope: MCP
+		// has no --controls.
+		_, notChecked := chosen.TurnOffUnrunnable(reg, detected, model,
+			func(string) bool { return true }, lookPath)
 		// The job count and the tool limits as `draugr scan` takes them from the same files. MCP has
 		// no flags, so scan.* decides each one it sets.
 		var limits scanpolicy.Limits
@@ -880,7 +916,7 @@ func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHan
 		// asking for the opposite. Honoring the controls, the exclusions and the gate from a
 		// descriptor while dropping two of its blocks is also the silent no-op this project
 		// refuses everywhere else.
-		delivered, publishErr := deliver(ctx, model, run, verdict, in.MinPriority, feedProv)
+		delivered, publishErr := deliver(ctx, model, run, verdict, in.MinPriority, feedProv, notChecked)
 
 		// The run names what the prioritizer consulted; the per-control reports do not carry it.
 		merged := sarif.Merge(collect(reports)...)
@@ -890,6 +926,7 @@ func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHan
 			Controls:        controls,
 			Uncovered:       surfaces.Uncovered(model),
 			Unread:          unreadFiles(run.Inputs),
+			NotChecked:      notCheckedFiles(notChecked),
 			Unexamined:      unexaminedNote,
 			Delivered:       delivered,
 			SummarizeOutput: summarize(merged, report.ActionsFor(reports), in.MinPriority, in.Limit),
@@ -1017,7 +1054,7 @@ type ToolStatus struct {
 	Version   string `json:"version,omitempty"`
 	Path      string `json:"path,omitempty"`
 	Category  string `json:"category,omitempty" jsonschema:"scanner (backs a control) or utility (supporting, e.g. git)"`
-	Optional  bool   `json:"optional,omitempty" jsonschema:"absence of an optional tool is not a problem"`
+	Optional  bool   `json:"optional,omitempty" jsonschema:"absence of an optional tool fails no control; for a scanner config.detect turned on, the scan names the files it would have read as not checked"`
 	// Install is the command a person would run. Draugr will not run it for you.
 	Install string `json:"install,omitempty"`
 }
@@ -1054,13 +1091,17 @@ func checkToolsTool(reg *engine.Registry, cfg ConfigLoader) mcp.ToolHandlerFor[C
 			if err != nil {
 				return nil, CheckToolsOutput{}, fmt.Errorf("load %s: %w", in.Path, err)
 			}
-			if _, err := detect.Apply(model); err != nil {
+			detected, err := detect.Apply(model)
+			if err != nil {
 				return nil, CheckToolsOutput{}, fmt.Errorf("load %s: %w", in.Path, err)
 			}
 			if _, err := cfg.apply(ctx, model); err != nil {
 				return nil, CheckToolsOutput{}, err
 			}
-			required = needs.Tools(reg, model)
+			// A tool only a scanner detect chose needs is optional, as doctor marks it: the scan
+			// turns that scanner off and names its files rather than failing, so its absence does not
+			// stop a scan from running.
+			required = chosen.OptionalTools(reg, detected, model, needs.Tools(reg, model))
 		}
 		return nil, checkTools(ctx, required), nil
 	}

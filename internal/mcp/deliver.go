@@ -24,6 +24,9 @@ import (
 // A publisher whose destination is decided by the environment (a code-scanning upload, a
 // pull-request comment) is named by kind alone. Guessing at a URL from environment variables that
 // may not be set would state something Draugr has not checked.
+//
+// unexamined are the files whose scanner config.detect chose and this machine cannot run, which a
+// delivered report names as not checked, as a report `draugr scan` delivers does.
 func deliver(
 	ctx context.Context,
 	model *saga.Model,
@@ -31,6 +34,7 @@ func deliver(
 	verdict norn.Result,
 	minPriority string,
 	exploitability []report.FeedProvenance,
+	unexamined []report.Unexamined,
 ) ([]string, error) {
 	if len(model.Config.Publishers) == 0 {
 		return nil, nil
@@ -41,6 +45,7 @@ func deliver(
 		Verdict:      verdict,
 		MinPriority:  minPriority,
 		Repositories: report.RepositoriesFrom(run),
+		Unexamined:   unexamined,
 		VEX:          model.Config.VEX,
 		// What the ranking was measured against, as `draugr scan` records it.
 		Exploitability: exploitability,

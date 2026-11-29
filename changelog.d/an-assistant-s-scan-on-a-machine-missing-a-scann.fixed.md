@@ -1,0 +1,1 @@
+- **An assistant's scan on a machine missing a scanner now matches `draugr scan`.** When `config.detect` turns on a scanner such as gosec or retire.js and this machine can't run it, the MCP `scan` tool lists the files it skipped under `notChecked` instead of failing the control. `check_tools` marks that tool optional, as `draugr doctor` does.

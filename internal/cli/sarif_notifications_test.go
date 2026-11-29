@@ -5,10 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"reflect"
-	"slices"
 	"testing"
 
-	"github.com/draugr-dev/draugr/internal/inventory"
 	"github.com/draugr-dev/draugr/pkg/diff"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/norn"
@@ -113,19 +111,5 @@ func TestNotificationsDoNotMoveADiff(t *testing.T) {
 		if len(r.New) != 0 || len(r.Fixed) != 0 {
 			t.Errorf("%s: %d new and %d fixed, want none", name, len(r.New), len(r.Fixed))
 		}
-	}
-}
-
-// A scanner turned off on a scan with no descriptor reports every file that called for it, past where
-// FOUND stops naming them. The row's text is for a reader, and a location has to be a path.
-func TestFoundPathsAreEveryFile(t *testing.T) {
-	tree := inventory.Tree{Terraform: []string{"a/main.tf", "b/main.tf", "c/main.tf", "d/main.tf", "e/main.tf", "f/main.tf", "g/main.tf"}}
-	rows := foundRows(tree)
-	paths := foundPaths(rows, "iac")
-	if !slices.Equal(paths, tree.Terraform) {
-		t.Errorf("foundPaths = %v, want every file in %v", paths, tree.Terraform)
-	}
-	if got := foundPaths(rows, "semgrep"); got != nil {
-		t.Errorf("foundPaths for a scanner no row names = %v", got)
 	}
 }
