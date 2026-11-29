@@ -30,11 +30,13 @@ func newInitCommand() *cobra.Command {
 		Use:   "init [dir]",
 		Short: "Scaffold a draugr.saga.yaml for the current project",
 		Long: "Write a starter draugr.saga.yaml into the given directory (default: the current one).\n" +
-			"init reads the tree for dependency files, copied JavaScript, Terraform, Helm, Kubernetes,\n" +
-			"Dockerfiles and OpenAPI documents and enables the scanners they call for, each with a comment\n" +
-			"naming the files behind it. It lists the dependency files no scanner can take packages from.\n" +
-			"A SARIF file another tool wrote, in the tree or from a CI step, gets an imports: entry,\n" +
-			"commented out, since an import changes what a scan reads.\n" +
+			"It writes the components and their repositories, and config.detect: true for the controls:\n" +
+			"every scan turns on sca, secrets and sast, and what the files call for, such as gosec and\n" +
+			"govulncheck for a go.mod or iac for a Dockerfile, so the file does not go stale when one is\n" +
+			"added. `draugr doctor` lists what a scan turns on and the files behind each.\n" +
+			"init prints what it found under FOUND, and the dependency files no scanner can take packages\n" +
+			"from under UNREAD. A SARIF file another tool wrote, in the tree or from a CI step, gets an\n" +
+			"imports: entry, commented out, since an import changes what a scan reads.\n" +
 			"Edit the file, then `draugr scan`. For an instant scan with no file, use `draugr scan .`.\n\n" +
 			"--per-directory writes a component for each directory that holds its own dependency file,\n" +
 			"scoped with paths: and carved out of the root component with ignore:. A JavaScript workspace\n" +

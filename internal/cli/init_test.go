@@ -100,3 +100,59 @@ func TestRunInitNoOverwrite(t *testing.T) {
 		t.Errorf("--force should overwrite: %v", err)
 	}
 }
+
+// init --help describes the file init writes, and says it as the reference does. The help is a copy
+// of the behavior that no other test reads, so a change to what init writes leaves it describing the
+// old file, and a reader who opens the new one finds something other than what the help promised.
+func TestInitHelpDescribesTheFileInitWrites(t *testing.T) {
+	dir := t.TempDir()
+	layout(t, dir, map[string]string{
+		"go.mod":     "module x\ngo 1.26\n",
+		"main.go":    "package main\n",
+		"Dockerfile": "FROM alpine\n",
+	})
+	// read before the test moves into the tree
+	ref, err := os.ReadFile("../../docs/reference/cli.md")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Chdir(dir)
+	if err := runInit(".", initOptions{output: DescriptorName}, &bytes.Buffer{}); err != nil {
+		t.Fatal(err)
+	}
+	data, err := os.ReadFile(DescriptorName)
+	if err != nil {
+		t.Fatal(err)
+	}
+	written := string(data)
+	// The shape the help describes: detect on, and no control named in the file.
+	if !strings.Contains(written, "config:\n  detect: true") || strings.Contains(written, "\n  controls:") {
+		t.Fatalf("init no longer writes detect and no controls; rewrite its help and this test for what it writes:\n%s", written)
+	}
+
+	section := string(ref)
+	start := strings.Index(section, "## `draugr init [dir]`")
+	if start < 0 {
+		t.Fatal("docs/reference/cli.md has no `draugr init [dir]` section")
+	}
+	section = section[start:]
+	if end := strings.Index(section[3:], "\n## "); end >= 0 {
+		section = section[:end+3]
+	}
+
+	long := newInitCommand().Long
+	for _, want := range []string{"config.detect: true", "sca", "secrets", "sast", "draugr doctor", "FOUND", "UNREAD", "imports"} {
+		if !strings.Contains(long, want) {
+			t.Errorf("init --help does not say %q:\n%s", want, long)
+		}
+		if !strings.Contains(section, want) {
+			t.Errorf("docs/reference/cli.md, under draugr init, does not say %q", want)
+		}
+	}
+	// What init wrote before detect: a scanner per file found, each with a comment.
+	for _, stale := range []string{"enables the scanners", "each with a comment"} {
+		if strings.Contains(long, stale) {
+			t.Errorf("init --help still says %q, which describes a file init no longer writes", stale)
+		}
+	}
+}
