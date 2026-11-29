@@ -22,12 +22,13 @@ type skipRecord struct {
 	order []string
 }
 
-// jsonLogs sends the default logger to a JSON handler for the test, and returns what it wrote.
+// jsonLogs sends the default logger to a JSON handler for the test, at debug so every record is kept
+// whatever its level, and returns what it wrote.
 func jsonLogs(t *testing.T) *bytes.Buffer {
 	t.Helper()
 	var buf bytes.Buffer
 	prev := slog.Default()
-	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, nil)))
+	slog.SetDefault(slog.New(slog.NewJSONHandler(&buf, &slog.HandlerOptions{Level: slog.LevelDebug})))
 	t.Cleanup(func() { slog.SetDefault(prev) })
 	return &buf
 }
@@ -209,6 +210,7 @@ func TestASkipOutsideARunIsLoggedAtOnceInTheSameShape(t *testing.T) {
 }
 
 func TestTheConsoleRecordNamesEachKindWithItsCount(t *testing.T) {
+	t.Setenv("CI", "true")
 	var buf bytes.Buffer
 	prev := slog.Default()
 	slog.SetDefault(slog.New(slog.NewTextHandler(&buf, nil)))
@@ -223,5 +225,38 @@ func TestTheConsoleRecordNamesEachKindWithItsCount(t *testing.T) {
 	want := `msg="publishers skipped" kinds.github=1 kinds.github-issue=2 reason="not a GitHub Actions environment"`
 	if !strings.Contains(buf.String(), want) {
 		t.Errorf("log = %s\nwant %s", buf.String(), want)
+	}
+}
+
+// On a laptop a publisher that needs a CI system is expected to stand aside, and its record is debug,
+// so nothing prints between the scan's last lines and its exit message. On any CI system, or for a
+// reason other than the CI system, it stays at info.
+func TestALocalRunLogsACISkipAtDebug(t *testing.T) {
+	for _, tc := range []struct {
+		name, ci, reason string
+		atInfo           bool
+	}{
+		{"local, needs GitHub Actions", "", reasonNotGitHubActions, false},
+		{"local, needs GitLab CI", "", reasonNotGitLabCI, false},
+		{"local, needs Azure Pipelines", "", reasonNotAzurePipelines, false},
+		{"another CI system", "true", reasonNotGitHubActions, true},
+		{"local, no pull request", "", "no pull request in context", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			t.Setenv("CI", tc.ci)
+			for _, level := range []slog.Level{slog.LevelInfo, slog.LevelDebug} {
+				var buf bytes.Buffer
+				prev := slog.Default()
+				slog.SetDefault(slog.New(slog.NewTextHandler(&buf, &slog.HandlerOptions{Level: level})))
+				ctx, s := collectSkips(context.Background())
+				reportSkip(ctx, "github", tc.reason)
+				s.log()
+				slog.SetDefault(prev)
+				shown := strings.Contains(buf.String(), "publishers skipped")
+				if want := level == slog.LevelDebug || tc.atInfo; shown != want {
+					t.Errorf("at %s: shown %v, want %v: %q", level, shown, want, buf.String())
+				}
+			}
+		})
 	}
 }

@@ -53,7 +53,7 @@ func newGitLabIssuePublisher(cfg saga.PublisherConfig) (Publisher, error) {
 		client:  newIssueClient(http.DefaultClient),
 	}
 	if os.Getenv("GITLAB_CI") != "true" && cfg.Repo == "" && p.token == "" {
-		return skipPublisher{kind: "gitlab-issue", reason: "not a GitLab CI environment"}, nil
+		return skipPublisher{kind: "gitlab-issue", reason: reasonNotGitLabCI}, nil
 	}
 	var missing []string
 	if p.project == "" {
