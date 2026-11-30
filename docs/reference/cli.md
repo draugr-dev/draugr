@@ -2192,9 +2192,11 @@ trivy        0.74.0   0.76.0    draugr tools install trivy --version 0.76.0
 
 A tool whose upstream could not be asked shows `?` and `could not ask:` with the reason, and the
 last line adds how many could not be asked. Where GitHub gave a reason with its refusal, the reason
-follows the status. With `GITHUB_TOKEN` set, GitHub is asked with the token, which raises its rate
-limit. The release listings are public, so where GitHub refuses the token, the listing is asked for
-again without it. The command beside a tool that is behind installs the
+follows the status. A tool published as a GitHub release is read from the address
+`https://github.com/<owner>/<repo>/releases/latest` redirects to, which needs no token and does not
+count against the API's rate limit. `govulncheck`, read from its tags through GitHub's API, is asked with
+`GITHUB_TOKEN` where it is set, which raises the rate limit. The tags are public, so where GitHub
+refuses the token, they are asked for again without it. The command beside a tool that is behind installs the
 upstream's version. Without `--version`, `draugr tools install <tool>` installs the pinned one.
 
 `govulncheck` is also compared on the Go it is built with, against the newest stable release
