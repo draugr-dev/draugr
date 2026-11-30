@@ -16,15 +16,15 @@ _Nothing yet._
 
 ### Added
 
-- **A Go dependency finding no image ships ranks a level lower.** Where a component declares images, each finding in a `go.mod` is compared with the Go binaries built from it. A finding no binary installs at its version drops one level, marked `↓ not shipped` with the version each binary installs. This assumes those images are all the component ships.
+- **A Go dependency finding no image ships ranks a level lower.** When a component declares images, each `go.mod` finding is checked against the Go binaries built from that module. If no binary installs the vulnerable version, the finding drops a level, marked `↓ not shipped`, with each binary's version. This assumes the declared images are all the component ships.
 
 ### Fixed
 
-- **An AI assistant's scan now fails on the caveats your gate lists.** The MCP `scan` tool returned `pass` where `config.gate.failOnCaveats` failed `draugr scan` on the same descriptor. It now returns `fail`, names each caveat that failed it under `failedCaveats`, and a report it delivers gives the same verdict.
+- **An AI assistant's scan now fails on the caveats your gate lists.** The MCP `scan` tool returned `pass` where `draugr scan` failed the same descriptor under `config.gate.failOnCaveats`. It now returns `fail`, names each caveat that failed it under `failedCaveats`, and a delivered report carries the same verdict.
 
 - **`draugr init --help` describes the file init writes.** It says init writes `config.detect: true`, that every scan turns on `sca`, `secrets`, `sast` and what the files call for, and that `draugr doctor` lists what was turned on, instead of describing a scanner per file found.
 
-- **`propose_saga` now describes its output correctly to AI assistants.** Its descriptions said the descriptor listed each scanner with a comment naming the files behind it. Since 0.196.0 it sets `config.detect: true` instead, and the controls a scan turns on are returned in a separate `controls` field.
+- **`propose_saga` now tells AI assistants what it returns.** Its description said the descriptor lists each scanner with a comment naming the files behind it. Since 0.196.0 it sets `config.detect: true`, and the controls a scan turns on come back in a separate `controls` field.
 
 ## [0.196.1] - 2026-11-29
 
