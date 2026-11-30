@@ -157,7 +157,7 @@ jobs:
       # and names this install line instead. Before the scan rather than after, unlike the
       # provisioned scanners: this one does not need Draugr on PATH, and a control whose scanner is
       # missing reports an error, so getting it here keeps the failure about the code.
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         if: needs.changes.outputs.code == 'true'
         with:
           go-version: ${{ env.GO_VERSION }}
