@@ -35,7 +35,8 @@ type action struct {
 	key string
 	// title is what to do, in the imperative.
 	title string
-	// kind is who does the work and how: bump, code, infrastructure, credential, wait or decide.
+	// kind is the kind of work the action is: image, bump, code, infrastructure, credential, wait or
+	// decide.
 	kind skald.ActionKind
 	// summary is the scanner's own one-line description of what is wrong, for an action titled by a
 	// rule's name. Empty where the title already says it, and where the findings describe

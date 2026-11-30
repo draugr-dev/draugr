@@ -1193,7 +1193,7 @@ func TestFindingsThatRankAlikeKeepOneOrder(t *testing.T) {
 }
 
 // Each kind of action the grouping decides carries the kind of work it is, from the same case that
-// titles it: who does it and how much it takes. The mapping is the organization console's list,
+// titles it. The mapping is the organization console's list,
 // so the CLI's report and the console sort an action into the same list.
 func TestEveryActionCarriesItsKindOfWork(t *testing.T) {
 	pkg := func(name, fixed string) *sarif.Package {
