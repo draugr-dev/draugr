@@ -149,6 +149,14 @@ func sagaFields() map[string]map[string]any {
 				"software, instead of writing it on every repository and image, where a target added " +
 				"later silently defaults back to self.",
 		},
+		"component.ships": {
+			"anyOf": vocab(saga.ShipsValues,
+				valueDoc{"images", "The images this component declares are everything it ships."},
+			),
+			"description": "Says the images this component declares are everything it ships. With it, a Go " +
+				"dependency finding that no binary in those images installs is lowered one level as not " +
+				"shipped. Unset, nothing is lowered.",
+		},
 		"component.fixes": {
 			"description": "Overrides config.fixes for this component's findings.",
 		},

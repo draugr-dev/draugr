@@ -41,9 +41,10 @@ func binary(path, root string, mods ...string) sarif.Binary {
 	return b
 }
 
-// apiModel declares the component api with the given images.
+// apiModel declares the component api with the given images, and declares them everything it
+// ships, so a finding no binary in them installs is lowered.
 func apiModel(images ...string) saga.Model {
-	comp := saga.Component{Name: "api"}
+	comp := saga.Component{Name: "api", Ships: saga.ShipsImages}
 	for _, img := range images {
 		comp.Images = append(comp.Images, saga.Image{Image: img})
 	}
@@ -249,5 +250,50 @@ func TestStampJobFieldsNamesTheImagesComponent(t *testing.T) {
 	}
 	if shared.Images[0].Component != "" {
 		t.Error("the shared report was changed")
+	}
+}
+
+// Two components with the same finding and the same images, one declaring `ships: images` and one
+// not. Both record what the binaries install, and only the one that declared its images everything
+// it ships is lowered: the other may ship a program in no image, which an image scan cannot see.
+func TestOnlyAComponentThatDeclaresItsImagesCompleteIsLowered(t *testing.T) {
+	finding := func(comp string) sarif.Result {
+		f := goFinding("repo-"+comp, "go.mod", "golang.org/x/text", "v0.3.0")
+		f.Component = comp
+		return f
+	}
+	root := func(comp string) sarif.InventoryPackage {
+		p := rootOf("repo-"+comp, "go.mod", "example.com/"+comp)
+		p.Component = comp
+		return p
+	}
+	image := func(comp string) sarif.ImageContents {
+		c := imageWith(comp+":1", binary("usr/local/bin/"+comp, "example.com/"+comp, "golang.org/x/text@v0.9.0"))
+		c.Component = comp
+		return c
+	}
+	model := saga.Model{Components: []saga.Component{
+		{Name: "api", Ships: saga.ShipsImages, Images: []saga.Image{{Image: "api:1"}}},
+		{Name: "cli", Images: []saga.Image{{Image: "cli:1"}}},
+	}}
+	got := runShipped(model,
+		[]sarif.Result{finding("api"), finding("cli")},
+		[]sarif.InventoryPackage{root("api"), root("cli")},
+		image("api"), image("cli"))
+	api, cli := got[0], got[1]
+	if api.Shipped == nil || api.Shipped.State != sarif.ShippedAbsent || !api.Shipped.Complete {
+		t.Fatalf("api shipped = %+v, want not-installed and complete", api.Shipped)
+	}
+	if api.Priority != "P2" || api.Shipped.RankedAs != sarif.SeverityMedium {
+		t.Errorf("api: priority %q rankedAs %q, want P2 ranked as medium", api.Priority, api.Shipped.RankedAs)
+	}
+	if cli.Shipped == nil || cli.Shipped.State != sarif.ShippedAbsent || cli.Shipped.Complete {
+		t.Fatalf("cli shipped = %+v, want not-installed and not complete", cli.Shipped)
+	}
+	if cli.Priority != "P1" || cli.Shipped.RankedAs != "" {
+		t.Errorf("cli: priority %q rankedAs %q, a component that did not declare its images complete must keep its rank", cli.Priority, cli.Shipped.RankedAs)
+	}
+	if len(cli.Shipped.Binaries) != 1 || cli.Shipped.Binaries[0].Version != "v0.9.0" {
+		t.Errorf("cli binaries = %+v, the comparison is still recorded", cli.Shipped.Binaries)
 	}
 }

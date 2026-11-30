@@ -63,6 +63,10 @@ type Shipped struct {
 	Binaries []ShippedBinary `json:"binaries"`
 	// Unread are the images the component declares that no scan read, where State is unknown.
 	Unread []string `json:"unread,omitempty"`
+	// Complete is set where the component declares, with `ships: images`, that its images are
+	// everything it ships. A not-installed verdict lowers the band only then: a program the component
+	// ships some other way, such as a release archive, is in no image, and may install the version.
+	Complete bool `json:"complete,omitempty"`
 	// RankedAs is the severity the priority band was computed from, set only when the verdict moved
 	// it, as Reachability.RankedAs is.
 	RankedAs Severity `json:"rankedAs,omitempty"`
@@ -79,9 +83,10 @@ type ShippedBinary struct {
 }
 
 // RankAt is the severity a finding rated base is ranked at under this verdict: one step lower where no
-// binary built from its dependency file installs its version, and base otherwise. Safe on nil.
+// binary built from its dependency file installs its version and the component declares its images
+// complete, and base otherwise. Safe on nil.
 func (s *Shipped) RankAt(base Severity) Severity {
-	if s == nil || s.State != ShippedAbsent {
+	if s == nil || s.State != ShippedAbsent || !s.Complete {
 		return base
 	}
 	return base.Deescalate()

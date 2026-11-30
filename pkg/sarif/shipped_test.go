@@ -12,8 +12,12 @@ func TestShippedRanksDownOnlyWhereNothingInstallsIt(t *testing.T) {
 		ShippedInstalled: SeverityHigh,
 		ShippedUnknown:   SeverityHigh,
 	} {
-		if got := (&Shipped{State: state}).RankAt(SeverityHigh); got != want {
+		if got := (&Shipped{State: state, Complete: true}).RankAt(SeverityHigh); got != want {
 			t.Errorf("%s: %q, want %q", state, got, want)
+		}
+		// A component that did not declare its images everything it ships is lowered by nothing.
+		if got := (&Shipped{State: state}).RankAt(SeverityHigh); got != SeverityHigh {
+			t.Errorf("%s, not complete: %q, want high", state, got)
 		}
 	}
 }

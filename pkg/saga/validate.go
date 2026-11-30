@@ -328,6 +328,12 @@ func validateComponents(comps []Component) []error {
 		if c.BuiltBy != "" && !c.BuiltBy.Valid() {
 			errs = append(errs, fmt.Errorf("%s: builtBy %q is not %s", where, c.BuiltBy, orList(BuiltByValues)))
 		}
+		switch {
+		case c.Ships != "" && !c.Ships.Valid():
+			errs = append(errs, fmt.Errorf("%s: ships %q is not %s", where, c.Ships, orList(ShipsValues)))
+		case c.Ships == ShipsImages && len(c.Images) == 0:
+			errs = append(errs, fmt.Errorf("%s: ships: images needs at least one entry under images; declare the images, or remove ships", where))
+		}
 		errs = append(errs, validateImports(c.Imports, c.Repositories, where)...)
 
 		for j, r := range c.Repositories {

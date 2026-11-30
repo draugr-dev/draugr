@@ -65,6 +65,16 @@ func TestValidateErrors(t *testing.T) {
 			yaml: "release:\n  version: '1'\ncomponents:\n  - name: a\n    fixes:\n      upgrade: semver\n",
 			want: "fixes.upgrade \"semver\" is not patch, minor or major",
 		},
+		{
+			name: "invalid ships",
+			yaml: "release:\n  version: '1'\ncomponents:\n  - name: a\n    ships: archives\n    images:\n     - image: repo/x:1\n",
+			want: "ships \"archives\" is not images",
+		},
+		{
+			name: "ships images with no images",
+			yaml: "release:\n  version: '1'\ncomponents:\n  - name: a\n    ships: images\n",
+			want: "ships: images needs at least one entry under images; declare the images, or remove ships",
+		},
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
@@ -1249,5 +1259,16 @@ func TestImportSeverityOf(t *testing.T) {
 	}
 	if got, ok := m.SeverityOf("Minor"); ok {
 		t.Errorf("SeverityOf(Minor) = %q, want no severity", got)
+	}
+}
+
+func TestValidateAcceptsShipsImages(t *testing.T) {
+	yaml := "release:\n  version: '1'\ncomponents:\n  - name: a\n    ships: images\n    images:\n     - image: repo/x:1\n"
+	m, err := Load([]byte(yaml))
+	if err != nil {
+		t.Fatalf("ships: images with an image should load, got %v", err)
+	}
+	if m.Components[0].Ships != ShipsImages {
+		t.Fatalf("ships not parsed: %q", m.Components[0].Ships)
 	}
 }

@@ -206,6 +206,25 @@
     },
     "component": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "ships"
+            ]
+          },
+          "then": {
+            "properties": {
+              "images": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "images"
+            ]
+          }
+        }
+      ],
       "description": "One logical part of the app. All surface lists are optional, so declare what applies.",
       "properties": {
         "builtBy": {
@@ -297,6 +316,16 @@
             "$ref": "#/$defs/repository"
           },
           "type": "array"
+        },
+        "ships": {
+          "anyOf": [
+            {
+              "const": "images",
+              "description": "The images this component declares are everything it ships."
+            }
+          ],
+          "description": "Says the images this component declares are everything it ships. With it, a Go dependency finding that no binary in those images installs is lowered one level as not shipped. Unset, nothing is lowered.",
+          "type": "string"
         },
         "vex": {
           "description": "Exploitability claims somebody else made about this component, read and applied to its findings. Scoped to the component so one supplier's assurance cannot reach another's findings.",
@@ -1760,6 +1789,25 @@
     },
     "fragmentComponent": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "required": [
+              "ships"
+            ]
+          },
+          "then": {
+            "properties": {
+              "images": {
+                "minItems": 1
+              }
+            },
+            "required": [
+              "images"
+            ]
+          }
+        }
+      ],
       "description": "One logical part of the app. All surface lists are optional, so declare what applies.",
       "properties": {
         "builtBy": {
@@ -1843,6 +1891,16 @@
             "$ref": "#/$defs/repository"
           },
           "type": "array"
+        },
+        "ships": {
+          "anyOf": [
+            {
+              "const": "images",
+              "description": "The images this component declares are everything it ships."
+            }
+          ],
+          "description": "Says the images this component declares are everything it ships. With it, a Go dependency finding that no binary in those images installs is lowered one level as not shipped. Unset, nothing is lowered.",
+          "type": "string"
         },
         "vex": {
           "description": "Exploitability claims somebody else made about this component, read and applied to its findings. Scoped to the component so one supplier's assurance cannot reach another's findings.",
