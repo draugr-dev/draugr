@@ -124,7 +124,7 @@ func TestTheMarkdownSignalsSayHowEachOneMovesAFinding(t *testing.T) {
 		"| EPSS | **↑ severity one level** when its predicted exploitation is at or above `0.5`, this run's threshold | 1 finding raised |\n" +
 		"| floor | **↑ priority to P1** for a leaked credential, whatever its component declares; severity unchanged | 1 finding raised by a control's own rule |\n" +
 		"| reachability | **↓ severity one level** when analysis finds no path from your code to it | govulncheck · 2 reachable, 3 unreachable, 1 unknown |\n" +
-		"| not shipped | **↓ severity one level** when no binary in the component's images installs its version | 1 finding lowered |\n" +
+		"| not shipped | **↓ severity one level** when no binary in the component's images installs its version, and the component declares ships: images | 1 finding lowered |\n" +
 		"\n_Unknown means no analyzer covered it. Those are ranked as reported._\n"
 	if !strings.Contains(b.String(), want) {
 		t.Errorf("markdown signals:\n%s\nwant:\n%s", b.String(), want)
