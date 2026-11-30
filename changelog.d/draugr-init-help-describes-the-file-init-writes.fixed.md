@@ -1,1 +1,0 @@
-- **`draugr init --help` describes the file init writes.** It says init writes `config.detect: true`, that every scan turns on `sca`, `secrets`, `sast` and what the files call for, and that `draugr doctor` lists what was turned on, instead of describing a scanner per file found.
