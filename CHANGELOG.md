@@ -16,17 +16,17 @@ _Nothing yet._
 
 ### Added
 
-- **A Go dependency finding no image ships can rank a level lower.** Declare `ships: images` on a component to say its images are everything it ships. A finding in a `go.mod` that no Go binary built from it installs at its version then drops one level, marked `↓ not shipped`. Without it, `report.json` records the comparison and nothing is lowered.
+- **A Go dependency finding can rank a level lower when no image ships it.** Declare `ships: images` on a component to say its images are everything it ships. A finding in a `go.mod` that no Go binary built from it installs at its version then drops one level, marked `↓ not shipped`. Without the line, `report.json` only records the comparison.
 
 ### Fixed
 
-- **An AI assistant's scan now fails on the caveats your gate lists.** The MCP `scan` tool returned `pass` where `config.gate.failOnCaveats` failed `draugr scan` on the same descriptor. It now returns `fail`, names each caveat that failed it under `failedCaveats`, and a report it delivers gives the same verdict.
+- **An AI assistant's scan now fails on the caveats your gate lists.** The MCP `scan` tool returns `fail` when a caveat listed in `config.gate.failOnCaveats` is raised, as `draugr scan` does. It names each one under `failedCaveats`, and a report it delivers gives the same verdict.
 
-- **`draugr diff` says when uncommitted changes were not compared.** A scan reads the committed revision, so a diff run before committing passed with "Nothing changed". The diff now counts the uncommitted files on its first line, names the commit it read, and fails where `config.gate.failOnCaveats` lists `uncommitted-files`.
+- **`draugr diff` says when uncommitted changes were not compared.** A scan reads the committed revision, so the diff's first line now counts the uncommitted files it did not compare and names the commit it read. The diff fails where `config.gate.failOnCaveats` lists `uncommitted-files`.
 
 - **`draugr init --help` describes the file init writes.** It says init writes `config.detect: true`, that every scan turns on `sca`, `secrets`, `sast` and what the files call for, and that `draugr doctor` lists what was turned on, instead of describing a scanner per file found.
 
-- **`propose_saga` now describes its output correctly to AI assistants.** Its descriptions said the descriptor listed each scanner with a comment naming the files behind it. Since 0.196.0 it sets `config.detect: true` instead, and the controls a scan turns on are returned in a separate `controls` field.
+- **`propose_saga` now describes its output correctly to AI assistants.** Its descriptions say the descriptor sets `config.detect: true`, and that the controls a scan turns on come back in a separate `controls` field.
 
 ## [0.196.1] - 2026-11-29
 
