@@ -512,7 +512,9 @@ would lower a finding on a package only those other commands use. If the program
 `ships: images`; if it ships some other way, leave `ships` unset.
 
 The line under a lowered finding names the version each binary installs, as
-`app in app:1.4 installs v0.9.0`, and `report.json` carries it as `shipped`. A finding reachability
+`app in app:1.4 installs v0.9.0`, ahead of any call path, and `report.json` carries it as `shipped`.
+`SIGNALS` counts the findings it lowered, as `not shipped  1 finding lowered`, and lists no row
+where it lowered none. A finding reachability
 already lowered is not lowered again. Exploitation (KEV, EPSS) and a malicious package keep a
 finding from being lowered, as they do an unreachable one.
 

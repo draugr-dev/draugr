@@ -17,7 +17,7 @@ import (
 // it moves a finding, and what it did in this run.
 type signalRow struct {
 	// Name is the signal as every report names it: KEV, EPSS, malicious, deprecated, floor,
-	// reachability.
+	// reachability, not shipped.
 	Name string
 	// Moves is how the signal moves a finding.
 	Moves signalMove
@@ -168,6 +168,25 @@ var signalKinds = []signalKind{
 		},
 		did: reachabilityDid,
 	},
+	{
+		// Named as the mark names it. Listed only where it lowered something: it applies only to a
+		// component that declares `ships: images`, and a row over every other run would say nothing.
+		name: "not shipped",
+		moves: func(Data) signalMove {
+			return signalMove{Change: "severity one level",
+				Condition: "when no binary in the component's images installs its version"}
+		},
+		did: notShippedDid,
+	},
+}
+
+// notShippedDid is how many findings were lowered as not shipped, or no row where none was.
+func notShippedDid(_ Data, s summary) ([]didLine, []string) {
+	if s.notShipped == 0 {
+		return nil, nil
+	}
+	count := english.Count(s.notShipped, "finding") + " lowered"
+	return []didLine{{text: count, links: []signalLink{{Text: count, Key: signalKeyNotShipped, Title: "lowered as not shipped"}}}}, nil
 }
 
 // signals is what argued with this run's ranking, one row for each thing that did, and the notes
@@ -568,8 +587,9 @@ type AnalyzerCounts struct{ Reachable, Unreachable, Unknown int }
 // The keys a finding carries in the HTML report's data-sig, one for each count in the Signals
 // section that includes it, so a count followed from there narrows the list to exactly those.
 const (
-	signalKeyKEVListed = "kev-listed"
-	signalKeyFloor     = "floor"
+	signalKeyKEVListed  = "kev-listed"
+	signalKeyFloor      = "floor"
+	signalKeyNotShipped = "not-shipped"
 )
 
 // raisedKey is the key of a finding a signal raised.
@@ -582,7 +602,7 @@ func reachKey(state sarif.ReachabilityState, analyzer string) string {
 
 // signalKeys is every key a finding carries, counted as the Signals section counts: on the KEV
 // catalog whether or not that raised it, raised by the signal its escalation names, floored by a
-// control, and the verdict an analyzer gave it.
+// control, the verdict an analyzer gave it, and lowered as not shipped.
 func signalKeys(f finding) []string {
 	var keys []string
 	if f.exploited != nil {
@@ -596,6 +616,9 @@ func signalKeys(f finding) []string {
 	}
 	if r := f.reachability; r != nil {
 		keys = append(keys, reachKey(r.State, r.Analyzer))
+	}
+	if loweredAsNotShipped(f) {
+		keys = append(keys, signalKeyNotShipped)
 	}
 	return keys
 }

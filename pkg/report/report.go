@@ -993,6 +993,9 @@ type summary struct {
 	// rather than nothing on this page.
 	bySignal map[string]int
 	floored  int
+	// notShipped is how many findings were lowered because no binary in their component's images
+	// installs their version. Counted over every finding, for the reason bySignal is.
+	notShipped int
 	// matchable is how many findings name a CVE, in the rule id or among the aliases, the findings
 	// KEV and EPSS could raise. Counted over every finding, for the reason onKEV is.
 	matchable int
@@ -1163,6 +1166,9 @@ func summarize(d Data) summary {
 			// is what the Signals row counts.
 			if res.PriorityFloor != "" && !res.RaisedByConverter() {
 				s.floored++
+			}
+			if sh := res.Shipped; sh != nil && sh.State == sarif.ShippedAbsent && sh.RankedAs != "" {
+				s.notShipped++
 			}
 			if res.NonShipping != "" {
 				s.nonShipping++
