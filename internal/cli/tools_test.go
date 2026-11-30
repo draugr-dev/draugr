@@ -1256,12 +1256,12 @@ func TestToolsOutdatedJSONFailsWhenAnUpstreamCouldNotBeAsked(t *testing.T) {
 // installs the pin, which is the version the row reports as behind.
 func TestToolsOutdatedSuggestsTheUpstreamVersion(t *testing.T) {
 	client := &http.Client{Transport: roundTripperFunc(func(r *http.Request) (*http.Response, error) {
-		body := `{"message":"not this one"}`
-		if strings.HasSuffix(r.URL.Path, "/aquasecurity/trivy/releases/latest") {
-			body = `{"tag_name":"v99.1.0"}`
+		if r.URL.Path == "/aquasecurity/trivy/releases/latest" {
+			return &http.Response{StatusCode: http.StatusFound, Request: r, Body: http.NoBody,
+				Header: http.Header{"Location": {"https://github.com/aquasecurity/trivy/releases/tag/v99.1.0"}}}, nil
 		}
 		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{},
-			Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+			Body: io.NopCloser(strings.NewReader(`{"message":"not this one"}`)), Request: r}, nil
 	})}
 	var out bytes.Buffer
 	_ = runToolsOutdated(context.Background(), &out, false, client) // the other upstreams answer nothing usable

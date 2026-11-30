@@ -1,0 +1,1 @@
+- **`draugr tools outdated` reads a GitHub release from github.com's `releases/latest` page,** which needs no token, rather than from GitHub's API. A tool whose organization keeps an IP allow list, which refuses a token from an unlisted address, compares again on a shared CI runner, where asking without the token meets the API's rate limit.

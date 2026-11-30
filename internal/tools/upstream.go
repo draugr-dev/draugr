@@ -348,19 +348,58 @@ const maxMetadataBytes = 64 << 20
 // sixty-four megabytes to prove the guard works.
 var maxMetadataForTest int64 = maxMetadataBytes
 
+// githubRelease is the tag of a repository's latest release, read from where github.com's
+// releases/latest page redirects, as selfupdate does for Draugr's own.
+//
+// Not from the REST API's releases/latest. The page answers anybody, while the API limits an
+// unauthenticated caller by source address, which a CI runner shares with everybody else on its
+// pool, and an organization's IP allow list refuses a token from an address it does not list. A
+// hosted runner can meet both at once, and then no request to the API answers. The release the
+// page redirects to is the one the API marks latest: the newest that is neither a draft nor a
+// prerelease.
 func githubRelease(ctx context.Context, client *http.Client, repo string) (string, error) {
-	var payload struct {
-		Tag string `json:"tag_name"`
-	}
-	url := "https://api.github.com/repos/" + repo + "/releases/latest"
-	if err := getJSON(ctx, client, url, &payload); err != nil {
+	page := githubWeb + repo + "/releases/latest"
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, page, nil)
+	if err != nil {
 		return "", err
 	}
-	if payload.Tag == "" {
+	req.Header.Set("User-Agent", "draugr")
+	// The redirect is the answer, so it is read rather than followed: following it downloads the
+	// release's whole HTML page to learn what its address already says.
+	noFollow := *client
+	noFollow.CheckRedirect = func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }
+	resp, err := noFollow.Do(req)
+	if err != nil {
+		return "", err
+	}
+	defer func() { _ = resp.Body.Close() }()
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, maxRefusalBytes))
+	if resp.StatusCode < 300 || resp.StatusCode > 399 {
+		return "", &refusal{url: page, status: resp.Status, code: resp.StatusCode}
+	}
+	// A repository with no release redirects to its list of releases rather than to a tag.
+	to, err := resp.Location()
+	if err != nil {
+		return "", fmt.Errorf("%s redirected nowhere: %w", page, err)
+	}
+	prefix := "/" + repo + "/releases/tag/"
+	tag, ok := strings.CutPrefix(to.EscapedPath(), prefix)
+	if !ok || to.Host != hostOf(githubWeb) {
 		return "", fmt.Errorf("%s names no latest release", repo)
 	}
-	return strings.TrimPrefix(payload.Tag, "v"), nil
+	// The tag becomes a version compared, printed and written into a pin, so it is held to one
+	// path segment of plain characters rather than taken as whatever the address holds.
+	if !releaseTagLike.MatchString(tag) {
+		return "", fmt.Errorf("%s names its latest release %q, which is not a version", repo, tag)
+	}
+	return strings.TrimPrefix(tag, "v"), nil
 }
+
+// githubWeb is github.com's address, where a release page answers without a token.
+const githubWeb = "https://github.com/"
+
+// releaseTagLike is the shape of a release tag this package will read as a version.
+var releaseTagLike = regexp.MustCompile(`^v?[0-9][0-9A-Za-z.+-]*$`)
 
 // githubTag is the newest semver tag, compared as numbers.
 //
