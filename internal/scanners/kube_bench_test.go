@@ -508,7 +508,9 @@ func TestKubeBenchArgvNamesAManagedClustersOwnBenchmark(t *testing.T) {
 		want  string
 	}{
 		{clusterFacts{Version: "1.30", Platform: "eks"}, "--benchmark eks-1.7.0"},
-		{clusterFacts{Version: "1.35", Platform: "k3s"}, "--benchmark k3s-cis-1.9"},
+		{clusterFacts{Version: "1.35", Platform: "k3s"}, "--benchmark k3s-cis-1.11"},
+		{clusterFacts{Version: "1.28", Platform: "k3s"}, "--benchmark k3s-cis-1.10"},
+		{clusterFacts{Version: "1.27", Platform: "k3s"}, "--benchmark k3s-cis-1.9"},
 		{clusterFacts{Version: "1.26", Platform: "rke2r"}, "--benchmark rke2-cis-1.8"},
 		{clusterFacts{Version: "1.31", Platform: "gke"}, "--benchmark gke-1.9.0"},
 	} {

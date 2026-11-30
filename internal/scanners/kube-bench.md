@@ -45,12 +45,15 @@ kube-bench maps a Kubernetes version to a CIS benchmark, and detects that versio
 kubelet on the node it runs on. Off a node it cannot, and it does not say so. It falls back to
 **1.18** and audits against **cis-1.6**, a benchmark for Kubernetes 1.16.
 
-Measured against a v1.34 cluster:
+Measured against a v1.34 cluster with kube-bench 0.16.0:
 
 | | benchmark used | findings |
 |---|---|---|
 | kube-bench detecting for itself | `cis-1.6` | 24 |
 | version supplied by Draugr | `cis-1.12` | 29 |
+
+From kube-bench 0.17.0, the release `draugr tools install` pins, the version a v1.34 cluster
+supplies maps to `cis-2.0`, which has the same check numbers as `cis-1.12`.
 
 A compliance report against the wrong standard is worse than no report, and this one arrives
 quietly. So Draugr asks the cluster for its version, the same ambient kubeconfig the `k8s-images`

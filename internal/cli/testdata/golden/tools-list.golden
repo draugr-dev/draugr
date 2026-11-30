@@ -7,7 +7,7 @@ gosec        scanner   sast                     2.30.0   draugr tools install   
 govulncheck  scanner   sca                      1.10.0   draugr tools install · needs Go      ✗ not found
 grype        scanner   images,sca               0.122.1  draugr tools install                 ? version unknown (<path>)
 kics         scanner   iac                      2.2.1    docker pull · needs Docker           ✗ not found
-kube-bench   scanner   kubernetes               0.16.0   draugr tools install                 ✗ not found
+kube-bench   scanner   kubernetes               0.17.0   draugr tools install                 ✗ not found
 kubectl      utility   -                        -        -                                    ✗ not found
 notation     scanner   provenance               1.3.2    draugr tools install                 ✗ not found
 nuclei       scanner   dast                     3.11.1   draugr tools install                 ✗ not found

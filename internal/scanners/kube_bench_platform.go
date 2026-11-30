@@ -1,6 +1,6 @@
 package scanners
 
-// platformBenchmark is the benchmark kube-bench 0.16.0 selects for a distribution and its
+// platformBenchmark is the benchmark kube-bench 0.17.0 selects for a distribution and its
 // Kubernetes version (major.minor), or "" where it selects none. It is kube-bench's own table,
 // getPlatformBenchmarkVersion in its cmd/util.go, kept here because kube-bench's detection of the
 // platform cannot be relied on from outside the cluster.
@@ -54,8 +54,12 @@ func platformBenchmark(platform, version string) string {
 			return "k3s-cis-1.7"
 		case "1.26":
 			return "k3s-cis-1.8"
+		case "1.27":
+			return "k3s-cis-1.9"
+		case "1.28":
+			return "k3s-cis-1.10"
 		}
-		return "k3s-cis-1.9"
+		return "k3s-cis-1.11"
 	case "rancher":
 		switch version {
 		case "1.23":
@@ -85,4 +89,4 @@ func platformBenchmark(platform, version string) string {
 }
 
 // platformBenchmarksFor is the kube-bench release platformBenchmark was read from.
-const platformBenchmarksFor = "0.16.0"
+const platformBenchmarksFor = "0.17.0"

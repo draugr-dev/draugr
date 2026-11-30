@@ -227,20 +227,20 @@ var installable = map[string]InstallSpec{
 	// SHA-256 only: kube-bench publishes a checksums file and no signature over it.
 	"kube-bench": {
 		Binary:  "kube-bench",
-		Version: "0.16.0",
+		Version: "0.17.0",
 		DataDir: "kube-bench",
 		Assets: map[string]Asset{
 			"linux/amd64": {
-				URL:             "https://github.com/aquasecurity/kube-bench/releases/download/v0.16.0/kube-bench_0.16.0_linux_amd64.tar.gz",
+				URL:             "https://github.com/aquasecurity/kube-bench/releases/download/v0.17.0/kube-bench_0.17.0_linux_amd64.tar.gz",
 				URLTemplate:     "https://github.com/aquasecurity/kube-bench/releases/download/v{version}/kube-bench_{version}_linux_amd64.tar.gz",
-				SHA256:          "82dbc7e598740dc9344d41f8ad0b8210d57c4c00bdb2c5f1d8a69a2b98baddcf",
+				SHA256:          "6cdba6e4a191beca209270b4ff8d4f49405a865532b648f29c3b97ab110567ff",
 				BinaryInArchive: "kube-bench",
 				DataInArchive:   "cfg/",
 			},
 			"linux/arm64": {
-				URL:             "https://github.com/aquasecurity/kube-bench/releases/download/v0.16.0/kube-bench_0.16.0_linux_arm64.tar.gz",
+				URL:             "https://github.com/aquasecurity/kube-bench/releases/download/v0.17.0/kube-bench_0.17.0_linux_arm64.tar.gz",
 				URLTemplate:     "https://github.com/aquasecurity/kube-bench/releases/download/v{version}/kube-bench_{version}_linux_arm64.tar.gz",
-				SHA256:          "64500561f5fcaa3f86fe951ed26bbfc28f7bbf3d2eac13843abfd2924955d10b",
+				SHA256:          "e711180a24be81e69dc6f18ca3f8ebeac2614b78696ffe26887d923b66a232c0",
 				BinaryInArchive: "kube-bench",
 				DataInArchive:   "cfg/",
 			},
