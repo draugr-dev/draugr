@@ -1,0 +1,1 @@
+- **`draugr tools install` fetches kube-bench 0.17.0**, which was pinned at 0.16.0, and the `kube-bench-job` scanner runs the same release. kube-bench now audits Kubernetes 1.34 and 1.35 against CIS 2.0, whose check numbers match CIS 1.12, and a k3s cluster from 1.28 against `k3s-cis-1.10` or `k3s-cis-1.11`.

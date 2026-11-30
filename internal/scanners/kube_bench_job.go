@@ -154,7 +154,7 @@ const (
 	// scanners audit one cluster against the same benchmark definitions.
 	// TestKubeBenchJobImageIsTheInstalledRelease holds it there, and its failure message says how
 	// to read the digest and the commit when the binary moves.
-	defaultKubeBenchImage = "docker.io/aquasec/kube-bench:v0.16.0@sha256:75506f222d1eb6ce2a751a5533bdc0a3b54c898e2e49e7751d0ee22cfb862679"
+	defaultKubeBenchImage = "docker.io/aquasec/kube-bench:v0.17.0@sha256:6ec44f70a156bc2b622a421c6848b280bfd514fd28ae198d8e78ea1c943984ea"
 	// defaultJobTargets are the sections worth running in-cluster: the ones that read a node's own
 	// filesystem and cannot be answered any other way. `policies` is deliberately absent. The
 	// read-only scanner already covers it without creating anything.

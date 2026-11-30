@@ -160,7 +160,7 @@ config:
       kubeBenchJob:
         enabled: true
         namespace: default              # where the Job is created
-        image: docker.io/aquasec/kube-bench:v0.16.0@sha256:75506f2…
+        image: docker.io/aquasec/kube-bench:v0.17.0@sha256:6ec44f7…
         targets: node
         nodeSelector: kubernetes.io/hostname=worker-7   # one Job, on this node
         timeout: 5m

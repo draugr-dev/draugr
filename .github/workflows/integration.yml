@@ -95,8 +95,8 @@ env:
   # kube-bench binary pin in internal/tools/install.go, so that moving kube-bench is when a
   # benchmark revision is discovered rather than later. TestKubeBenchJobImageIsTheInstalledRelease
   # fails while the three differ.
-  KUBE_BENCH_VERSION: "v0.16.0"
-  KUBE_BENCH_COMMIT: "5c6c22d51b926020e7414e1f1e051851d1a2feff"
+  KUBE_BENCH_VERSION: "v0.17.0"
+  KUBE_BENCH_COMMIT: "acf34ecbf184fdb9e68be176d9e2e4435bb44f1e"
 
 jobs:
   integration:
