@@ -170,6 +170,12 @@ func gateFailure(r diff.Result) error {
 	if !r.Gate.Stated() {
 		return nil
 	}
+	if r.LeftOutFails() {
+		if err := gateFailure(r.WithoutLeftOut()); err != nil {
+			return fmt.Errorf("%w, and %s", err, r.LeftOutSentence())
+		}
+		return fmt.Errorf("differential gate: %s", r.LeftOutSentence())
+	}
 	switch {
 	case len(r.Tripped) > 0 && r.Held.Fails():
 		return fmt.Errorf("differential gate: %s at or above the threshold, and %s",

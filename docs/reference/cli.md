@@ -1367,6 +1367,21 @@ descriptor in the working directory. A working directory holding several is read
 and stderr says so. A descriptor that is there and cannot be read is an error.
 [`draugr scan --base`](#gating-on-new-findings) applies the same setting with the same comparison.
 
+**Uncommitted files.** `draugr scan` reads each local repository's committed revision, so a diff
+cannot see a change that is not committed yet. Where the head scan left uncommitted files out, the
+diff counts them on its first line and names each repository and the commit it read:
+
+```console
+DRAUGR DIFF  pass  1 uncommitted file not compared  1279 unchanged
+…
+Uncommitted changes were not compared: the head scan read commit 9cf48f06 of https://github.com/draugr-dev/draugr-demo and left out 1 uncommitted file.
+To compare them, run draugr scan --working-tree, then draugr diff again.
+```
+
+Run [`draugr scan --working-tree`](#--working-tree-for-the-loop-of-fixing-something) and diff again.
+`--format json` lists the repositories under `leftOut`. The files fail the diff only where
+[`config.gate.failOnCaveats`](saga-schema.md#configgate) lists `uncommitted-files`.
+
 **The base's gate still applies.** A pull request's descriptor is part of the change under review,
 so a change that deletes `failOnNew` or loosens it could otherwise pass a finding its base fails on.
 Each `results.sarif` records the `failOnNew` of the descriptor it was scanned with, and without

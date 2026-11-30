@@ -84,6 +84,10 @@ type Result struct {
 	NoBase bool
 	// Held is what the base's declaration decided beyond the head's: see HoldToBase.
 	Held Held
+	// LeftOut are the head's local repositories whose uncommitted files the head scan did not read,
+	// because it read their commit: see LeftOutOf. A change that is not committed is not in the head
+	// scan, so a diff with nothing new may have compared everything but the change.
+	LeftOut []sarif.RepositoryRef
 
 	// baseClassUnknown is set where the base report cannot say what its components declared, so a
 	// reranked finding's causes leave the classification out: see recordsClassification.
@@ -954,6 +958,9 @@ type Gate struct {
 	// about the change: `draugr diff` run where no descriptor is in reach compares two reports and
 	// cannot know what the change's descriptor sets.
 	HeadUnread bool
+	// FailOnUncommitted is set where the head's config.gate.failOnCaveats lists uncommitted-files,
+	// so a head scan that left uncommitted files out fails the diff as it fails the scan.
+	FailOnUncommitted bool
 }
 
 // Stated reports whether a gate was asked for at all.

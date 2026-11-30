@@ -1,0 +1,1 @@
+- **`draugr diff` says when uncommitted changes were not compared.** A scan reads the committed revision, so a diff run before committing passed with "Nothing changed". The diff now counts the uncommitted files on its first line, names the commit it read, and fails where `config.gate.failOnCaveats` lists `uncommitted-files`.

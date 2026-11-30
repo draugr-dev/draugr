@@ -2024,7 +2024,9 @@ target no scanner read. Empty, the default, fails on none, because a caveat
 often follows from a choice: a descriptor narrowed on purpose declares surfaces no control looks at.
 [`--fail-on-caveats`](cli.md#draugr-scan-sagayaml--dir) overrides the list for one run, and
 [`draugr doctor`](cli.md#draugr-doctor-sagayaml) fails before the scan when the list names
-`not-checked`.
+`not-checked`. A list naming `uncommitted-files` also fails
+[`draugr diff`](cli.md#draugr-diff-basesarif-headsarif) when the head scan left uncommitted files
+out.
 
 `failOnNew` is the threshold at which a new finding fails the build. A finding is new when this scan
 reports it and the base scan it is compared against does not. It takes the vocabulary `failOn`
