@@ -881,6 +881,8 @@ type finding struct {
 	// shipped is what the binaries built from the finding's dependency file install of its package,
 	// where the component's images hold one.
 	shipped *sarif.Shipped
+	// shipsWouldLower is set where `ships: images` on the finding's component would lower it.
+	shipsWouldLower bool
 	// alsoFoundBy is what the other scanners said about this same flaw, when more than one did.
 	alsoFoundBy []sarif.Observation
 	// priorityFloor is why this finding outranks what the component's classification alone would
@@ -996,6 +998,10 @@ type summary struct {
 	// notShipped is how many findings were lowered because no binary in their component's images
 	// installs their version. Counted over every finding, for the reason bySignal is.
 	notShipped int
+	// shipsUnset counts, by component, the findings `ships: images` would lower: no binary in the
+	// component's images installs their version, and the component does not declare its images are
+	// everything it ships. Counted over every finding, for the reason bySignal is.
+	shipsUnset map[string]int
 	// matchable is how many findings name a CVE, in the rule id or among the aliases, the findings
 	// KEV and EPSS could raise. Counted over every finding, for the reason onKEV is.
 	matchable int
@@ -1170,6 +1176,9 @@ func summarize(d Data) summary {
 			if sh := res.Shipped; sh != nil && sh.State == sarif.ShippedAbsent && sh.RankedAs != "" {
 				s.notShipped++
 			}
+			if shipsWouldLower(res) {
+				s.shipsUnset = countUp(s.shipsUnset, res.Component)
+			}
 			if res.NonShipping != "" {
 				s.nonShipping++
 				if res.NonShipping == nonshipping.Test {
@@ -1214,26 +1223,27 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 	}
 	return finding{
 		control: control, ruleID: res.RuleID, tool: res.Tool, scanner: scannerShown(res), reporter: res.Reporter(),
-		priority:      res.Priority,
-		fingerprint:   res.Fingerprint(),
-		escalation:    res.Escalation,
-		exploited:     exploitedOf(res),
-		rating:        res.Rating,
-		reachability:  res.Reachability,
-		shipped:       res.Shipped,
-		alsoFoundBy:   alsoFoundBy(res),
-		priorityFloor: res.PriorityFloor,
-		converter:     res.Converter,
-		priorityCap:   res.PriorityCap,
-		severityFloor: res.SeverityFloor,
-		historical:    res.Historical,
-		nonShipping:   res.NonShipping,
-		aside:         res.Aside,
-		uses:          res.Uses,
-		platforms:     res.Platforms,
-		component:     res.Component,
-		repository:    res.Repository,
-		location:      locationOf(res), message: res.Message,
+		priority:        res.Priority,
+		fingerprint:     res.Fingerprint(),
+		escalation:      res.Escalation,
+		exploited:       exploitedOf(res),
+		rating:          res.Rating,
+		reachability:    res.Reachability,
+		shipped:         res.Shipped,
+		shipsWouldLower: shipsWouldLower(res),
+		alsoFoundBy:     alsoFoundBy(res),
+		priorityFloor:   res.PriorityFloor,
+		converter:       res.Converter,
+		priorityCap:     res.PriorityCap,
+		severityFloor:   res.SeverityFloor,
+		historical:      res.Historical,
+		nonShipping:     res.NonShipping,
+		aside:           res.Aside,
+		uses:            res.Uses,
+		platforms:       res.Platforms,
+		component:       res.Component,
+		repository:      res.Repository,
+		location:        locationOf(res), message: res.Message,
 		level: res.Level, severity: res.Severity(""), ranked: res.RankedSeverity(),
 		helpURI: rep.HelpURI(res.RuleID),
 		score:   res.Score, hasScore: res.HasScore,

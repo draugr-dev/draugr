@@ -3,11 +3,14 @@ package report
 import (
 	"fmt"
 	"html/template"
+	"maps"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/dephealth"
 	"github.com/draugr-dev/draugr/pkg/exploit"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -169,24 +172,60 @@ var signalKinds = []signalKind{
 		did: reachabilityDid,
 	},
 	{
-		// Named as the mark names it. Listed only where it lowered something: it applies only to a
-		// component that declares `ships: images`, and a row over every other run would say nothing.
+		// Named as the mark names it. Listed where it lowered something, or where declaring
+		// `ships: images` would: a row over every other run would say nothing.
 		name: "not shipped",
 		moves: func(Data) signalMove {
 			return signalMove{Change: "severity one level",
-				Condition: "when no binary in the component's images installs its version"}
+				Condition: "when no binary in the component's images installs its version, and the component declares ships: images"}
 		},
 		did: notShippedDid,
 	},
 }
 
-// notShippedDid is how many findings were lowered as not shipped, or no row where none was.
+// notShippedDid is how many findings were lowered as not shipped, or, where none was, a line for
+// each component whose findings `ships: images` would lower. No row where neither.
+//
+// The second is the only place a run says the key exists, which otherwise only the docs do. It opens
+// with "off", as a dataset the run did not read opens with "not read", so the row's name beside a
+// count is not read as a verdict. It states what was compared and when the key is true, and never
+// that the findings do not ship:
+// whether the images are everything a component ships is a statement only its team can make.
 func notShippedDid(_ Data, s summary) ([]didLine, []string) {
-	if s.notShipped == 0 {
-		return nil, nil
+	if s.notShipped > 0 {
+		count := english.Count(s.notShipped, "finding") + " lowered"
+		return []didLine{{text: count, links: []signalLink{{Text: count, Key: signalKeyNotShipped, Title: "lowered as not shipped"}}}}, nil
 	}
-	count := english.Count(s.notShipped, "finding") + " lowered"
-	return []didLine{{text: count, links: []signalLink{{Text: count, Key: signalKeyNotShipped, Title: "lowered as not shipped"}}}}, nil
+	lines := make([]didLine, 0, len(s.shipsUnset))
+	for _, c := range slices.Sorted(maps.Keys(s.shipsUnset)) {
+		count := english.Count(s.shipsUnset[c], "finding")
+		lines = append(lines, didLine{
+			text:  fmt.Sprintf("off for %s · %s no image installs · ships: images lowers them if %s's images are all it ships", c, count, c),
+			links: []signalLink{{Text: count, Key: shipsUnsetKey(c), Title: "no image of " + c + " installs"}},
+		})
+	}
+	return lines, nil
+}
+
+// shipsWouldLower reports whether declaring `ships: images` on the finding's component would lower
+// it: no binary built from its dependency file installs its version, every image was read, the
+// component does not declare them complete, reachability has not lowered it already, and nothing
+// that keeps a finding from being lowered, such as KEV, stands on it.
+func shipsWouldLower(res sarif.Result) bool {
+	sh := res.Shipped
+	if sh == nil || sh.State != sarif.ShippedAbsent || sh.Complete {
+		return false
+	}
+	if r := res.Reachability; r != nil && r.RankedAs != "" {
+		return false
+	}
+	if e := res.Escalation; e != nil && scanpolicy.OverrulesUnreachable[e.Signal] {
+		return false
+	}
+	if e := exploitedOf(res); e != nil && scanpolicy.OverrulesUnreachable[e.Signal] {
+		return false
+	}
+	return true
 }
 
 // signals is what argued with this run's ranking, one row for each thing that did, and the notes
@@ -595,6 +634,9 @@ const (
 // raisedKey is the key of a finding a signal raised.
 func raisedKey(signal string) string { return "raised-" + signal }
 
+// shipsUnsetKey is the key of a finding `ships: images` on its component would lower.
+func shipsUnsetKey(component string) string { return "ships-unset-" + component }
+
 // reachKey is the key of a finding an analyzer gave a verdict.
 func reachKey(state sarif.ReachabilityState, analyzer string) string {
 	return "reach-" + string(state) + "-" + analyzer
@@ -602,7 +644,8 @@ func reachKey(state sarif.ReachabilityState, analyzer string) string {
 
 // signalKeys is every key a finding carries, counted as the Signals section counts: on the KEV
 // catalog whether or not that raised it, raised by the signal its escalation names, floored by a
-// control, the verdict an analyzer gave it, and lowered as not shipped.
+// control, the verdict an analyzer gave it, lowered as not shipped, and one `ships: images` would
+// lower.
 func signalKeys(f finding) []string {
 	var keys []string
 	if f.exploited != nil {
@@ -619,6 +662,9 @@ func signalKeys(f finding) []string {
 	}
 	if loweredAsNotShipped(f) {
 		keys = append(keys, signalKeyNotShipped)
+	}
+	if f.shipsWouldLower {
+		keys = append(keys, shipsUnsetKey(f.component))
 	}
 	return keys
 }

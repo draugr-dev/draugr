@@ -513,8 +513,12 @@ would lower a finding on a package only those other commands use. If the program
 
 The line under a lowered finding names the version each binary installs, as
 `app in app:1.4 installs v0.9.0`, ahead of any call path, and `report.json` carries it as `shipped`.
-`SIGNALS` counts the findings it lowered, as `not shipped  1 finding lowered`, and lists no row
-where it lowered none. A finding reachability
+`SIGNALS` counts the findings it lowered, as `not shipped  1 finding lowered`. Where it lowered none
+and a component without `ships` has findings no binary installs, the row names the component and how
+many `ships: images` would lower, such as
+`not shipped  off for api · 2 findings no image installs · ships: images lowers them if api's images are all it ships`.
+A finding reachability already lowered, or one KEV, EPSS or a malicious package keeps where it is, is
+not counted. With neither, there is no row. A finding reachability
 already lowered is not lowered again. Exploitation (KEV, EPSS) and a malicious package keep a
 finding from being lowered, as they do an unreachable one.
 
