@@ -58,6 +58,9 @@ func signalData(threshold float64) Data {
 						Escalation: &sarif.Escalation{Signal: "kev", From: "high", To: "critical"}},
 					{RuleID: "CVE-2019-20477", Level: sarif.LevelWarning, Priority: "P2", Component: "worker",
 						Escalation: &sarif.Escalation{Signal: "epss", From: "medium", To: "high", Detail: "EPSS 0.87"}},
+					{RuleID: "CVE-2026-56852", Level: sarif.LevelError, Priority: "P2", Component: "api",
+						Shipped: &sarif.Shipped{State: sarif.ShippedAbsent, Complete: true, RankedAs: sarif.SeverityMedium,
+							Binaries: []sarif.ShippedBinary{{Image: "yq:4.44.3", Path: "usr/bin/yq", Version: "v0.16.0"}}}},
 				}}},
 				"secrets": {Control: "secrets", Report: sarif.Report{Tool: "gitleaks", Results: []sarif.Result{
 					{RuleID: "generic-api-key", Level: sarif.LevelError, Priority: "P1", Component: "api"},
@@ -121,6 +124,7 @@ func TestTheMarkdownSignalsSayHowEachOneMovesAFinding(t *testing.T) {
 		"| EPSS | **↑ severity one level** when its predicted exploitation is at or above `0.5`, this run's threshold | 1 finding raised |\n" +
 		"| floor | **↑ priority to P1** for a leaked credential, whatever its component declares; severity unchanged | 1 finding raised by a control's own rule |\n" +
 		"| reachability | **↓ severity one level** when analysis finds no path from your code to it | govulncheck · 2 reachable, 3 unreachable, 1 unknown |\n" +
+		"| not shipped | **↓ severity one level** when no binary in the component's images installs its version | 1 finding lowered |\n" +
 		"\n_Unknown means no analyzer covered it. Those are ranked as reported._\n"
 	if !strings.Contains(b.String(), want) {
 		t.Errorf("markdown signals:\n%s\nwant:\n%s", b.String(), want)
@@ -353,8 +357,8 @@ func TestEachSignalLinkNamesTheFindingsItCounts(t *testing.T) {
 		}
 		checked++
 	}
-	if checked < 4 {
-		t.Errorf("checked %d links, want KEV listed and raised, EPSS and floor: %q", checked, links)
+	if checked < 5 {
+		t.Errorf("checked %d links, want KEV listed and raised, EPSS, floor and not shipped: %q", checked, links)
 	}
 }
 
@@ -364,8 +368,9 @@ func TestSignalKeys(t *testing.T) {
 		escalation:    &sarif.Escalation{Signal: "kev"},
 		priorityFloor: "a leaked credential",
 		reachability:  &sarif.Reachability{State: sarif.ReachabilityUnreachable, Analyzer: "govulncheck"},
+		shipped:       &sarif.Shipped{State: sarif.ShippedAbsent, RankedAs: sarif.SeverityMedium},
 	}
-	if got := strings.Join(signalKeys(f), " "); got != "kev-listed raised-kev floor reach-unreachable-govulncheck" {
+	if got := strings.Join(signalKeys(f), " "); got != "kev-listed raised-kev floor reach-unreachable-govulncheck not-shipped" {
 		t.Errorf("keys %q", got)
 	}
 	if got := signalKeys(finding{}); len(got) != 0 {

@@ -2,6 +2,7 @@ package report
 
 import (
 	"bytes"
+	"slices"
 	"strings"
 	"testing"
 
@@ -41,5 +42,74 @@ func TestTheConsoleSaysWhichImageALoweredFindingIsMissingFrom(t *testing.T) {
 	}
 	if !strings.Contains(out.String(), "app in app:1 installs v0.9.0") {
 		t.Errorf("no evidence under the lowered row:\n%s", out.String())
+	}
+}
+
+// Every finding the mark lowers is reachable, since a finding is never lowered twice, so it has a
+// call path. At a usual terminal width the reason for the mark still shows, ahead of a path long
+// enough to run past the edge.
+func TestALoweredFindingSaysWhyAheadOfItsCallPath(t *testing.T) {
+	d := marksData()
+	sca := d.Run.Controls["sca"]
+	var frames []sarif.CallFrame
+	for _, fn := range []string{"cmd.Execute", "yqlib.shellVariablesEncoder.Encode",
+		"yqlib.shellVariablesEncoder.doEncode", "yqlib.shellVariablesEncoder.encodeValue", "text.Transform"} {
+		frames = append(frames, sarif.CallFrame{Function: fn})
+	}
+	for i, r := range sca.Report.Results {
+		if r.RuleID == "CVE-2099-0005" {
+			sca.Report.Results[i].Reachability = &sarif.Reachability{State: sarif.ReachabilityReachable,
+				Analyzer: "govulncheck", Paths: []sarif.CallPath{{Frames: frames}}}
+		}
+	}
+	d.Run.Controls["sca"] = sca
+	out := renderNarrow(t, d, 120)
+	lines := strings.Split(out, "\n")
+	for i, line := range lines {
+		if !strings.Contains(line, "CVE-2099-0005") {
+			continue
+		}
+		under := strings.Join(lines[i+1:min(i+6, len(lines))], "\n")
+		if !strings.Contains(under, "app in app:1 installs v0.9.0") {
+			t.Errorf("the reason for the mark is not under the row at 120 columns:\n%s\n%s", line, under)
+		}
+		return
+	}
+	t.Fatalf("no row for CVE-2099-0005:\n%s", out)
+}
+
+// The HTML row of a lowered finding says what the console's line says: which binary installs which
+// version. A finding that stayed where it is has nothing to explain.
+func TestTheHTMLSaysWhyAFindingWasLoweredAsNotShipped(t *testing.T) {
+	var b bytes.Buffer
+	if err := (htmlReporter{}).Render(&b, marksData()); err != nil {
+		t.Fatal(err)
+	}
+	page := b.String()
+	if n := strings.Count(page, "app in app:1 installs v0.9.0"); n != 1 {
+		t.Errorf("the lowered finding's evidence appears %d times, want once", n)
+	}
+	if strings.Contains(page, "worker in worker:1") {
+		t.Error("a finding a binary installs carries evidence for a lowering it did not get")
+	}
+}
+
+// SIGNALS counts the findings the mark lowered, and lists no row where it lowered none.
+func TestSignalsCountWhatNotShippedLowered(t *testing.T) {
+	rows, _ := signals(marksData(), summarize(marksData()))
+	var did []string
+	for _, r := range rows {
+		if r.Name == "not shipped" {
+			did = append(did, r.Did)
+		}
+	}
+	if !slices.Equal(did, []string{"1 finding lowered"}) {
+		t.Errorf("not shipped rows = %q, want one saying 1 finding lowered", did)
+	}
+	rows, _ = signals(Data{}, summarize(Data{}))
+	for _, r := range rows {
+		if r.Name == "not shipped" {
+			t.Errorf("a run that lowered nothing lists %+v", r)
+		}
 	}
 }

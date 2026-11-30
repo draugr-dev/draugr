@@ -1,0 +1,1 @@
+- **The reason a finding dropped as not shipped shows at a usual terminal width.** The line under it names the version each binary in the images installs ahead of the call path, which used to push it past the edge. `SIGNALS` and the HTML report count the findings `not shipped` lowered, and the HTML row names the versions too.

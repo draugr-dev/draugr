@@ -959,11 +959,13 @@ func reasoning(col tui.Painter, f finding) []notePart {
 		ratingNote(f.rating),
 		converterRaised(f),
 		converterSet(f.converter),
+		// Ahead of the call path. Every finding it lowers is reachable, since a finding is never
+		// lowered twice, and a long path would push the reason for its mark past the terminal's edge.
+		shippedEvidence(f.shipped),
 		reachabilityPath(f.reachability),
 		notBuiltEvidence(f.reachability),
 		unreachableCredit(f.reachability),
 		unreachableStanding(f.reachability),
-		shippedEvidence(f.shipped),
 		sarif.AgreementNote(f.alsoFoundBy, f.severity, f.reporter),
 		controlFloorNote(f),
 		historicalNote(f.historical),
