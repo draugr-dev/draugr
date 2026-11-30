@@ -33,7 +33,7 @@ the real thing.
 
 ## One list for each kind of work
 
-The actions are split by who does the work, into these lists:
+Each action goes into the list for its kind of work:
 
 | List | What it holds |
 |---|---|

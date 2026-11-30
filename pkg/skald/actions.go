@@ -15,8 +15,8 @@ type Action struct {
 	ID string `json:"id"`
 	// Title is what to do, in the imperative.
 	Title string `json:"title"`
-	// Kind is who does the work and how much it takes, so a list of actions can be split into the
-	// lists people work from.
+	// Kind is the kind of work the action is, so a list of actions can be split into the lists people
+	// work from.
 	Kind ActionKind `json:"kind"`
 	// Summary is the scanner's one-line description of what is wrong, for an action whose title
 	// names a rule rather than saying what it found. Empty where the title says it already.
@@ -187,7 +187,7 @@ type ActionFinding struct {
 	Upgrade string
 }
 
-// ActionKind is the kind of work an action is: who does it, and how much it takes.
+// ActionKind is the kind of work an action is, which decides the list it goes in.
 type ActionKind string
 
 // The kinds of action.
