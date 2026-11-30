@@ -16,13 +16,15 @@ _Nothing yet._
 
 ### Added
 
-- **A scan says where `ships: images` would lower findings.** Where no binary in a component's images installs a finding's version and the component does not declare `ships`, `SIGNALS` names the component, how many findings the key would lower, and that it holds only if those images are everything the component ships. The HTML and markdown reports say the same.
+- **A scan tells you where `ships: images` would lower findings.** Where no binary in a component's images installs a finding's version and the component does not declare `ships`, `SIGNALS` names the component and how many findings the key would lower, if those images are everything it ships. The HTML and markdown reports show the same.
+
+- **`SIGNALS` counts the findings `not shipped` lowered.** The row appears in the console, HTML and markdown reports, and links to its findings in HTML. The HTML row of a lowered finding now names the version each binary installs.
 
 ### Fixed
 
-- **An earlier scan's reports are no longer counted as uncommitted files.** Scanning to `base/`, committing and scanning to `head/` made `draugr diff` report `1 uncommitted file not compared`, which was `base/`. A folder holding a `report.json` or `results.sarif` Draugr wrote is now left out of the count, in `draugr scan` too; any other file in it still counts.
+- **`draugr diff` no longer counts an earlier scan's reports as uncommitted files.** Scanning to `base/`, committing, then scanning to `head/` reported `base/` itself as `1 uncommitted file not compared`, and failed a gate listing `uncommitted-files`. A folder holding a `report.json` or `results.sarif` Draugr wrote is now left out, in `draugr scan` too. Any other file in it still counts.
 
-- **The reason a finding dropped as not shipped shows at a usual terminal width.** The line under it names the version each binary in the images installs ahead of the call path, which used to push it past the edge. `SIGNALS` and the HTML report count the findings `not shipped` lowered, and the HTML row names the versions too.
+- **A finding lowered as `not shipped` now shows why at a normal terminal width.** The line under it names the version each binary in the images installs, ahead of the call path that used to push it off the edge.
 
 ## [0.197.0] - 2026-11-30
 
