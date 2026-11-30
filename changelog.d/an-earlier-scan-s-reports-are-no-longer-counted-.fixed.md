@@ -1,0 +1,1 @@
+- **An earlier scan's reports are no longer counted as uncommitted files.** Scanning to `base/`, committing and scanning to `head/` made `draugr diff` report `1 uncommitted file not compared`, which was `base/`. A folder holding a `report.json` or `results.sarif` Draugr wrote is now left out of the count, in `draugr scan` too; any other file in it still counts.

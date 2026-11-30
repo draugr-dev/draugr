@@ -1016,8 +1016,9 @@ CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that d
 
 Files Draugr itself loads from disk are not counted, whether or not they are committed: the
 descriptor the scan was given, its fragments and its configuration file, such as
-`draugr.config.yaml`. Its reports folder is not counted either, which is `.draugr/out` and the folder
-`-o` names.
+`draugr.config.yaml`. Its reports are not counted either: those in `.draugr/out`, in the folder `-o`
+names, and in any folder holding a `report.json` or `results.sarif` an earlier scan wrote, such as
+the `base/` of a scan to compare against. A file of yours in that folder still counts.
 
 Under `--evidence`, the `scanned` row marks the revision with `+` and counts the uncommitted files:
 

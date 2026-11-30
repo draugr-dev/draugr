@@ -3,6 +3,7 @@ package git
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"os"
@@ -243,18 +244,105 @@ func UncommittedFiles(ctx context.Context, url string) int {
 	if !IsLocalPath(url) {
 		return 0
 	}
-	args := append([]string{"-C", url, "status", "--porcelain", "--", "."}, ownExcludes(ctx, url)...)
+	// -uall names each untracked file rather than the folder holding it, so a folder an earlier run
+	// wrote its reports into can have those reports left out and anything else in it still counted.
+	// -z keeps a path with a space or a quote in it whole.
+	args := append([]string{"-C", url, "status", "--porcelain", "-z", "--untracked-files=all", "--", "."}, ownExcludes(ctx, url)...)
 	out, err := exec.CommandContext(ctx, "git", args...).Output() // #nosec G204 -- the descriptor's own repository path and Draugr's own files
 	if err != nil {
 		return 0 // not a repository, or no git; the clone will say so properly
 	}
+	root, err := exec.CommandContext(ctx, "git", "-C", url, "rev-parse", "--show-toplevel").Output() // #nosec G204 -- the descriptor's own repository path
+	if err != nil {
+		return 0
+	}
+	top := strings.TrimSpace(string(root))
+	held := map[string]bool{} // folder → whether it holds a report Draugr wrote
 	n := 0
-	for _, line := range strings.Split(strings.TrimSpace(string(out)), "\n") {
-		if strings.TrimSpace(line) != "" {
-			n++
+	entries := strings.Split(string(out), "\x00")
+	for i := 0; i < len(entries); i++ {
+		e := entries[i]
+		if len(e) < 4 {
+			continue
 		}
+		if strings.ContainsAny(e[:2], "RC") {
+			i++ // a rename or copy is followed by the path it came from, which is the same change
+		}
+		path := filepath.Join(top, filepath.FromSlash(e[3:]))
+		if IsReportName(filepath.Base(path)) && holdsDraugrReport(held, filepath.Dir(path)) {
+			continue
+		}
+		n++
 	}
 	return n
+}
+
+// reportNames are the files a run writes into its output folder, one for each report format.
+// pkg/report's tests hold this list to its own table of names, which cannot be imported here.
+var reportNames = map[string]bool{
+	"report.json": true, "results.sarif": true, "report.md": true, "report.html": true,
+	"report.junit.xml": true, "report.txt": true, "openvex.json": true, "code-scanning.sarif": true,
+	"evidence.txt": true, "gl-sast-report.json": true, "gl-secret-detection-report.json": true,
+	"gl-dependency-scanning-report.json": true, "gl-container-scanning-report.json": true,
+	"gl-code-quality-report.json": true, "gl-sbom-draugr.cdx.json": true,
+}
+
+// IsReportName reports whether name is what a run calls one of the reports it writes into an
+// output folder.
+func IsReportName(name string) bool { return reportNames[name] }
+
+// holdsDraugrReport reports whether dir holds a report.json or results.sarif that Draugr wrote,
+// remembering the answer in held.
+//
+// What marks a folder as an earlier run's output, wherever `-o` put it. The name alone would also
+// leave out a reader's own report.json, which is work the scan did not read, so the file has to
+// say Draugr wrote it: report.json opens with Draugr's version and the SARIF names Draugr as its
+// tool.
+func holdsDraugrReport(held map[string]bool, dir string) bool {
+	if v, ok := held[dir]; ok {
+		return v
+	}
+	v := draugrJSON(filepath.Join(dir, "report.json")) || draugrSARIF(filepath.Join(dir, "results.sarif"))
+	held[dir] = v
+	return v
+}
+
+func draugrJSON(path string) bool {
+	data, err := os.ReadFile(path) // #nosec G304 -- a file in the repository being scanned, read to see who wrote it
+	if err != nil {
+		return false
+	}
+	var doc struct {
+		Draugr struct {
+			Version string `json:"version"`
+		} `json:"draugr"`
+	}
+	return json.Unmarshal(data, &doc) == nil && doc.Draugr.Version != ""
+}
+
+func draugrSARIF(path string) bool {
+	data, err := os.ReadFile(path) // #nosec G304 -- a file in the repository being scanned, read to see who wrote it
+	if err != nil {
+		return false
+	}
+	var doc struct {
+		Runs []struct {
+			Tool struct {
+				Driver struct {
+					Name string `json:"name"`
+				} `json:"driver"`
+			} `json:"tool"`
+		} `json:"runs"`
+	}
+	if json.Unmarshal(data, &doc) != nil {
+		return false
+	}
+	for _, r := range doc.Runs {
+		if r.Tool.Driver.Name == "Draugr" {
+			return true
+		}
+	}
+	return false
 }
 
 // DefaultOutput is the folder, relative to a repository, where the console suggests a run write its

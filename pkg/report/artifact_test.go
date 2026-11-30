@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/sbom"
@@ -122,5 +123,16 @@ func TestFilenameFallsBackForAnUnknownFormat(t *testing.T) {
 	// rather than an empty string, which would write to the directory itself.
 	if got := Filename("template"); got != "report.template" {
 		t.Errorf("Filename(template) = %q", got)
+	}
+}
+
+// A report a run writes into a folder inside the repository is left out of a later run's count of
+// uncommitted files by its name, which internal/git keeps a list of because it cannot import this
+// table. A format added here and not there would be counted as the reader's own work.
+func TestEveryReportFileIsKnownToTheUncommittedCount(t *testing.T) {
+	for _, f := range append(Formats(), CodeScanningFormat) {
+		if name := Filename(f); !git.IsReportName(name) {
+			t.Errorf("%s is written as %s, which internal/git's reportNames does not hold", f, name)
+		}
 	}
 }

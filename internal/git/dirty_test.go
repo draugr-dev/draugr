@@ -124,3 +124,59 @@ func TestUncommittedFilesLeavesOutTheRunsOwnDescriptor(t *testing.T) {
 		t.Errorf("reports, descriptor and one code file: got %d, want 1", n)
 	}
 }
+
+// A folder an earlier run wrote its reports into, wherever `-o` put it, is Draugr's output: its
+// reports are left out without this run naming the folder. A file the reader put beside them still
+// counts, and so does a report.json Draugr did not write.
+func TestUncommittedFilesLeavesOutAnEarlierRunsReports(t *testing.T) {
+	repo, _ := initRepo(t)
+	write := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(repo, rel)
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	ctx := context.Background()
+	write("base/report.json", `{"draugr": {"version": "0.197.0"}, "scanners": []}`)
+	write("base/results.sarif", `{"runs": [{"tool": {"driver": {"name": "Draugr"}}}]}`)
+	write("base/report.html", "<html></html>")
+	write("sarif-only/results.sarif", `{"runs": [{"tool": {"driver": {"name": "Draugr"}}}]}`)
+	if n := UncommittedFiles(ctx, repo); n != 0 {
+		t.Errorf("only an earlier run's reports: got %d, want 0", n)
+	}
+
+	write("base/notes.txt", "mine")
+	if n := UncommittedFiles(ctx, repo); n != 1 {
+		t.Errorf("a reader's file beside the reports: got %d, want 1", n)
+	}
+
+	write("fixtures/report.json", `{"name": "a fixture"}`)
+	write("other/results.sarif", `{"runs": [{"tool": {"driver": {"name": "Semgrep"}}}]}`)
+	write("broken/report.json", `{`)
+	write("broken/results.sarif", `{`)
+	if n := UncommittedFiles(ctx, repo); n != 5 {
+		t.Errorf("reports Draugr did not write: got %d, want 5", n)
+	}
+
+	// Scanned from a subdirectory, git still names paths from the repository's root.
+	sub := filepath.Join(repo, "base")
+	if n := UncommittedFiles(ctx, sub); n != 1 {
+		t.Errorf("scanning base/ itself: got %d, want 1", n)
+	}
+}
+
+// A path with a space in it is one file, and a rename is one change rather than two.
+func TestUncommittedFilesCountsEachChangeOnce(t *testing.T) {
+	repo, _ := initRepo(t)
+	if err := os.WriteFile(filepath.Join(repo, "a b.txt"), []byte("x"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, repo, "mv", "file.txt", "moved.txt")
+	if n := UncommittedFiles(context.Background(), repo); n != 2 {
+		t.Errorf("a spaced name and a rename: got %d, want 2", n)
+	}
+}
