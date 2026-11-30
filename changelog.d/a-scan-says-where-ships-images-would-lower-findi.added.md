@@ -1,1 +1,0 @@
-- **A scan says where `ships: images` would lower findings.** Where no binary in a component's images installs a finding's version and the component does not declare `ships`, `SIGNALS` names the component, how many findings the key would lower, and that it holds only if those images are everything the component ships. The HTML and markdown reports say the same.

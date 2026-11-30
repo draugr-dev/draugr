@@ -12,6 +12,18 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.198.0] - 2026-11-30
+
+### Added
+
+- **A scan says where `ships: images` would lower findings.** Where no binary in a component's images installs a finding's version and the component does not declare `ships`, `SIGNALS` names the component, how many findings the key would lower, and that it holds only if those images are everything the component ships. The HTML and markdown reports say the same.
+
+### Fixed
+
+- **An earlier scan's reports are no longer counted as uncommitted files.** Scanning to `base/`, committing and scanning to `head/` made `draugr diff` report `1 uncommitted file not compared`, which was `base/`. A folder holding a `report.json` or `results.sarif` Draugr wrote is now left out of the count, in `draugr scan` too; any other file in it still counts.
+
+- **The reason a finding dropped as not shipped shows at a usual terminal width.** The line under it names the version each binary in the images installs ahead of the call path, which used to push it past the edge. `SIGNALS` and the HTML report count the findings `not shipped` lowered, and the HTML row names the versions too.
+
 ## [0.197.0] - 2026-11-30
 
 ### Added
@@ -7759,7 +7771,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.197.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.198.0...HEAD
+[0.198.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.198.0
 [0.197.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.197.0
 [0.196.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.196.1
 [0.196.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.196.0
