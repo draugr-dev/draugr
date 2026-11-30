@@ -1,1 +1,0 @@
-- **An AI assistant's scan now fails on the caveats your gate lists.** The MCP `scan` tool returned `pass` where `config.gate.failOnCaveats` failed `draugr scan` on the same descriptor. It now returns `fail`, names each caveat that failed it under `failedCaveats`, and a report it delivers gives the same verdict.

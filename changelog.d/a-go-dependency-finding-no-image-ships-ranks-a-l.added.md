@@ -1,1 +1,0 @@
-- **A Go dependency finding no image ships can rank a level lower.** Declare `ships: images` on a component to say its images are everything it ships. A finding in a `go.mod` that no Go binary built from it installs at its version then drops one level, marked `↓ not shipped`. Without it, `report.json` records the comparison and nothing is lowered.
