@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -222,6 +223,10 @@ func runDiff(ctx context.Context, basePath, headPath string, opts diffOptions, w
 	result.Gate = withBaseGate(failOn, failOnNewPriority, typed, opts.gate, base)
 	result.Gate.HeadUnread = result.Gate.Base != "" && !opts.descriptorRead
 	result.Tripped = result.GateNew(result.Gate.FailOn, result.Gate.FailOnPriority)
+	// What the scan said as an uncommitted-files caveat, said where the reader looks for whether the
+	// change adds anything, and failing the diff where it fails the scan.
+	result.LeftOut = diff.LeftOutOf(head)
+	result.Gate.FailOnUncommitted = opts.gate != nil && slices.Contains(opts.gate.FailOnCaveats, saga.CaveatUncommittedFiles)
 
 	view, err := resolveDiffView(opts.view)
 	if err != nil {

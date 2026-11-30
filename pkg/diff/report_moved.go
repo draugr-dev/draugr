@@ -31,6 +31,11 @@ func nothingChanged(r Result) string {
 		}
 		return "Nothing new was reported, by a scan the files this change edits may have narrowed."
 	}
+	// A change that is not committed is not in the head scan, so "already there" would vouch for a
+	// change nobody scanned.
+	if len(r.LeftOut) > 0 {
+		return "Nothing new was reported, but the uncommitted changes were not compared."
+	}
 	if len(r.Moved) == 0 && len(r.Reranked) > 0 {
 		return "Nothing is new or fixed. Only priorities changed."
 	}

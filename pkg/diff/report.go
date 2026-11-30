@@ -132,6 +132,14 @@ func counts(r Result) []int {
 // of two identical scans has to say it compared something.
 func headline(r Result, emoji bool) []string {
 	parts := heldCounts(r, emoji)
+	// Before the counts, because every count after it describes a scan that did not read the change.
+	// A reader who takes only the first line has to learn that from it.
+	if part := r.leftOutCount(); part != "" {
+		if emoji {
+			part = "⚠️ " + part
+		}
+		parts = append(parts, part)
+	}
 	for i, n := range counts(r) {
 		if n == 0 {
 			continue
@@ -213,7 +221,7 @@ func verdict(r Result) (string, bool) {
 	if !r.Gate.Stated() {
 		return "", false
 	}
-	failed := len(r.Tripped) > 0 || r.Held.Fails()
+	failed := len(r.Tripped) > 0 || r.Held.Fails() || r.LeftOutFails()
 	return map[bool]string{true: "FAIL", false: "pass"}[failed], failed
 }
 
@@ -354,6 +362,7 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 
 	writeBandRows(w, col, r)
 	writeGate(w, col, r)
+	writeLeftOut(w, col, r)
 	if r.NoBase {
 		_, _ = fmt.Fprintf(w, "%s\n\n", col.Paint(tui.StyleMuted, noBaseNote+"."))
 	}
@@ -361,7 +370,12 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 	entries := r.Changed()
 	switch {
 	case len(entries) == 0 && len(r.Objects) == 0:
-		_, _ = fmt.Fprintln(w, col.Paint(tui.StylePass, nothingChanged(r)))
+		// Not in the color of a pass where the scan left the change out: nothing about it was checked.
+		style := tui.StylePass
+		if len(r.LeftOut) > 0 {
+			style = tui.StyleAccent
+		}
+		_, _ = fmt.Fprintln(w, col.Paint(style, nothingChanged(r)))
 	case len(entries) == 0:
 	case opts.View == ViewActions:
 		writeDiffActions(w, col, entries, r.Rules, opts)
@@ -799,6 +813,19 @@ func writeGate(w io.Writer, col tui.Painter, r Result) {
 	_, _ = fmt.Fprintln(w)
 }
 
+// writeLeftOut says which repositories' uncommitted files the head scan left out, whether or not a
+// gate was asked for, because without it a diff with nothing new reads as a change that adds nothing.
+func writeLeftOut(w io.Writer, col tui.Painter, r Result) {
+	notes := r.LeftOutNotes()
+	if len(notes) == 0 {
+		return
+	}
+	for _, note := range notes {
+		_, _ = fmt.Fprintf(w, "%s\n", col.Paint(tui.StyleAccent, note+"."))
+	}
+	_, _ = fmt.Fprintln(w)
+}
+
 // writeTry offers what else this run can be asked, and only what applies to it.
 func writeTry(w io.Writer, col tui.Painter, r Result, opts Options, entries []Entry) {
 	t := tui.NewTable(col).Indent("  ")
@@ -931,6 +958,9 @@ func writeMarkdownVerdict(w io.Writer, r Result) {
 			_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
 		}
 	}
+	for _, note := range r.LeftOutNotes() {
+		_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
+	}
 	if r.NoBase {
 		_, _ = fmt.Fprintf(w, "_%s._\n\n", noBaseNote)
 	}
@@ -1057,6 +1087,9 @@ type jsonDiff struct {
 	NoBase bool `json:"noBase,omitempty"`
 	// HeldToBase is what the base's declaration decided beyond the head's, absent where nothing.
 	HeldToBase *jsonHeld `json:"heldToBase,omitempty"`
+	// LeftOut are the head's repositories whose uncommitted files the head scan did not read, absent
+	// where it left none out.
+	LeftOut []sarif.RepositoryRef `json:"leftOut,omitempty"`
 }
 
 // jsonHeld is Held as the JSON format carries it.
@@ -1178,6 +1211,7 @@ func renderJSON(w io.Writer, r Result) error {
 		Reranked:   make([]jsonRerank, 0, len(r.Reranked)),
 		NoBase:     r.NoBase,
 		HeldToBase: heldJSON(r.Held),
+		LeftOut:    r.LeftOut,
 	}
 	for _, m := range r.Moved {
 		doc.Moved = append(doc.Moved, jsonMove{Finding: m.Result, FromComponent: m.Was.Component, FromPriority: m.Was.Priority})
