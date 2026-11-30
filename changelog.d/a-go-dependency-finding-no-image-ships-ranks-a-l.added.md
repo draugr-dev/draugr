@@ -1,1 +1,0 @@
-- **A Go dependency finding no image ships ranks a level lower.** Where a component declares images, each finding in a `go.mod` is compared with the Go binaries built from it. A finding no binary installs at its version drops one level, marked `↓ not shipped` with the version each binary installs. This assumes those images are all the component ships.
