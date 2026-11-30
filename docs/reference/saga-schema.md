@@ -239,6 +239,7 @@ components:
         digest: sha256:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08  # optional. Pin the immutable content digest
         signedBy: our-ci                          # optional. The provenance signer to expect here,
                                                   # whatever that signer's own patterns say
+    ships: images             # optional, the images above are everything this component ships
     hosts:
       - name: api
         url: https://api.example.com            # required
@@ -278,13 +279,11 @@ alike, so a finding records which repository it came from, that is part of what 
 finding, and the report grows a `Repository` column when findings span more than one. The same
 applies to repositories a [fragment](../guides/saga-fragments.md) contributes from another project.
 
-**Declared images are taken as everything the component ships.** Where a component declares
-`images`, a Go dependency finding that no binary built from its `go.mod` installs drops one level
-([Shipped](../concepts/prioritization.md#shipped)). A program shipped outside those images, such as
-a command only a release archive carries, is not compared, so a finding on a package only that
-program uses is lowered though it ships. Declare the image that carries the program, or, where none
-does, declare the images on a separate component: a component with no images is compared with none
-and its findings keep their band.
+**How the component ships:** `ships: images` says the images this component declares are
+everything it ships. A Go dependency finding that no binary built from its `go.mod` installs then
+drops one level ([Shipped](../concepts/prioritization.md#shipped)). Unset, nothing is lowered, and
+`report.json` still records the comparison as `shipped`. `images` is the only value and needs at
+least one declared image.
 
 **Who publishes it:** `builtBy` says whether this team publishes the thing being scanned (`self`,
 the default) or somebody else does (`upstream`). It may be declared on a **repository**, on an

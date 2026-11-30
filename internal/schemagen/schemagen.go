@@ -490,6 +490,9 @@ func Apply(schemaJSON []byte, reg *engine.Registry) ([]byte, error) {
 	}
 	defs["fragmentControls"] = fragmentControlsDef(reg)
 	fcProps["controls"] = map[string]any{"$ref": "#/$defs/fragmentControls"}
+	if err := applyShipsRule(defs); err != nil {
+		return nil, err
+	}
 	if err := addFragmentComponent(defs); err != nil {
 		return nil, err
 	}
@@ -571,6 +574,25 @@ func FragmentSchema(sagaJSON []byte) ([]byte, error) {
 		return nil, err
 	}
 	return buf.Bytes(), nil
+}
+
+// applyShipsRule requires images on a component that declares `ships`, as `draugr validate` does:
+// `ships: images` says the images it declares are everything it ships, and a component that
+// declares none would have it say that of nothing. Before addFragmentComponent, so a fragment's
+// component carries it too.
+func applyShipsRule(defs map[string]any) error {
+	comp, ok := defs["component"].(map[string]any)
+	if !ok {
+		return fmt.Errorf("schema has no component definition")
+	}
+	comp["allOf"] = []any{map[string]any{
+		"if": map[string]any{"required": []any{"ships"}},
+		"then": map[string]any{
+			"required":   []any{"images"},
+			"properties": map[string]any{"images": map[string]any{"minItems": 1}},
+		},
+	}}
+	return nil
 }
 
 // addFragmentComponent writes a copy of the component definition without `controls` or its older

@@ -1025,7 +1025,15 @@ type Component struct {
 	Fixes        *FixesConfig `yaml:"fixes,omitempty"`
 	Repositories []Repository `yaml:"repositories,omitempty"`
 	Images       []Image      `yaml:"images,omitempty"`
-	Hosts        []Host       `yaml:"hosts,omitempty"`
+	// Ships says how this component reaches the people who run it. ShipsImages states that the
+	// images it declares are everything it ships, which is what lets a Go dependency finding that no
+	// binary in them installs be lowered as not shipped.
+	//
+	// A statement rather than an inference, because no scan can see a program shipped some other
+	// way, such as a release archive, and a finding on a package only that program uses would be
+	// lowered although it ships. Unset, nothing is lowered as not shipped.
+	Ships Ships  `yaml:"ships,omitempty"`
+	Hosts []Host `yaml:"hosts,omitempty"`
 	// Kubernetes are the clusters this component runs on, by name from `clusters:`, checked by the
 	// kubernetes control.
 	Kubernetes []ClusterRef `yaml:"kubernetes,omitempty"`
@@ -1510,6 +1518,21 @@ const (
 
 // Valid reports whether the value is one Draugr defines.
 func (b BuiltBy) Valid() bool { return b == BuiltBySelf || b == BuiltByUpstream }
+
+// Ships is how a component reaches the people who run it.
+type Ships string
+
+// How a component ships.
+const (
+	// ShipsImages is a component whose declared images are everything it ships.
+	ShipsImages Ships = "images"
+)
+
+// ShipsValues are the values ships accepts.
+var ShipsValues = []Ships{ShipsImages}
+
+// Valid reports whether the value is one Draugr defines.
+func (s Ships) Valid() bool { return s == ShipsImages }
 
 // FixesConfig is what the fix list may recommend.
 type FixesConfig struct {

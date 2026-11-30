@@ -127,7 +127,7 @@ P1, and the lowering leaves P2 in place.
 | `↑ malicious` | the package is in the OSSF Malicious Packages Project | to <span class="dr-crit">critical</span> | `config.dependencyHealth.enabled` | after every scanner finishes |
 | `↑ deprecated` | the publisher marked the version deprecated | up one level | `config.dependencyHealth.enabled` | after every scanner finishes |
 | `↓ unreachable` | `govulncheck` found no call path to the flaw, Go only | down one level | `config.reachability.analyzers` | after every scanner finishes |
-| `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version | down one level | declaring the component's `images` | after every scanner finishes |
+| `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version | down one level | `ships: images` on the component | after every scanner finishes |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit | holds the band at P3 | an `actions.lock` in the repository | as the finding is ranked |
 
 Other marks share the line under a finding. `↑ floor` means a leaked credential, ranked at C1
@@ -476,14 +476,25 @@ ranked critical. The full block is
 
 A Go dependency finding is read from a `go.mod`, but what runs is the binary built from it. Where the
 component declares `images`, Draugr compares the finding's version with the version each Go binary
-built from that `go.mod` installs, and lowers the finding one level where none installs it. A binary
-is built from a `go.mod` where the module its build information names is the one the `go.mod`'s
-`module` line declares.
+built from that `go.mod` installs, and records the result as `shipped` in `report.json`. It lowers
+the finding one level only where you also write `ships: images`, which says the images this
+component declares are everything it ships:
+
+```yaml
+components:
+  - name: api
+    images:
+      - image: registry.example.com/acme/api:1.4
+    ships: images      # these images are everything api ships
+```
+
+A binary is built from a `go.mod` where the module its build information names is the one the
+`go.mod`'s `module` line declares.
 
 | the binaries built from the `go.mod` | the finding |
 |---|---|
 | at least one installs the finding's version | keeps its band |
-| none installs it | down one level, `↓ not shipped` |
+| none installs it | with `ships: images`, down one level, `↓ not shipped`; without it, keeps its band |
 | none installs it, but an image was not read | keeps its band; `report.json` names the image |
 
 The comparison is per binary, never per image. An image often holds programs built from other
@@ -492,15 +503,13 @@ import, is the module of no binary. Neither is compared with that `go.mod`, so n
 findings. A binary whose build information names no module is compared with no `go.mod`. A
 `package-lock.json`, `requirements.txt` or `Cargo.lock` keeps its band whatever the images install.
 
-**A lowering assumes the declared images are everything the component ships.** A finding is compared
-only with the binaries in its own component's images. If the component also ships a program that is
-not in any declared image, the comparison cannot see it, and a finding on a package only that
-program uses is lowered although it ships. go-ethereum is an example: its `Dockerfile` builds
-only the `geth` command, while its release archives also carry its other commands, so a component
-declaring only the `geth` image lowers a finding on a package only those other commands use. If
-the program is in an image, declare that image too. If it ships some other way, declare the images
-on a separate component: a component with no images is compared with none, so its findings keep
-their band.
+**Why the lowering needs `ships: images`.** A finding is compared only with the binaries in its
+own component's images. If the component also ships a program that is not in any declared image, the
+comparison cannot see it, and a finding on a package only that program uses would be lowered
+although it ships. go-ethereum is an example: its `Dockerfile` builds only the `geth` command, while
+its release archives also carry its other commands, so a component declaring only the `geth` image
+would lower a finding on a package only those other commands use. If the program is in an image, declare that image too and then
+`ships: images`; if it ships some other way, leave `ships` unset.
 
 The line under a lowered finding names the version each binary installs, as
 `app in app:1.4 installs v0.9.0`, and `report.json` carries it as `shipped`. A finding reachability

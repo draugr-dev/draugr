@@ -7,11 +7,24 @@ import (
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
 
-// notInstalled is a high finding no binary built from its go.mod installs.
+// notInstalled is a high finding no binary built from its go.mod installs, in a component that
+// declares its images everything it ships.
 func notInstalled() sarif.Result {
 	return sarif.Result{
 		RuleID: "CVE-2020-14040", Level: sarif.LevelError, Score: 7.5, HasScore: true,
-		Shipped: &sarif.Shipped{State: sarif.ShippedAbsent},
+		Shipped: &sarif.Shipped{State: sarif.ShippedAbsent, Complete: true},
+	}
+}
+
+// A component that did not declare `ships: images` may ship a program in no image, so the verdict
+// is recorded and lowers nothing.
+func TestANotInstalledVerdictWithoutTheDeclarationKeepsTheRank(t *testing.T) {
+	res := notInstalled()
+	lowered := DefaultPrioritizer(nil)("sca", "public", "important", res)
+	res.Shipped.Complete = false
+	p := DefaultPrioritizer(nil)("sca", "public", "important", res)
+	if p.ShippedAs != "" || p.Band == lowered.Band {
+		t.Errorf("shippedAs %q band %q; nothing declared the images complete", p.ShippedAs, p.Band)
 	}
 }
 

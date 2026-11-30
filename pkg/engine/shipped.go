@@ -21,6 +21,11 @@ type moduleFile struct{ component, repository, path string }
 // that were built from the finding's go.mod, records what they install of its package, and ranks it
 // again where that moved it.
 //
+// The comparison is recorded for every component that declares images, and lowers a finding only
+// where the component declares `ships: images`, that its images are everything it ships. An image
+// scan cannot see a program shipped another way, and a finding on a package only that program uses
+// would otherwise be lowered although it ships.
+//
 // A go.mod is paired with a binary only where the go.mod's `module` line names the module the
 // binary was built from, as the binary's own build information records it. The comparison is per
 // binary rather than per image: an image commonly holds programs built from other projects, which
@@ -108,7 +113,7 @@ func shippedOf(comp saga.Component, read []sarif.ImageContents, module string, p
 		return nil // a finding with no version cannot be compared with one installed
 	}
 	name = strings.ToLower(name)
-	out := &sarif.Shipped{State: sarif.ShippedAbsent}
+	out := &sarif.Shipped{State: sarif.ShippedAbsent, Complete: comp.Ships == saga.ShipsImages}
 	readRefs := map[string]bool{}
 	for _, c := range read {
 		readRefs[c.Image] = true

@@ -229,6 +229,9 @@ components:
         # image they do not build, so the fix is a newer image or a wait for whoever ships it.
         # Advice you cannot take, at the top of a list called "fix first", teaches you the list is
         # not worth reading, so declare this on every base and sidecar image you did not build.
+    # Says the images above are everything this component ships. Leave it out if a program ships
+    # another way, such as a release archive.
+    ships: images
     hosts:
       - name: web-ui-staging
         url: https://staging.app.example.com
