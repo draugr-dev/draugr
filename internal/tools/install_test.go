@@ -9,7 +9,9 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -18,6 +20,7 @@ import (
 	"sync/atomic"
 	"testing"
 	"time"
+	"unicode/utf8"
 )
 
 // makeTarGz builds an in-memory .tar.gz containing one regular file.
@@ -212,6 +215,35 @@ func TestARefusedDownloadNamesWhoRefusedAndWhy(t *testing.T) {
 	}
 }
 
+// An error page is quoted by its title, which says why, rather than by its doctype, which fills
+// the first bytes of every page the same way.
+func TestARefusedDownloadQuotesAnErrorPageByItsTitle(t *testing.T) {
+	page := `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html><head><TITLE>618 jwt:expired</TITLE></head><body>` + strings.Repeat("filler ", 100) + `</body></html>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(page))
+	}))
+	defer srv.Close()
+
+	_, err := download(context.Background(), srv.Client(), srv.URL)
+	if err == nil || !strings.HasSuffix(err.Error(), ": 618 jwt:expired") {
+		t.Fatalf("error = %v, want it to end with the page's title", err)
+	}
+}
+
+// A body with multibyte text is cut at a character, never inside one.
+func TestARefusalIsCutAtACharacter(t *testing.T) {
+	got := refusalText([]byte(strings.Repeat("a", refusedBodyBytes-1) + "é and more"))
+	if !utf8.ValidString(got) || got != strings.Repeat("a", refusedBodyBytes-1) {
+		t.Errorf("refusalText cut to %q", got)
+	}
+	if got := refusalText([]byte("<title>  </title>plain words")); got != "<title> </title>plain words" {
+		t.Errorf("an empty title should fall back to the body, got %q", got)
+	}
+}
+
 // A refusal with no body and no proxy headers still names the status and the host.
 func TestARefusedDownloadWithNothingToQuote(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -274,10 +306,27 @@ func TestADownloadDoesNotRetryARefusalThatWillNotPass(t *testing.T) {
 }
 
 // Retries are bounded: a refusal that never passes fails after the last one, and says how many
-// attempts were made.
+// attempts were made. Each retry says so in one warning that carries the status, so an install
+// that pauses on a slow network says why.
 func TestADownloadGivesUpAfterTheLastRetry(t *testing.T) {
+	var logged bytes.Buffer
+	saved := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(saved) })
+
 	srv, calls := countingServer(t, nil, 618)
 	_, err := download(context.Background(), srv.Client(), srv.URL)
+	lines := strings.Split(strings.TrimSpace(logged.String()), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("logged %d lines, want one per retry (3):\n%s", len(lines), logged.String())
+	}
+	for i, line := range lines {
+		want := fmt.Sprintf("attempt %d of 4", i+2)
+		if !strings.Contains(line, "level=WARN") || !strings.Contains(line, want) ||
+			!strings.Contains(line, "unexpected status 618") {
+			t.Errorf("retry line %q: want a warning naming %q and the status", line, want)
+		}
+	}
 	if err == nil || !strings.Contains(err.Error(), "unexpected status 618") ||
 		!strings.HasSuffix(err.Error(), "(after 4 attempts)") {
 		t.Fatalf("error = %v, want the 618 after 4 attempts", err)
