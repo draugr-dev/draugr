@@ -322,8 +322,13 @@ jobs:
 
           os=$(uname -s | tr '[:upper:]' '[:lower:]')
           arch=$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')
-          curl -fsSL "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_${os}_${arch}.tar.gz" \
-            | tar xz mcp-publisher
+          # To a file, then unpacked, so a retried download never feeds tar half an archive. GitHub's
+          # asset host can refuse a signed link with a status of its own, such as 618, which curl's
+          # --retry alone does not count as transient; --retry-all-errors does, and each attempt asks
+          # github.com again for a freshly signed link.
+          curl -fsSL --retry 3 --retry-all-errors --retry-delay 2 -o mcp-publisher.tar.gz \
+            "https://github.com/modelcontextprotocol/registry/releases/latest/download/mcp-publisher_${os}_${arch}.tar.gz"
+          tar xzf mcp-publisher.tar.gz mcp-publisher
 
           # Renders version, bundle URL and SHA-256 from the published release. The hash comes
           # from the release's own .mcpb.sha256, so the listing cannot advertise a digest that
