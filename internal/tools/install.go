@@ -10,6 +10,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"log/slog"
@@ -23,6 +24,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+	"unicode"
+	"unicode/utf8"
 
 	"github.com/draugr-dev/draugr/internal/draugrhome"
 )
@@ -948,9 +951,54 @@ func download(ctx context.Context, client *http.Client, url string) ([]byte, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, fmt.Errorf("unexpected status %s", resp.Status)
+		return nil, refusedDownload(resp)
 	}
 	return io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes))
+}
+
+// refusedBodyBytes caps how much of a refusal's body is read and quoted. A proxy or rate limiter
+// that answers with a status of its own usually says why in its first line.
+const refusedBodyBytes = 200
+
+// refusedDownload describes a non-200 answer by who gave it: the host that answered after
+// redirects (a release download passes through more than one), the Server and Via headers that
+// name a proxy, and the start of the body. A bare status leaves an operator unable to tell an
+// upstream outage from a proxy or rate limiter between them and the upstream.
+func refusedDownload(resp *http.Response) error {
+	host := ""
+	if resp.Request != nil && resp.Request.URL != nil {
+		host = resp.Request.URL.Host
+	}
+	msg := fmt.Sprintf("unexpected status %s", resp.Status)
+	if host != "" {
+		msg += " from " + host
+	}
+	var via []string
+	for _, h := range []string{"Server", "Via"} {
+		if v := printable(resp.Header.Get(h)); v != "" {
+			via = append(via, strings.ToLower(h)+" "+v)
+		}
+	}
+	if len(via) > 0 {
+		msg += " (" + strings.Join(via, ", ") + ")"
+	}
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, refusedBodyBytes))
+	if text := printable(string(body)); text != "" {
+		msg += ": " + text
+	}
+	return errors.New(msg)
+}
+
+// printable keeps a remote answer safe to print in a terminal: control characters, escape
+// sequences included, become spaces, and runs of whitespace collapse to one.
+func printable(s string) string {
+	s = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) || r == utf8.RuneError {
+			return ' '
+		}
+		return r
+	}, s)
+	return strings.Join(strings.Fields(s), " ")
 }
 
 // zipMagic is the local-file-header signature at the start of every .zip archive ("PK\x03\x04").

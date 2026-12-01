@@ -171,6 +171,58 @@ func TestInstallHTTPError(t *testing.T) {
 	}
 }
 
+// A refusal names who refused, the host reached after redirects, the proxy headers and the start
+// of the body, so an operator can tell an upstream outage from something in between.
+func TestARefusedDownloadNamesWhoRefusedAndWhy(t *testing.T) {
+	assets := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.Header().Set("Server", "edge-proxy")
+		w.Header().Set("Via", "1.1 cache-7")
+		w.WriteHeader(618)
+		_, _ = w.Write([]byte("blocked by\x1b[31m policy\n" + strings.Repeat("x", 500)))
+	}))
+	defer assets.Close()
+	releases := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		http.Redirect(w, r, assets.URL+"/asset", http.StatusFound)
+	}))
+	defer releases.Close()
+
+	_, err := download(context.Background(), releases.Client(), releases.URL+"/release")
+	if err == nil {
+		t.Fatal("expected an error on status 618")
+	}
+	got := err.Error()
+	for _, want := range []string{
+		"unexpected status 618",
+		"from " + strings.TrimPrefix(assets.URL, "http://"),
+		"server edge-proxy, via 1.1 cache-7",
+		": blocked by [31m policy xxx",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("error %q does not contain %q", got, want)
+		}
+	}
+	if strings.ContainsRune(got, '\x1b') {
+		t.Errorf("error %q carries an escape character", got)
+	}
+	if len(got) > 400 {
+		t.Errorf("error is %d bytes; the body should be cut short", len(got))
+	}
+}
+
+// A refusal with no body and no proxy headers still names the status and the host.
+func TestARefusedDownloadWithNothingToQuote(t *testing.T) {
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusTooManyRequests)
+	}))
+	defer srv.Close()
+
+	_, err := download(context.Background(), srv.Client(), srv.URL)
+	want := "unexpected status 429 Too Many Requests from " + strings.TrimPrefix(srv.URL, "http://")
+	if err == nil || err.Error() != want {
+		t.Fatalf("error = %v, want %q", err, want)
+	}
+}
+
 func TestInstallDefaultClient(t *testing.T) {
 	archive := makeTarGz(t, "faketool", []byte("x"))
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
