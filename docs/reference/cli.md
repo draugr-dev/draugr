@@ -200,7 +200,9 @@ comments to the file, and with nothing that serves, no host is written. Edit it,
 | A `*.sarif` file, or a CI step that writes or uploads SARIF | a commented [`imports`](saga-schema.md#componentsimports) entry, with the control its findings go in |
 
 The console lists what was found under `FOUND` and the dependency files no scanner can take
-packages from under `UNREAD`.
+packages from under `UNREAD`. On a narrow terminal a `FOUND` row keeps the paths that fit whole and
+counts the rest, `web/package-lock.json · +3`, or counts them all, `2 files`, where not even the
+first fits. The HTML report's `Found` tab shows them whole.
 
 The `ignore` lines are written commented out, one per line, so uncommenting one takes that directory
 out of the scan. They stay commented because an ignored directory is read by no control, `secrets`
