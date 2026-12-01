@@ -688,14 +688,21 @@ func TestPathListWithinKeepsWholePathsAndCountsTheRest(t *testing.T) {
 			t.Errorf("width %d: %q is %d cells", tc.width, got, len([]rune(got)))
 		}
 	}
-	// Not even the first path fits: its start goes, and the file name and the count stay.
+	// Not even the first path fits beside the count: every path is counted, and none is cut, since a
+	// path missing its start is not one a reader can copy.
+	ci := []string{".github/workflows/draugr.yml", ".github/workflows/refresh-demo.yml"}
 	for _, tc := range []struct {
 		paths []string
-		end   string
-	}{{paths, "/pyproject.toml · +3"}, {paths[:1], "/pyproject.toml"}} {
-		got := PathListWithin(tc.paths, 40)
-		if !strings.HasPrefix(got, "…") || !strings.HasSuffix(got, tc.end) || len([]rune(got)) != 40 {
-			t.Errorf("cut to 40: got %q (%d cells), want … then %q in 40", got, len([]rune(got)), tc.end)
+		width int
+		want  string
+	}{
+		{paths, 40, "4 files"},
+		{paths[:1], 40, "1 file"},
+		{ci, 33, ci[0] + " · +1"},
+		{ci, 32, "2 files"},
+	} {
+		if got := PathListWithin(tc.paths, tc.width); got != tc.want {
+			t.Errorf("%d paths in %d: got %q, want %q", len(tc.paths), tc.width, got, tc.want)
 		}
 	}
 }

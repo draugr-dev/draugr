@@ -18,6 +18,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/inventory"
 	"github.com/draugr-dev/draugr/internal/manifests"
 	"github.com/draugr-dev/draugr/internal/version"
@@ -40,8 +41,8 @@ func PathList(paths []string) string {
 }
 
 // PathListWithin is PathList no wider than width cells: as many of its paths as fit whole, and the
-// rest counted. Where not even the first fits beside the count, the start of that path is cut,
-// since the end of a path is the part that names the file. Zero or less leaves it whole.
+// rest counted. Where not even the first fits beside the count, every path is counted and none is
+// shown, since a shortened path cannot be copied. Zero or less leaves it whole.
 func PathListWithin(paths []string, width int) string {
 	full := PathList(paths)
 	if width <= 0 || utf8.RuneCountInString(full) <= width {
@@ -61,12 +62,10 @@ func PathListWithin(paths []string, width int) string {
 	if len(paths) > 1 {
 		more = fmt.Sprintf(" · +%d", len(paths)-1)
 	}
-	first := []rune(shown[0])
-	room := max(width-utf8.RuneCountInString(more)-1, 1)
-	if len(first) <= room {
-		return string(first) + more
+	if s := shown[0] + more; utf8.RuneCountInString(s) <= width {
+		return s
 	}
-	return "…" + string(first[len(first)-room:]) + more
+	return english.Count(len(paths), "file")
 }
 
 // OneLine is a path as a comment or a terminal can carry it: unchanged, or quoted with Go's escapes

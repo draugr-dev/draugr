@@ -1,0 +1,1 @@
+- **A narrow terminal no longer prints a file path with its start cut off.** In the FOUND list, a row whose first path does not fit beside its count now shows the number of files, such as `2 files`, so every path shown can be copied into an exclude or a shell.

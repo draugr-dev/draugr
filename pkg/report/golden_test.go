@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/draugr-dev/draugr/internal/scaffold"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -63,6 +64,9 @@ func TestConsoleGolden(t *testing.T) {
 		// errors block fits the width it is printed on.
 		{"errors-80", goldenErrorsData(), "80"},
 		{"errors-120", goldenErrorsData(), "120"},
+		// The same run as zero-config on an ordinary terminal, its FOUND rows as the demo's tree gives
+		// them: a list too long for its column keeps the paths that fit whole and counts the rest.
+		{"zero-config-80", goldenZeroConfigNarrowData(), "80"},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			// No terminal width, whatever the shell running the tests thinks. The compact listing
@@ -298,6 +302,28 @@ func goldenZeroConfigData() Data {
 			{Component: "demo", Files: "checkout/go.mod", Why: "govulncheck needs Go"},
 		},
 	}
+}
+
+// goldenZeroConfigNarrowData is goldenZeroConfigData with the FOUND rows a scan of the demo's tree
+// prints, with the full path list on each row. The last row's first path is one cell too long to sit beside
+// its count at 80 columns.
+func goldenZeroConfigNarrowData() Data {
+	d := goldenZeroConfigData()
+	found := func(kind, did string, paths ...string) Found {
+		return Found{Kind: kind, Files: scaffold.PathList(paths), Paths: paths, Did: did}
+	}
+	d.Found = []Found{
+		found("python", "sca", "app/requirements.txt"),
+		found("go", "sca · gosec · govulncheck", "checkout/go.mod"),
+		found("npm", "sca", "web/package-lock.json", "web/package.json", "worker/package-lock.json", "worker/package.json"),
+		found("copied JavaScript", "retirejs", "app/static/js/jquery.min.js", "web/static/js/jquery.min.js"),
+		found("Kubernetes", "iac", "deploy/pod.yaml"),
+		found("Dockerfile", "iac · images off", "app/Dockerfile"),
+		found("SARIF", "imports off", "reports/bandit.sarif"),
+		found("SARIF from CI", "imports off", ".github/workflows/draugr.yml", ".github/workflows/refresh-demo.yml"),
+	}
+	d.Unexamined = nil
+	return d
 }
 
 // goldenCleanData pins the other frame users see: nothing found, and the report has to say so

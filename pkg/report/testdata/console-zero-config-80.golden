@@ -1,0 +1,51 @@
+DRAUGR  FAIL  demo
+
+ 2 P1 0 P2 0 P3 0 P4
+ No component declares exposure or criticality, so every one is read as public and critical.
+ These bands rank severity alone. `draugr classify` makes them describe this application.
+
+CONTROLS
+  iac      FAIL   1 P1
+  sast     pass   no findings
+  sca      FAIL   1 P1
+  secrets  pass   no findings
+
+FOUND  read from the tree · what each kind of file turned on
+  python             app/requirements.txt              sca
+  go                 checkout/go.mod                   sca · gosec · govulncheck
+  npm                web/package-lock.json · +3        sca
+  copied JavaScript  app/static/js/jquery.min.js · +1  retirejs
+  Kubernetes         deploy/pod.yaml                   iac
+  Dockerfile         app/Dockerfile                    iac · images off
+  SARIF              reports/bandit.sarif              imports off
+  SARIF from CI      2 files                           imports off
+
+SIGNALS
+  KEV   not read · --kev auto reads it
+  EPSS  not read · --epss auto reads it
+
+FIX FIRST  2 findings, by priority
+  P1  critical  CVE-2019-20477
+      PyYAML: command execution through python/object/apply constructor in…
+      scanner trivy · PyYAML 5.1 → 5.2
+      app/requirements.txt:4
+
+  P1  high      DS-0002
+      Image user should not be 'root'
+      scanner trivy · fix change the infrastructure
+      app/Dockerfile:1
+
+TRY
+  --view compact                     one line each, to see how much there is
+  --view actions                     the same findings as a list of things to do
+  config.exclude                     set aside; findings stay, suppressed
+    - rules: [<full rule id>]
+      paths: [<file without :line>]
+      reason: <why it is set aside>
+      expires: <YYYY-MM-DD>
+  draugr explain <rule>              what a rule means and how to fix it, from
+                                     .draugr/out
+
+DRAUGR  FAIL  2 P1 0 P2 0 P3 0 P4
+  iac and sca fail
+  FIX FIRST  CVE-2019-20477 · PyYAML 5.1 → 5.2 · app/requirements.txt:4
