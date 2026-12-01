@@ -940,20 +940,54 @@ func checksumsContain(checksums []byte, file, sha string) bool {
 	return false
 }
 
+// downloadBackoff is the wait before each retry of a download refused for a reason that may pass:
+// three retries over seven seconds. Tests shorten it.
+var downloadBackoff = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+
+// download fetches url, retrying a refusal that may pass on its own (a server error, a rate
+// limit, or a status no RFC defines, which comes from a proxy or limiter between here and the
+// upstream). A 403 or 404 says the same thing every time and fails at once.
 func download(ctx context.Context, client *http.Client, url string) ([]byte, error) {
+	for attempt := 0; ; attempt++ {
+		data, retry, err := downloadOnce(ctx, client, url)
+		if err == nil || !retry || attempt >= len(downloadBackoff) {
+			if err != nil && attempt > 0 {
+				err = fmt.Errorf("%w (after %d attempts)", err, attempt+1)
+			}
+			return data, err
+		}
+		slog.Debug("download refused, retrying", "url", url, "err", err, "wait", downloadBackoff[attempt])
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("%w (retry interrupted: %w)", err, ctx.Err())
+		case <-time.After(downloadBackoff[attempt]):
+		}
+	}
+}
+
+// downloadOnce makes one request and says whether a failure is worth another.
+func downloadOnce(ctx context.Context, client *http.Client, url string) ([]byte, bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, ctx.Err() == nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, refusedDownload(resp)
+		return nil, mayPass(resp.StatusCode), refusedDownload(resp)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes))
+	return data, err != nil && ctx.Err() == nil, err
+}
+
+// mayPass reports whether a refusal with this status is worth retrying: a server error, a rate
+// limit, or a status no RFC defines. Every other client error describes the request, and repeating
+// the request repeats the answer.
+func mayPass(code int) bool {
+	return code >= 500 || code == http.StatusTooManyRequests || http.StatusText(code) == ""
 }
 
 // refusedBodyBytes caps how much of a refusal's body is read and quoted. A proxy or rate limiter
