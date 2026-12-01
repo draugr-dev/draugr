@@ -1,0 +1,1 @@
+- **`draugr tools install` rides out a brief refusal.** A download refused with a server error, a rate limit or a status a proxy invented is tried three more times over seven seconds, printing a warning with the reason each time. A missing or forbidden file, or one that fails its checksum or signature, still fails at once.

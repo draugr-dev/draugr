@@ -8,13 +8,19 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
+	"fmt"
 	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
+	"sync/atomic"
 	"testing"
+	"time"
+	"unicode/utf8"
 )
 
 // makeTarGz builds an in-memory .tar.gz containing one regular file.
@@ -209,6 +215,35 @@ func TestARefusedDownloadNamesWhoRefusedAndWhy(t *testing.T) {
 	}
 }
 
+// An error page is quoted by its title, which says why, rather than by its doctype, which fills
+// the first bytes of every page the same way.
+func TestARefusedDownloadQuotesAnErrorPageByItsTitle(t *testing.T) {
+	page := `<?xml version="1.0" encoding="utf-8"?>
+<!DOCTYPE html PUBLIC "-//W3C//DTD XHTML 1.0 Strict//EN" "http://www.w3.org/TR/xhtml1/DTD/xhtml1-strict.dtd">
+<html><head><TITLE>618 jwt:expired</TITLE></head><body>` + strings.Repeat("filler ", 100) + `</body></html>`
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		w.WriteHeader(http.StatusForbidden)
+		_, _ = w.Write([]byte(page))
+	}))
+	defer srv.Close()
+
+	_, err := download(context.Background(), srv.Client(), srv.URL)
+	if err == nil || !strings.HasSuffix(err.Error(), ": 618 jwt:expired") {
+		t.Fatalf("error = %v, want it to end with the page's title", err)
+	}
+}
+
+// A body with multibyte text is cut at a character, never inside one.
+func TestARefusalIsCutAtACharacter(t *testing.T) {
+	got := refusalText([]byte(strings.Repeat("a", refusedBodyBytes-1) + "é and more"))
+	if !utf8.ValidString(got) || got != strings.Repeat("a", refusedBodyBytes-1) {
+		t.Errorf("refusalText cut to %q", got)
+	}
+	if got := refusalText([]byte("<title>  </title>plain words")); got != "<title> </title>plain words" {
+		t.Errorf("an empty title should fall back to the body, got %q", got)
+	}
+}
+
 // A refusal with no body and no proxy headers still names the status and the host.
 func TestARefusedDownloadWithNothingToQuote(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
@@ -217,10 +252,145 @@ func TestARefusedDownloadWithNothingToQuote(t *testing.T) {
 	defer srv.Close()
 
 	_, err := download(context.Background(), srv.Client(), srv.URL)
-	want := "unexpected status 429 Too Many Requests from " + strings.TrimPrefix(srv.URL, "http://")
+	want := "unexpected status 429 Too Many Requests from " + strings.TrimPrefix(srv.URL, "http://") +
+		" (after 4 attempts)"
 	if err == nil || err.Error() != want {
 		t.Fatalf("error = %v, want %q", err, want)
 	}
+}
+
+// countingServer answers each request with the next status in statuses, the last one repeating,
+// and counts the requests.
+func countingServer(t *testing.T, body []byte, statuses ...int) (*httptest.Server, *atomic.Int32) {
+	t.Helper()
+	var calls atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		n := int(calls.Add(1)) - 1
+		status := statuses[min(n, len(statuses)-1)]
+		w.WriteHeader(status)
+		if status == http.StatusOK {
+			_, _ = w.Write(body)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv, &calls
+}
+
+// A refusal that may pass, a status no RFC defines or a server error, is tried again, and the
+// download succeeds once the answer does.
+func TestADownloadRetriesARefusalThatMayPass(t *testing.T) {
+	for _, status := range []int{618, http.StatusBadGateway, http.StatusTooManyRequests} {
+		srv, calls := countingServer(t, []byte("archive"), status, status, http.StatusOK)
+		data, err := download(context.Background(), srv.Client(), srv.URL)
+		if err != nil || string(data) != "archive" {
+			t.Errorf("status %d: download = %q, %v; want the archive", status, data, err)
+		}
+		if got := calls.Load(); got != 3 {
+			t.Errorf("status %d: %d requests, want 3", status, got)
+		}
+	}
+}
+
+// A refusal that describes the request, such as a missing asset or a denied one, gets the same
+// answer every time, so it fails on the first.
+func TestADownloadDoesNotRetryARefusalThatWillNotPass(t *testing.T) {
+	for _, status := range []int{http.StatusNotFound, http.StatusForbidden, http.StatusUnauthorized} {
+		srv, calls := countingServer(t, nil, status, http.StatusOK)
+		if _, err := download(context.Background(), srv.Client(), srv.URL); err == nil {
+			t.Errorf("status %d: expected an error", status)
+		}
+		if got := calls.Load(); got != 1 {
+			t.Errorf("status %d: %d requests, want 1", status, got)
+		}
+	}
+}
+
+// Retries are bounded: a refusal that never passes fails after the last one, and says how many
+// attempts were made. Each retry says so in one warning that carries the status, so an install
+// that pauses on a slow network says why.
+func TestADownloadGivesUpAfterTheLastRetry(t *testing.T) {
+	var logged bytes.Buffer
+	saved := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(saved) })
+
+	srv, calls := countingServer(t, nil, 618)
+	_, err := download(context.Background(), srv.Client(), srv.URL)
+	lines := strings.Split(strings.TrimSpace(logged.String()), "\n")
+	if len(lines) != 3 {
+		t.Fatalf("logged %d lines, want one per retry (3):\n%s", len(lines), logged.String())
+	}
+	for i, line := range lines {
+		want := fmt.Sprintf("attempt %d of 4", i+2)
+		if !strings.Contains(line, "level=WARN") || !strings.Contains(line, want) ||
+			!strings.Contains(line, "unexpected status 618") {
+			t.Errorf("retry line %q: want a warning naming %q and the status", line, want)
+		}
+	}
+	if err == nil || !strings.Contains(err.Error(), "unexpected status 618") ||
+		!strings.HasSuffix(err.Error(), "(after 4 attempts)") {
+		t.Fatalf("error = %v, want the 618 after 4 attempts", err)
+	}
+	if got := calls.Load(); got != 4 {
+		t.Errorf("%d requests, want 4", got)
+	}
+}
+
+// A canceled install stops waiting to retry and says why it stopped.
+func TestADownloadStopsRetryingWhenCanceled(t *testing.T) {
+	saved := downloadBackoff
+	downloadBackoff = []time.Duration{time.Hour}
+	t.Cleanup(func() { downloadBackoff = saved })
+
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	srv, _ := countingServer(t, nil, http.StatusServiceUnavailable)
+	canceling := &http.Client{Transport: &cancelAfter{next: srv.Client().Transport, cancel: cancel}}
+
+	_, err := download(ctx, canceling, srv.URL)
+	if err == nil || !strings.Contains(err.Error(), "503") || !errors.Is(err, context.Canceled) {
+		t.Fatalf("error = %v, want the 503 and the cancellation", err)
+	}
+}
+
+// A connection that fails before any answer is tried again, but not once the install is canceled.
+func TestADownloadRetriesAFailedConnection(t *testing.T) {
+	srv, calls := countingServer(t, []byte("archive"), http.StatusOK)
+	flaky := &http.Client{Transport: &failFirst{next: srv.Client().Transport}}
+	data, err := download(context.Background(), flaky, srv.URL)
+	if err != nil || string(data) != "archive" {
+		t.Fatalf("download = %q, %v; want the archive", data, err)
+	}
+	if got := calls.Load(); got != 1 {
+		t.Errorf("%d requests reached the server, want 1", got)
+	}
+}
+
+// cancelAfter cancels the install once an answer has arrived, as somebody pressing Ctrl-C while
+// the download waits to retry does.
+type cancelAfter struct {
+	next   http.RoundTripper
+	cancel context.CancelFunc
+}
+
+func (c *cancelAfter) RoundTrip(r *http.Request) (*http.Response, error) {
+	resp, err := c.next.RoundTrip(r)
+	c.cancel()
+	return resp, err
+}
+
+// failFirst fails its first round trip, as a reset connection does, and passes the rest on.
+type failFirst struct {
+	next   http.RoundTripper
+	failed bool
+}
+
+func (f *failFirst) RoundTrip(r *http.Request) (*http.Response, error) {
+	if !f.failed {
+		f.failed = true
+		return nil, errors.New("connection reset by peer")
+	}
+	return f.next.RoundTrip(r)
 }
 
 func TestInstallDefaultClient(t *testing.T) {

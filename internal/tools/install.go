@@ -940,25 +940,69 @@ func checksumsContain(checksums []byte, file, sha string) bool {
 	return false
 }
 
+// downloadBackoff is the wait before each retry of a download refused for a reason that may pass:
+// three retries over seven seconds. Tests shorten it.
+var downloadBackoff = []time.Duration{time.Second, 2 * time.Second, 4 * time.Second}
+
+// download fetches url, retrying a refusal that may pass on its own (a server error, a rate
+// limit, or a status no RFC defines, which comes from a proxy or limiter between here and the
+// upstream). A 403 or 404 says the same thing every time and fails at once.
+//
+// Only the transfer is retried. Every caller verifies the bytes it gets back once, and a checksum,
+// signature or provenance mismatch on a complete body is an error, never a reason to fetch again
+// until a file happens to match. Each retry logs one warning, which the default log level shows,
+// so an install that pauses says why.
 func download(ctx context.Context, client *http.Client, url string) ([]byte, error) {
+	for attempt := 0; ; attempt++ {
+		data, retry, err := downloadOnce(ctx, client, url)
+		if err == nil || !retry || attempt >= len(downloadBackoff) {
+			if err != nil && attempt > 0 {
+				err = fmt.Errorf("%w (after %d attempts)", err, attempt+1)
+			}
+			return data, err
+		}
+		slog.Warn(fmt.Sprintf("download failed, retrying in %s (attempt %d of %d)",
+			downloadBackoff[attempt], attempt+2, len(downloadBackoff)+1), "url", url, "reason", err)
+		select {
+		case <-ctx.Done():
+			return nil, fmt.Errorf("%w (retry interrupted: %w)", err, ctx.Err())
+		case <-time.After(downloadBackoff[attempt]):
+		}
+	}
+}
+
+// downloadOnce makes one request and says whether a failure is worth another.
+func downloadOnce(ctx context.Context, client *http.Client, url string) ([]byte, bool, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
-		return nil, err
+		return nil, false, err
 	}
 	resp, err := client.Do(req)
 	if err != nil {
-		return nil, err
+		return nil, ctx.Err() == nil, err
 	}
 	defer func() { _ = resp.Body.Close() }()
 	if resp.StatusCode != http.StatusOK {
-		return nil, refusedDownload(resp)
+		return nil, mayPass(resp.StatusCode), refusedDownload(resp)
 	}
-	return io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes))
+	data, err := io.ReadAll(io.LimitReader(resp.Body, maxDownloadBytes))
+	return data, err != nil && ctx.Err() == nil, err
 }
 
-// refusedBodyBytes caps how much of a refusal's body is read and quoted. A proxy or rate limiter
-// that answers with a status of its own usually says why in its first line.
-const refusedBodyBytes = 200
+// mayPass reports whether a refusal with this status is worth retrying: a server error, a rate
+// limit, or a status no RFC defines. Every other client error describes the request, and repeating
+// the request repeats the answer.
+func mayPass(code int) bool {
+	return code >= 500 || code == http.StatusTooManyRequests || http.StatusText(code) == ""
+}
+
+// refusedBodyBytes caps how much of a refusal's body is quoted. A proxy or rate limiter that
+// answers with a status of its own usually says why in its first line, or in the title of an
+// error page, which refusedPageBytes leaves room to find.
+const (
+	refusedBodyBytes = 200
+	refusedPageBytes = 4096
+)
 
 // refusedDownload describes a non-200 answer by who gave it: the host that answered after
 // redirects (a release download passes through more than one), the Server and Via headers that
@@ -982,11 +1026,38 @@ func refusedDownload(resp *http.Response) error {
 	if len(via) > 0 {
 		msg += " (" + strings.Join(via, ", ") + ")"
 	}
-	body, _ := io.ReadAll(io.LimitReader(resp.Body, refusedBodyBytes))
-	if text := printable(string(body)); text != "" {
+	body, _ := io.ReadAll(io.LimitReader(resp.Body, refusedPageBytes))
+	if text := refusalText(body); text != "" {
 		msg += ": " + text
 	}
 	return errors.New(msg)
+}
+
+// refusalText is what a refusal's body says, cut short: an error page's title when it has one,
+// since an HTML page spends its first bytes on a doctype, and otherwise its first bytes.
+func refusalText(body []byte) string {
+	lower := bytes.ToLower(body)
+	if start := bytes.Index(lower, []byte("<title>")); start >= 0 {
+		start += len("<title>")
+		if end := bytes.Index(lower[start:], []byte("</title>")); end >= 0 {
+			if title := printable(string(body[start : start+end])); title != "" {
+				return clip(title)
+			}
+		}
+	}
+	return clip(printable(string(body)))
+}
+
+// clip cuts s to refusedBodyBytes, at a rune boundary.
+func clip(s string) string {
+	if len(s) <= refusedBodyBytes {
+		return s
+	}
+	cut := refusedBodyBytes
+	for cut > 0 && !utf8.RuneStart(s[cut]) {
+		cut--
+	}
+	return s[:cut]
 }
 
 // printable keeps a remote answer safe to print in a terminal: control characters, escape
