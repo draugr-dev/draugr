@@ -122,7 +122,7 @@ jobs:
           fetch-depth: 0
           ref: ${{ env.TAG }}
           persist-credentials: false
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
@@ -159,7 +159,7 @@ jobs:
           # The tag, not the caller's branch. GoReleaser derives the version from the git state it
           # finds, so a checkout of main would build main and label it with the tag's notes.
           ref: ${{ env.TAG }}
-      - uses: actions/setup-go@b7ad1dad31e06c5925ef5d2fc7ad053ef454303e # v7.0.0
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
         with:
           # Exact patch: the released binary should be built on the toolchain the gate
           # checked, not on whichever one setup-go resolved that morning.
