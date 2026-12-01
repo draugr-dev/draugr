@@ -1,1 +1,0 @@
-- **A failed scanner download says who refused it.** When `draugr tools install` gets an answer other than success, the error names the host that answered after redirects, any proxy it passed through, and the start of what it said, so you can tell an upstream outage from a proxy or rate limit in between.

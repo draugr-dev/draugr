@@ -12,6 +12,22 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.199.0] - 2026-12-01
+
+### Changed
+
+- **`draugr tools install` fetches kube-bench 0.17.0**, up from 0.16.0, and the `kube-bench-job` scanner runs the same release. Kubernetes 1.34 and 1.35 are audited against CIS 2.0, which keeps CIS 1.12's check numbers. A k3s 1.28 cluster is audited against `k3s-cis-1.10`, and k3s 1.29 or later against `k3s-cis-1.11`.
+
+- **`draugr doctor` names 5.53.0 as the Prowler release Draugr's AWS, Azure and Google Cloud checks were verified against.** With another release on PATH, doctor warns that a check whose reads changed may be discarded though it ran, or kept though a permission it needs was denied, and suggests `pip install prowler==5.53.0`. Other releases still run.
+
+### Fixed
+
+- **A failed scanner download names who refused it.** The error from `draugr tools install` names the host that answered after redirects, its `Server` and `Via` headers when sent, and the error page's title or the first 200 characters of its body, so you can tell an upstream outage from a proxy or rate limit.
+
+- **`draugr tools install` retries a download that may succeed on a second try.** After a server error, a rate limit, a nonstandard status, a failed connection or a cut-short body, it tries three more times over seven seconds, warning with the reason each time. A missing or forbidden file, or a checksum or signature mismatch, still fails at once.
+
+- **`draugr tools outdated` works on shared CI runners for tools released on GitHub.** It reads each tool's newest release from github.com's `releases/latest` page, which needs no token, instead of GitHub's API, so neither the API's rate limit nor an organization's IP allow list stops the comparison.
+
 ## [0.198.0] - 2026-11-30
 
 ### Added
@@ -7773,7 +7789,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.198.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.199.0...HEAD
+[0.199.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.199.0
 [0.198.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.198.0
 [0.197.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.197.0
 [0.196.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.196.1
