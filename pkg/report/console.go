@@ -115,7 +115,7 @@ func (r consoleReporter) Render(w io.Writer, d Data) error {
 		// wrong idea of the run, which is a different kind of gap from an incomplete one.
 		if d.Unclassified {
 			_, _ = fmt.Fprintf(w, " %s\n", col.Paint(cAccent, unclassifiedRead))
-			_, _ = fmt.Fprintf(w, " %s\n", col.Paint(cDim, unclassifiedBands))
+			_, _ = fmt.Fprintf(w, " %s\n", col.Paint(cDim, unclassifiedClassify))
 		}
 		writeCoverageNotes(w, col, d)
 		_, _ = fmt.Fprintln(w)
@@ -2251,7 +2251,9 @@ func writeTail(w io.Writer, col tui.Painter, s summary, d Data, listed int, list
 	if c, ok := foldedCaveat(d); ok && !d.Evidence {
 		row("--evidence", "each file behind a caveat row such as "+c.what)
 	}
-	if views && listing {
+	// A first run with nothing found has no findings for another view to show, and the rows would
+	// stand between the reader and the one that writes a descriptor.
+	if views && listing && (len(s.findings) > 0 || !d.NoDescriptor) {
 		if d.View != ViewCompact {
 			row("--view compact", "one line each, to see how much there is")
 		}
@@ -2271,10 +2273,16 @@ func writeTail(w io.Writer, col tui.Painter, s summary, d Data, listed int, list
 		}
 		if len(s.findings) > 0 {
 			// The other answer to a finding besides changing the code: deciding it does not apply.
-			// Fixed text, and the id as the rows print it, which config.exclude matches exactly.
-			row(excludeRowWhat, excludeRowSays)
-			for _, line := range excludeEntry {
-				row(line, "")
+			// Fixed text, and the id as the rows print it, which config.exclude matches exactly. A
+			// run with no descriptor has no config to write it in, so it is offered the command
+			// that writes one, which is where imports and ignores are set too.
+			if d.NoDescriptor {
+				row(initRowWhat, initRowSays)
+			} else {
+				row(excludeRowWhat, excludeRowSays)
+				for _, line := range excludeEntry {
+					row(line, "")
+				}
 			}
 			// explain reads the run's report, so a run that wrote none says what it needs; offered
 			// bare, the next command the reader types fails with "no scan report here". A run that
@@ -2308,6 +2316,13 @@ func writeTail(w io.Writer, col tui.Painter, s summary, d Data, listed int, list
 const (
 	excludeRowWhat = "config.exclude"
 	excludeRowSays = "set aside; findings stay, suppressed"
+)
+
+// initRowWhat and initRowSays are the TRY row a run with no descriptor gets in place of the
+// config.exclude row: the command that writes the file every key the run could name lives in.
+const (
+	initRowWhat = "draugr init"
+	initRowSays = "writes draugr.saga.yaml: imports, ignores and exclusions"
 )
 
 // excludeEntry is the entry config.exclude takes, as it is written under the key. rules matches a
@@ -3435,8 +3450,8 @@ func elideFront(msg string, width int) string {
 // The caveat on every band of a run where no component declares exposure or criticality, in the words
 // each report prints it.
 const (
-	unclassifiedRead  = "No component declares exposure or criticality, so every one is read as public and critical."
-	unclassifiedBands = "These bands rank severity alone. `draugr classify` makes them describe this application."
+	unclassifiedRead     = "No component declares exposure or criticality, so every one is read as public and critical."
+	unclassifiedClassify = "`draugr classify` asks how exposed and critical each one is."
 )
 
 // elide shortens the last line of a wrapped message, at a word boundary where there is one.

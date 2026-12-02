@@ -424,4 +424,12 @@ func TestEveryControlOffIsSuggested(t *testing.T) {
 	if got := scanSuggestions(tips(model, engine.Result{}, &scanOptions{noTips: true})); got != nil {
 		t.Errorf("--no-tips left %v", got)
 	}
+	// A run with no descriptor turned on what its tree called for, and has no file to set a key in.
+	first := tips(model, engine.Result{}, nil)
+	first.noDescriptor = true
+	for _, s := range scanSuggestions(first) {
+		if strings.HasPrefix(s.What, "config.controls.") {
+			t.Errorf("a run with no descriptor is offered %q", s.What)
+		}
+	}
 }

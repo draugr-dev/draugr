@@ -144,9 +144,14 @@ type Data struct {
 	// Unclassified reports that no component declares exposure or criticality.
 	//
 	// A caveat on every band in the report: with nothing declared, each component is read as public
-	// and critical, which is the most severe reading, so the bands rank severity alone. A reader
-	// who does not know that is reading a ranking as though it described their application.
+	// and critical, which is the most severe reading. A reader who does not know that is reading a
+	// ranking as though it described their application.
 	Unclassified bool
+	// NoDescriptor reports that the run read no descriptor and scanned what the tree called for,
+	// as `draugr scan` does with no draugr.saga.yaml. Such a reader has no descriptor and no config,
+	// so a line naming one of their keys points at a file they do not have: the report says what
+	// the run did in other words, and offers `draugr init`, which writes the file.
+	NoDescriptor bool
 	// Generated and Version stamp a report with when it ran and what produced it. A report
 	// offered as evidence has to answer both; a reader who cannot tell whether they are looking
 	// at today's scan or last quarter's has nothing they can rely on. Zero values are omitted,

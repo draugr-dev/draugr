@@ -7,15 +7,15 @@ import (
 )
 
 // A report states the caveat the console states. It is a caveat on every band, and somebody reading a
-// report has no console beside it to tell them the ranking describes severity alone.
-func TestEveryReportSaysBandsRankSeverityAlone(t *testing.T) {
+// report has no console beside it to tell them nothing was declared.
+func TestEveryReportSaysNothingIsDeclared(t *testing.T) {
 	d := goldenFullData()
 	d.Unclassified = true
 
 	html := strings.Join(strings.Fields(renderHTML(t, d)), " ")
 	for _, want := range []string{
 		unclassifiedRead,
-		"These bands rank severity alone. <code>draugr classify</code> makes them describe this application.",
+		"<code>draugr classify</code> asks how exposed and critical each one is.",
 	} {
 		if !strings.Contains(html, want) {
 			t.Errorf("the HTML report does not say %q", want)
@@ -29,7 +29,7 @@ func TestEveryReportSaysBandsRankSeverityAlone(t *testing.T) {
 	if err := (markdownReporter{}).Render(&md, d); err != nil {
 		t.Fatal(err)
 	}
-	for _, want := range []string{unclassifiedRead, unclassifiedBands} {
+	for _, want := range []string{unclassifiedRead, unclassifiedClassify} {
 		if !strings.Contains(md.String(), want) {
 			t.Errorf("the markdown report does not say %q", want)
 		}

@@ -2,7 +2,7 @@ DRAUGR  FAIL  demo
 
  2 P1 0 P2 0 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
- These bands rank severity alone. `draugr classify` makes them describe this application.
+ `draugr classify` asks how exposed and critical each one is.
 
 CONTROLS
   iac      FAIL   1 P1
@@ -36,15 +36,11 @@ FIX FIRST  2 findings, by priority
       app/Dockerfile:1
 
 TRY
-  --view compact                     one line each, to see how much there is
-  --view actions                     the same findings as a list of things to do
-  config.exclude                     set aside; findings stay, suppressed
-    - rules: [<full rule id>]
-      paths: [<file without :line>]
-      reason: <why it is set aside>
-      expires: <YYYY-MM-DD>
-  draugr explain <rule>              what a rule means and how to fix it, from
-                                     .draugr/out
+  --view compact  one line each, to see how much there is
+  --view actions  the same findings as a list of things to do
+  draugr init     writes draugr.saga.yaml: imports, ignores and exclusions
+  draugr explain <rule>
+                  what a rule means and how to fix it, from .draugr/out
 
 DRAUGR  FAIL  2 P1 0 P2 0 P3 0 P4
   iac and sca fail

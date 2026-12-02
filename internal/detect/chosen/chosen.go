@@ -54,6 +54,9 @@ type Row struct {
 	Ignored bool
 }
 
+// OffImports is the Off of a row of SARIF files: the imports block, which reads them.
+const OffImports = "imports"
+
 // Where is the files as FOUND prints them, the first few and how many more.
 func (r Row) Where() string { return scaffold.PathList(r.Paths) }
 
@@ -141,10 +144,10 @@ func Rows(t inventory.Tree) []Row {
 		}
 	}
 	if len(inTree) > 0 {
-		rows = append(rows, Row{Kind: "SARIF", Paths: inTree, Commented: "imports", Off: "imports"})
+		rows = append(rows, Row{Kind: "SARIF", Paths: inTree, Commented: "imports", Off: OffImports})
 	}
 	if len(workflows) > 0 {
-		rows = append(rows, Row{Kind: "SARIF from CI", Paths: workflows, Commented: "imports", Off: "imports"})
+		rows = append(rows, Row{Kind: "SARIF from CI", Paths: workflows, Commented: "imports", Off: OffImports})
 	}
 	if len(t.NonShipping) > 0 {
 		// Last, because it takes files out of what the rows above turn scanners on for.

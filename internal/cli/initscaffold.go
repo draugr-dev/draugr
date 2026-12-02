@@ -29,7 +29,11 @@ func initSays(r chosen.Row) string {
 // scanSays is what a scan's FOUND section says the run did with them. A scanner in turnedOff is
 // written `<name> off`, as the control the scaffold leaves commented out is, so the row never names
 // a scanner as on that the run did not run.
-func scanSays(r chosen.Row, turnedOff []string) string {
+//
+// On a run with no descriptor, SARIF files say their findings were not read rather than `imports
+// off`, which names a block of a file that reader does not have; TRY offers `draugr init`, which
+// writes it.
+func scanSays(r chosen.Row, turnedOff []string, noDescriptor bool) string {
 	if r.Ignored {
 		return "scanned · listed last"
 	}
@@ -39,6 +43,9 @@ func scanSays(r chosen.Row, turnedOff []string) string {
 		if slices.Contains(turnedOff, name) {
 			on[i] = name + " off"
 		}
+	}
+	if noDescriptor && r.Off == chosen.OffImports {
+		return dotJoin(on, "findings not read", "")
 	}
 	return dotJoin(on, r.Off, " off")
 }

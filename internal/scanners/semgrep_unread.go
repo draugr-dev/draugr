@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/ignorehint"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
 
@@ -38,7 +39,7 @@ const semgrepSizeLimit = "1 MB"
 // semgrepSizeReason is the reason a file over the size limit is unread, and what a reader can do
 // about it. The limit is not a setting, so a source file is read once split below it, and a file
 // that is not source, a fixture or a bundle, is accepted unread by the repository's ignore.
-const semgrepSizeReason = "over " + semgrepSizeLimit + ", not scanned · split it if it is source, or add to ignore"
+const semgrepSizeReason = "over " + semgrepSizeLimit + ", not scanned · split it if it is source" + ignorehint.Or
 
 // semgrepTimeoutThreshold is how many rules may time out on one file before Semgrep runs no more
 // rules on it. Semgrep's default, passed explicitly for the same reason: at the threshold, every

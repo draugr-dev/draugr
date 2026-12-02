@@ -64,10 +64,10 @@ func (d *detection) writeDoctor(w io.Writer, reg *engine.Registry) {
 				rows++
 				continue
 			}
-			t.Row(tui.PlainCell("repository"), tui.PlainCell(r.URL), tui.Styled(tui.StyleMuted, scanSays(base, off)))
+			t.Row(tui.PlainCell("repository"), tui.PlainCell(r.URL), tui.Styled(tui.StyleMuted, scanSays(base, off, false)))
 			rows++
 			for _, row := range chosen.Rows(r.Tree) {
-				t.Row(tui.PlainCell(row.Kind), whereCell(row), tui.Styled(tui.StyleMuted, scanSays(row, off)))
+				t.Row(tui.PlainCell(row.Kind), whereCell(row), tui.Styled(tui.StyleMuted, scanSays(row, off, false)))
 				rows++
 			}
 		}

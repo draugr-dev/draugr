@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/ignorehint"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/saga"
@@ -235,8 +236,13 @@ func caveats(d Data) []caveat {
 	for _, g := range unreadByComponent(d.Run.Inputs, d.Run.Targets) {
 		for _, r := range unreadRows(g) {
 			by := strings.Join(r.controls, ", ")
+			// A run with no descriptor has no ignore list for a reason to point at.
+			reason := r.reason
+			if d.NoDescriptor {
+				reason = ignorehint.Without(reason)
+			}
 			c := caveat{component: g.component, what: r.what,
-				detail: fmt.Sprintf("%s (%s)", r.reason, by), key: saga.CaveatUnreadFiles, by: by,
+				detail: fmt.Sprintf("%s (%s)", reason, by), key: saga.CaveatUnreadFiles, by: by,
 				folded: len(r.files) > 0, controls: r.controls}
 			for _, f := range r.places {
 				c.locations = append(c.locations, sarif.NotificationLocation{URI: f.path, Repository: f.repository})
@@ -794,6 +800,10 @@ func writeCaveats(w io.Writer, col tui.Painter, d Data) {
 	}
 	failing, _ := splitCaveats(d)
 	note, style := "do not fail the run · config.gate.failOnCaveats lists the kinds that do", cDim
+	// A run with no descriptor has no config to set the key in.
+	if d.NoDescriptor {
+		note = "do not fail the run"
+	}
 	if len(failing) > 0 {
 		setting := caveatSetting(d)
 		verb := "fail"

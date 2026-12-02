@@ -209,6 +209,19 @@ func TestZeroConfigTurnsOffWhatCannotRunHere(t *testing.T) {
 
 // FOUND carries the rows init prints, worded for a run: what was turned on, and the control a
 // Dockerfile or an OpenAPI document would need, left off.
+// A SARIF file a run with no descriptor left unread says so, rather than naming the imports block
+// of a file the reader does not have. doctor, which describes what a descriptor would do, keeps it.
+func TestFoundSaysSARIFFindingsWereNotRead(t *testing.T) {
+	r := chosen.Row{Kind: "SARIF from CI", Paths: []string{".github/workflows/ci.yml"},
+		Commented: "imports", Off: chosen.OffImports}
+	if got := scanSays(r, nil, true); got != "findings not read" {
+		t.Errorf("no descriptor: %q", got)
+	}
+	if got := scanSays(r, nil, false); got != "imports off" {
+		t.Errorf("a descriptor's run: %q", got)
+	}
+}
+
 func TestFoundIsInitsRowsWordedForTheRun(t *testing.T) {
 	dir := t.TempDir()
 	layout(t, dir, goAndCopiedJS)

@@ -35,6 +35,9 @@ type tipContext struct {
 	// a scanner runs is the registry's answer, and two derivations of it are two answers waiting
 	// to disagree.
 	tools []report.ToolBuild
+	// noDescriptor says the run read no descriptor. Its controls are what the tree called for, and
+	// a row offering to turn one on names a key in a file the reader does not have.
+	noDescriptor bool
 }
 
 // gatesOnSeverity reports whether this run was judged on a finding's own severity rather than on
@@ -253,6 +256,9 @@ func scanSuggestions(c tipContext) []report.Suggestion {
 			continue
 		}
 		out = append(out, report.Suggestion{What: tip.what(c), Why: tip.why(c)})
+	}
+	if c.noDescriptor {
+		return out
 	}
 	return append(out, offControlSuggestions(c.model)...)
 }

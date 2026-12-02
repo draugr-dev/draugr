@@ -539,7 +539,7 @@ func TestUnclassifiedCaveatNamesClassify(t *testing.T) {
 	d := goldenFullData()
 	d.Unclassified = true
 	out := renderWith(t, consoleReporter{}, d)
-	if !strings.Contains(out, "`draugr classify` makes them describe this application.") {
+	if !strings.Contains(out, unclassifiedClassify) {
 		t.Errorf("the caveat has to name the command that classifies:\n%s", out)
 	}
 }

@@ -41,7 +41,7 @@ func (markdownReporter) Render(w io.Writer, d Data) error {
 		_, _ = fmt.Fprintf(w, "| Findings | %d | %d | %d | %d |\n\n", s.p1, s.p2, s.p3, s.p4)
 		// A caveat on every count above it, as the console has it.
 		if d.Unclassified {
-			_, _ = fmt.Fprintf(w, "**%s** %s\n\n", unclassifiedRead, unclassifiedBands)
+			_, _ = fmt.Fprintf(w, "**%s** %s\n\n", unclassifiedRead, unclassifiedClassify)
 		}
 		// Beside the counts they are part of, as the console has it.
 		if note := nonShippingNote(s.nonShipping, s.nonShippingTests); note != "" {

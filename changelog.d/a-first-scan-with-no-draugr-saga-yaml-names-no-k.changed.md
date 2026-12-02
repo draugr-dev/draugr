@@ -1,0 +1,1 @@
+- **A first scan with no `draugr.saga.yaml` no longer names keys from a file you do not have.** TRY offers `draugr init` in place of a `config.exclude` entry, a SARIF file reads `findings not read`, and CAVEATS names no config key. Under the counts, `draugr classify` now follows the classification warning directly.

@@ -246,7 +246,7 @@ func TestInitNamesTheSARIFItProposesImporting(t *testing.T) {
 			did = append(did, f.Kind+": "+f.Did)
 		}
 	}
-	if want := []string{"SARIF: imports off", "SARIF from CI: imports off"}; strings.Join(did, "\n") != strings.Join(want, "\n") {
+	if want := []string{"SARIF: findings not read", "SARIF from CI: findings not read"}; strings.Join(did, "\n") != strings.Join(want, "\n") {
 		t.Errorf("zero-config FOUND says %q, want %q", did, want)
 	}
 }

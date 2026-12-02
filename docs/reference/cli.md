@@ -383,7 +383,8 @@ them in place:
 
 Under a run that listed findings, in the findings and actions views, `TRY` also names
 [`config.exclude`](saga-schema.md#configexclude), where a finding that does not apply, or a risk
-accepted on purpose, is set aside:
+accepted on purpose, is set aside. A [zero-config](#draugr-scan-sagayaml--dir) run offers
+`draugr init` instead, which writes the file the entry goes in:
 
 ```
   config.exclude                     set aside; findings stay, suppressed
@@ -599,6 +600,15 @@ called for it and what is missing, such as `govulncheck needs Go` or
 missing `trivy`, `semgrep` or `gitleaks` fails the control that needs it, except for `iac`, which is
 turned off and listed the same way. A descriptor that sets `config.detect` is treated alike, except
 that a scanner it names under `config.controls` fails its control when it cannot run.
+
+A zero-config run names no key of a file you do not have yet:
+
+- `FOUND` reads `findings not read` for a SARIF file, not `imports off`.
+- `CAVEATS` opens with `do not fail the run`, and an unread file's reason leaves out
+  `add to ignore`.
+- `TRY` offers `draugr init  writes draugr.saga.yaml: imports, ignores and exclusions` in place of
+  a `config.exclude` entry. It lists no row that turns on a control, and no `--view` row when
+  nothing was found.
 
 The line `No *.saga.yaml here, scanning <dir>.` is printed to stderr, with the directory's absolute
 path, so machine formats on stdout stay clean. The project, component and repository names are the
