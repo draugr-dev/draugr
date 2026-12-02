@@ -640,13 +640,15 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		Found:      found,
 		Suggestions: scanSuggestions(tipContext{
 			model: model, run: run, verdict: verdict, opts: &opts, tools: builds,
+			noDescriptor: detected.isSynthesized(),
 		}),
 		ReportsDir: opts.outputDir,
 		Reports:    reportFormats(&opts),
-		// With nothing declared, every component is read as public and critical, so the bands rank
-		// severity alone. The report says so beside the counts rather than leaving a reader to
-		// take a ranking as a statement about their application.
+		// With nothing declared, every component is read as public and critical. The report says so
+		// beside the counts rather than leaving a reader to take a ranking as a statement about their
+		// application.
 		Unclassified:         !usesRiskClassification(model),
+		NoDescriptor:         detected.isSynthesized(),
 		Components:           components,
 		Scope:                reportScope(scope),
 		Requested:            requested,

@@ -12,6 +12,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/draugr-dev/draugr/internal/ignorehint"
 	"github.com/draugr-dev/draugr/internal/toolexec"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
@@ -41,7 +42,7 @@ import (
 // gitleaks_named.go), so what stays unread for this reason is not text. No setting has Gitleaks
 // open an archive, so a real archive is either accepted unread, by the repository's ignore, or left
 // as a caveat.
-const gitleaksArchiveReason = "archive extension, not read · add to ignore to accept it unread"
+const gitleaksArchiveReason = "archive extension, not read" + ignorehint.Accept
 
 // gitleaksArchiveSkipped is the message Gitleaks 8.30.1 logs for each file it skips as an archive.
 const gitleaksArchiveSkipped = "skipping archive: exceeds max archive depth"

@@ -2305,8 +2305,8 @@ const htmlDoc = `<!doctype html>
 
 {{if .Prioritized}}
 {{if .Unclassified}}
-<p class="note"><strong>{{.UnclassifiedRead}}</strong> These bands rank severity alone. <code>draugr classify</code>
-makes them describe this application. <strong>P1</strong> is act now, <strong>P4</strong> is track it.</p>
+<p class="note"><strong>{{.UnclassifiedRead}}</strong> <code>draugr classify</code>
+asks how exposed and critical each one is. <strong>P1</strong> is act now, <strong>P4</strong> is track it.</p>
 {{else}}
 <p class="note">Priority combines how severe a finding is with how exposed and how business-critical
 the component is, so the same issue ranks differently on a public API than on an internal tool.

@@ -73,7 +73,7 @@ DRAUGR  FAIL  draugr-demo  11.295s
 
  37 P1 28 P2 18 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
- These bands rank severity alone. `draugr classify` makes them describe this application.
+ `draugr classify` asks how exposed and critical each one is.
 
 CONTROLS
   iac      FAIL   4 P1 5 P2 12 P3
@@ -179,7 +179,7 @@ DRAUGR  FAIL  draugr-demo 1.0  9.816s
 
  307 P1 715 P2 255 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
- These bands rank severity alone. `draugr classify` makes them describe this application.
+ `draugr classify` asks how exposed and critical each one is.
 …
 CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
 …

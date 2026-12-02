@@ -78,7 +78,7 @@ DRAUGR  FAIL  shop  4.252s
 
  10 P1 8 P2 3 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
- These bands rank severity alone. `draugr classify` makes them describe this application.
+ `draugr classify` asks how exposed and critical each one is.
 
 CONTROLS
   iac      FAIL   1 P1 1 P3

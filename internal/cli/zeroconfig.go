@@ -19,7 +19,7 @@ func (d *detection) found(reg *engine.Registry) []report.Found {
 	var out []report.Found
 	for i := range d.result.Read {
 		for _, r := range chosen.RepositoryRows(d.result, i) {
-			out = append(out, report.Found{Kind: r.Kind, Files: r.Where(), Paths: r.Paths, Did: scanSays(r, off)})
+			out = append(out, report.Found{Kind: r.Kind, Files: r.Where(), Paths: r.Paths, Did: scanSays(r, off, d.synthesized)})
 		}
 	}
 	for _, u := range d.result.Unread {

@@ -289,6 +289,7 @@ func goldenZeroConfigData() Data {
 			{Control: "sca", Verdict: norn.Fail}, {Control: "secrets", Verdict: norn.Pass},
 		}},
 		Unclassified: true,
+		NoDescriptor: true,
 		Found: []Found{
 			{Kind: "python", Files: "app/requirements.txt", Did: "sca"},
 			{Kind: "go", Files: "checkout/go.mod", Did: "sca · gosec off · govulncheck off"},
