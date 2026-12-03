@@ -1722,6 +1722,9 @@ const htmlDoc = `<!doctype html>
   .sev-low { color: var(--faint); }
   .err { color: var(--p1); font-weight: 600; }
   .ok { color: var(--pass); }
+  /* A passing control or component, in the muted color the console draws it in, so the rows that
+     fail are the ones the eye lands on. The run's own verdict keeps the pass color. */
+  .passed { color: var(--muted); }
 
   /* Controls as rows rather than a grid of four number columns. The question is which control
    * failed and what it found, and a row answers it left to right; a table made a reader scan four
@@ -2347,11 +2350,11 @@ the component is, so the same issue ranks differently on a public API than on an
 {{if .Controls}}<h3 class="sub-h">Where</h3>
 <table class="provenance change">
 <thead><tr><th scope="col">Control</th><th scope="col">Gate</th>{{range .Cols}}<th scope="col">{{index $.StateMarks .}} {{.}}</th>{{end}}</tr></thead>
-{{range .Controls}}{{$name := .Name}}<tr><td>{{.Name}}</td><td>{{if .Fail}}<span class="err">FAIL</span>{{else}}<span class="ok">pass</span>{{end}}</td>{{range $i, $cell := .Cells}}<td>{{if $cell}}<a class="chg-go cell" href="#findings-h" data-state="{{index $.Change.Cols $i}}" data-c="{{$name}}" data-title="{{index $.Change.Cols $i}} in {{$name}}">{{template "statechips" $cell}}</a>{{end}}</td>{{end}}</tr>{{end}}
+{{range .Controls}}{{$name := .Name}}<tr><td>{{.Name}}</td><td>{{if .Fail}}<span class="err">FAIL</span>{{else}}<span class="passed">pass</span>{{end}}</td>{{range $i, $cell := .Cells}}<td>{{if $cell}}<a class="chg-go cell" href="#findings-h" data-state="{{index $.Change.Cols $i}}" data-c="{{$name}}" data-title="{{index $.Change.Cols $i}} in {{$name}}">{{template "statechips" $cell}}</a>{{end}}</td>{{end}}</tr>{{end}}
 </table>{{end}}
 {{if .Components}}<table class="provenance change">
 <thead><tr><th scope="col">Component</th><th scope="col">Gate</th>{{range .Cols}}<th scope="col">{{index $.StateMarks .}} {{.}}</th>{{end}}</tr></thead>
-{{range .Components}}{{$name := .Name}}<tr><td>{{.Name}}</td><td>{{if .Fail}}<span class="err">FAIL</span>{{else}}<span class="ok">pass</span>{{end}}</td>{{range $i, $cell := .Cells}}<td>{{if $cell}}<a class="chg-go cell" href="#findings-h" data-state="{{index $.Change.Cols $i}}" data-m="{{$name}}" data-title="{{index $.Change.Cols $i}} in {{$name}}">{{template "statechips" $cell}}</a>{{end}}</td>{{end}}</tr>{{end}}
+{{range .Components}}{{$name := .Name}}<tr><td>{{.Name}}</td><td>{{if .Fail}}<span class="err">FAIL</span>{{else}}<span class="passed">pass</span>{{end}}</td>{{range $i, $cell := .Cells}}<td>{{if $cell}}<a class="chg-go cell" href="#findings-h" data-state="{{index $.Change.Cols $i}}" data-m="{{$name}}" data-title="{{index $.Change.Cols $i}} in {{$name}}">{{template "statechips" $cell}}</a>{{end}}</td>{{end}}</tr>{{end}}
 </table>{{end}}
 </details>
 {{end}}
@@ -2371,7 +2374,7 @@ the component is, so the same issue ranks differently on a public API than on an
 <ul class="controls">
 {{range .Controls}}<li class="ctl{{if .Errored}} bad{{end}}">
   <span class="ctl-name">{{.Control}}</span>
-  <span class="ctl-verdict">{{if .Errored}}<span class="err">ERROR</span>{{else if .Fail}}<span class="err">FAIL</span>{{else}}<span class="ok">pass</span>{{end}}</span>
+  <span class="ctl-verdict">{{if .Errored}}<span class="err">ERROR</span>{{else if .Fail}}<span class="err">FAIL</span>{{else}}<span class="passed">pass</span>{{end}}</span>
   {{if .NoReport}}<span class="ctl-none">nothing to report, this control did not run</span>
   {{else if .Prioritized}}<span class="sevs">
     <span class="sev s-p1{{if not .P1}} zero{{end}}">{{.P1}} P1</span>
@@ -2419,7 +2422,7 @@ as the run.</p>{{end}}
   <th scope="row">{{.Name}}</th>
   <td class="cls">{{if not .Skipped}}{{template "class" .Exposure}}{{end}}</td>
   <td class="cls">{{if not .Skipped}}{{template "class" .Criticality}}{{end}}</td>
-  <td class="outcome">{{if .Skipped}}<span class="none">not scanned</span>{{else if .Errored}}<span class="err">ERROR</span>{{else if .Fail}}<span class="err">FAIL</span>{{else}}<span class="ok">PASS</span>{{end}}</td>
+  <td class="outcome">{{if .Skipped}}<span class="none">not scanned</span>{{else if .Errored}}<span class="err">ERROR</span>{{else if .Fail}}<span class="err">FAIL</span>{{else}}<span class="passed">PASS</span>{{end}}</td>
   <td>
     {{if .Skipped}}
     {{else if and .Prioritized .Findings}}<span class="sevs">
@@ -2452,7 +2455,7 @@ as the run.</p>{{end}}
   {{- /* The pair the Components table and the focus strip show, from the same template. A component
        the scope skipped, or one with no row in that table, was not ranked and shows none. */ -}}
   {{- if .Exposure.Value}}<span class="cls">{{template "class" .Exposure}} · {{template "class" .Criticality}}</span>{{end}}
-  {{- if .Verdict}}<span class="cv-verdict">{{if .Skipped}}<span class="none">not scanned</span>{{else if .Errored}}<span class="err">ERROR</span>{{else if .Fail}}<span class="err">FAIL</span>{{else}}<span class="ok">PASS</span>{{end}}</span>{{end}}</div>{{end}}
+  {{- if .Verdict}}<span class="cv-verdict">{{if .Skipped}}<span class="none">not scanned</span>{{else if .Errored}}<span class="err">ERROR</span>{{else if .Fail}}<span class="err">FAIL</span>{{else}}<span class="passed">PASS</span>{{end}}</span>{{end}}</div>{{end}}
 {{range .Rows}}<div class="cv">
   <span class="chips"><span class="cvchip{{with .Mark}} {{.}}{{end}}">{{if .Mark}}✗ {{end}}{{.Kind}}</span></span>
   <div class="what"><div class="rule"><span class="name">{{.What}}</span></div><div class="sub">{{.Why}}</div></div>
@@ -2504,7 +2507,7 @@ prints each scanner's full output.</p>
   <div class="focus" data-m="{{.Name}}" hidden>
     <span class="focus-name">{{.Name}}</span>
     <span class="cls">{{template "class" .Exposure}} · {{template "class" .Criticality}}</span>
-    <span class="focus-verdict">{{if .Errored}}<span class="err">ERROR</span>{{else if .Fail}}<span class="err">FAIL</span>{{else}}<span class="ok">PASS</span>{{end}}</span>
+    <span class="focus-verdict">{{if .Errored}}<span class="err">ERROR</span>{{else if .Fail}}<span class="err">FAIL</span>{{else}}<span class="passed">PASS</span>{{end}}</span>
     {{if and .Prioritized .Findings}}<span class="sevs">
       <span class="sev s-p1{{if not .P1}} zero{{end}}">{{.P1}} P1</span>
       <span class="sev s-p2{{if not .P2}} zero{{end}}">{{.P2}} P2</span>

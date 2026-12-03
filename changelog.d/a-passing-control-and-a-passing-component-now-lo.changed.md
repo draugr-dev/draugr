@@ -1,0 +1,1 @@
+- **A passing control and a passing component now look the same.** `draugr scan` draws every `pass` in the muted grey it already used under CONTROLS, so the rows that fail are the ones that stand out. The HTML report does the same in its tables, and the run's own verdict keeps its color.
