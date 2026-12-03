@@ -687,7 +687,9 @@ The flag tables below follow the groups in `draugr scan --help`.
 
 The `-o` report files carry every finding whatever the view. The ranked table's heading says
 whether it is a shortlist or every finding, and `--top 0` also lists every row under `ERRORS` and
-`CAVEATS`, where the default is ten each.
+`CAVEATS`, where the default is ten each. By default the unread files of one component that share a
+reason take one row under `CAVEATS`, which counts them and names the first three. `--top 0` gives
+each file its own row.
 
 **Caching**
 

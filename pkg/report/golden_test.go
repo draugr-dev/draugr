@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/draugr-dev/draugr/internal/ignorehint"
 	"github.com/draugr-dev/draugr/internal/scaffold"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/norn"
@@ -307,7 +308,8 @@ func goldenZeroConfigData() Data {
 
 // goldenZeroConfigNarrowData is goldenZeroConfigData with the FOUND rows a scan of the demo's tree
 // prints, with the full path list on each row. The last row's first path is one cell too long to sit beside
-// its count at 80 columns.
+// its count at 80 columns. Like the demo's tree, it holds two files over Semgrep's size limit, which
+// the caveats count, name and give one reason for.
 func goldenZeroConfigNarrowData() Data {
 	d := goldenZeroConfigData()
 	found := func(kind, did string, paths ...string) Found {
@@ -324,6 +326,12 @@ func goldenZeroConfigNarrowData() Data {
 		found("SARIF from CI", "imports off", ".github/workflows/draugr.yml", ".github/workflows/refresh-demo.yml"),
 	}
 	d.Unexamined = nil
+	const oversize = "over 1 MB, not scanned · split it if it is source" + ignorehint.Or
+	d.Run.Inputs = []engine.InputCoverage{{Component: "demo", Control: "sast", Scanners: []string{"semgrep"},
+		Unread: []engine.UnreadInput{
+			{Repository: "demo", Path: ".draugr/out/report.html", Reason: oversize},
+			{Repository: "demo", Path: ".draugr/out/sbom-project.cdx.json", Reason: oversize},
+		}}}
 	return d
 }
 

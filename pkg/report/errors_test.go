@@ -380,7 +380,8 @@ func TestCaveatsSayWhatEveryGroupSharesOnce(t *testing.T) {
 }
 
 // A group whose rows do not fit the terminal says each reason once, with the rows it covers under
-// it, so no line runs past the edge and no path or reason is cut. Rows that fit stay a table.
+// it, so no line runs past the edge and no path or reason is cut. Said once for two files, the
+// reason speaks of both. Rows that fit stay a table, each with its own reason as written.
 func TestCaveatRowsThatDoNotFitSayTheReasonOnce(t *testing.T) {
 	const reason = "archive extension, not read · add to ignore to accept it unread"
 	var rows []caveat
@@ -389,7 +390,7 @@ func TestCaveatRowsThatDoNotFitSayTheReasonOnce(t *testing.T) {
 	}
 	var b bytes.Buffer
 	writeCaveatGroupRows(&b, tui.Plain(), 80, "    ", rows)
-	want := "    " + reason + "\n      s2/testdata/4f9e1a0da7915a3d69632f5613ed78bc998a8a23.zst\n      zip/testdata/dd.zip\n"
+	want := "    archive extension, not read · add to ignore to accept them unread\n      s2/testdata/4f9e1a0da7915a3d69632f5613ed78bc998a8a23.zst\n      zip/testdata/dd.zip\n"
 	if b.String() != want {
 		t.Errorf("at 80 columns:\n%s\nwant\n%s", b.String(), want)
 	}

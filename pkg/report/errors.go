@@ -169,9 +169,10 @@ type caveat struct {
 	by string
 	// folded says the row stands for several files, which --evidence names one by one.
 	folded bool
-	// byReason says the console folded the row from several files of one reason, which --top 0
-	// names one by one.
+	// byReason says the console folded the row from several files of one reason. names are those
+	// files, which the console lists under the row up to namesShown, and --top 0 lists whole.
 	byReason bool
+	names    []string
 	// controls are the controls the caveat concerns, where it names any. locations are the files or
 	// image it names, by their own paths: what is a label, shortened or folded for a reader.
 	controls  []string
@@ -503,21 +504,62 @@ func foldUnreadByReason(d Data, cs []caveat) []caveat {
 	return out
 }
 
-// reasonRows is the row standing for several files of one group that share a reason.
+// reasonRows is the row standing for several files of one group that share a reason. It counts the
+// files and names them, and its reason speaks of them all, since it is said once for every file.
 func reasonRows(same []caveat) []caveat {
 	c := same[0]
 	c.what = english.Count(len(same), "file")
 	c.byReason = true
 	c.locations = nil
+	c.names = nil
 	for _, s := range same {
 		c.locations = append(c.locations, s.locations...)
+		c.names = append(c.names, s.what)
+	}
+	c.detail = forSeveral(c.reason())
+	if c.by != "" {
+		c.detail += " (" + c.by + ")"
 	}
 	return []caveat{c}
 }
 
-// foldedByReason reports whether the console drew a row standing for several files of one reason.
-func foldedByReason(shown []caveat) bool {
-	return slices.ContainsFunc(shown, func(c caveat) bool { return c.byReason })
+// namesShown is how many files a row folded by reason names under it. Deciding between the reason's
+// fixes, such as splitting a file or setting it aside, takes knowing which files they are, and a few
+// names settle that without pushing the findings off the screen. --top 0 names the rest.
+const namesShown = 3
+
+// namesCut reports whether the console drew a row folded by reason that names fewer files than it
+// counts.
+func namesCut(shown []caveat) bool {
+	return slices.ContainsFunc(shown, func(c caveat) bool { return c.byReason && len(c.names) > namesShown })
+}
+
+// namedUnder is what a row folded by reason lists under it: the first namesShown files, then how
+// many it leaves out. A row of one file, or one not folded, lists nothing.
+func namedUnder(col tui.Painter, c caveat) []string {
+	if !c.byReason {
+		return nil
+	}
+	var out []string
+	for _, n := range c.names[:min(len(c.names), namesShown)] {
+		out = append(out, col.Paint(tui.StyleStrong, n))
+	}
+	if left := len(c.names) - namesShown; left > 0 {
+		out = append(out, col.Paint(cDim, fmt.Sprintf("… and %d more", left)))
+	}
+	return out
+}
+
+// oneFile matches the words of a file's unread reason that speak of that one file, as `split it if
+// it is source`, where the reason is said once over several.
+var oneFile = regexp.MustCompile(`\b(it is|it|its)\b`)
+
+// forSeveral is reason said once for several files: `split them if they are source`. Each file's
+// own reason, in report.json and SARIF, speaks of that file and stays as the scanner wrote it.
+func forSeveral(reason string) string {
+	return oneFile.ReplaceAllStringFunc(reason, func(w string) string {
+		return map[string]string{"it is": "they are", "it": "them", "its": "their"}[w]
+	})
 }
 
 // mergeAlike folds a component's group of unread checks into an earlier one whose rows say exactly
@@ -871,8 +913,8 @@ func writeCaveats(w io.Writer, col tui.Painter, d Data) {
 	switch {
 	case left > 0:
 		_, _ = fmt.Fprintf(w, "  %s\n", col.Paint(cDim, "--top 0 lists every one"))
-	case slices.ContainsFunc(groups, func(g shownGroup) bool { return foldedByReason(g.rows) }):
-		_, _ = fmt.Fprintf(w, "  %s\n", col.Paint(cDim, "--top 0 lists each file"))
+	case slices.ContainsFunc(groups, func(g shownGroup) bool { return namesCut(g.rows) }):
+		_, _ = fmt.Fprintf(w, "  %s\n", col.Paint(cDim, "--top 0 lists every file"))
 	}
 	_, _ = fmt.Fprintln(w)
 }
@@ -883,14 +925,21 @@ func writeCaveats(w io.Writer, col tui.Painter, d Data) {
 // reason, which says what to do, and a path, which is useless shortened. A cols of zero is a file or
 // a pipe, with no width to respect.
 func writeCaveatGroupRows(w io.Writer, col tui.Painter, cols int, indent string, rows []caveat) {
-	widest := 0
+	widest, whatWidth := 0, 0
 	for _, r := range rows {
+		whatWidth = max(whatWidth, utf8.RuneCountInString(r.what))
 		widest = max(widest, utf8.RuneCountInString(r.what)+2+utf8.RuneCountInString(truncate(r.reason(), whyWidth)))
 	}
+	// A row folded by reason names its files under its reason, so they count toward the width too.
+	for _, r := range rows {
+		for _, n := range r.names[:min(len(r.names), namesShown)] {
+			widest = max(widest, whatWidth+2+utf8.RuneCountInString(n))
+		}
+	}
 	if cols <= 0 || len(indent)+widest <= cols {
-		t := tui.NewTable(col).Indent(indent)
+		t := tui.NewTable(col).Indent(indent).StyledNotes()
 		for _, r := range rows {
-			t.Row(tui.Styled(tui.StyleStrong, r.what), tui.Styled(cDim, truncate(r.reason(), whyWidth)))
+			t.RowWithNotes(namedUnder(col, r), tui.Styled(tui.StyleStrong, r.what), tui.Styled(cDim, truncate(r.reason(), whyWidth)))
 		}
 		t.Render(w)
 		return
@@ -904,11 +953,23 @@ func writeCaveatGroupRows(w io.Writer, col tui.Painter, cols int, indent string,
 		byReason[r.reason()] = append(byReason[r.reason()], r)
 	}
 	for _, reason := range order {
+		same := byReason[reason]
+		// Said once over several files, the reason speaks of them all.
+		if len(same) > 1 {
+			reason = forSeveral(reason)
+		}
 		// Wrapped rather than cut: the reason is what to do about the rows under it.
 		for _, line := range tui.Wrap(reason, max(cols-len(indent), minWrapWidth)) {
 			_, _ = fmt.Fprintf(w, "%s%s\n", indent, col.Paint(cDim, line))
 		}
-		for _, r := range byReason[reason] {
+		for _, r := range same {
+			// A row folded by reason already sits under its reason, so its files take the count's place.
+			if under := namedUnder(col, r); len(under) > 0 {
+				for _, n := range under {
+					_, _ = fmt.Fprintf(w, "%s  %s\n", indent, n)
+				}
+				continue
+			}
 			_, _ = fmt.Fprintf(w, "%s  %s\n", indent, col.Paint(tui.StyleStrong, r.what))
 		}
 	}

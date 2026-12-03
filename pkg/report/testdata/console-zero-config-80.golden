@@ -6,7 +6,7 @@ DRAUGR  FAIL  demo
 
 CONTROLS
   iac      FAIL   1 P1
-  sast     pass   no findings
+  sast     pass   no findings · 2 files unread
   sca      FAIL   1 P1
   secrets  pass   no findings
 
@@ -19,6 +19,12 @@ FOUND  read from the tree · what each kind of file turned on
   Dockerfile         app/Dockerfile                    iac · images off
   SARIF              reports/bandit.sarif              imports off
   SARIF from CI      2 files                           imports off
+
+CAVEATS  do not fail the run
+  unread-files · sast · demo
+    2 files  over 1 MB, not scanned · split them if they are source
+             .draugr/out/report.html
+             .draugr/out/sbom-project.cdx.json
 
 SIGNALS
   KEV   not read · --kev auto reads it
