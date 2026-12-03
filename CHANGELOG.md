@@ -12,6 +12,16 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.200.0] - 2026-12-03
+
+### Changed
+
+- **A first scan with no `draugr.saga.yaml` no longer names keys from a file you do not have.** TRY offers `draugr init` in place of a `config.exclude` entry, a SARIF file reads `findings not read`, and CAVEATS names no config key. Under the counts, `draugr classify` now follows the classification warning directly.
+
+### Fixed
+
+- **A narrow terminal no longer prints a file path with its start cut off.** In the FOUND list, a row whose first path does not fit beside its count now shows the number of files, such as `2 files`, so every path shown can be copied into an exclude or a shell.
+
 ## [0.199.0] - 2026-12-01
 
 ### Changed
@@ -7789,7 +7799,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.199.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.200.0...HEAD
+[0.200.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.200.0
 [0.199.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.199.0
 [0.198.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.198.0
 [0.197.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.197.0
