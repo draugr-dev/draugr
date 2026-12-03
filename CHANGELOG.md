@@ -16,11 +16,11 @@ _Nothing yet._
 
 ### Changed
 
-- **A first scan with no `draugr.saga.yaml` no longer names keys from a file you do not have.** TRY offers `draugr init` in place of a `config.exclude` entry, a SARIF file reads `findings not read`, and CAVEATS names no config key. Under the counts, `draugr classify` now follows the classification warning directly.
+- **A scan with no `draugr.saga.yaml` no longer points you at config you do not have.** TRY suggests `draugr init` instead of a `config.exclude` example, SARIF files show `findings not read`, and CAVEATS names no config key. Under the priority counts, "These bands rank severity alone" is gone, and the classification warning is followed by a `draugr classify` pointer.
 
 ### Fixed
 
-- **A narrow terminal no longer prints a file path with its start cut off.** In the FOUND list, a row whose first path does not fit beside its count now shows the number of files, such as `2 files`, so every path shown can be copied into an exclude or a shell.
+- **A narrow terminal no longer prints a file path with its start cut off.** When the terminal is too narrow to show a row's first path in full, the FOUND list now shows the file count, such as `2 files`, so every path shown is complete and can be copied into an exclude or a shell.
 
 ## [0.199.0] - 2026-12-01
 
