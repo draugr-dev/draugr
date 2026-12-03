@@ -81,6 +81,22 @@ CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that d
     src/slow.js  1 rule timed out, not checked: "slow-0"
 ```
 
+Several files of one component with the same reason share one row, which counts them and names the
+first three. `--top 0` gives each file its own row:
+
+```console
+  unread-files · sast · app
+    5 files  over 1 MB, not scanned · split them if they are source, or add to ignore
+             fuzz/corpus/seed-00.bin
+             fuzz/corpus/seed-01.bin
+             fuzz/corpus/seed-02.bin
+             … and 2 more
+  --top 0 lists every file
+```
+
+The console says `split them if they are source` where one row stands for several files. Each
+file's own reason in `report.json` and SARIF is the singular one below.
+
 | Reason | What happened | Fix |
 |---|---|---|
 | `over 1 MB, not scanned · split it if it is source, or add to ignore` | the file is over Semgrep's size limit, which is not a setting, and no rule ran on it | split a source file below the limit, or exclude a file that is not source, usually generated or minified, with `ignore:` |
