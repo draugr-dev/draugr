@@ -1384,7 +1384,9 @@ func writeComponents(w io.Writer, col tui.Painter, d Data) {
 
 	_, _ = fmt.Fprintln(w, heading(col, "Components"))
 	for _, c := range d.Components {
-		verdict, style := "pass", cPass
+		// Dim, as a passing control's is under CONTROLS: one state in one style, and a passing row
+		// stays quiet beside the rows that fail.
+		verdict, style := "pass", cDim
 		if componentFails(d, c) {
 			verdict, style = "FAIL", cFail
 		}

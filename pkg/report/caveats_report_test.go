@@ -141,7 +141,7 @@ func TestACaveatTheGateFailsOnIsMarkedInTheReports(t *testing.T) {
 	// The component's row from the Components table, so the FAIL there and the caveat behind it
 	// are read together.
 	for _, want := range []string{
-		`<span class="cv-comp">edge</span><span class="cls">public · critical</span><span class="cv-verdict"><span class="ok">PASS</span></span>`,
+		`<span class="cv-comp">edge</span><span class="cls">public · critical</span><span class="cv-verdict"><span class="passed">PASS</span></span>`,
 		`<span class="cv-comp">ledger</span><span class="cls">internal · critical</span><span class="cv-verdict"><span class="err">FAIL</span></span>`,
 	} {
 		if !strings.Contains(html, want) {
