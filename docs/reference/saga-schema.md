@@ -1981,7 +1981,8 @@ Severity values are `critical`, `high`, `medium`, `low`. The SARIF levels `error
 
 [`--fail-on`](cli.md#draugr-scan-sagayaml--dir) replaces `failOn` for one run, in either
 vocabulary. The thresholds under `controls` keep applying under it, so the flag must use their
-vocabulary. A flag in the other one is refused before the scan:
+vocabulary. A flag in the other one is refused before the scan. Under `--controls`, only the
+thresholds of the controls that run count:
 
 ```console
 $ draugr scan --fail-on P2

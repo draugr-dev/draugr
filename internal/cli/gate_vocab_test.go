@@ -113,3 +113,30 @@ func TestFlagAgreesWithControls(t *testing.T) {
 		}
 	}
 }
+
+// TestAThresholdForAControlTheRunLeavesOutNeitherRefusesNorGates: --controls narrows the run, and a
+// per-control threshold for a control outside it decides nothing there. So it does not refuse the
+// flag, and it does not reach the policy either: a severity for one control left out would still
+// make the run a severity gate, with no threshold for the controls that did run.
+func TestAThresholdForAControlTheRunLeavesOutNeitherRefusesNorGates(t *testing.T) {
+	path := writeSaga(t, sagaGatedPerControl("    failOn: high\n    controls:\n      sca: critical\n"))
+	// A note ranks P3 or lower on an unclassified component, so a P4 gate on images fails it.
+	err := runScan(context.Background(), path, scanOptions{failOn: "P4", controls: []string{"images"}},
+		fakeRegistry(sarif.LevelNote), &bytes.Buffer{})
+	if err == nil {
+		t.Fatal("--controls images --fail-on P4 passed a P3 or lower finding: sca's severity left images ungated")
+	}
+	if strings.Contains(err.Error(), "config.gate.controls") {
+		t.Fatalf("refused over a control the run leaves out: %v", err)
+	}
+	// The same run under P1 passes, which is the verdict and not a refusal.
+	if err := runScan(context.Background(), path, scanOptions{failOn: "P1", controls: []string{"images"}},
+		fakeRegistry(sarif.LevelNote), &bytes.Buffer{}); err != nil {
+		t.Errorf("--controls images --fail-on P1: %v, want a pass", err)
+	}
+	// Naming the control that carries the threshold still refuses.
+	if err := runScan(context.Background(), path, scanOptions{failOn: "P4", controls: []string{"images", "sca"}},
+		fakeRegistry(sarif.LevelNote), &bytes.Buffer{}); err == nil {
+		t.Error("--controls images,sca --fail-on P4 over sca: critical ran, want it refused")
+	}
+}

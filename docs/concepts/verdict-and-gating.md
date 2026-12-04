@@ -44,7 +44,9 @@ verdict with two possible reasons cannot be read back to the rule that produced 
 
 The flag replaces `failOn` for one run, in either vocabulary. Per-control thresholds keep applying
 under it, so a flag in the other vocabulary from `config.gate.controls`, a band over severities or
-a severity over bands, is refused before the scan.
+a severity over bands, is refused before the scan. A run narrowed with `--controls` reads only the
+thresholds of the controls it runs, so one written for a control it leaves out neither refuses the
+flag nor changes the gate.
 
 A severity gate reads a finding's **ranked severity**: the scanner's rating held at
 the control's [minimum severity](prioritization.md#where-severity-comes-from) and then moved by every signal, the severity the report prints for the finding. A `high`

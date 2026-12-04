@@ -196,3 +196,17 @@ func TestPolicyKeepsTheGateItWasGiven(t *testing.T) {
 		t.Errorf("a severity gate became %+v", q)
 	}
 }
+
+func TestGateForControlsKeepsOnlyTheRunsControls(t *testing.T) {
+	g := &saga.GateConfig{FailOn: "high", Controls: map[string]string{"sca": "critical", "iac": "low"}}
+	got := GateForControls(g, []string{"iac", "images"})
+	if len(got.Controls) != 1 || got.Controls["iac"] != "low" || got.FailOn != "high" {
+		t.Errorf("GateForControls = %+v, want only iac's threshold and failOn kept", got)
+	}
+	if len(g.Controls) != 2 {
+		t.Errorf("the descriptor's gate was changed: %+v", g.Controls)
+	}
+	if GateForControls(g, nil) != g || GateForControls(nil, []string{"iac"}) != nil {
+		t.Error("no narrowing, or no gate, should return the gate as it is")
+	}
+}
