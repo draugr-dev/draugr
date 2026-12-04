@@ -12,6 +12,14 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.201.0] - 2026-12-04
+
+### Changed
+
+- **A passing component is no longer drawn in blue.** `draugr scan` draws every row's `pass` in the muted grey that passing controls already used, so the rows that fail stand out. The HTML report's tables match. The run's own verdict, `DRAUGR PASS` and the closing lines, keeps the pass color.
+
+- **The caveats row names the unread files it counts.** Where several unread files of one component share a reason, the row lists up to three and ends with `… and N more` when there are others, the only case that offers `--top 0`. The reason, said once for the group, reads `split them if they are source`.
+
 ## [0.200.0] - 2026-12-03
 
 ### Changed
@@ -7799,7 +7807,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.200.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.0...HEAD
+[0.201.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.0
 [0.200.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.200.0
 [0.199.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.199.0
 [0.198.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.198.0
