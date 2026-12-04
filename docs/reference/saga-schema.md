@@ -1993,7 +1993,7 @@ the older spelling of the band and still works.
 
 Both live in the Saga rather than in a flag because they're **policy**, reviewed in a pull request
 and applied identically by every pipeline, not remembered by whoever wrote the workflow. Resolution
-order is per-control setting → `--fail-on` → `high`.
+order is per-control setting → `--fail-on` → `failOn` → `P1`.
 
 The report says which gate produced a verdict, so a narrowed one is visible to whoever reads it. See
 [the verdict and the gate](../concepts/verdict-and-gating.md).
