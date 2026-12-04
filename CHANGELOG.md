@@ -16,9 +16,9 @@ _Nothing yet._
 
 ### Fixed
 
-- **A `--fail-on` in the other vocabulary from `config.gate.controls` is now refused.** `--fail-on P2` over per-control severities, or `--fail-on high` over bands, left every control without its own threshold ungated. A command line can no longer switch vocabulary over them: the run fails before scanning, naming both settings. Under `--controls`, only the controls that run count.
+- **A `--fail-on` in a different vocabulary from `config.gate.controls` is now refused.** It left every control without its own threshold ungated, so a run with P1 findings could exit 0. The run now exits 1 before scanning: pass `--fail-on` in the thresholds' vocabulary, or rewrite them in the flag's. Under `--controls`, only the controls that run count.
 
-- **The MCP `scan` tool now gives the verdict `draugr scan` gives.** It judged every descriptor on high severity, so with `failOn: P2` it could report a pass where `draugr scan` failed on a medium finding, and with `failOn: critical` a fail where it passed. It now reads `config.gate` the way `draugr scan` does, per-control thresholds included.
+- **The MCP `scan` tool now gives the verdict `draugr scan` gives.** It judged every descriptor on high severity: with `failOn: P2` it could pass where `draugr scan` failed, and with `failOn: critical` fail where it passed. It now reads `config.gate`, per-control thresholds included.
 
 ## [0.201.0] - 2026-12-04
 
