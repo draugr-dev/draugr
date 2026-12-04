@@ -60,13 +60,13 @@ func ParseGate(value string) (GateKind, string, error) {
 	}
 	return GateNone, "", fmt.Errorf(
 		"%q is neither a priority band (%s) nor a severity (%s)",
-		value, strings.Join(Priorities, ", "), strings.Join(gateSeverityWords(), ", "))
+		value, strings.Join(Priorities, ", "), strings.Join(GateSeverityWords(), ", "))
 }
 
-// gateSeverityWords names the severities a gate takes, for a message. The bands the report prints,
+// GateSeverityWords names the severities a gate takes, for a message. The bands the report prints,
 // not every spelling accepted: the older SARIF levels still work, and telling somebody making a
 // fresh mistake about them teaches the wrong vocabulary.
-func gateSeverityWords() []string {
+func GateSeverityWords() []string {
 	out := make([]string, 0, len(GateThresholds))
 	for _, s := range GateThresholds {
 		out = append(out, string(s))

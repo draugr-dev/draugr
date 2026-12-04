@@ -49,6 +49,9 @@ func resolveGate(flagFailOn, flagPriority string, gate *saga.GateConfig) (sarif.
 	if err != nil {
 		return "", "", fmt.Errorf("--fail-on: %w", err)
 	}
+	if err := flagAgreesWithControls(flagFailOn, chosen, kind, gate); err != nil {
+		return "", "", err
+	}
 	if kind == saga.GateNone {
 		// Nothing on the command line, so the descriptor's standing policy, in whichever spelling
 		// it used.
@@ -71,6 +74,53 @@ var errBothGates = errors.New(
 	"--fail-on and --fail-on-priority are two spellings of one decision and a run has one gate. " +
 		"--fail-on now takes either vocabulary: a band (P1-P4) or a severity " +
 		"(critical, high, medium, low)")
+
+// flagAgreesWithControls refuses a gate flag in the other vocabulary from the descriptor's
+// per-control thresholds.
+//
+// The flag may replace the descriptor's failOn in either vocabulary, because failOn is one
+// threshold and the flag is a whole one in its place. A per-control threshold is different: it
+// refines the run's gate for one control and keeps applying under the flag, so the two have to ask
+// the same question. Across vocabularies neither can be applied faithfully. A severity for one
+// control turns the run into a severity gate with no threshold for every other control, which then
+// passes whatever they found; a band for one control is never read on a severity gate. Translating
+// one into the other would be inventing policy, and dropping the threshold would quietly undo a
+// reviewed decision, so the run is refused before the scan and told both ways out, as validation
+// refuses the same mix written in the descriptor.
+func flagAgreesWithControls(flagFailOn, chosen string, kind saga.GateKind, gate *saga.GateConfig) error {
+	if kind == saga.GateNone || gate == nil || len(gate.Controls) == 0 {
+		return nil
+	}
+	flag := "--fail-on"
+	if flagFailOn == "" {
+		flag = "--fail-on-priority"
+	}
+	var other []string
+	for control, threshold := range gate.Controls {
+		got, _, err := saga.ParseGate(threshold)
+		if err != nil || got == saga.GateNone || got == kind {
+			continue
+		}
+		other = append(other, fmt.Sprintf("%s (%s)", control, threshold))
+	}
+	if len(other) == 0 {
+		return nil
+	}
+	slices.Sort(other)
+	asked, askedMany, theirs, theirsMany := "a priority band", "priority bands", "severity", "severities"
+	flagWords, controlWords := saga.GateSeverityWords(), saga.Priorities
+	if kind == saga.GateSeverity {
+		asked, askedMany, theirs, theirsMany = "a severity", "severities", "priority band", "priority bands"
+		flagWords, controlWords = saga.Priorities, saga.GateSeverityWords()
+	}
+	// The way out names --fail-on even when the deprecated spelling was passed, because only
+	// --fail-on takes a severity.
+	return fmt.Errorf("%s %s is %s, and config.gate.controls sets %s for %s. One run gates in "+
+		"one vocabulary, so both cannot apply. Pass --fail-on as a %s (%s), or write "+
+		"config.gate.controls as %s (%s)",
+		flag, chosen, asked, english.Choose(len(other), "a "+theirs, theirsMany), english.And(other),
+		theirs, strings.Join(flagWords, ", "), askedMany, strings.Join(controlWords, ", "))
+}
 
 // defaultGateBand is the band a run fails on when nothing names a gate. Kept beside the resolution
 // rather than read from norn so the CLI's own tests state it, and held to norn's by

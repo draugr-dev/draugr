@@ -109,7 +109,7 @@ func (m *Model) Validate() error {
 			errs = append(errs, fmt.Errorf(
 				"config.gate sets both failOn and failOnPriority, which are two spellings of one "+
 					"decision. Write the band in failOn: it takes a band (%s) or a severity (%s)",
-				strings.Join(Priorities, ", "), strings.Join(gateSeverityWords(), ", ")))
+				strings.Join(Priorities, ", "), strings.Join(GateSeverityWords(), ", ")))
 		}
 		errs = append(errs, validateCaveatKinds(g.FailOnCaveats, "config.gate.failOnCaveats")...)
 		if _, _, err := ParseGate(g.FailOnNew); err != nil {
