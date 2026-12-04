@@ -2682,3 +2682,9 @@ func shortImage(ref string) string {
 	}
 	return ref
 }
+
+// lapsedCount says how many exclusions passed their date, in the words the console and the
+// Markdown report share.
+func lapsedCount(n int) string {
+	return fmt.Sprintf("%d expired and no longer suppressing", n)
+}

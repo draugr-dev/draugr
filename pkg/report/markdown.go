@@ -325,8 +325,11 @@ func writeEvidenceNotes(w io.Writer, d Data) {
 	// asking who decided, where the console is read while somebody is deciding what to fix.
 	type row struct{ where, what string }
 	var accepted []row
-	if line := suppressionLine(d, true); line != "" {
-		accepted = append(accepted, row{"`config.exclude`", strings.TrimPrefix(line, "config.exclude: ")})
+	// A lapsed exclusion is named here as the console and the HTML report name it, whether or not
+	// anything else was suppressed: its findings are back among the open ones, and this is where a
+	// reader of the comment learns why.
+	if said := excludeSaid(d); said != "" {
+		accepted = append(accepted, row{"`config.exclude`", said})
 	}
 	if line := importedLine(d, true); line != "" {
 		accepted = append(accepted, row{"VEX", strings.TrimPrefix(line, "VEX: ")})
@@ -599,4 +602,25 @@ func writeSignalRows(w io.Writer, d Data, s summary) {
 	for _, note := range notes {
 		_, _ = fmt.Fprintf(w, "_%s_\n\n", note)
 	}
+}
+
+// excludeSaid is the Markdown cell for config.exclude: what it suppressed, and each entry past its
+// date with where it is written and when it lapsed. Empty when it did neither.
+func excludeSaid(d Data) string {
+	var parts []string
+	if line := suppressionLine(d, true); line != "" {
+		parts = append(parts, strings.TrimPrefix(line, "config.exclude: "))
+	}
+	if lapsed := d.Run.LapsedExclusions; len(lapsed) > 0 {
+		var entries []string
+		for _, e := range lapsed {
+			entry := "expired " + e.Expires
+			if where := whereWritten(e.Source, e.Line); where != "" {
+				entry += " at `" + where + "`"
+			}
+			entries = append(entries, entry)
+		}
+		parts = append(parts, lapsedCount(len(lapsed))+": "+strings.Join(entries, "; "))
+	}
+	return strings.Join(parts, " · ")
 }
