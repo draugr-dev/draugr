@@ -42,6 +42,10 @@ in the exposure and criticality the descriptor declares, which is context no sca
 has, with optional per-control overrides. Setting both is refused rather than combined, because a
 verdict with two possible reasons cannot be read back to the rule that produced it.
 
+The flag replaces `failOn` for one run, in either vocabulary. Per-control thresholds keep applying
+under it, so a flag in the other vocabulary from `config.gate.controls`, a band over severities or
+a severity over bands, is refused before the scan.
+
 A severity gate reads a finding's **ranked severity**: the scanner's rating held at
 the control's [minimum severity](prioritization.md#where-severity-comes-from) and then moved by every signal, the severity the report prints for the finding. A `high`
 on KEV is printed `critical ↑ KEV` and fails `--fail-on critical`. An unreachable `critical` is

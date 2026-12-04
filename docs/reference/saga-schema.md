@@ -1979,6 +1979,18 @@ config:
 Severity values are `critical`, `high`, `medium`, `low`. The SARIF levels `error`, `warning` and
 `note` are still accepted and mean `high`, `medium` and `low`.
 
+[`--fail-on`](cli.md#draugr-scan-sagayaml--dir) replaces `failOn` for one run, in either
+vocabulary. The thresholds under `controls` keep applying under it, so the flag must use their
+vocabulary. A flag in the other one is refused before the scan:
+
+```console
+$ draugr scan --fail-on P2
+draugr: --fail-on P2 is a priority band, and config.gate.controls sets severities for licenses
+(critical) and sast (low). One run gates in one vocabulary, so both cannot apply. Pass --fail-on
+as a severity (critical, high, medium, low), or write config.gate.controls as priority bands (P1,
+P2, P3, P4)
+```
+
 One threshold can't serve every control. License policy is owned by legal and vulnerability
 policy by security; *"fail the build on a forbidden license but only warn on a medium CVE"* is a
 reasonable position that a single global threshold makes unsayable.

@@ -639,7 +639,7 @@ The flag tables below follow the groups in `draugr scan --help`.
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--fail-on` | `P1` | What fails the gate, in either vocabulary: a priority band (`P1`–`P4`) or a severity (`critical`, `high`, `medium`, `low`). A severity is compared with each finding's [ranked severity](../concepts/verdict-and-gating.md), after the control's floor and every signal. Overrides [`config.gate`](saga-schema.md#configgate); `P1` applies when neither sets one |
+| `--fail-on` | `P1` | What fails the gate, in either vocabulary: a priority band (`P1`–`P4`) or a severity (`critical`, `high`, `medium`, `low`). A severity is compared with each finding's [ranked severity](../concepts/verdict-and-gating.md), after the control's floor and every signal. Overrides [`config.gate.failOn`](saga-schema.md#configgate); `P1` applies when neither sets one. Refused when a threshold under `config.gate.controls` is in the other vocabulary, since those keep applying under the flag |
 | `--fail-on-priority` | - | Deprecated: write the band in `--fail-on`. Refused together with `--fail-on` |
 | `--fail-on-caveats` | - | Kinds of caveat that fail the run as an error does: `not-checked`, `not-measured`, `unread-files`, `unread-checks`, `unbound-imports`, `uncommitted-files`, or `none`. Overrides [`config.gate.failOnCaveats`](saga-schema.md#configgate) |
 | `--base` | - | The `results.sarif` of a scan to compare this one against, by the comparison [`draugr diff`](#draugr-diff-basesarif-headsarif) makes. With a gate on new findings set, the verdict and the exit code come from what this scan reports and the base does not. See [below](#gating-on-new-findings) |
