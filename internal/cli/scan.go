@@ -356,7 +356,10 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	}
 	// Before the scan, not after. A typo discovered once the scanners have finished is a wasted
 	// pipeline minute for a mistake that was visible on the command line.
-	failOn, failOnPriority, err := resolveGate(opts.failOn, opts.failOnPriority, model.Config.Gate)
+	// The gate as this run reads it: a per-control threshold for a control --controls leaves out
+	// decides nothing here, so it neither refuses the flag nor changes the run's gate.
+	gate := scanpolicy.GateForControls(model.Config.Gate, scope.Controls)
+	failOn, failOnPriority, err := resolveGate(opts.failOn, opts.failOnPriority, gate)
 	if err != nil {
 		return err
 	}
@@ -544,7 +547,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	for name, cr := range run.Controls {
 		reports[name] = cr.Report
 	}
-	policy := scanpolicy.Policy(failOn, failOnPriority, model.Config.Gate)
+	policy := scanpolicy.Policy(failOn, failOnPriority, gate)
 	verdict := policy.Evaluate(reports)
 	components, unattributed := componentVerdicts(policy, model, reports, scope, run.Stats.Unscanned)
 	// Compared before the report is built, so every document the run writes or publishes states the

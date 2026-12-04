@@ -255,6 +255,28 @@ func DescriptorGate(g *saga.GateConfig) (sarif.Severity, string) {
 	return "", saga.DefaultGateBand
 }
 
+// GateForControls is the descriptor's gate as a run of these controls reads it: the per-control
+// thresholds of controls outside the run left out, and everything else as written. Empty
+// controls means every control, and returns the gate unchanged.
+//
+// A threshold for a control the run does not judge decides nothing in it, and has to stay out of
+// the policy as well as out of the flag's check. Kept in the policy, a severity for one such
+// control would still turn the run into a severity gate, with no threshold for the controls that
+// did run.
+func GateForControls(g *saga.GateConfig, controls []string) *saga.GateConfig {
+	if g == nil || len(controls) == 0 || len(g.Controls) == 0 {
+		return g
+	}
+	out := *g
+	out.Controls = make(map[string]string, len(g.Controls))
+	for control, threshold := range g.Controls {
+		if slices.Contains(controls, control) {
+			out.Controls[control] = threshold
+		}
+	}
+	return &out
+}
+
 // Policy is the policy a run is judged by: the gate it resolved, a severity or a band, refined by
 // the descriptor's per-control thresholds.
 //
