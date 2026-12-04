@@ -12,6 +12,14 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.201.1] - 2026-12-04
+
+### Fixed
+
+- **A `--fail-on` in the other vocabulary from `config.gate.controls` is now refused.** `--fail-on P2` over per-control severities, or `--fail-on high` over bands, left every control without its own threshold ungated. A command line can no longer switch vocabulary over them: the run fails before scanning, naming both settings. Under `--controls`, only the controls that run count.
+
+- **The MCP `scan` tool now gives the verdict `draugr scan` gives.** It judged every descriptor on high severity, so with `failOn: P2` it could report a pass where `draugr scan` failed on a medium finding, and with `failOn: critical` a fail where it passed. It now reads `config.gate` the way `draugr scan` does, per-control thresholds included.
+
 ## [0.201.0] - 2026-12-04
 
 ### Changed
@@ -7807,7 +7815,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.1...HEAD
+[0.201.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.1
 [0.201.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.0
 [0.200.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.200.0
 [0.199.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.199.0

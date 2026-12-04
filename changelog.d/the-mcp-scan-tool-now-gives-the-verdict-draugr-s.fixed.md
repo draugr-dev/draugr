@@ -1,1 +1,0 @@
-- **The MCP `scan` tool now gives the verdict `draugr scan` gives.** It judged every descriptor on high severity, so with `failOn: P2` it could report a pass where `draugr scan` failed on a medium finding, and with `failOn: critical` a fail where it passed. It now reads `config.gate` the way `draugr scan` does, per-control thresholds included.
