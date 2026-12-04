@@ -155,3 +155,44 @@ func TestTheDefaultGateIsOneValue(t *testing.T) {
 			saga.DefaultGateBand, norn.DefaultPriority)
 	}
 }
+
+// TestDescriptorGateReadsEitherVocabulary: the descriptor's own gate, with nothing to replace it,
+// is its failOn in the vocabulary it was written in, and the default band where it names none.
+func TestDescriptorGateReadsEitherVocabulary(t *testing.T) {
+	for _, tc := range []struct {
+		name     string
+		gate     *saga.GateConfig
+		severity sarif.Severity
+		band     string
+	}{
+		{"no gate block", nil, "", saga.DefaultGateBand},
+		{"no failOn", &saga.GateConfig{Controls: map[string]string{"sca": "P2"}}, "", saga.DefaultGateBand},
+		{"a band", &saga.GateConfig{FailOn: "P3"}, "", "P3"},
+		{"a severity", &saga.GateConfig{FailOn: "critical"}, sarif.SeverityCritical, ""},
+		//nolint:staticcheck // SA1019: the older key is still read, and a descriptor written with it
+		// has to resolve to the same gate.
+		{"the older band key", &saga.GateConfig{FailOnPriority: "P2"}, "", "P2"},
+	} {
+		sev, band := DescriptorGate(tc.gate)
+		if sev != tc.severity || band != tc.band {
+			t.Errorf("%s: (%q, %q), want (%q, %q)", tc.name, sev, band, tc.severity, tc.band)
+		}
+	}
+}
+
+// TestPolicyKeepsTheGateItWasGiven: a band gate stays a band gate. A severity beside a band makes
+// norn ask severity alone, so Policy never adds one the caller did not resolve.
+func TestPolicyKeepsTheGateItWasGiven(t *testing.T) {
+	bands := &saga.GateConfig{FailOn: "P3", Controls: map[string]string{"licenses": "P1"}}
+	p := Policy("", "P3", bands)
+	if p.GatesOnSeverity() || p.PriorityBand() != "P3" {
+		t.Errorf("a band gate became %+v", p)
+	}
+	if p.PerControlBand["licenses"] != "P1" || p.PerControl != nil {
+		t.Errorf("per-control bands: %+v", p)
+	}
+	severities := &saga.GateConfig{FailOn: "high", Controls: map[string]string{"sca": "critical"}}
+	if q := Policy(sarif.SeverityHigh, "", severities); !q.GatesOnSeverity() || q.PerControl["sca"] != sarif.SeverityCritical {
+		t.Errorf("a severity gate became %+v", q)
+	}
+}

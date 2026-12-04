@@ -24,7 +24,6 @@ import (
 	"github.com/draugr-dev/draugr/internal/tools"
 	"github.com/draugr-dev/draugr/pkg/diff"
 	"github.com/draugr-dev/draugr/pkg/engine"
-	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/prioritization"
 	"github.com/draugr-dev/draugr/pkg/report"
@@ -595,16 +594,6 @@ func locationOf(res sarif.Result) string {
 	return loc
 }
 
-// gatePriority reads the descriptor's priority gate, which has no flag to override it here.
-func gatePriority(g *saga.GateConfig) string {
-	// Either spelling, through the one accessor that knows both. Reading the older field alone
-	// reported no gate for a descriptor that had written the band in `failOn`.
-	if kind, value := g.Resolved(); kind == saga.GatePriority {
-		return value
-	}
-	return ""
-}
-
 // findingFrom converts a result into the shape this server returns.
 //
 // One conversion for every tool here, so a finding an assistant reads from a diff carries the
@@ -919,13 +908,8 @@ func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHan
 		// The descriptor's gate, not a fixed default. A Saga that gates licenses at critical or
 		// fails on P1 says so for a reason, and an agent reporting a verdict under a policy the
 		// project did not choose disagrees with the project's own CI about its own descriptor.
-		perControl, perControlBand := scanpolicy.GateThresholds(model.Config.Gate)
-		verdict := norn.Policy{
-			FailOn:         sarif.SeverityHigh,
-			PerControl:     perControl,
-			FailOnPriority: gatePriority(model.Config.Gate),
-			PerControlBand: perControlBand,
-		}.Evaluate(reports)
+		failOn, band := scanpolicy.DescriptorGate(model.Config.Gate)
+		verdict := scanpolicy.Policy(failOn, band, model.Config.Gate).Evaluate(reports)
 
 		controls := make([]string, 0, len(run.Controls))
 		for name := range run.Controls {

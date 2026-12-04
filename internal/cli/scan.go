@@ -544,13 +544,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	for name, cr := range run.Controls {
 		reports[name] = cr.Report
 	}
-	perControl, perControlBand := scanpolicy.GateThresholds(model.Config.Gate)
-	policy := norn.Policy{
-		FailOn:         failOn,
-		PerControl:     perControl,
-		FailOnPriority: failOnPriority,
-		PerControlBand: perControlBand,
-	}
+	policy := scanpolicy.Policy(failOn, failOnPriority, model.Config.Gate)
 	verdict := policy.Evaluate(reports)
 	components, unattributed := componentVerdicts(policy, model, reports, scope, run.Stats.Unscanned)
 	// Compared before the report is built, so every document the run writes or publishes states the
