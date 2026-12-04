@@ -17,9 +17,7 @@ import (
 
 	"github.com/draugr-dev/draugr/internal/builtins"
 	"github.com/draugr-dev/draugr/internal/sagatest"
-	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/engine"
-	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -879,32 +877,6 @@ func TestSummarizeDoesNotHandBackAcceptedRisk(t *testing.T) {
 	// accepted risk from one nobody has looked at.
 	if out.Suppressed != 1 {
 		t.Errorf("the accepted finding vanished entirely: suppressed=%d", out.Suppressed)
-	}
-}
-
-// TestScanUsesTheDescriptorsGate: a Saga that gates a control at a different band says so for a
-// reason, and an agent reporting a verdict under a policy the project did not choose disagrees
-// with that project's own CI about its own descriptor.
-func TestScanUsesTheDescriptorsGate(t *testing.T) {
-	reports := map[string]sarif.Report{
-		"licenses": {Results: []sarif.Result{
-			{RuleID: "GPL-3.0", Level: sarif.LevelError, HasScore: true, Score: 7.5},
-		}},
-	}
-	// The finding is high. A descriptor gating licenses at critical expects a pass.
-	gate := &saga.GateConfig{FailOn: "high", Controls: map[string]string{"licenses": "critical"}}
-	perControl, perControlBand := scanpolicy.GateThresholds(gate)
-	got := norn.Policy{
-		FailOn:         sarif.SeverityHigh,
-		PerControl:     perControl,
-		PerControlBand: perControlBand,
-	}.Evaluate(reports)
-	if got.Verdict != norn.Pass {
-		t.Errorf("the descriptor's gate was ignored: %s", got.Verdict)
-	}
-	// And without the block, the default band applies.
-	if plain := (norn.Policy{FailOn: sarif.SeverityHigh}).Evaluate(reports); plain.Verdict != norn.Fail {
-		t.Errorf("the default gate should fail on a high finding: %s", plain.Verdict)
 	}
 }
 

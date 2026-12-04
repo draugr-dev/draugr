@@ -11,6 +11,7 @@ import (
 	"github.com/draugr-dev/draugr/pkg/dephealth"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/exploit"
+	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/prioritization"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -239,4 +240,32 @@ func GateThresholds(g *saga.GateConfig) (map[string]sarif.Severity, map[string]s
 		bands = nil
 	}
 	return severities, bands
+}
+
+// DescriptorGate is the gate a descriptor sets with no flag to replace it: its failOn, in
+// whichever vocabulary it was written, or the default band where it writes none. One answer for
+// every entry point, so `draugr scan` and the MCP scan tool cannot judge one descriptor two ways.
+func DescriptorGate(g *saga.GateConfig) (sarif.Severity, string) {
+	switch kind, value := g.Resolved(); kind {
+	case saga.GateSeverity:
+		return sarif.Severity(value), ""
+	case saga.GatePriority:
+		return "", value
+	}
+	return "", saga.DefaultGateBand
+}
+
+// Policy is the policy a run is judged by: the gate it resolved, a severity or a band, refined by
+// the descriptor's per-control thresholds.
+//
+// Built here rather than by each caller, because a policy assembled by hand can name a severity
+// beside a band, and norn reads any severity as a severity gate: the band is then never asked.
+func Policy(failOn sarif.Severity, band string, g *saga.GateConfig) norn.Policy {
+	perControl, perControlBand := GateThresholds(g)
+	return norn.Policy{
+		FailOn:         failOn,
+		PerControl:     perControl,
+		FailOnPriority: band,
+		PerControlBand: perControlBand,
+	}
 }

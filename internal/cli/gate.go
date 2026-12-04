@@ -52,20 +52,17 @@ func resolveGate(flagFailOn, flagPriority string, gate *saga.GateConfig) (sarif.
 	if err := flagAgreesWithControls(flagFailOn, chosen, kind, gate); err != nil {
 		return "", "", err
 	}
-	if kind == saga.GateNone {
-		// Nothing on the command line, so the descriptor's standing policy, in whichever spelling
-		// it used.
-		kind, value = gate.Resolved()
-	}
 	switch kind {
 	case saga.GateSeverity:
 		return sarif.Severity(value), "", nil
 	case saga.GatePriority:
 		return "", value, nil
 	}
-	// Nothing named anywhere. The band, because the ranking this product computes is the one it
-	// should be judged by.
-	return "", defaultGateBand, nil
+	// Nothing on the command line, so the descriptor's standing policy, in whichever spelling it
+	// used, or the default band where it names none. Resolved in scanpolicy because the MCP scan
+	// tool reads the same descriptor and has to reach the same verdict.
+	failOn, band := scanpolicy.DescriptorGate(gate)
+	return failOn, band, nil
 }
 
 // errBothGates is what somebody passing both flags is told. It names the choice rather than the
@@ -121,11 +118,6 @@ func flagAgreesWithControls(flagFailOn, chosen string, kind saga.GateKind, gate 
 		flag, chosen, asked, english.Choose(len(other), "a "+theirs, theirsMany), english.And(other),
 		theirs, strings.Join(flagWords, ", "), askedMany, strings.Join(controlWords, ", "))
 }
-
-// defaultGateBand is the band a run fails on when nothing names a gate. Kept beside the resolution
-// rather than read from norn so the CLI's own tests state it, and held to norn's by
-// TestTheDefaultBandIsTheOneNornApplies.
-const defaultGateBand = "P1"
 
 // reportUnreachableGate says when the band this run gates on is one the descriptor's own
 // classifications cannot produce.
