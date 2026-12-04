@@ -1,1 +1,0 @@
-- **See which files a scan left unread without running it again.** Where several unread files share a reason, the caveat row that counts them now names up to three, and offers `--top 0` only when more remain. The reason reads `split them if they are source`.
