@@ -16,9 +16,9 @@ _Nothing yet._
 
 ### Changed
 
-- **A passing control and a passing component now look the same.** `draugr scan` draws every `pass` in the muted grey it already used under CONTROLS, so the rows that fail are the ones that stand out. The HTML report does the same in its tables, and the run's own verdict keeps its color.
+- **A passing component is no longer drawn in blue.** `draugr scan` draws every row's `pass` in the muted grey that passing controls already used, so the rows that fail stand out. The HTML report's tables match. The run's own verdict, `DRAUGR PASS` and the closing lines, keeps the pass color.
 
-- **See which files a scan left unread without running it again.** Where several unread files share a reason, the caveat row that counts them now names up to three, and offers `--top 0` only when more remain. The reason reads `split them if they are source`.
+- **The caveats row names the unread files it counts.** Where several unread files of one component share a reason, the row lists up to three and ends with `… and N more` when there are others, the only case that offers `--top 0`. The reason, said once for the group, reads `split them if they are source`.
 
 ## [0.200.0] - 2026-12-03
 
