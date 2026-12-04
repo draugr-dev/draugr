@@ -1,1 +1,0 @@
-- **A `--fail-on` in the other vocabulary from `config.gate.controls` is now refused.** `--fail-on P2` over per-control severities, or `--fail-on high` over bands, left every control without its own threshold ungated. A command line can no longer switch vocabulary over them: the run fails before scanning, naming both settings. Under `--controls`, only the controls that run count.
