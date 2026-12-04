@@ -2516,13 +2516,20 @@ func writeAccepted(w io.Writer, col tui.Painter, d Data, full bool) {
 	// widths.
 	var rows, unmatched []acceptedRow
 
-	if line := suppressionLine(d, full); line != "" {
-		r := acceptedRow{where: "config.exclude", said: []string{strings.TrimPrefix(line, "config.exclude: ")}}
-		// An exclusion past its date stops suppressing. A finding that used to be accepted
-		// reappearing with no explanation is the confusing half of expiry; this is the other half,
-		// and it is a caveat rather than a record because the findings are back in the counts above.
-		if lapsed := d.Run.LapsedExclusions; len(lapsed) > 0 {
-			r.said = append(r.said, fmt.Sprintf("%d expired and no longer suppressing", len(lapsed)))
+	// An exclusion past its date stops suppressing. A finding that used to be accepted reappearing
+	// with no explanation is the confusing half of expiry; this is the other half, and it is a
+	// caveat rather than a record because the findings are back in the counts above. Its own
+	// condition rather than a clause of the suppression line, because the run where it matters
+	// most is the one where nothing is suppressed any more: every exclusion lapsed, or --controls
+	// left out the ones still matching.
+	line, lapsed := suppressionLine(d, full), d.Run.LapsedExclusions
+	if line != "" || len(lapsed) > 0 {
+		r := acceptedRow{where: "config.exclude"}
+		if line != "" {
+			r.said = append(r.said, strings.TrimPrefix(line, "config.exclude: "))
+		}
+		if len(lapsed) > 0 {
+			r.said = append(r.said, lapsedCount(len(lapsed)))
 			r.lit = true
 			for _, e := range lapsed {
 				// Where it is written rather than who it names, because the line is what a reader
