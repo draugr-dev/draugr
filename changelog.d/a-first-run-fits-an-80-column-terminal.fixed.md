@@ -1,1 +1,0 @@
-- **A first run fits an 80-column terminal.** The note under the counts that says every component is read as public and critical now wraps at the counts' indent instead of running past the edge, where the terminal broke it mid-word.

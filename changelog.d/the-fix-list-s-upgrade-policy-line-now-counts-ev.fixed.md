@@ -1,1 +1,0 @@
-- **The fix list's upgrade-policy line now counts every action in the list.** In `--view actions` it counted only the rows printed, so a list cut at `--top` read `not applied to 3 actions` above `… and 37 actions not listed`. It now counts the whole list, as the HTML report does.

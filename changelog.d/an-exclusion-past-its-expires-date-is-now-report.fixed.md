@@ -1,1 +1,0 @@
-- **An exclusion past its `expires` date is now reported even when nothing else is suppressed.** Its findings came back with no word on why whenever no other exclusion still matched, as when every one had lapsed or `--controls` left out the rest. The console and the Markdown report now name each lapsed entry, its date and where it is written.

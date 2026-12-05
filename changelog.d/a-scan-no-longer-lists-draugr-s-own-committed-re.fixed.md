@@ -1,1 +1,0 @@
-- **A scan no longer lists Draugr's own committed reports as unread source.** A report over 1 MB in a folder whose `report.json` or `results.sarif` Draugr wrote is left out of the caveats and `failOnCaveats`, and recorded in `report.json` and the HTML report's Evidence. A same-named file beside a genuine report leaves the caveats too.
