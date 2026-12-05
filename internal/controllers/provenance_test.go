@@ -706,3 +706,18 @@ func TestUnmatchedDeclaresTheDefaultTheControlApplies(t *testing.T) {
 	}
 	t.Fatal("the provenance control has no unmatched option")
 }
+
+// A signer declared once under config.controls is inherited by every component, and a problem with
+// it is reported once, not once per component that inherits it.
+func TestASignerDeclaredOnceIsRefusedOnce(t *testing.T) {
+	t.Parallel()
+	settings := signersBlock(saga.ControllerSettings{"name": "chainguard", "images": []any{"cgr.dev/*"},
+		"keyless": saga.ControllerSettings{"issuer": "https://token.actions.githubusercontent.com"}})
+	model, _ := modelWith(settings, saga.Image{Image: "cgr.dev/chainguard/static"})
+	model.Components = append(model.Components, saga.Component{Name: "web", Images: []saga.Image{{Image: "cgr.dev/chainguard/node"}}})
+
+	problems := Provenance{}.Validate(model)
+	if len(problems) != 1 || !strings.Contains(problems[0].Error(), "declares no identity") {
+		t.Errorf("problems = %v, want the signer refused once", problems)
+	}
+}
