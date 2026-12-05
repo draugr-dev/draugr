@@ -345,3 +345,44 @@ func TestAnUnreadOperatingSystemIsCountedAndNamedAsOne(t *testing.T) {
 		t.Errorf("groups = %+v", groups)
 	}
 }
+
+// A report an earlier run wrote that Semgrep skipped for its size is Draugr's own output: no caveat,
+// nothing for the gate to fail on, and still on the record, in the console's evidence, the HTML
+// report's Evidence and report.json. A report.html no Draugr report sits beside stays a caveat.
+func TestAnEarlierRunsReportIsEvidenceAndNotACaveat(t *testing.T) {
+	const (
+		repo = "https://github.com/acme/demo"
+		own  = "Draugr's own report from an earlier run, over 1 MB, not scanned"
+		size = "over 1 MB, not scanned · split it if it is source, or add to ignore"
+	)
+	d := goldenGroupedData()
+	d.Run.Inputs = []engine.InputCoverage{{Component: "demo", Control: "sast", Scanners: []string{"semgrep"},
+		Unread:       []engine.UnreadInput{{Repository: repo, Path: "lone/report.html", Reason: size}},
+		DraugrOutput: []engine.UnreadInput{{Repository: repo, Path: ".draugr/out/report.html", Reason: own}},
+	}}
+	d.Run.Targets = repositoryTargets("demo", repo)
+	d.TopN = -1
+	d.FailOnCaveats = []saga.CaveatKind{saga.CaveatUnreadFiles}
+
+	out := renderWith(t, consoleReporter{}, d)
+	if strings.Contains(out, ".draugr/out/report.html") || !strings.Contains(out, "lone/report.html") {
+		t.Errorf("the caveats name Draugr's own report, or not the reader's file:\n%s", out)
+	}
+	if failed := FailedCaveats(d); len(failed) != 1 || failed[0].What != "lone/report.html" {
+		t.Errorf("the gate fails on %+v, want the reader's file alone", failed)
+	}
+
+	d.Evidence = true
+	evidence := strings.Join(strings.Fields(renderWith(t, consoleReporter{}, d)), " ")
+	if want := "own report sast · demo · .draugr/out/report.html · " + own; !strings.Contains(evidence, want) {
+		t.Errorf("the evidence is missing %q:\n%s", want, evidence)
+	}
+	html := renderWith(t, htmlReporter{}, d)
+	if !strings.Contains(html, "Draugr's own reports, not scanned") || !strings.Contains(html, "<code>.draugr/out/report.html</code>") {
+		t.Errorf("the HTML report's evidence does not list Draugr's own report:\n%s", html)
+	}
+	js := renderWith(t, jsonReporter{}, d)
+	if !strings.Contains(js, `"draugrOutput": [`) || !strings.Contains(js, `"path": ".draugr/out/report.html"`) {
+		t.Errorf("report.json does not record Draugr's own report:\n%s", js)
+	}
+}

@@ -1428,6 +1428,11 @@ type Input struct {
 	// module govulncheck could not load, rather than why its packages were not read. Another scanner
 	// reading the file's packages does not answer for it.
 	Analysis bool `json:"analysis,omitempty"`
+	// DraugrOutput marks a file Unread names that an earlier Draugr run wrote, a report in a folder
+	// holding a report Draugr wrote, such as a committed `.draugr/out/report.html`. It is recorded
+	// with the run's other unread files and is not a caveat: it is the tool's own output, not
+	// source, so nothing a reader should split or exclude.
+	DraugrOutput bool `json:"draugrOutput,omitempty"`
 }
 
 // Consulted is one exploitability dataset a run had available.

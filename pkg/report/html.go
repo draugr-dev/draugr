@@ -85,6 +85,10 @@ type htmlView struct {
 	// Scanned is Repositories as a reader meets them. A report travels, so a repository has to be
 	// named by something that means the same thing wherever it is opened.
 	Scanned []htmlRepo
+	// OwnOutput are the files no scanner read that an earlier Draugr run wrote. Not caveats, so the
+	// caveats block leaves them out; listed with the evidence so the page still accounts for every
+	// file the run skipped, as report.json does.
+	OwnOutput []ownOutputRow
 	// Exploitability names the datasets that raised severities, with the date each was obtained. A
 	// shared report claiming a finding is critical has to be able to say on what data. And this is
 	// the copy most likely to be read by someone who cannot re-run the scan.
@@ -561,6 +565,7 @@ func (htmlReporter) Render(w io.Writer, d Data) error {
 		Provenance:     provenanceLines(d),
 		Repositories:   d.Repositories,
 		Scanned:        htmlRepos(d.Repositories),
+		OwnOutput:      ownOutputRows(d.Run.Inputs, d.Run.Targets),
 		Exploitability: htmlFeeds(d.Exploitability),
 		Pass:           s.verdict != norn.Fail,
 		Prioritized:    s.prioritized,
@@ -2280,7 +2285,7 @@ const htmlDoc = `<!doctype html>
   {{if .Caveats.Groups}}<a class="tab{{if .Caveats.Fail}} err{{end}}" href="#caveats">Caveats</a>{{end}}
   {{if .Errors}}<a class="tab err" href="#errors">Errors</a>{{end}}
   {{if or .Suppressed .Decisions .Unmatched .Excluded .Findings}}<a class="tab" href="#suppressed">Accepted</a>{{end}}
-  {{if or .Gate .SBOMCount .Slowest .Scanned .Provenance .Exploitability}}<a class="tab" href="#timing">Evidence</a>{{end}}
+  {{if or .Gate .SBOMCount .Slowest .Scanned .OwnOutput .Provenance .Exploitability}}<a class="tab" href="#timing">Evidence</a>{{end}}
   <a class="tab" href="#about">About</a>
   <span class="spacer"></span>
   <span class="themes" id="themes" hidden role="group" aria-label="Color theme">
@@ -2747,7 +2752,7 @@ lists the other fields.</p>
 </details>
 {{end}}
 
-{{if or .Gate .SBOMCount .Slowest .Scanned .Provenance .Exploitability}}
+{{if or .Gate .SBOMCount .Slowest .Scanned .OwnOutput .Provenance .Exploitability}}
 <details class="fold" open><summary id="timing"><span class="sec">Evidence</span></summary>
 <p class="note">What stands behind the verdict rather than what it found.</p>
 
@@ -2770,6 +2775,17 @@ lists the other fields.</p>
   <td><code>{{.Revision}}</code></td>
   <td>{{if .Uncommitted}}{{.Uncommitted}} uncommitted{{else}}&mdash;{{end}}</td>
 </tr>{{end}}
+</tbody>
+</table>
+</details>
+{{end}}
+
+{{if .OwnOutput}}
+<details class="fold sub" open><summary class="sub"><span class="sub">Draugr's own reports, not scanned</span></summary>
+<table class="provenance">
+<thead><tr><th scope="col">Control</th><th scope="col">Component</th><th scope="col">File</th><th scope="col">Reason</th></tr></thead>
+<tbody>
+{{range .OwnOutput}}<tr><td>{{.Control}}</td><td>{{.Component}}</td><td><code>{{.File}}</code></td><td>{{.Reason}}</td></tr>{{end}}
 </tbody>
 </table>
 </details>

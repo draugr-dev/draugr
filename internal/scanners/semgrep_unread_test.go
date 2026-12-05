@@ -365,3 +365,47 @@ func TestSemgrepLanguagesReads(t *testing.T) {
 		t.Error("a ruleset reading every file reads anything.bin")
 	}
 }
+
+// A report an earlier run wrote, a report's name in a folder whose report Draugr wrote, is recorded
+// as Draugr's own output and not as unread source. The folder's report is read rather than the name
+// trusted, so a report.html beside no report, or beside a report.json Draugr did not write, is listed
+// as any file is; and a rule that timed out on Draugr's own report still says so.
+func TestSemgrepUnreadRecordsAnEarlierRunsReportAsItsOwn(t *testing.T) {
+	dir := t.TempDir()
+	write := func(rel, content string) {
+		t.Helper()
+		p := filepath.Join(dir, filepath.FromSlash(rel))
+		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(p, []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	write(".draugr/out/report.json", `{"draugr": {"version": "0.201.1"}, "scanners": []}`)
+	write(".draugr/out/report.html", "<html></html>")
+	write(".draugr/out/notes.html", "<html></html>")
+	write("timed/results.sarif", `{"runs": [{"tool": {"driver": {"name": "Draugr"}}}]}`)
+	write("timed/report.html", "<html></html>")
+	write("lone/report.html", "<html></html>")
+	write("theirs/report.json", `{"name": "a fixture"}`)
+	write("theirs/report.html", "<html></html>")
+	doc := `{"errors":[{"type":"Timeout","rule_id":"x.r1","path":"timed/report.html"}],
+		"paths":{"skipped":[
+			{"path":".draugr/out/report.html","reason":"exceeded_size_limit"},
+			{"path":".draugr/out/notes.html","reason":"exceeded_size_limit"},
+			{"path":"timed/report.html","reason":"exceeded_size_limit"},
+			{"path":"lone/report.html","reason":"exceeded_size_limit"},
+			{"path":"theirs/report.html","reason":"exceeded_size_limit"}]}}`
+	got := semgrepUnread(semgrepJSONOf(t, doc), dir, semgrepLanguages{all: true}, []string{"x."})
+	want := []sarif.Input{
+		{Path: ".draugr/out/notes.html", Unread: semgrepSizeReason},
+		{Path: ".draugr/out/report.html", Unread: semgrepOwnReportReason, DraugrOutput: true},
+		{Path: "lone/report.html", Unread: semgrepSizeReason},
+		{Path: "theirs/report.html", Unread: semgrepSizeReason},
+		{Path: "timed/report.html", Unread: `1 rule timed out, not checked: "r1"`},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("inputs\n%+v\nwant\n%+v", got, want)
+	}
+}

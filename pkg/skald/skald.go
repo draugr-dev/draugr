@@ -1033,6 +1033,10 @@ type dependencyFilesReport struct {
 	// Missed are the files a scanner read no packages from where another of these scanners read
 	// them, one entry per file and scanner. Read counts them and Unread does not list them.
 	Missed []missedFileReport `json:"missed,omitempty"`
+	// DraugrOutput are the files none of them read that an earlier Draugr run wrote, a report in a
+	// folder holding a report Draugr wrote, each with its reason. A record, not a caveat: the gate
+	// does not count them, and neither Read nor Unread does.
+	DraugrOutput []unreadFileReport `json:"draugrOutput,omitempty"`
 }
 
 type unreadChecksReport struct {
@@ -1349,6 +1353,9 @@ func RenderJSONFor(w io.Writer, project string, release saga.Release, run engine
 			files.Missed = append(files.Missed, missedFileReport{
 				Repository: m.Repository, Path: m.Path, Scanner: m.Scanner, Reason: m.Reason,
 			})
+		}
+		for _, o := range cov.DraugrOutput {
+			files.DraugrOutput = append(files.DraugrOutput, unreadFileReport{Repository: o.Repository, Path: o.Path, Reason: o.Reason})
 		}
 		doc.DependencyFiles = append(doc.DependencyFiles, files)
 	}

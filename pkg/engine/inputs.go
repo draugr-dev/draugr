@@ -34,6 +34,10 @@ type InputCoverage struct {
 	// took some, one entry per file and scanner, by repository, path and scanner. Read counts them,
 	// and Unread does not list them.
 	Missed []MissedInput
+	// DraugrOutput are the files no scanner read that an earlier Draugr run wrote
+	// (sarif.Input.DraugrOutput), by repository and path, each with its reason. A record and not a
+	// caveat: Unread does not list them, so neither the caveats nor gate.failOnCaveats count them.
+	DraugrOutput []UnreadInput
 }
 
 // UnreadInput is a dependency file no scan of a control read packages from.
@@ -97,6 +101,8 @@ func inputCoverage(byCtl map[string][]sarif.Report) []InputCoverage {
 		// else did not.
 		analysis map[fileKey]bool
 		analyzed map[fileKey]bool
+		// own holds the files an earlier Draugr run wrote that a scanner did not read, with its reason.
+		own map[fileKey]string
 		// missed holds, for each file, the scanners that took no package from it and their reasons.
 		// A file another scanner read is a record of that scanner's gap, and not a caveat.
 		missed map[fileKey]map[string]string
@@ -112,7 +118,7 @@ func inputCoverage(byCtl map[string][]sarif.Report) []InputCoverage {
 				if a == nil {
 					a = &acc{scanners: map[string]bool{}, read: map[fileKey]map[string]bool{}, unread: map[fileKey]string{},
 						partly: map[fileKey]string{}, partlyBy: map[fileKey]map[string]bool{}, analysis: map[fileKey]bool{}, analyzed: map[fileKey]bool{},
-						missed: map[fileKey]map[string]string{}, kinds: map[fileKey]string{}}
+						missed: map[fileKey]map[string]string{}, kinds: map[fileKey]string{}, own: map[fileKey]string{}}
 					scopes[k] = a
 				}
 				f := fileKey{in.Repository, in.Path}
@@ -124,6 +130,12 @@ func inputCoverage(byCtl map[string][]sarif.Report) []InputCoverage {
 					continue
 				}
 				a.scanners[in.Scanner] = true
+				if in.DraugrOutput {
+					if r, ok := a.own[f]; !ok || in.Unread < r {
+						a.own[f] = in.Unread
+					}
+					continue
+				}
 				if in.Kind != "" && a.kinds[f] == "" {
 					a.kinds[f] = in.Kind
 				}
@@ -199,9 +211,18 @@ func inputCoverage(byCtl map[string][]sarif.Report) []InputCoverage {
 				cov.Missed = append(cov.Missed, MissedInput{Repository: f.repository, Path: f.path, Scanner: s, Reason: reason})
 			}
 		}
-		slices.SortFunc(cov.Unread, func(x, y UnreadInput) int {
+		for f, reason := range a.own {
+			// Another scanner's account of the file, read or not, is the one that stands.
+			if _, unread := a.unread[f]; unread || len(a.read[f]) > 0 || len(a.partlyBy[f]) > 0 {
+				continue
+			}
+			cov.DraugrOutput = append(cov.DraugrOutput, UnreadInput{Repository: f.repository, Path: f.path, Reason: reason})
+		}
+		byPath := func(x, y UnreadInput) int {
 			return cmp.Or(strings.Compare(x.Repository, y.Repository), strings.Compare(x.Path, y.Path))
-		})
+		}
+		slices.SortFunc(cov.Unread, byPath)
+		slices.SortFunc(cov.DraugrOutput, byPath)
 		slices.SortFunc(cov.Missed, func(x, y MissedInput) int {
 			return cmp.Or(strings.Compare(x.Repository, y.Repository), strings.Compare(x.Path, y.Path),
 				strings.Compare(x.Scanner, y.Scanner))

@@ -3,6 +3,8 @@ package engine
 import (
 	"context"
 	"reflect"
+	"slices"
+	"strings"
 	"testing"
 
 	"github.com/draugr-dev/draugr/internal/manifests"
@@ -327,5 +329,37 @@ func TestAFileOneIaCScannerSkippedAndTheOtherCheckedIsNotUnread(t *testing.T) {
 		Missed: []MissedInput{{Repository: "web", Path: "k8s/web.yaml", Scanner: "kics", Reason: skipped}}}}
 	if got := inputCoverage(byCtl); !reflect.DeepEqual(got, want) {
 		t.Errorf("coverage =\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// A file an earlier run wrote is folded into DraugrOutput and never into Unread, so neither the
+// caveats nor the gate see it. Where another scanner of the control accounts for the file, read or
+// not, its account stands.
+func TestAnEarlierRunsReportIsFoldedApartFromTheUnreadFiles(t *testing.T) {
+	const own = "Draugr's own report from an earlier run, over 1 MB, not scanned"
+	semgrep := sarif.Report{Inputs: []sarif.Input{
+		{Scanner: "semgrep", Component: "web", Path: ".draugr/out/report.html", Unread: own, DraugrOutput: true},
+		{Scanner: "semgrep", Component: "web", Path: ".draugr/out/report.json", Unread: own, DraugrOutput: true},
+		{Scanner: "semgrep", Component: "web", Path: "out/report.html", Unread: own, DraugrOutput: true},
+		{Scanner: "semgrep", Component: "web", Path: "big.js", Unread: "over 1 MB, not scanned"},
+	}}
+	other := sarif.Report{Inputs: []sarif.Input{
+		{Scanner: "gosec", Component: "web", Path: "out/report.html", Unread: "no Go packages"},
+	}}
+	got := inputCoverage(map[string][]sarif.Report{"sast": {semgrep, other}})
+	if len(got) != 1 {
+		t.Fatalf("coverage = %+v, want one scope", got)
+	}
+	want := []UnreadInput{{Path: ".draugr/out/report.html", Reason: own}, {Path: ".draugr/out/report.json", Reason: own}}
+	if !slices.Equal(got[0].DraugrOutput, want) {
+		t.Errorf("DraugrOutput = %+v, want %+v", got[0].DraugrOutput, want)
+	}
+	for _, u := range got[0].Unread {
+		if strings.HasPrefix(u.Path, ".draugr/") {
+			t.Errorf("Unread lists Draugr's own report %+v", u)
+		}
+	}
+	if len(got[0].Unread) != 2 {
+		t.Errorf("Unread = %+v, want big.js and gosec's account of out/report.html", got[0].Unread)
 	}
 }

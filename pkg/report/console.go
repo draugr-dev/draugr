@@ -3536,6 +3536,13 @@ func writeEvidence(w io.Writer, col tui.Painter, d Data, indent string) {
 		}
 		add(label, strings.TrimSpace(r[0]+"  "+r[1]))
 	}
+	for i, r := range ownOutputRows(d.Run.Inputs, d.Run.Targets) {
+		label := "own report"
+		if i > 0 {
+			label = ""
+		}
+		add(label, strings.Join([]string{r.Control, r.Component, r.File, r.Reason}, " · "))
+	}
 	for i, l := range missedLines(d.Run.Inputs, d.Run.Targets) {
 		label := "missed"
 		if i > 0 {

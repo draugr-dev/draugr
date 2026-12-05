@@ -269,7 +269,7 @@ func UncommittedFiles(ctx context.Context, url string) int {
 			i++ // a rename or copy is followed by the path it came from, which is the same change
 		}
 		path := filepath.Join(top, filepath.FromSlash(e[3:]))
-		if IsReportName(filepath.Base(path)) && holdsDraugrReport(held, filepath.Dir(path)) {
+		if IsEarlierRunsOutput(held, path) {
 			continue
 		}
 		n++
@@ -291,19 +291,29 @@ var reportNames = map[string]bool{
 // output folder.
 func IsReportName(name string) bool { return reportNames[name] }
 
-// holdsDraugrReport reports whether dir holds a report.json or results.sarif that Draugr wrote,
-// remembering the answer in held.
+// IsEarlierRunsOutput reports whether the file at path is one an earlier run wrote: a name a run
+// gives a report (IsReportName), in a folder whose report.json or results.sarif says, by its
+// content, that Draugr wrote it (DirHoldsReportDraugrWrote). held remembers each folder's answer
+// and may be nil.
+func IsEarlierRunsOutput(held map[string]bool, path string) bool {
+	return IsReportName(filepath.Base(path)) && DirHoldsReportDraugrWrote(held, filepath.Dir(path))
+}
+
+// DirHoldsReportDraugrWrote reports whether dir holds a report.json or results.sarif whose
+// content says Draugr wrote it, remembering the answer in held where held is not nil.
 //
 // What marks a folder as an earlier run's output, wherever `-o` put it. The name alone would also
-// leave out a reader's own report.json, which is work the scan did not read, so the file has to
-// say Draugr wrote it: report.json opens with Draugr's version and the SARIF names Draugr as its
-// tool.
-func holdsDraugrReport(held map[string]bool, dir string) bool {
+// take in a reader's own report.json, which is work the scan did not read, so the file is read and
+// has to say Draugr wrote it: report.json opens with Draugr's version and the SARIF names Draugr as
+// its tool.
+func DirHoldsReportDraugrWrote(held map[string]bool, dir string) bool {
 	if v, ok := held[dir]; ok {
 		return v
 	}
 	v := draugrJSON(filepath.Join(dir, "report.json")) || draugrSARIF(filepath.Join(dir, "results.sarif"))
-	held[dir] = v
+	if held != nil {
+		held[dir] = v
+	}
 	return v
 }
 

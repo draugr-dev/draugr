@@ -209,6 +209,43 @@ func missedLines(inputs []engine.InputCoverage, targets []engine.TargetOutcome) 
 	return out
 }
 
+// ownOutputRow is a file a scan did not read that an earlier Draugr run wrote
+// (engine.InputCoverage.DraugrOutput), as the evidence lists it.
+type ownOutputRow struct {
+	Control, Component, File, Reason string
+}
+
+// ownOutputRows are the files no scanner read that an earlier Draugr run wrote, one per file, the
+// path carrying its repository where the component scans more than one, as a caveat's does.
+//
+// Evidence and not a caveat: the file is the tool's own report, not source, so the caveats would
+// tell its reader to split or exclude something that is not theirs to change. The record is kept so
+// the run still accounts for every file it skipped.
+func ownOutputRows(inputs []engine.InputCoverage, targets []engine.TargetOutcome) []ownOutputRow {
+	planned := repositoriesByComponent(targets)
+	repos := map[string]map[string]bool{}
+	for _, c := range inputs {
+		for _, o := range c.DraugrOutput {
+			if repos[c.Component] == nil {
+				repos[c.Component] = map[string]bool{}
+			}
+			repos[c.Component][o.Repository] = true
+		}
+	}
+	var out []ownOutputRow
+	for _, c := range inputs {
+		several := len(repos[c.Component]) > 1 || planned[c.Component] > 1
+		for _, o := range c.DraugrOutput {
+			file := o.Path
+			if several {
+				file = shortRepository(o.Repository) + ":" + o.Path
+			}
+			out = append(out, ownOutputRow{Control: c.Control, Component: c.Component, File: file, Reason: o.Reason})
+		}
+	}
+	return out
+}
+
 // unreadNote is what a control's row says about the files its scans did not read in full, across
 // every component, as `11 files unread`, and empty where there are none. The caveats name them.
 func unreadNote(inputs []engine.InputCoverage, control string) string {
