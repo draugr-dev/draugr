@@ -54,6 +54,7 @@ expiry is published as `status_notes`.
 | `vex: {status: not_affected}` | `not_affected` | the vocabulary term, or your `reason` as prose |
 | `vex: {status: affected}` | `affected` | your `reason` as the action statement |
 | `vex: {status: fixed}` | `fixed` |, |
+| Excused by a supplier's claim | `under_investigation` | whose claim it is, in `status_notes` ([below](#in-the-document-you-publish)) |
 
 Only vulnerabilities appear. A hardcoded secret and an open security group are real findings with
 no CVE to be unaffected by, and listing them here would describe them as something they are not.
@@ -283,6 +284,28 @@ id and the document's digest ([Suppressions](../reference/report-schema.md#suppr
 year-old `not_affected` about a package that has moved on reads as old rather than as current.
 
 Draugr does not judge whether a claim is true. It records whose it was.
+
+### In the document you publish
+
+A supplier's claim excuses the finding in your run, and your gate honors it. The VEX document you
+write with `--report vex` is published over your name, though, and a consumer's tooling acts on a
+statement's `status` without reading its notes. Repeating the supplier's `not_affected` there would
+make it your claim.
+
+So the statement for that vulnerability is `under_investigation`, which is what your project itself
+knows, and `status_notes` says whose claim excused it:
+
+```json
+{
+  "vulnerability": {"name": "CVE-2016-2781"},
+  "status": "under_investigation",
+  "status_notes": "Example Base Images asserts not_affected (vulnerable_code_not_in_execute_path) in vendor/base-image.openvex.json, 2026-03-01; not this project's analysis"
+}
+```
+
+A reader who wants the supplier's analysis goes to the document the note names. To publish
+`not_affected` as your own, make the decision yourself with a `vex:` block on an exclusion, which
+wins over the supplier's claim.
 
 ## What this does not do yet
 

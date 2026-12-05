@@ -171,6 +171,9 @@ func statementFor(res sarif.Result) vexStatement {
 	if sup == nil {
 		return vexStatement{Status: saga.VEXUnderInvestigation}
 	}
+	if sup.Origin == sarif.OriginVEX {
+		return importedStatement(sup)
+	}
 	st := vexStatement{StatusNotes: vexStatusNotes(sup)}
 	switch sup.VEXStatus {
 	case saga.VEXNotAffected:
@@ -189,6 +192,46 @@ func statementFor(res sarif.Result) vexStatement {
 		st.ActionStatement = sup.Justification
 	}
 	return st
+}
+
+// importedStatement is what this document says about a vulnerability a supplier's VEX claim
+// excused: under_investigation, with the claim named in status_notes.
+//
+// The claim is the supplier's analysis, and this document is published over the project's name. A
+// consumer's tooling acts on `status` and never parses the notes, so repeating the supplier's
+// not_affected here would make it indistinguishable from a decision the project made and is
+// answerable for. under_investigation is what the project itself knows, and it errs toward
+// exposure; the notes send a reader to the document that does make the claim. The run's own gate
+// still honors the claim; only what this document asserts changes.
+func importedStatement(sup *sarif.Suppression) vexStatement {
+	who := sup.Author
+	if who == "" {
+		who = "A supplier"
+	}
+	claim := sup.VEXStatus
+	if sup.VEXJustification != "" {
+		claim += " (" + sup.VEXJustification + ")"
+	}
+	note := who + " asserts " + claim
+	if sup.Source != "" {
+		note += " in " + sup.Source
+	}
+	if when := assertedDate(sup.Asserted); when != "" {
+		note += ", " + when
+	}
+	return vexStatement{
+		Status:      saga.VEXUnderInvestigation,
+		StatusNotes: note + "; not this project's analysis",
+	}
+}
+
+// assertedDate is the day an imported claim was made, from the timestamp its document wrote, or
+// the value as written where it is not a timestamp.
+func assertedDate(asserted string) string {
+	if t, err := time.Parse(time.RFC3339, asserted); err == nil {
+		return t.UTC().Format(time.DateOnly)
+	}
+	return asserted
 }
 
 // vexStatusNotes carries when a suppression lapses. VEX has no field for it, and dropping it would
