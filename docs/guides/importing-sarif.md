@@ -97,8 +97,9 @@ imports:
 ```
 
 - **The same commit:** the file is read, and the report names the commit.
-- **A different commit:** the run stops with an error naming both. Run the tool again on this
-  commit, or remove the import.
+- **A different commit:** the file is not read. Its control reports an error naming both commits,
+  the rest of the scan runs, and the run fails as incomplete. Run the tool again on this commit, or
+  remove the import.
 - **No commit:** the file is read, and the report lists it under **Caveats** as `unbound-imports`.
 
 The variable each CI sets to the commit it checked out:
@@ -121,8 +122,8 @@ A tool that writes the commit into the file, in `runs[].versionControlProvenance
 jq '.runs[].versionControlProvenance' bandit.sarif
 ```
 
-Bandit's prints `null`. Where the file and `commit` both name a commit and they differ, the run
-stops naming both: fix `commit`, or run the tool again.
+Bandit's prints `null`. Where the file and `commit` both name a commit and they differ, the file
+is not read and its control reports an error naming both: fix `commit`, or run the tool again.
 
 ### In a component with several repositories
 

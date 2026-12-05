@@ -127,7 +127,7 @@ findings.
 
 ## Errors
 
-A file Draugr cannot read under the contract stops the run as a scanner that could not run does,
+A file Draugr cannot read under the contract fails the run as a scanner that could not run does,
 naming the key at fault, and is never read as a clean scan. `draugr doctor` reads it the same way.
 
 | the file | the error |
