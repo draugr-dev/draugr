@@ -9,6 +9,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/draugr-dev/draugr/internal/manifests"
@@ -655,11 +656,38 @@ func sameGNULicense(a, b string) bool {
 
 // policyReason is the sentence a policy finding ends with. A job the control did not plan carries
 // no sources, and names the project's key.
+//
+// It says whose policy it is before the settings that list the license, because a console cut to
+// the column keeps the first words: a license only a component denies is that component's
+// decision, and calling it the project's sends a reviewer to a key that does not list it.
 func policyReason(verb, key, from string) string {
 	if from == "" {
 		from = "config.controls.licenses." + key
 	}
-	return fmt.Sprintf("%s by this project's license policy (%s).", verb, from)
+	return fmt.Sprintf("%s by %s license policy (%s).", verb, policyOwner(from), from)
+}
+
+// policyOwner is whose license policy the settings in from are: the project's where any of them is
+// under config.controls, the component's, by the name its key carries, as `the "api" component's`,
+// where all of them are one component's, and plain "the" where from says neither, so the sentence
+// never names an owner it cannot read.
+func policyOwner(from string) string {
+	name := ""
+	for _, where := range strings.Split(from, ", ") {
+		if strings.HasPrefix(where, "config.") {
+			return "this project's"
+		}
+	}
+	for _, where := range strings.Split(from, ", ") {
+		rest, ok := strings.CutPrefix(where, "components[")
+		quoted, _, cut := strings.Cut(rest, "]")
+		n, err := strconv.Unquote(quoted)
+		if !ok || !cut || err != nil || (name != "" && n != name) {
+			return "the"
+		}
+		name = n
+	}
+	return fmt.Sprintf("the %q component's", name)
 }
 
 // licenseRuleID names a finding as `license/<spdx>/<package>`.
