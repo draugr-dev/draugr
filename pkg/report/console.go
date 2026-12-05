@@ -114,8 +114,10 @@ func (r consoleReporter) Render(w io.Writer, d Data) error {
 		// reason: somebody reading these bands as a statement about their application has the
 		// wrong idea of the run, which is a different kind of gap from an incomplete one.
 		if d.Unclassified {
-			_, _ = fmt.Fprintf(w, " %s\n", col.Paint(cAccent, unclassifiedRead))
-			_, _ = fmt.Fprintf(w, " %s\n", col.Paint(cDim, unclassifiedClassify))
+			// Wrapped at the counts' indent: the first run is where a terminal is least likely to
+			// have been widened, and a line the terminal breaks mid-word reads as broken output.
+			writeWrapped(w, col, cAccent, " ", unclassifiedRead)
+			writeWrapped(w, col, cDim, " ", unclassifiedClassify)
 		}
 		writeCoverageNotes(w, col, d)
 		_, _ = fmt.Fprintln(w)

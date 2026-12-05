@@ -903,3 +903,24 @@ func TestConsoleGoldenInEachPalette(t *testing.T) {
 		})
 	}
 }
+
+// A golden rendered at a width is held to it: a row never wraps, so a line wider than the terminal
+// is one the terminal breaks wherever the column runs out, often mid-word. The golden alone would
+// pin such a line as the layout rather than catch it.
+func TestANarrowGoldenFitsItsWidth(t *testing.T) {
+	paths, err := filepath.Glob(filepath.Join("testdata", "console-*-80.golden"))
+	if err != nil || len(paths) == 0 {
+		t.Fatalf("no 80-column goldens found (%v)", err)
+	}
+	for _, path := range paths {
+		b, err := os.ReadFile(path) // #nosec G304 -- a fixed pattern under testdata/
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i, line := range strings.Split(string(b), "\n") {
+			if n := utf8.RuneCountInString(line); n > 80 {
+				t.Errorf("%s:%d is %d columns wide on an 80-column terminal: %q", path, i+1, n, line)
+			}
+		}
+	}
+}
