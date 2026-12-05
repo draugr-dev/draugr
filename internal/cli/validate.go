@@ -12,6 +12,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/draugr-dev/draugr/internal/builtins"
+	"github.com/draugr-dev/draugr/internal/controllers"
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/sagafetch"
 	"github.com/draugr-dev/draugr/pkg/engine"
@@ -254,18 +255,23 @@ func loadAndWarn(path string) ([]string, error) {
 
 // descriptorWarnings collects what a valid descriptor should write differently: a value YAML reads
 // as a number or a boolean in a field that takes text, and what each control says about a
-// deprecated setting and the key that replaces it.
+// deprecated setting and the key that replaces it, and options for a scanner nothing enables.
 func descriptorWarnings(reg *engine.Registry, model *saga.Model) []string {
 	if model == nil {
 		return nil
 	}
 	out := append([]string{}, model.TextWarnings()...)
+	infos := make([]plugin.ControllerInfo, 0, len(reg.Controllers()))
 	for _, c := range reg.Controllers() {
+		infos = append(infos, c.Info())
 		if w, ok := c.(plugin.Warner); ok {
 			out = append(out, w.Warnings(*model)...)
 		}
 	}
-	return out
+	return append(out, controllers.UnenabledScannerWarnings(*model, infos, func(name string) bool {
+		_, ok := reg.Scanner(name)
+		return ok
+	})...)
 }
 
 // writeDescriptorWarnings writes them to w a line each, before a scan, where w is stderr so a

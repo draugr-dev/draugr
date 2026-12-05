@@ -1,0 +1,1 @@
+- **Options for a scanner that never runs are named.** A block of options for a non-default scanner, such as `mendSca` with a product token, did nothing without `enabled: true`, and nothing said so. `draugr validate` and `draugr scan` now warn about it, naming the block, unless some block in the descriptor enables the scanner.
