@@ -144,9 +144,12 @@ func TestUncommittedFilesLeavesOutAnEarlierRunsReports(t *testing.T) {
 	write("base/report.json", `{"draugr": {"version": "0.197.0"}, "scanners": []}`)
 	write("base/results.sarif", `{"runs": [{"tool": {"driver": {"name": "Draugr"}}}]}`)
 	write("base/report.html", "<html></html>")
+	// A run with sbom on writes the inventories beside its reports.
+	write("base/sbom-project.cdx.json", "{}")
+	write("base/sbom-web-https-github-com-acme-web.spdx.json", "{}")
 	write("sarif-only/results.sarif", `{"runs": [{"tool": {"driver": {"name": "Draugr"}}}]}`)
 	if n := UncommittedFiles(ctx, repo); n != 0 {
-		t.Errorf("only an earlier run's reports: got %d, want 0", n)
+		t.Errorf("only an earlier run's reports and inventories: got %d, want 0", n)
 	}
 
 	write("base/notes.txt", "mine")
@@ -155,11 +158,13 @@ func TestUncommittedFilesLeavesOutAnEarlierRunsReports(t *testing.T) {
 	}
 
 	write("fixtures/report.json", `{"name": "a fixture"}`)
+	// An inventory where no Draugr report sits beside it is the reader's, as a report would be.
+	write("fixtures/sbom-project.cdx.json", "{}")
 	write("other/results.sarif", `{"runs": [{"tool": {"driver": {"name": "Semgrep"}}}]}`)
 	write("broken/report.json", `{`)
 	write("broken/results.sarif", `{`)
-	if n := UncommittedFiles(ctx, repo); n != 5 {
-		t.Errorf("reports Draugr did not write: got %d, want 5", n)
+	if n := UncommittedFiles(ctx, repo); n != 6 {
+		t.Errorf("reports Draugr did not write: got %d, want 6", n)
 	}
 
 	// Scanned from a subdirectory, git still names paths from the repository's root.
@@ -178,5 +183,24 @@ func TestUncommittedFilesCountsEachChangeOnce(t *testing.T) {
 	runGit(t, repo, "mv", "file.txt", "moved.txt")
 	if n := UncommittedFiles(context.Background(), repo); n != 2 {
 		t.Errorf("a spaced name and a rename: got %d, want 2", n)
+	}
+}
+
+// An inventory's name is the prefix, something after it, and a suffix pkg/sbom writes. pkg/sbom's
+// tests hold every name it writes to this; here, what is not one of them.
+func TestIsReportNameKnowsOnlyTheInventoriesNames(t *testing.T) {
+	for name, want := range map[string]bool{
+		"sbom-project.cdx.json":      true,
+		"sbom-api-ghcr-io-acme.spdx": true,
+		"sbom-.cdx.json":             false,
+		"sbom-notes.txt":             false,
+		"my-sbom-project.cdx.json":   false,
+		"sbom-project.cdx.json.bak":  false,
+		"report.json":                true,
+		"gl-sbom-draugr.cdx.json":    true,
+	} {
+		if got := IsReportName(name); got != want {
+			t.Errorf("IsReportName(%q) = %v, want %v", name, got, want)
+		}
 	}
 }

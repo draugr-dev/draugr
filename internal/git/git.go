@@ -287,9 +287,27 @@ var reportNames = map[string]bool{
 	"gl-code-quality-report.json": true, "gl-sbom-draugr.cdx.json": true,
 }
 
-// IsReportName reports whether name is what a run calls one of the reports it writes into an
-// output folder.
-func IsReportName(name string) bool { return reportNames[name] }
+// sbomSuffixes are the endings pkg/sbom gives a document in each format it writes. Its tests hold
+// every name it writes to IsReportName, since it cannot be imported here either.
+var sbomSuffixes = []string{".cdx.json", ".cdx.xml", ".spdx.json", ".spdx", ".sbom"}
+
+// IsReportName reports whether name is what a run calls one of the files it writes into an output
+// folder: a report, or a software bill of materials, which pkg/sbom names `sbom-` and then the
+// project or the component and target.
+func IsReportName(name string) bool {
+	if reportNames[name] {
+		return true
+	}
+	if !strings.HasPrefix(name, "sbom-") {
+		return false
+	}
+	for _, suffix := range sbomSuffixes {
+		if strings.HasSuffix(name, suffix) && len(name) > len("sbom-")+len(suffix) {
+			return true
+		}
+	}
+	return false
+}
 
 // holdsDraugrReport reports whether dir holds a report.json or results.sarif that Draugr wrote,
 // remembering the answer in held.
