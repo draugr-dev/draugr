@@ -41,11 +41,10 @@ func healthRun(t *testing.T, known map[string]dephealth.Package, resolveErr erro
 	var asked []string
 	resolve := func(_ context.Context, purls []string) error {
 		asked = purls
-		if resolveErr != nil {
-			return resolveErr
+		if known != nil {
+			src.Load(known, "2026-10-31") // a lookup that fails part-way loads what it was answered
 		}
-		src.Load(known, "2026-10-31")
-		return nil
+		return resolveErr
 	}
 	feeds := []sarif.Consulted{{Signal: "kev", AsOf: "2026-10-30", Entries: 1}}
 	res, err := New(reg, WithConsulted(feeds), WithDependencyHealth(resolve, src)).Run(context.Background(), m)
@@ -75,24 +74,32 @@ func TestADependencyHealthLookupIsRecordedAsConsulted(t *testing.T) {
 	}
 }
 
-// A lookup that failed, or that knew none of the packages, consulted nothing, and the run does not
+// A lookup that answered and knew none of the packages consulted nothing, and the run does not
 // claim it did.
-func TestADependencyHealthLookupThatAnsweredNothingIsNotRecorded(t *testing.T) {
+func TestADependencyHealthLookupThatKnewNothingIsNotRecorded(t *testing.T) {
+	consulted, _ := healthRun(t, map[string]dephealth.Package{}, nil)
+	if len(consulted) != 1 || consulted[0].Signal != "kev" {
+		t.Errorf("consulted = %+v, want only the feeds the caller recorded", consulted)
+	}
+}
+
+// A lookup that failed is recorded with why, beside the feeds, so a report can tell "checked and
+// nothing was raised" from "could not check"; one that failed part-way also counts what it answered.
+func TestAFailedDependencyHealthLookupIsRecordedWithWhy(t *testing.T) {
 	for name, tc := range map[string]struct {
 		known map[string]dephealth.Package
-		err   error
+		want  sarif.Consulted
 	}{
-		"failed":       {err: errors.New("deps.dev: 503")},
-		"knew nothing": {known: map[string]dephealth.Package{}},
+		"failed": {want: sarif.Consulted{Signal: dephealth.DatasetName, Failed: "deps.dev: 503"}},
+		"failed part-way": {
+			known: map[string]dephealth.Package{"pkg:npm/api@1.0.0": {}},
+			want:  sarif.Consulted{Signal: dephealth.DatasetName, AsOf: "2026-10-31", Entries: 1, Failed: "deps.dev: 503"},
+		},
 	} {
-		consulted, _ := healthRun(t, tc.known, tc.err)
-		for _, c := range consulted {
-			if c.Signal == dephealth.DatasetName {
-				t.Errorf("%s: recorded as consulted: %+v", name, consulted)
-			}
-		}
-		if len(consulted) != 1 || consulted[0].Signal != "kev" {
-			t.Errorf("%s: the feeds the caller recorded were lost: %+v", name, consulted)
+		consulted, _ := healthRun(t, tc.known, errors.New("deps.dev: 503"))
+		want := []sarif.Consulted{{Signal: "kev", AsOf: "2026-10-30", Entries: 1}, tc.want}
+		if !slices.Equal(consulted, want) {
+			t.Errorf("%s: consulted = %+v, want %+v", name, consulted, want)
 		}
 	}
 }

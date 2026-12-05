@@ -387,3 +387,45 @@ func TestDidHTML(t *testing.T) {
 		t.Errorf("got %s\nwant %s", got, want)
 	}
 }
+
+// A lookup that was asked and did not answer says so in every report, rather than leaving both rows
+// out as a run with dependency health off does: malicious is the row a reader would most want to
+// know was never checked. One that answered part of what it was asked lists what it raised and says
+// the answer was incomplete.
+func TestAFailedDependencyHealthLookupIsListedAsNotRead(t *testing.T) {
+	failed := healthData(false)
+	failed.Run.Consulted = []sarif.Consulted{{Signal: "dependency-health", Failed: "deps.dev: connection refused"}}
+	var console, page, md bytes.Buffer
+	if err := (consoleReporter{}).Render(&console, failed); err != nil {
+		t.Fatal(err)
+	}
+	if err := (htmlReporter{}).Render(&page, failed); err != nil {
+		t.Fatal(err)
+	}
+	if err := (markdownReporter{}).Render(&md, failed); err != nil {
+		t.Fatal(err)
+	}
+	if want := "\n  malicious   not read · deps.dev did not answer\n"; !strings.Contains(console.String(), want) {
+		t.Errorf("console signals want %q:\n%s", want, console.String())
+	}
+	if !strings.Contains(page.String(), "not read · deps.dev did not answer") {
+		t.Error("the html report does not say the lookup did not answer")
+	}
+	if want := "| malicious | **↑ severity to critical** when the package is in the OSSF Malicious Packages Project | not read · deps.dev did not answer |\n"; !strings.Contains(md.String(), want) {
+		t.Errorf("markdown signals want %q:\n%s", want, md.String())
+	}
+
+	partial := healthData(false)
+	partial.Run.Consulted = []sarif.Consulted{{Signal: "dependency-health", AsOf: "2026-10-31", Entries: 1, Failed: "deps.dev: 503"}}
+	rows, _ := signals(partial, summarize(partial))
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.Name] = r.Did
+	}
+	if got["malicious"] != "nothing raised · deps.dev did not answer for every package" {
+		t.Errorf("malicious = %q", got["malicious"])
+	}
+	if got["deprecated"] != "1 finding raised · deps.dev did not answer for every package" {
+		t.Errorf("deprecated = %q", got["deprecated"])
+	}
+}

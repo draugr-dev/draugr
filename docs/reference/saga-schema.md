@@ -1272,7 +1272,11 @@ P1  critical  NSWG-ECO-328 · Cross-Site Scripting (XSS)
 The publisher's own words travel in `report.json` and the SARIF, where there is room for a sentence.
 
 When the lookup answers, `SIGNALS` lists `malicious` and `deprecated` with the findings each raised,
-or `nothing raised`. Neither row appears when the lookup did not answer.
+or `nothing raised`. When the lookup fails, both rows say `not read · deps.dev did not answer`, and
+`results.sarif` records why under `consulted`, so a run that could not check never reads as one that
+checked and found nothing. A lookup that answered for some packages lists what it raised and adds
+`deps.dev did not answer for every package`. The run carries on either way, since this signal never
+gates.
 
 ```console
 SIGNALS

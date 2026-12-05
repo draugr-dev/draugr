@@ -103,6 +103,7 @@ func resolver(client *depsdev.Client, src *dephealth.Source, warn io.Writer) eng
 		src.Load(got, time.Now().UTC().Format(time.DateOnly))
 		if err != nil {
 			_, _ = fmt.Fprintf(warn, "dependency health: %v; findings are ranked without it\n", err)
+			return err // the engine records it, so the report says the lookup did not answer
 		}
 		return nil
 	}
