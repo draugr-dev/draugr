@@ -1908,8 +1908,8 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// Recorded here rather than with the feeds the prioritizer was built with, because until now
 	// there was nothing to record: the lookup happens after the scanners, and a source asked before
 	// it has answered nothing.
-	if e.applyDependencyHealth(ctx, res.Controls, model) {
-		res.Consulted = append(slices.Clone(res.Consulted), e.health.Consulted()...)
+	if consulted := e.applyDependencyHealth(ctx, res.Controls, model); len(consulted) > 0 {
+		res.Consulted = append(slices.Clone(res.Consulted), consulted...)
 	}
 
 	// Reachability first, so a suppression decision is made against a fully enriched finding and
@@ -4531,19 +4531,23 @@ func WithDependencyHealth(resolve DependencyHealthResolver, src *dephealth.Sourc
 }
 
 // applyDependencyHealth asks about every package this run found, then reranks the findings the
-// answer moves. It reports whether the lookup happened, which is what the run's evidence records.
+// answer moves. It returns what the run's evidence records about the lookup: the dataset as
+// consulted, with why it did not answer in full where it did not, and nothing where nothing was
+// asked.
 //
 // Every package means every package a finding names and every package a dependency scan listed
 // without one. A package flagged as malicious rarely carries an advisory, so a lookup that read the
 // findings alone would ask about the packages already known to be vulnerable and never about the
 // one that is malware. A flagged package with no finding is reported as one (addMaliciousPackages).
 //
-// A resolver that fails is reported by whoever supplied it and does not stop the run. This signal
-// never gates, so a lookup that did not happen costs a reader a line of evidence rather than a
-// verdict, which is the same trade the Nuclei template cache makes.
-func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]plugin.ControlResult, model saga.Model) bool {
+// A resolver that fails does not stop the run. This signal never gates, so a lookup that did not
+// happen costs a reader a line of evidence rather than a verdict, which is the same trade the
+// Nuclei template cache makes. That line is recorded, though: whatever it did answer still ranks,
+// and the failure is kept beside it, so a report can tell "checked and nothing was raised" from
+// "could not check".
+func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]plugin.ControlResult, model saga.Model) []sarif.Consulted {
 	if e.resolveHealth == nil || e.health == nil {
-		return false
+		return nil
 	}
 	seen := map[string]bool{}
 	var purls []string
@@ -4565,14 +4569,22 @@ func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]
 		}
 	}
 	if len(purls) == 0 {
-		return false
+		return nil
 	}
 	sort.Strings(purls) // so two runs over one tree ask the same question in the same order
+	consulted := e.health.Consulted
 	if err := e.resolveHealth(ctx, purls); err != nil {
-		return false // reported by the caller; the run continues unenriched
+		consulted = func() []sarif.Consulted {
+			c := e.health.Consulted()
+			if len(c) == 0 {
+				c = []sarif.Consulted{{Signal: dephealth.DatasetName}}
+			}
+			c[0].Failed = err.Error()
+			return c
+		}
 	}
 	if e.health.Empty() {
-		return true
+		return consulted()
 	}
 	e.addMaliciousPackages(controls)
 	for name, cr := range controls {
@@ -4584,7 +4596,7 @@ func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]
 		}
 		controls[name] = cr
 	}
-	return true
+	return consulted()
 }
 
 // planImports plans a job for each file, or each service's alerts, a component imports, under the

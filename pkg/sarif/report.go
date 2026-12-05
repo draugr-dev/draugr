@@ -1467,6 +1467,14 @@ type Consulted struct {
 	// governing: a threshold reachable by the team being gated is a gate that can be loosened without
 	// a record.
 	ThresholdFrom string `json:"thresholdFrom,omitempty"`
+	// Failed is why a dataset looked up during the run did not answer in full, as the lookup
+	// reported it. Entries then counts what it did answer, which may be nothing. Empty for a
+	// dataset that answered.
+	//
+	// Recorded rather than left to a warning on stderr, because a lookup that failed lists no
+	// signal, which reads exactly like one nobody asked for, and only one of them is a check that
+	// was meant to run.
+	Failed string `json:"failed,omitempty"`
 }
 
 // Provenance is one scanner's account of a run it performed.

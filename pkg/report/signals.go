@@ -513,26 +513,40 @@ func notRead(s summary, flag string) []didLine {
 }
 
 // healthDid is what one of dependency health's two signals did: listed whenever the lookup answered,
-// for the reason a feed is listed when it raised nothing.
+// for the reason a feed is listed when it raised nothing, and as not read where it was asked and
+// did not answer.
+//
+// A lookup that failed raises nothing, which without its own row reads exactly like dependency
+// health turned off, and the malicious row is the one a reader would most want to know was never
+// checked. One that answered only in part still lists what it raised, and says it did not finish.
 func healthDid(signal, title string) func(Data, summary) ([]didLine, []string) {
 	return func(d Data, s summary) ([]didLine, []string) {
 		n := s.bySignal[signal]
-		if n == 0 && !healthConsulted(d) {
+		c, asked := healthConsulted(d)
+		switch {
+		case asked && c.Failed != "" && c.Entries == 0 && n == 0:
+			return []didLine{{text: "not read · deps.dev did not answer", unread: true}}, nil
+		case asked && c.Failed != "":
+			line := raisedLine(n, "", raisedKey(signal), title)
+			line.text += " · deps.dev did not answer for every package"
+			return []didLine{line}, nil
+		case n == 0 && !asked:
 			return nil, nil
 		}
 		return []didLine{raisedLine(n, "", raisedKey(signal), title)}, nil
 	}
 }
 
-// healthConsulted reports whether this run's dependency-health lookup answered. The engine records
-// it only then, so a lookup that failed, or that knew none of the packages, lists nothing.
-func healthConsulted(d Data) bool {
+// healthConsulted is what this run recorded about its dependency-health lookup, and whether it
+// recorded anything. The engine records it once the lookup was asked and answered, or failed; a
+// run with the setting off, or whose lookup knew none of the packages, records nothing.
+func healthConsulted(d Data) (sarif.Consulted, bool) {
 	for _, c := range d.Run.Consulted {
 		if c.Signal == dephealth.DatasetName {
-			return true
+			return c, true
 		}
 	}
-	return false
+	return sarif.Consulted{}, false
 }
 
 // floorDid is what the control floor did: listed whenever a control that declares one ran, for the

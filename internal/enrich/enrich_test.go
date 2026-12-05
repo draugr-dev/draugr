@@ -39,8 +39,9 @@ func TestLoadFailsOnAFeedItCannotRead(t *testing.T) {
 	}
 }
 
-// A lookup that fails is reported and does not fail the run: this signal never gates.
-func TestAFailedLookupWarnsAndContinues(t *testing.T) {
+// A lookup that fails is warned about and returned, so the engine records it in the report; the
+// engine does not fail the run on it, since this signal never gates.
+func TestAFailedLookupWarnsAndIsReturned(t *testing.T) {
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 		w.WriteHeader(http.StatusServiceUnavailable)
 	}))
@@ -49,8 +50,8 @@ func TestAFailedLookupWarnsAndContinues(t *testing.T) {
 	client.Endpoint = srv.URL
 	src := dephealth.New(nil, "")
 	var warn bytes.Buffer
-	if err := resolver(client, src, &warn)(context.Background(), []string{"pkg:npm/jquery@1.8.3"}); err != nil {
-		t.Fatalf("a failed lookup failed the run: %v", err)
+	if err := resolver(client, src, &warn)(context.Background(), []string{"pkg:npm/jquery@1.8.3"}); err == nil {
+		t.Fatal("a failed lookup was returned as an answer, so the report could not record it")
 	}
 	if !strings.HasPrefix(warn.String(), "dependency health: ") || !strings.Contains(warn.String(), "ranked without it") {
 		t.Errorf("warning = %q", warn.String())
