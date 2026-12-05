@@ -138,20 +138,22 @@ func TestParseTrivyLicensesPolicyBeatsCategory(t *testing.T) {
 }
 
 // Two components list the same license in their own blocks. Each finding names its component's
-// setting, and the rule the two share names neither.
+// setting, and whose policy it is ahead of it: the component's where only the component lists it,
+// the project's where the project does too. The rule the two share names neither.
 func TestParseTrivyLicensesNamesTheSettingThatListedTheLicense(t *testing.T) {
 	const denied = "license/Apache-2.0/github.com/spf13/cobra"
-	for comp, want := range map[string]string{
-		"api":    `components["api"].controls.licenses.deny`,
-		"worker": `config.controls.licenses.deny, components["worker"].controls.licenses.deny`,
+	for comp, c := range map[string]struct{ from, owner string }{
+		"api":    {`components["api"].controls.licenses.deny`, `the "api" component's`},
+		"worker": {`config.controls.licenses.deny, components["worker"].controls.licenses.deny`, "this project's"},
 	} {
+		want := c.from
 		cfg := plugin.Config{denyKey: []string{"Apache-2.0"}, denyFromKey: map[string]any{"Apache-2.0": want}}
 		rep, err := parseTrivyLicenses([]byte(licenseJSON), t.TempDir(), cfg)
 		if err != nil {
 			t.Fatalf("%s: parse: %v", comp, err)
 		}
 		for _, r := range rep.Results {
-			if r.RuleID == denied && !strings.HasSuffix(r.Message, "Denied by this project's license policy ("+want+").") {
+			if r.RuleID == denied && !strings.HasSuffix(r.Message, "Denied by "+c.owner+" license policy ("+want+").") {
 				t.Errorf("%s: message = %q", comp, r.Message)
 			}
 		}
@@ -472,5 +474,22 @@ func TestTrivyLicenseReadsAfterTheGoLoadersOfTheWholeRun(t *testing.T) {
 	info := NewTrivyLicense().Info()
 	if !info.ReadsAfterRun || !slices.Equal(info.ReadsAfter, []string{govulncheckScanner, gosecScannerName}) {
 		t.Errorf("ReadsAfter %v, ReadsAfterRun %v, want govulncheck and gosec across the run", info.ReadsAfter, info.ReadsAfterRun)
+	}
+}
+
+// A finding never names an owner its sources do not say: a source policyOwner cannot read, or two
+// components', is "the" license policy rather than the project's.
+func TestPolicyOwnerNamesOnlyWhatItsSourcesSay(t *testing.T) {
+	for from, want := range map[string]string{
+		`config.controls.licenses.deny`:                                                      "this project's",
+		`components["api"].controls.licenses.deny`:                                           `the "api" component's`,
+		`components["api"].controls.licenses.trivyLicense.deny`:                              `the "api" component's`,
+		`components["api"].controls.licenses.deny, components["web"].controls.licenses.deny`: "the",
+		`components[api].controls.licenses.deny`:                                             "the",
+		`something else`:                                                                     "the",
+	} {
+		if got := policyOwner(from); got != want {
+			t.Errorf("policyOwner(%q) = %q, want %q", from, got, want)
+		}
 	}
 }

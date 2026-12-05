@@ -111,7 +111,7 @@ func TestMendLicenseReportNamesThePolicySource(t *testing.T) {
 		warnFromKey: map[string]string{"MPL-2.0": "config.controls.licenses.mendLicenses.warn"},
 	})
 	want := []string{
-		`lib is licensed GPL-3.0-only. Denied by this project's license policy (components["api"].controls.licenses.deny).`,
+		`lib is licensed GPL-3.0-only. Denied by the "api" component's license policy (components["api"].controls.licenses.deny).`,
 		"lib is licensed MPL-2.0. Flagged by this project's license policy (config.controls.licenses.mendLicenses.warn).",
 	}
 	if len(rep.Results) != len(want) {

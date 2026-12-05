@@ -365,7 +365,7 @@
             }
           ],
           "message": {
-            "text": "inherits is ISC. Denied by this project's license policy (components[\"licenses-deny\"].controls.licenses.deny)."
+            "text": "inherits is ISC. Denied by the \"licenses-deny\" component's license policy (components[\"licenses-deny\"].controls.licenses.deny)."
           },
           "partialFingerprints": {
             "primaryLocationLineHash/v1": "<cleared>"
@@ -397,7 +397,7 @@
             }
           ],
           "message": {
-            "text": "ms is MIT. Denied by this project's license policy (components[\"trivy-license-deny\"].controls.licenses.trivyLicense.deny)."
+            "text": "ms is MIT. Denied by the \"trivy-license-deny\" component's license policy (components[\"trivy-license-deny\"].controls.licenses.trivyLicense.deny)."
           },
           "partialFingerprints": {
             "primaryLocationLineHash/v1": "<cleared>"
@@ -455,7 +455,7 @@
             }
           ],
           "message": {
-            "text": "ms is MIT. Flagged by this project's license policy (components[\"licenses-dev-default\"].controls.licenses.warn)."
+            "text": "ms is MIT. Flagged by the \"licenses-dev-default\" component's license policy (components[\"licenses-dev-default\"].controls.licenses.warn)."
           },
           "partialFingerprints": {
             "primaryLocationLineHash/v1": "<cleared>"
@@ -501,7 +501,7 @@
             }
           ],
           "message": {
-            "text": "ms is MIT. Flagged by this project's license policy (components[\"licenses-dev-report\"].controls.licenses.warn)."
+            "text": "ms is MIT. Flagged by the \"licenses-dev-report\" component's license policy (components[\"licenses-dev-report\"].controls.licenses.warn)."
           },
           "partialFingerprints": {
             "primaryLocationLineHash/v1": "<cleared>"
@@ -537,7 +537,7 @@
             }
           ],
           "message": {
-            "text": "inherits is ISC. Flagged by this project's license policy (components[\"licenses-warn-isc\"].controls.licenses.warn)."
+            "text": "inherits is ISC. Flagged by the \"licenses-warn-isc\" component's license policy (components[\"licenses-warn-isc\"].controls.licenses.warn)."
           },
           "partialFingerprints": {
             "primaryLocationLineHash/v1": "<cleared>"
@@ -569,7 +569,7 @@
             }
           ],
           "message": {
-            "text": "tslib is 0BSD. Flagged by this project's license policy (components[\"licenses-warn\"].controls.licenses.warn)."
+            "text": "tslib is 0BSD. Flagged by the \"licenses-warn\" component's license policy (components[\"licenses-warn\"].controls.licenses.warn)."
           },
           "partialFingerprints": {
             "primaryLocationLineHash/v1": "<cleared>"
@@ -601,7 +601,7 @@
             }
           ],
           "message": {
-            "text": "sprintf-js is BSD-3-Clause. Flagged by this project's license policy (components[\"trivy-license-warn\"].controls.licenses.trivyLicense.warn)."
+            "text": "sprintf-js is BSD-3-Clause. Flagged by the \"trivy-license-warn\" component's license policy (components[\"trivy-license-warn\"].controls.licenses.trivyLicense.warn)."
           },
           "partialFingerprints": {
             "primaryLocationLineHash/v1": "<cleared>"
@@ -633,7 +633,7 @@
             }
           ],
           "message": {
-            "text": "argparse is Python-2.0. Flagged by this project's license policy (components[\"trivyignore\"].controls.licenses.warn)."
+            "text": "argparse is Python-2.0. Flagged by the \"trivyignore\" component's license policy (components[\"trivyignore\"].controls.licenses.warn)."
           },
           "partialFingerprints": {
             "primaryLocationLineHash/v1": "<cleared>"
