@@ -1,1 +1,0 @@
-- **`draugr diff` no longer counts an earlier scan's SBOM files as uncommitted.** With `sbom` on, each `-o` folder holds the inventories beside the reports, and a later scan counted them as the reader's own changes, so the compare flow reported uncommitted files when nothing was uncommitted. They are now left out, as the reports are.

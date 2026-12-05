@@ -12,6 +12,20 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.201.2] - 2026-12-05
+
+### Fixed
+
+- **A first run fits an 80-column terminal.** The note under the counts, which says every component is read as public and critical, now wraps to fit 80 columns instead of running past the edge.
+
+- **A scan no longer lists Draugr's own committed reports as unread source.** A file over 1 MB with a report's name, beside a `report.json` or `results.sarif` Draugr wrote, is no longer listed as unread or counted by `failOnCaveats`. `report.json` and the HTML report's Evidence record it instead. Any file given a report's name there is treated the same.
+
+- **An exclusion past its `expires` date is now reported even when nothing else is suppressed.** Before, the console and the Markdown report said nothing about a lapsed exclusion unless another exclusion still matched, so its findings reappeared unexplained. Each lapsed entry now appears with its date and where it is written.
+
+- **`draugr diff` no longer counts an earlier scan's SBOM files as uncommitted.** With `sbom` on, each `-o` folder holds the inventories beside the reports, and a later scan counted them as your uncommitted changes. They are now left out, as the reports are.
+
+- **The fix list's upgrade-policy line now counts every action in the list.** In `--view actions` it counted only the rows printed, so a list cut at `--top` read `not applied to 3 actions` above `… and 37 actions not listed`. It now counts the whole list, as the HTML report does.
+
 ## [0.201.1] - 2026-12-04
 
 ### Fixed
@@ -7815,7 +7829,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.1...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.2...HEAD
+[0.201.2]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.2
 [0.201.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.1
 [0.201.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.0
 [0.200.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.200.0
