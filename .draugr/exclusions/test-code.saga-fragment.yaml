@@ -1,0 +1,118 @@
+# Draugr's own test code that does on purpose what a sast rule looks for, because doing it is what
+# the test exercises: a server that accepts an old protocol, a request a credential must refuse to
+# travel over, a test server that redirects. Each entry is one rule on one file, with what the test
+# exercises, so a new finding in the same file or of the same rule elsewhere still reaches the gate.
+config:
+  exclude:
+    - paths:
+        - "internal/scanners/tls_chain_test.go"
+      rules:
+        - "problem-based-packs.insecure-transport.go-stdlib.disallow-old-tls-versions.disallow-old-tls-versions"
+      reason: >-
+        Tests Draugr's own detection of TLS 1.0 and 1.1: the test starts a local server that
+        accepts them and asserts the tls control reports each protocol.
+
+    - paths:
+        - "internal/scanners/tls_cipher_test.go"
+      rules:
+        - "go.lang.security.audit.crypto.tls.tls-with-insecure-cipher"
+      reason: >-
+        Tests Draugr's own detection of weak cipher suites: the test starts a local server
+        offering them and asserts the tls control reads the server's refusal of the rest.
+
+    - paths:
+        - "internal/scanners/githubalerts_test.go"
+      rules:
+        - "go.lang.security.injection.raw-html-format.raw-html-format"
+      reason: >-
+        A fake GitHub API's Link pagination header, an HTTP header rather than HTML, built from
+        the test server's own address so the client under test follows it to the next page.
+        Escaping it as HTML would break the URL it carries.
+
+    - paths:
+        - "pkg/publish/github_dismiss_test.go"
+      rules:
+        - "go.lang.security.injection.raw-html-format.raw-html-format"
+      reason: >-
+        A fake GitHub API's Link pagination header, an HTTP header rather than HTML, built from
+        the test server's own address so the client under test follows it to the next page.
+        Escaping it as HTML would break the URL it carries.
+
+    - paths:
+        - "pkg/publish/github_issue_test.go"
+      rules:
+        - "go.lang.security.injection.raw-html-format.raw-html-format"
+      reason: >-
+        A fake GitHub API's Link pagination header, an HTTP header rather than HTML, built from
+        the test server's own address so the client under test follows it to the next page.
+        Escaping it as HTML would break the URL it carries.
+
+    - paths:
+        - "pkg/publish/github_pr_comment_test.go"
+      rules:
+        - "go.lang.security.injection.raw-html-format.raw-html-format"
+      reason: >-
+        A fake GitHub API's Link pagination header, an HTTP header rather than HTML, built from
+        the test server's own address so the client under test follows it to the next page.
+        Escaping it as HTML would break the URL it carries.
+
+    - paths:
+        - "internal/credential/credential_test.go"
+      rules:
+        - "problem-based-packs.insecure-transport.go-stdlib.grequests-http-request.grequests-http-request"
+      reason: >-
+        Tests that a credential is refused over plain http: the http address is the input the
+        check has to turn down, and the test asserts the message it gives.
+
+    - paths:
+        - "pkg/publish/credentials_test.go"
+      rules:
+        - "problem-based-packs.insecure-transport.go-stdlib.http-customized-request.http-customized-request"
+      reason: >-
+        Tests that the publishers' client refuses to send a token in clear text: the request to
+        an http address carrying a bearer token is what the client has to refuse, and nothing is
+        sent.
+
+    - paths:
+        - "pkg/report/target_bench_test.go"
+      rules:
+        - "go.lang.security.audit.crypto.math_random.math-random-used"
+      reason: >-
+        A benchmark's input data, drawn from a seeded math/rand/v2 so every run measures the same
+        rows. Nothing secret is generated, and a cryptographic source would make the runs differ.
+
+    - paths:
+        - "pkg/report/target_equivalence_test.go"
+      rules:
+        - "go.lang.security.audit.crypto.math_random.math-random-used"
+      reason: >-
+        Generated inputs for an equivalence test, drawn from a seeded math/rand/v2 so a failure
+        reproduces. Nothing secret is generated, and a cryptographic source would make a failure
+        impossible to replay.
+
+    - paths:
+        - "internal/login/device_test.go"
+      rules:
+        - "go.lang.security.injection.open-redirect.open-redirect"
+      reason: >-
+        Tests that the sign-in client answers a redirect rather than following it, since each
+        request carries a device code or a token: one local test server redirects to another, and
+        the test asserts the second is never reached.
+
+    - paths:
+        - "pkg/publish/draugr_api_test.go"
+      rules:
+        - "go.lang.security.injection.open-redirect.open-redirect"
+      reason: >-
+        Tests that the publisher follows a redirect on the same origin with its token: the local
+        test server answers a moved path with a relative Location on itself, and the test asserts
+        the request completes there.
+
+    - paths:
+        - "test/integration/trivy_module_cache_test.go"
+      rules:
+        - "go.lang.security.audit.crypto.use_of_weak_crypto.use-of-md5"
+      reason: >-
+        Plants a file in Trivy's module cache, which Trivy names by the MD5 of the module's source
+        and version. The test has to compute the same name to put the file where Trivy looks, and
+        the hash protects nothing.
