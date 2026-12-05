@@ -5166,6 +5166,29 @@
     },
     "sbomConfig": {
       "additionalProperties": false,
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "scope": {
+                "not": {
+                  "const": "component"
+                }
+              }
+            },
+            "required": [
+              "scope"
+            ]
+          },
+          "then": {
+            "properties": {
+              "format": {
+                "const": "cyclonedx-json"
+              }
+            }
+          }
+        }
+      ],
       "description": "Software Bill of Materials generation. Evidence rather than a control: an SBOM is an inventory of what a component contains, so it finds nothing and never affects the verdict. One document is produced per distinct repository and image. Requires the syft tool.",
       "properties": {
         "enabled": {

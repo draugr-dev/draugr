@@ -2995,8 +2995,8 @@ answerable from the same document. Two versions of one library stay two packages
 `scope: project` replaces the per-target documents rather than adding to them. You asked for a
 document covering the product. Use `both` when you want the parts as evidence for the whole.
 
-**CycloneDX only.** `project` and `both` require `format: cyclonedx-json` and say so if it is
-something else. SPDX expresses containment through relationships and could carry this, but
+**CycloneDX only.** `project` and `both` require `format: cyclonedx-json`, and `draugr validate` refuses
+any other format before a scan runs. SPDX expresses containment through relationships and could carry this, but
 assembling it correctly is different work, and a half-right SPDX document would be worse than
 declining because nothing about it would look wrong.
 
