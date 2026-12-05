@@ -567,7 +567,7 @@ failed to produce.
 |---|---|
 | `documents[]` | each document the run wrote, with `scope`, `component`, `target`, `format`, `file` and `digest` |
 | `documents[].scope` | `component` for the inventory of one repository or image, `project` for the document assembled from them, which has no `component` or `target` |
-| `documents[].target` | the repository's source or the image's pinned reference. A repository is named without the `@<revision>` that `targets[].target` adds |
+| `documents[].target` | the repository's source or the image's pinned reference. A repository is named without the `@<revision>` that `targets[].target` adds, and with its `paths` and `ignore` after a `#` when it lists them, as `.#app` or `.#app,!app/vendor`, so one repository listed once per subtree names each inventory apart |
 | `documents[].file` | the file's name in the `-o` directory, and the name every publisher delivers it under |
 | `documents[].digest` | the SHA-256 of the file, as `sha256:<hex>` |
 | `failed[]` | each document the run did not produce, with `scope`, `component`, `target`, `format` and `reason` (the generator's error). `target` is absent on a project document that could not be assembled, and on a failure that belongs to no one target, such as a run with no SBOM generator or a canceled run |

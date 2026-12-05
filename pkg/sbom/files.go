@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"slices"
 	"strings"
 
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -76,13 +77,25 @@ func (d Document) Digest() string {
 // TargetName is what an inventory of t names it after: a repository by its source, which carries
 // no credential, and an image by its pinned reference.
 //
+// A repository listing `paths` or `ignore` adds them after a `#`, as `.#app` or
+// `.#app,!app/vendor`, because one repository listed once per subtree is several inventories, and
+// a name they shared would collide everywhere it is used: as the assembled document's bom-ref,
+// which CycloneDX requires to be unique, as a file name and as `target` in report.json.
+//
 // The generator names each document with it, and a run names a target whose inventory failed with
 // it, so a document and a failure for the same target read alike. Any other kind has no inventory
 // to take and is named by its identity.
 func TargetName(t plugin.Target) string {
 	switch t := t.(type) {
 	case plugin.RepositoryTarget:
-		return t.Source()
+		scope := slices.Clone(t.Paths)
+		for _, ig := range t.Ignore {
+			scope = append(scope, "!"+ig)
+		}
+		if len(scope) == 0 {
+			return t.Source()
+		}
+		return t.Source() + "#" + strings.Join(scope, ",")
 	case plugin.ImageTarget:
 		return t.PinnedRef()
 	}

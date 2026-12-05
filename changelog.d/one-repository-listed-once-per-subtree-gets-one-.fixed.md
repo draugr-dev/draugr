@@ -1,0 +1,1 @@
+- **One repository listed once per subtree gets one SBOM per subtree.** Each inventory is now named for its `paths`, as `.#app`, so the project document gives each its own `bom-ref`, which CycloneDX requires to be unique, and the per-component files read `sbom-api-app.cdx.json` instead of `sbom-api--2.cdx.json`.

@@ -315,3 +315,33 @@ func TestAssembleTargetNodeKeepsTheSourceType(t *testing.T) {
 func equal(a, b []string) bool { return slices.Equal(a, b) }
 
 func contains(hay []string, needle string) bool { return slices.Contains(hay, needle) }
+
+// Two subtrees of one repository are two target nodes, each its own bom-ref, since CycloneDX
+// requires every bom-ref in a document to be unique; and a second inventory under a name already
+// held is refused rather than written twice.
+func TestAssembleGivesEachTargetItsOwnBOMRef(t *testing.T) {
+	out := assemble(t,
+		doc("api", ".#app", cdxDoc("root-a", pkg("flask", "2.0.1", "pkg:pypi/flask@2.0.1", "a1"))),
+		doc("api", ".#checkout", cdxDoc("root-b", pkg("x-text", "0.3.0", "pkg:golang/golang.org/x/text@v0.3.0", "b1"))),
+	)
+	seen := map[string]int{}
+	for _, c := range out.Components {
+		seen[c.BOMRef]++
+	}
+	for ref, n := range seen {
+		if n > 1 {
+			t.Errorf("bom-ref %q appears %d times", ref, n)
+		}
+	}
+	if got := dependsOn(out, "draugr:component/api"); !slices.Equal(got, []string{"draugr:target/api/.#app", "draugr:target/api/.#checkout"}) {
+		t.Errorf("api contains %v, want one node per subtree", got)
+	}
+
+	_, err := New().Assemble("acme-platform", release(), saga.SBOMCycloneDXJSON, []sbom.Document{
+		doc("api", ".", cdxDoc("root-a")),
+		doc("api", ".", cdxDoc("root-b")),
+	})
+	if err == nil || !strings.Contains(err.Error(), `both named "."`) {
+		t.Errorf("err = %v, want a refusal naming the shared target", err)
+	}
+}

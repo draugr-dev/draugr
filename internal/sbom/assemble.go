@@ -47,7 +47,7 @@ func (g *Generator) Assemble(
 	}
 
 	out := newCycloneDX(project, release)
-	a := &assembly{seenComponent: map[string]bool{}, seenRef: map[string]bool{}}
+	a := &assembly{seenComponent: map[string]bool{}, seenRef: map[string]bool{}, seenTarget: map[string]bool{}}
 
 	for _, d := range docs {
 		var src cycloneDX
@@ -55,7 +55,9 @@ func (g *Generator) Assemble(
 			return sbom.Document{}, fmt.Errorf("assemble project SBOM: %s/%s is not readable CycloneDX: %w",
 				d.Component, d.Target, err)
 		}
-		a.add(&out, d, src)
+		if err := a.add(&out, d, src); err != nil {
+			return sbom.Document{}, err
+		}
 	}
 	a.link(&out)
 
@@ -78,6 +80,8 @@ type assembly struct {
 	// seenRef deduplicates packages across documents: one entry per package, with the graph
 	// carrying which containers hold it.
 	seenRef map[string]bool
+	// seenTarget is every target node already in the document, by bom-ref.
+	seenTarget map[string]bool
 }
 
 // remap translates one source document's bom-refs into the assembled document's.
@@ -109,7 +113,11 @@ func (m remap) apply(dep cdxDependency) (cdxDependency, bool) {
 }
 
 // add folds one per-target document into the assembly.
-func (a *assembly) add(out *cycloneDX, d sbom.Document, src cycloneDX) {
+//
+// It refuses a second document for a target it already holds. The target's node is named by its
+// bom-ref, which CycloneDX requires to be unique within the document, and a consumer could no
+// longer tell which of the two inventories a package came from.
+func (a *assembly) add(out *cycloneDX, d sbom.Document, src cycloneDX) error {
 	if a.componentRefs == nil {
 		a.componentRefs = map[string][]string{}
 	}
@@ -126,6 +134,10 @@ func (a *assembly) add(out *cycloneDX, d sbom.Document, src cycloneDX) {
 	// have come from, and collapsing them would answer "which component" while losing "which
 	// repository", the same loss one level down.
 	targetRef := "draugr:target/" + d.Component + "/" + d.Target
+	if a.seenTarget[targetRef] {
+		return fmt.Errorf("assemble project SBOM: two inventories of %s are both named %q, and a project document cannot hold both", d.Component, d.Target)
+	}
+	a.seenTarget[targetRef] = true
 	targetType := "application"
 	if root := src.Metadata.Component; root != nil && root.Type != "" {
 		targetType = root.Type
@@ -164,6 +176,7 @@ func (a *assembly) add(out *cycloneDX, d sbom.Document, src cycloneDX) {
 			out.Dependencies = append(out.Dependencies, translated)
 		}
 	}
+	return nil
 }
 
 // link adds the two levels of hierarchy the descriptor declares: the release contains its
