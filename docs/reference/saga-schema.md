@@ -3004,6 +3004,9 @@ declining because nothing about it would look wrong.
 configured publisher delivers them alongside its reports, including with no `reports` at
 all, if the inventory is the only output you want. Filenames are `sbom-<component>-<target>` plus
 the suffix for the format, with the target slugged so two images in one component can't collide.
+A repository that lists `paths` is named with them, so one repository listed once per subtree, as
+`url: .` with `paths: [app]` and again with `paths: [checkout]`, writes `sbom-api-app.cdx.json` and
+`sbom-api-checkout.cdx.json`, and gets one node per subtree in the project document.
 
 There is no `--format sbom`: a run produces one document per target, and a format that writes
 several files has no meaning on stdout.

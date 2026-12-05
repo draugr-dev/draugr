@@ -1,6 +1,7 @@
 package sbom
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -116,5 +117,25 @@ func TestEveryInventoryFileIsKnownToTheUncommittedCount(t *testing.T) {
 				t.Errorf("%s is written as %s, which internal/git's IsReportName does not know", f, name)
 			}
 		}
+	}
+}
+
+// One repository listed once per subtree is one inventory per subtree, and each is named for its
+// scope: the documents, their files and report.json's target all tell them apart.
+func TestARepositorysPathsNameItsInventories(t *testing.T) {
+	app := plugin.RepositoryTarget{URL: ".", Paths: []string{"app"}}
+	deploy := plugin.RepositoryTarget{URL: ".", Paths: []string{"deploy", "k8s"}, Ignore: []string{"deploy/old"}}
+	if got := TargetName(app); got != ".#app" {
+		t.Errorf("TargetName(app) = %q, want .#app", got)
+	}
+	if got := TargetName(deploy); got != ".#deploy,k8s,!deploy/old" {
+		t.Errorf("TargetName(deploy) = %q", got)
+	}
+	names := Filenames([]Document{
+		{Component: "api", Target: TargetName(app), Format: DefaultFormat},
+		{Component: "api", Target: TargetName(deploy), Format: DefaultFormat},
+	})
+	if want := []string{"sbom-api-app.cdx.json", "sbom-api-deploy-k8s-deploy-old.cdx.json"}; !slices.Equal(names, want) {
+		t.Errorf("Filenames = %v, want %v", names, want)
 	}
 }
