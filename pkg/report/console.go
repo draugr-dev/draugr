@@ -2161,8 +2161,11 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 		// rows' indent.
 		_, _ = fmt.Fprintln(w)
 		writeHeadline(w, col, listName(kind), cDim, countLine(as), 2)
-		// Counted over the rows listed, so the note never speaks for rows it does not show.
-		for _, note := range policyNotes(shown) {
+		// Counted over the whole list, as the headline above it is and as the HTML report counts
+		// it. The note says how much of the list the policy could not split, and a reader reads it
+		// as that: counted over the rows printed, a list cut at --top claimed a handful where every
+		// row past the cut was left whole too.
+		for _, note := range policyNotes(as) {
 			writeWrapped(w, col, cDim, "  ", note)
 		}
 		renderActionRows(w, col, shown, d.View == ViewCompact, nameComponents, nameControls)
