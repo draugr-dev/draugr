@@ -33,7 +33,7 @@ func (s effectScanner) Scan(context.Context, plugin.Target, plugin.Config) (sari
 	return sarif.Report{Tool: s.name}, nil
 }
 
-// effectController plans one job for the scanner under test.
+// effectController plans one job for the scanner under test per image the component lists.
 type effectController struct{ scanner string }
 
 func (c effectController) Info() plugin.ControllerInfo {
@@ -44,7 +44,11 @@ func (c effectController) Plan(_ saga.Model, comp *saga.Component) ([]plugin.Sca
 	if comp == nil {
 		return nil, nil
 	}
-	return []plugin.ScanJob{{Scanner: c.scanner, Target: plugin.ImageTarget{Ref: "alpine:3"}}}, nil
+	var jobs []plugin.ScanJob
+	for _, img := range comp.Images {
+		jobs = append(jobs, plugin.ScanJob{Scanner: c.scanner, Target: plugin.ImageTarget{Ref: img.Image}})
+	}
+	return jobs, nil
 }
 
 func (c effectController) Aggregate(reports []sarif.Report) (plugin.ControlResult, error) {
@@ -329,5 +333,27 @@ func TestSpecEffectIsGatedOnlyForAHostWithSpec(t *testing.T) {
 	}
 	if mutates != 1 {
 		t.Errorf("effects = %+v, want mutate recorded once, for the host with spec", res.Effects)
+	}
+}
+
+// A component with two targets plans a job for each, and an unaccepted effect is refused the same
+// way for both, so the refusal is reported once: one thing to fix, said once.
+func TestAnUnacceptedEffectIsRefusedOnceForEveryJobItStops(t *testing.T) {
+	var ran bool
+	s := effectScanner{
+		name: "creates-things", ran: &ran,
+		effects: []plugin.Effect{{Kind: plugin.EffectMutate, Detail: "creates a Job in the cluster"}},
+	}
+	m := effectModel()
+	m.Components[0].Images = append(m.Components[0].Images, saga.Image{Image: "alpine:4"})
+	_, err := effectEngine(t, s).Run(context.Background(), m)
+	if err == nil {
+		t.Fatal("expected the run to refuse a scanner with an unaccepted effect")
+	}
+	if n := strings.Count(err.Error(), "creates a Job in the cluster"); n != 1 {
+		t.Errorf("the refusal is reported %d times, want once:\n%v", n, err)
+	}
+	if ran {
+		t.Error("the scanner ran despite its effect not being accepted")
 	}
 }

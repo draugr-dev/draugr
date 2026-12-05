@@ -1,0 +1,1 @@
+- **A scanner refused at planning is refused once.** A component with several repositories printed the same refusal for an unaccepted effect, or for an option the scanner rejects, once per repository. It now prints each refusal once per component.

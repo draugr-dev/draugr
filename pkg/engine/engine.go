@@ -514,17 +514,28 @@ func (e *Engine) Plan(model saga.Model) ([]PlannedJob, error) {
 
 // validateConfigs drops any job whose Config fails its scanner's declared ConfigSchema, so a
 // mistyped or ill-typed Saga option is rejected before scanning rather than silently ignored.
-// It returns the surviving jobs and one error per rejected job. Jobs for an unregistered scanner
+// It returns the surviving jobs and each distinct refusal once. Jobs for an unregistered scanner
 // pass through (the run reports the missing scanner); scanners without a schema are not checked.
+//
+// Once rather than per job, because a component listing several repositories plans one job each,
+// and an effect nobody accepted or an option the scanner rejects is refused the same way for every
+// one of them: the reader has one thing to fix, and the console cuts a row after its first lines.
 func (e *Engine) validateConfigs(label string, jobs []plugin.ScanJob, permitted map[plugin.EffectKind]bool) ([]plugin.ScanJob, []error) {
 	var kept []plugin.ScanJob
 	var errs []error
+	seen := map[string]bool{}
+	refuse := func(err error) {
+		if !seen[err.Error()] {
+			seen[err.Error()] = true
+			errs = append(errs, err)
+		}
+	}
 	for _, job := range jobs {
 		if scanner, ok := e.reg.Scanner(job.Scanner); ok {
 			info := scanner.Info()
 			if schema := info.ConfigSchema; len(schema) > 0 {
 				if err := plugin.ValidateConfig(schema, job.Config); err != nil {
-					errs = append(errs, fmt.Errorf("%s/%s: %w", label, job.Scanner, err))
+					refuse(fmt.Errorf("%s/%s: %w", label, job.Scanner, err))
 					continue
 				}
 			}
@@ -532,7 +543,7 @@ func (e *Engine) validateConfigs(label string, jobs []plugin.ScanJob, permitted 
 			// job's config sets it.
 			info.Effects = plugin.EffectsForJob(info, job)
 			if err := consentFor(info, permitted); err != nil {
-				errs = append(errs, fmt.Errorf("%s/%s: %w", label, job.Scanner, err))
+				refuse(fmt.Errorf("%s/%s: %w", label, job.Scanner, err))
 				continue
 			}
 		}
