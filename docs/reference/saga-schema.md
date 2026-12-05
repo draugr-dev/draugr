@@ -824,6 +824,12 @@ nothing: an option a scanner does not read is an error, not a setting that quiet
 three things: `enabled`, a scanner's block, or a setting the control takes. Anything else is
 rejected, whatever shape its value has.
 
+**Options for a non-default scanner that no block enables draw a warning.** Such a block is valid,
+since a project may set a scanner's options that one component turns on, but where no block in the
+descriptor says `enabled: true` the scanner never runs, and `draugr validate` and `draugr scan` name
+the block. A block that says `enabled: false` is a decision and draws nothing, and neither does a
+descriptor that sets `detect`, where the repositories' files decide which of these scanners run.
+
 **`enabled` is `true` or `false`**, under a control and under a scanner. `yes`, `1` and a quoted
 `"true"` are rejected.
 
