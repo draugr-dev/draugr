@@ -428,9 +428,11 @@ func semgrepConfig(cfg plugin.Config) string {
 //   - --config selects the ruleset: the "config" option (a registry ref or a path/URL to the
 //     team's own rules) when set, else p/default, the OSS default rule pack. (Semgrep's "auto"
 //     config is deliberately not used: it refuses to run with metrics disabled.)
+//   - --x-ignore-semgrepignore-files with an --exclude per entry of Semgrep's built-in ignore list,
+//     less the test files nonShippingPaths labels, where no .semgrepignore applies (see semgrepIgnoreArgs).
 func semgrepArgs(dir string, cfg plugin.Config) []string {
 	ruleset := semgrepConfig(cfg)
-	return []string{
+	argv := []string{
 		"semgrep", "scan",
 		"--sarif",
 		"--json-output", semgrepJSONPath,
@@ -440,6 +442,6 @@ func semgrepArgs(dir string, cfg plugin.Config) []string {
 		"--no-error",
 		"--metrics=off",
 		"--config", ruleset,
-		dir,
 	}
+	return append(append(argv, semgrepIgnoreArgs(dir)...), dir)
 }

@@ -59,6 +59,10 @@ const semgrepOwnReportReason = "Draugr's own report from an earlier run, over " 
 // reports by an entry in errors instead.
 var semgrepSizeReasons = []string{"exceeded_size_limit", "too_big"}
 
+// semgrepPatternReason is the paths.skipped reason for a file an ignore pattern matched, whether a
+// .semgrepignore, --exclude or Semgrep's built-in list wrote the pattern.
+const semgrepPatternReason = "semgrepignore_patterns_match"
+
 // semgrepTimeout is the errors[].type of a rule that ran out of time on a file.
 const semgrepTimeout = "Timeout"
 
@@ -147,6 +151,18 @@ func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixe
 			continue
 		}
 		reasons[p] = append(reasons[p], semgrepSizeReason)
+	}
+	// A test file Semgrep's built-in list left out, where Draugr could not pass the list in its place.
+	if dir != "" && semgrepBuiltinInForce(dir) {
+		nested := semgrepUnlisted(dir, nil)
+		for _, s := range cov.Paths.Skipped {
+			if s.Reason != semgrepPatternReason {
+				continue
+			}
+			if p := repoRelPath(dir, s.Path); covers.reads(dir, p) && semgrepBuiltinSkipped(p, nested) {
+				reasons[p] = append(reasons[p], semgrepBuiltinReason)
+			}
+		}
 	}
 	timedOut := map[string][]string{}
 	for _, e := range cov.Errors {
