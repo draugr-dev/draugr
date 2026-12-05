@@ -1,6 +1,8 @@
 package report
 
 import (
+	"bytes"
+	"fmt"
 	"reflect"
 	"regexp"
 	"strings"
@@ -343,5 +345,25 @@ func TestThePolicyNoteCountsWhatItCouldNotSplit(t *testing.T) {
 	}
 	if !strings.Contains(renderHTML(t, goldenFullData()), `id="policy-na" hidden>`) {
 		t.Error("with nothing unsplit the note should be present and hidden, for the script to fill")
+	}
+}
+
+// TestThePolicyNoteCountsTheWholeListWhenItIsCut: the note under the bump list's name counts
+// every action the policy left whole, as the headline above it counts every action and as the HTML
+// report counts them, not only the rows the cut leaves on screen.
+func TestThePolicyNoteCountsTheWholeListWhenItIsCut(t *testing.T) {
+	var fs []finding
+	for i, name := range []string{"libssl3", "openssl", "zlib1g", "libc6", "libgcc-s1"} {
+		f := upgradeFinding(fmt.Sprintf("CVE-%d", i+1), "P2", "api", "patch", "debian", name,
+			"3.0.14-1~deb12u2", "3.0.22-1~deb12u1")
+		f.control = "images"
+		fs = append(fs, f)
+	}
+	var out bytes.Buffer
+	writeActions(&out, tui.Plain(), summary{findings: fs}, Data{}, 2)
+	for _, want := range []string{"policy patch · not applied to 5 actions · debian 5", "… and 3 actions not listed"} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the cut list does not say %q:\n%s", want, out.String())
+		}
 	}
 }

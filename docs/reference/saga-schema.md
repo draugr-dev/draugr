@@ -2105,10 +2105,11 @@ action it lands in.
 It applies where versions are semantic. A distribution's packages (Debian, Alpine, Red Hat), a
 calendar version, and a Maven version with a qualifier such as `31.1-jre` are not split, and
 `report.json` marks their actions `policyApplies: false`. The fix list counts them once, under its
-heading, by ecosystem. On `python:3.8-slim` scanned as an image the team builds:
+heading, by ecosystem, over the whole list however many rows `--top` prints. On draugr-demo's
+`python:3.8-slim`, scanned as an image the team builds under `upgrade: patch`:
 
 ```
-  policy minor · not applied to 4 actions · debian 4
+  policy patch · not applied to 37 actions · debian 37
 ```
 
 A component's `fixes` replaces the project's, and `fixes` has no effect on an action that is not
