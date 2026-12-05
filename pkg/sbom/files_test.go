@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/saga"
 )
@@ -92,6 +93,28 @@ func TestTargetNameIsWhatTheDocumentIsNamedAfter(t *testing.T) {
 	} {
 		if got := TargetName(tc.target); got != tc.want {
 			t.Errorf("TargetName(%T) = %q, want %q", tc.target, got, tc.want)
+		}
+	}
+}
+
+// An inventory written into an output folder is left out of a later run's count of uncommitted
+// files by its name, which internal/git recognizes because it cannot import this package's table.
+// A format whose suffix it did not know would be counted as the reader's own work.
+func TestEveryInventoryFileIsKnownToTheUncommittedCount(t *testing.T) {
+	formats := []saga.SBOMFormat{"an-unmapped-format"}
+	for f := range fileTypes {
+		formats = append(formats, f)
+	}
+	for _, f := range formats {
+		docs := []Document{
+			{Component: "web", Target: "https://github.com/acme/web", Format: f},
+			{Component: "web", Target: "https://github.com/acme/web", Format: f},
+			{Project: true, Format: f},
+		}
+		for _, name := range Filenames(docs) {
+			if !git.IsReportName(name) {
+				t.Errorf("%s is written as %s, which internal/git's IsReportName does not know", f, name)
+			}
 		}
 	}
 }
