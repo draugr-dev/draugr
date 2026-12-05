@@ -2298,6 +2298,12 @@ func writeTail(w io.Writer, col tui.Painter, s summary, d Data, listed int, list
 				row(flags, explainReadsSays)
 			}
 			switch {
+			case d.ReportsDir == "" && d.PublishedSARIF != "":
+				if explainFinds(filepath.Dir(d.PublishedSARIF)) && filepath.Base(d.PublishedSARIF) == Filename("sarif") {
+					row("draugr explain <rule>", "what a rule means and how to fix it")
+				} else {
+					row("draugr explain <rule> -r "+d.PublishedSARIF, "what a rule means and how to fix it")
+				}
 			case d.ReportsDir == "":
 				row("draugr explain <rule>", "what a rule means and how to fix it, from "+defaultReportsDir)
 			case explainFinds(d.ReportsDir):
