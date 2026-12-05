@@ -2401,8 +2401,10 @@ and does not. There is no pattern here for "every `fixtures` directory wherever 
 one from the repository root, one per line.
 
 **A suppressed finding is reported, not deleted.** It stays in the SARIF marked with its
-justification (`suppressions[].kind: external`), so GitHub code scanning files it as
-closed-as-suppressed and an auditor can see exactly what was set aside and why. It stops
+justification (`suppressions[].kind: external`), so an auditor can see exactly what was set aside
+and why. Code scanning does not read that mark: the `github` publisher dismisses each accepted
+finding's alert as won't fix, with the reason as the comment, and an upload made any other way
+leaves it open ([Accepted findings](../guides/code-scanning.md#accepted-findings)). It stops
 counting: no summary, no verdict, no fix-first row. The console says how many:
 
 ```
