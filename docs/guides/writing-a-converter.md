@@ -116,8 +116,8 @@ file        npm-audit.draugr.json · web  ✓ converter file, 5 findings, commit
               "set": ["package", "cwe"]}
 ```
 
-A file the contract refuses stops the run, and the **Errors** block names the file and the key at
-fault. A converter's file edited to set `aside` on its first result reads `results[0] sets aside,
+A file the contract refuses is not read and fails the run, and the **Errors** block names the file
+and the key at fault. A converter's file edited to set `aside` on its first result reads `results[0] sets aside,
 which no converter may set`, and `draugr doctor` fails the file with the same words.
 
 ## See also

@@ -37,7 +37,7 @@ const unknownControl = "sast"
 // runs. Nothing where there are none.
 //
 // Commented out because an import changes what a scan reads and what can fail it: a file that names
-// another commit stops the run, and one left from last month counts its findings as today's.
+// another commit fails the run, and one left from last month counts its findings as today's.
 // Somebody turns each one on.
 func writeImports(b *strings.Builder, files []inventory.SARIF, url string) {
 	if len(files) == 0 {

@@ -566,8 +566,9 @@ scanned, in `runs[].versionControlProvenance`, or the import's
 the commit this run reads:
 
 - **The same commit:** the file is read, and `commit` names it.
-- **A different commit:** the run stops with an error naming both, as `scanned fedcba987654, this
-  run reads 0123456789ab. Run the tool again`. Run the tool on this commit, or remove the import.
+- **A different commit:** the file is not read, and its control reports an error naming both, as
+  `scanned fedcba987654, this run reads 0123456789ab. Run the tool again`. The rest of the scan runs,
+  and the run fails as incomplete. Run the tool on this commit, or remove the import.
 - **No commit named:** the file is read and listed under **Caveats** as `unbound-imports`, because nothing
   ties its findings to this code.
   [`config.gate.failOnCaveats: [unbound-imports]`](../../docs/reference/saga-schema.md#configgate)
@@ -583,7 +584,7 @@ A component with one repository is held to it whatever address the file gives, b
 records the remote it saw and the descriptor may name the same repository by a local path. Entries
 that list one repository at one revision, a subtree each, count as one. With several distinct
 repositories, the address has to name one of them, and a file that states a commit with no address
-stops the run, as `names no repository, and component api has several: ., tools`. Add
+fails the run, as `names no repository, and component api has several: ., tools`. Add
 `repositoryUri` to the file's `versionControlProvenance`. The import's `commit` names no repository, so
 with several it is held to the one the file's `repositoryUri` names, and a file that names none of
 them, or more than one, stays unbound.
@@ -595,7 +596,7 @@ trivy-json names no repository and the component has several`.
 ## Errors
 
 A file that is missing, unreadable, empty, not SARIF, a SARIF version other than 2.1.0, or a log
-with no runs stops the run as a scanner that could not run does, and `--allow-scan-errors` accepts
+with no runs fails the run as a scanner that could not run does, and `--allow-scan-errors` accepts
 it. A valid file with no results is a clean result.
 
 A file is also unreadable where:
@@ -894,7 +895,7 @@ with nothing in the descriptor or the tree changing.
 
 ### Errors
 
-Each refusal stops the run as a scanner that could not run does, rather than reading as a repository
+Each refusal fails the run as a scanner that could not run does, rather than reading as a repository
 with no alerts:
 
 | GitHub answers | The error |

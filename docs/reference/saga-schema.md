@@ -536,10 +536,11 @@ imports:
 A file with a commit, from `commit` or from its own `runs[].versionControlProvenance`, is held to
 the commit this run reads:
 
-- **A different commit stops the run**, naming both. Run the tool again on this commit, or remove
-  the import.
-- **`commit` and the file's own commit must agree.** Where they differ, the run stops naming both,
-  and says to fix `commit` or run the tool again. An abbreviated commit matches the whole one.
+- **A different commit leaves the file unread.** Its control reports an error naming both commits,
+  the rest of the scan runs, and the run fails as incomplete. Run the tool again on this commit, or
+  remove the import.
+- **`commit` and the file's own commit must agree.** Where they differ, the file is not read, and
+  its control's error names both and says to fix `commit` or run the tool again. An abbreviated commit matches the whole one.
 - **A variable the environment does not set leaves the file unbound** instead of failing the load,
   so a descriptor written for CI still runs on a laptop. Any other unset variable still fails it.
   The report's `commit` field reads `not stated, ${{ GITHUB_SHA }} is not set`.
@@ -572,7 +573,7 @@ imports:
 
 A file that states no commit is read and listed under **Caveats** as `unbound-imports`,
 which [`config.gate.failOnCaveats`](#configgate) can make fail the run. A missing, unreadable or
-invalid file stops the run as a scanner that could not run does. The
+invalid file fails the run as a scanner that could not run does. The
 [`sarif-import`](../../internal/scanners/sarif-import.md) page has the details, and [Import another
 scanner's SARIF](../guides/importing-sarif.md) walks through a pipeline.
 
