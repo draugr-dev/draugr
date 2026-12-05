@@ -1,0 +1,1 @@
+- **`draugr validate` refuses a project SBOM in a format it cannot be assembled in.** `config.sbom.scope` `project` or `both` with a format other than `cyclonedx-json` is now refused before a scan, by `validate` and the editor schema, with the message the scan gave at the end of the run.

@@ -1348,6 +1348,20 @@ func sagaDefinitions() map[string]map[string]any {
 			"required": []any{"url"},
 		},
 		"sbomConfig": {
+			// A project document is assembled as CycloneDX JSON only, so project and both hold the
+			// format to it; an absent format is that default.
+			"allOf": []any{map[string]any{
+				"if": map[string]any{
+					// Every scope but component writes a project document.
+					"properties": map[string]any{"scope": map[string]any{
+						"not": map[string]any{"const": string(saga.SBOMScopeComponent)},
+					}},
+					"required": []any{"scope"},
+				},
+				"then": map[string]any{
+					"properties": map[string]any{"format": map[string]any{"const": string(saga.SBOMCycloneDXJSON)}},
+				},
+			}},
 			"description": "Software Bill of Materials generation. Evidence rather than a control: an SBOM is an " +
 				"inventory of what a component contains, so it finds nothing and never affects the " +
 				"verdict. One document is produced per distinct repository and image. Requires the syft " +

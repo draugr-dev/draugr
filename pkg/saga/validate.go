@@ -192,6 +192,14 @@ func (m *Model) Validate() error {
 	if s := m.Config.SBOM; s != nil && s.Scope != "" && !s.Scope.Valid() {
 		errs = append(errs, fmt.Errorf("config.sbom.scope %q is not a known scope (want %s)", s.Scope, orList(SBOMScopes)))
 	}
+	// A project document is assembled as CycloneDX only. Refused here rather than at the end of a
+	// scan, where it would surface only after every other control had run.
+	if s := m.Config.SBOM; s != nil && s.Scope.Project() && s.Format != "" && s.Format.Valid() && s.Format != SBOMCycloneDXJSON {
+		errs = append(errs, fmt.Errorf(
+			"config.sbom.scope: a project document can only be assembled as %s, not %s, "+
+				"set config.sbom.format to %s, or use scope: component",
+			SBOMCycloneDXJSON, s.Format, SBOMCycloneDXJSON))
+	}
 	for i, p := range m.Config.Publishers {
 		if p.Kind == "" {
 			errs = append(errs, fmt.Errorf("config.publishers[%d].kind is required", i))

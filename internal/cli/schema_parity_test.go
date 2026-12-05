@@ -292,6 +292,41 @@ func TestTheEditorAndDraugrHoldAccountIDsToTheirProvider(t *testing.T) {
 	}
 }
 
+// TestTheEditorAndDraugrHoldTheProjectSBOMToCycloneDX sets every scope beside every format, and
+// requires both readers to refuse a project document in any format but cyclonedx-json, the one it is
+// assembled as, and accept every other pairing. config.sbom is one block with no sibling, so a
+// mutation of the examples never pairs a scope with a format it does not write.
+func TestTheEditorAndDraugrHoldTheProjectSBOMToCycloneDX(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "draugr.saga.yaml")
+	for _, scope := range saga.SBOMScopes {
+		for _, format := range append([]saga.SBOMFormat{""}, saga.SBOMFormats...) {
+			sbom := map[string]any{"enabled": true, "scope": string(scope)}
+			if format != "" {
+				sbom["format"] = string(format)
+			}
+			doc := map[string]any{
+				"project":    "shop",
+				"config":     map[string]any{"sbom": sbom},
+				"components": []any{map[string]any{"name": "web", "repositories": []any{map[string]any{"url": "."}}}},
+			}
+			b, err := yaml.Marshal(doc)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(path, b, 0o600); err != nil {
+				t.Fatal(err)
+			}
+			ok := !scope.Project() || format == "" || format == saga.SBOMCycloneDXJSON
+			_, loadErr := loadAndWarn(path)
+			schemaErr := sagatest.SchemaError(t, doc, false)
+			if !draugrObjects(path) != ok || (schemaErr == nil) != ok {
+				t.Errorf("scope %s, format %q: draugr validate accepts=%v, the schema accepts=%v, want %v\n  validate: %v\n  schema: %v",
+					scope, format, !draugrObjects(path), schemaErr == nil, ok, loadErr, schemaErr)
+			}
+		}
+	}
+}
+
 // TestTheEditorAndDraugrHoldEveryPublisherFieldToItsKind sets every publisher field on every kind,
 // one at a time, and requires the JSON Schema and `draugr validate` to accept it exactly where
 // pkg/publish says the kind reads it. A one-field mutation of an example never moves a field onto
