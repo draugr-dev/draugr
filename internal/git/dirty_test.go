@@ -186,6 +186,29 @@ func TestUncommittedFilesCountsEachChangeOnce(t *testing.T) {
 	}
 }
 
+// The folder check reads the report's content, and remembers its answer only where it is given
+// somewhere to.
+func TestDirHoldsReportDraugrWroteReadsTheReport(t *testing.T) {
+	dir := t.TempDir()
+	if DirHoldsReportDraugrWrote(nil, dir) {
+		t.Error("an empty folder holds no report Draugr wrote")
+	}
+	if err := os.WriteFile(filepath.Join(dir, "report.json"), []byte(`{"draugr": {"version": "0.201.1"}}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if !DirHoldsReportDraugrWrote(nil, dir) {
+		t.Error("a report.json naming Draugr's version is one Draugr wrote")
+	}
+	if !IsEarlierRunsOutput(nil, filepath.Join(dir, "report.html")) || IsEarlierRunsOutput(nil, filepath.Join(dir, "notes.html")) {
+		t.Error("only a report's name beside Draugr's report is an earlier run's output")
+	}
+	held := map[string]bool{}
+	DirHoldsReportDraugrWrote(held, dir)
+	if !held[dir] {
+		t.Error("the answer is remembered in held")
+	}
+}
+
 // An inventory's name is the prefix, something after it, and a suffix pkg/sbom writes. pkg/sbom's
 // tests hold every name it writes to this; here, what is not one of them.
 func TestIsReportNameKnowsOnlyTheInventoriesNames(t *testing.T) {

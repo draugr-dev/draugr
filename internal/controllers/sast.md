@@ -110,6 +110,18 @@ a ruleset Semgrep fetches, such as `p/default`, and takes it to read every file,
 file over the limit is listed. To fail the run on these, set
 `config.gate.failOnCaveats: [unread-files]`, or pass `--fail-on-caveats unread-files` for one run.
 
+A report an earlier run wrote is not listed here. Where a file over the limit has a name a run
+gives a report, such as `report.html` or `sbom-project.cdx.json`, and its folder holds a
+`report.json` or `results.sarif` whose content says Draugr wrote it, the file is Draugr's own output
+rather than source, so nothing in it is yours to split or exclude. That is what a project that
+commits `.draugr/out/` holds. Such a file is still recorded, under the reason `Draugr's own report
+from an earlier run, over 1 MB, not scanned`, in `report.json` and in the HTML report's Evidence;
+it is not a caveat, so `failOnCaveats` does not fail on it. The folder's report is read rather than
+its name trusted: a `report.html` with no report Draugr wrote beside it is listed like any other
+file. The rule covers the size limit only, and a rule that timed out on such a file is listed. A
+file over 1 MB given a report's name and put beside a genuine Draugr report leaves this list too,
+which it was never going to be read for.
+
 `report.json` carries every unread file under `dependencyFiles`, see the
 [report schema](../../docs/reference/report-schema.md).
 

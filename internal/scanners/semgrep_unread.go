@@ -15,6 +15,7 @@ import (
 	"gopkg.in/yaml.v3"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/internal/ignorehint"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
@@ -46,6 +47,12 @@ const semgrepSizeReason = "over " + semgrepSizeLimit + ", not scanned · split i
 // rule not yet run on the file is left out without an entry of its own, and the reason has to say
 // so.
 const semgrepTimeoutThreshold = 3
+
+// semgrepOwnReportReason is the reason a file over the size limit is unread when an earlier run
+// wrote it (git.IsEarlierRunsOutput). Recorded with the files a scan did not read, and never a
+// caveat (sarif.Input.DraugrOutput): splitting a report or adding it to an ignore file is not
+// something its reader should be told to do.
+const semgrepOwnReportReason = "Draugr's own report from an earlier run, over " + semgrepSizeLimit + ", not scanned"
 
 // semgrepSizeReasons are the paths.skipped reasons for a file over the size limit. Every other
 // reason is a file Semgrep was told to leave out (.semgrepignore, .gitignore, --exclude), or one it
@@ -118,14 +125,25 @@ func semgrepErrorType(raw json.RawMessage) string {
 // limit before it matches files to the rules' languages, so the skipped list also holds large files
 // no rule reads, a data file or a lockfile under a ruleset for one language. covers says which
 // files a rule reads. Rule ids are shortened by prefixes, as the findings' are.
+//
+// A file over the limit that an earlier Draugr run wrote, a report in a folder holding a report
+// Draugr wrote (git.IsEarlierRunsOutput, which reads the folder's report rather than trusting the
+// name), is listed as the tool's own output rather than as an unread source file. Only the size
+// skip is: a rule that timed out on such a file still says so.
 func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixes []string) []sarif.Input {
 	reasons := map[string][]string{}
+	own := map[string]bool{}
+	held := map[string]bool{}
 	for _, s := range cov.Paths.Skipped {
 		if !slices.Contains(semgrepSizeReasons, s.Reason) {
 			continue
 		}
 		p := repoRelPath(dir, s.Path)
 		if !covers.reads(dir, p) {
+			continue
+		}
+		if git.IsEarlierRunsOutput(held, filepath.Join(dir, filepath.FromSlash(p))) {
+			own[p] = true
 			continue
 		}
 		reasons[p] = append(reasons[p], semgrepSizeReason)
@@ -146,14 +164,23 @@ func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixe
 	for p, rules := range timedOut {
 		reasons[p] = append(reasons[p], semgrepTimeoutReason(rules))
 	}
-	paths := make([]string, 0, len(reasons))
+	paths := make([]string, 0, len(reasons)+len(own))
 	for p := range reasons {
 		paths = append(paths, p)
+	}
+	for p := range own {
+		if _, timedOut := reasons[p]; !timedOut {
+			paths = append(paths, p)
+		}
 	}
 	slices.Sort(paths)
 	out := make([]sarif.Input, 0, len(paths))
 	for _, p := range paths {
-		out = append(out, sarif.Input{Path: p, Unread: strings.Join(reasons[p], ", ")})
+		if r, ok := reasons[p]; ok {
+			out = append(out, sarif.Input{Path: p, Unread: strings.Join(r, ", ")})
+			continue
+		}
+		out = append(out, sarif.Input{Path: p, Unread: semgrepOwnReportReason, DraugrOutput: true})
 	}
 	return out
 }
