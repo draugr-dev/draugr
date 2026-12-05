@@ -42,9 +42,11 @@ type controlChecker struct {
 	// Whether any problem was about what a block says rather than what it names, which decides
 	// where the closing line sends the reader: the option list, or the control list.
 	optionProblem bool
-	// How many problems are an `enabled` that is not true or false. Each names what it accepts,
-	// so a report of only these needs no closing line.
-	enabledProblems int
+	// How many problems say on their own what to change: an `enabled` that is not true or false,
+	// which names what it accepts, and what a control's own Validate finds, which names where it is
+	// and why it fails. A report of only these needs no closing line, and the option list would not
+	// help with any of them.
+	explained int
 }
 
 func newControlChecker(reg *engine.Registry) *controlChecker {
@@ -224,7 +226,7 @@ func (ck *controlChecker) enabled(where string, block map[string]any) {
 		return
 	}
 	ck.problems = append(ck.problems, fmt.Sprintf("%s.enabled: expected %s, got %s", where, acceptsBool, valueText(v)))
-	ck.enabledProblems++
+	ck.explained++
 }
 
 // valueText shows a value from a block as a refusal names it: a string quoted, so `"true"` reads
@@ -252,7 +254,7 @@ func (ck *controlChecker) controls(where string, controls map[string]saga.Contro
 // hint is the line that closes a report of these problems, or "" when every problem already says
 // what it accepts.
 func (ck *controlChecker) hint() string {
-	if ck.enabledProblems == len(ck.problems) {
+	if ck.explained == len(ck.problems) {
 		return ""
 	}
 	if ck.optionProblem {
@@ -287,7 +289,7 @@ func checkControlNames(reg *engine.Registry, model *saga.Model) error {
 		// it is, and a control's own prefix on top of that reads as two locations for one mistake.
 		for _, err := range v.Validate(*model) {
 			ck.problems = append(ck.problems, err.Error())
-			ck.optionProblem = true
+			ck.explained++
 		}
 	}
 	// An analyzer this build cannot run is the same failure as a control it cannot run: the

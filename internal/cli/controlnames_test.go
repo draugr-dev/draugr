@@ -439,3 +439,28 @@ func TestControlsArgumentNamesARenamedControl(t *testing.T) {
 		t.Errorf("draugr controls infrastructure: %v, want the replacement named", err)
 	}
 }
+
+// A problem a control's own Validate finds names where it is and why it fails, so it closes with no
+// pointer to the option list, which would not help with it; and it is printed once however many
+// components inherit the setting.
+func TestAControlsOwnRefusalIsPrintedOnceWithNoOptionsHint(t *testing.T) {
+	signer := saga.ControllerSettings{"name": "chainguard", "images": []any{"cgr.dev/*"},
+		"keyless": saga.ControllerSettings{"issuer": "https://token.actions.githubusercontent.com"}}
+	m := &saga.Model{
+		Config: saga.Config{Controls: map[string]saga.ControllerSettings{"provenance": {"signers": []any{signer}}}},
+		Components: []saga.Component{
+			{Name: "api", Images: []saga.Image{{Image: "cgr.dev/chainguard/static"}}},
+			{Name: "web", Images: []saga.Image{{Image: "cgr.dev/chainguard/node"}}},
+		},
+	}
+	err := checkControlNames(builtins.Registry(), m)
+	if err == nil {
+		t.Fatal("a signer with no identity was accepted")
+	}
+	if n := strings.Count(err.Error(), "declares no identity"); n != 1 {
+		t.Errorf("the refusal is printed %d times, want once:\n%v", n, err)
+	}
+	if strings.Contains(err.Error(), "draugr controls") {
+		t.Errorf("a control's own refusal closes with a hint that does not apply:\n%v", err)
+	}
+}

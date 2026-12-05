@@ -1,0 +1,1 @@
+- **`draugr validate` prints a provenance signer's refusal once.** A signer declared under `config.controls` with no identity is now refused once rather than once per component that inherits it, and the refusal ends there instead of pointing to `draugr controls --options`, which lists scanner options and says nothing about signers.

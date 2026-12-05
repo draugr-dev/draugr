@@ -486,8 +486,18 @@ func describePinning(byDigest, total int) string {
 // Each of them fails the same way without this, and it is the way that matters: no expectation
 // resolves, the image falls through to observed, and the scan passes having verified nothing. A
 // control that reports a pass it did not establish is worse than one that is not there.
+//
+// A signer declared under config.controls is resolved again for every component that inherits it,
+// and fails the same way each time, so a problem already found is reported once.
 func (Provenance) Validate(model saga.Model) []error {
 	var problems []error
+	seen := map[string]bool{}
+	report := func(err error) {
+		if !seen[err.Error()] {
+			seen[err.Error()] = true
+			problems = append(problems, err)
+		}
+	}
 	problems = append(problems, noScannerLevelExpectation("config.controls", model.Config.Controls)...)
 	for i := range model.Components {
 		comp := &model.Components[i]
@@ -495,12 +505,12 @@ func (Provenance) Validate(model saga.Model) []error {
 			fmt.Sprintf("components[%q].controls", comp.Name), comp.Controls)...)
 		signers, err := provenanceSigners(model, comp)
 		if err != nil {
-			problems = append(problems, err)
+			report(err)
 			continue
 		}
 		for _, img := range comp.Images {
 			if _, err := signerFor(signers, img); err != nil {
-				problems = append(problems, fmt.Errorf("components[%q].controls.%s: %w", comp.Name, provenanceControl, err))
+				report(fmt.Errorf("components[%q].controls.%s: %w", comp.Name, provenanceControl, err))
 			}
 		}
 	}
