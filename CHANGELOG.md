@@ -16,13 +16,13 @@ _Nothing yet._
 
 ### Fixed
 
-- **A first run fits an 80-column terminal.** The note under the counts that says every component is read as public and critical now wraps at the counts' indent instead of running past the edge, where the terminal broke it mid-word.
+- **A first run fits an 80-column terminal.** The note under the counts, which says every component is read as public and critical, now wraps to fit 80 columns instead of running past the edge.
 
-- **A scan no longer lists Draugr's own committed reports as unread source.** A report over 1 MB in a folder whose `report.json` or `results.sarif` Draugr wrote is left out of the caveats and `failOnCaveats`, and recorded in `report.json` and the HTML report's Evidence. A same-named file beside a genuine report leaves the caveats too.
+- **A scan no longer lists Draugr's own committed reports as unread source.** A file over 1 MB with a report's name, beside a `report.json` or `results.sarif` Draugr wrote, is no longer listed as unread or counted by `failOnCaveats`. `report.json` and the HTML report's Evidence record it instead. Any file given a report's name there is treated the same.
 
-- **An exclusion past its `expires` date is now reported even when nothing else is suppressed.** Its findings came back with no word on why whenever no other exclusion still matched, as when every one had lapsed or `--controls` left out the rest. The console and the Markdown report now name each lapsed entry, its date and where it is written.
+- **An exclusion past its `expires` date is now reported even when nothing else is suppressed.** Before, the console and the Markdown report said nothing about a lapsed exclusion unless another exclusion still matched, so its findings reappeared unexplained. Each lapsed entry now appears with its date and where it is written.
 
-- **`draugr diff` no longer counts an earlier scan's SBOM files as uncommitted.** With `sbom` on, each `-o` folder holds the inventories beside the reports, and a later scan counted them as the reader's own changes, so the compare flow reported uncommitted files when nothing was uncommitted. They are now left out, as the reports are.
+- **`draugr diff` no longer counts an earlier scan's SBOM files as uncommitted.** With `sbom` on, each `-o` folder holds the inventories beside the reports, and a later scan counted them as your uncommitted changes. They are now left out, as the reports are.
 
 - **The fix list's upgrade-policy line now counts every action in the list.** In `--view actions` it counted only the rows printed, so a list cut at `--top` read `not applied to 3 actions` above `… and 37 actions not listed`. It now counts the whole list, as the HTML report does.
 
