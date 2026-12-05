@@ -861,6 +861,34 @@ func TestTryOffersExplainWithTheReportItReads(t *testing.T) {
 	}
 }
 
+// A run with no -o whose descriptor's file publisher writes the SARIF names that file, and sends the
+// reader to .draugr/out only when nothing this run wrote is anywhere else.
+func TestTryOffersExplainWithTheSARIFAPublisherWrites(t *testing.T) {
+	d := goldenFullData()
+	d.PublishedSARIF = filepath.Join("elsewhere", "out", "results.sarif")
+	got := renderConsole(t, d)
+	if !strings.Contains(got, "draugr explain <rule> -r elsewhere/out/results.sarif") || strings.Contains(got, "from .draugr/out") {
+		t.Errorf("a run whose publisher wrote the SARIF elsewhere sends explain to .draugr/out:\n%s", got)
+	}
+	// Written where explain looks, under the name it looks for, the row needs no -r.
+	d.PublishedSARIF = filepath.Join(".draugr", "out", "results.sarif")
+	got = renderConsole(t, d)
+	if !strings.Contains(got, "what a rule means and how to fix it\n") || strings.Contains(got, " -r ") {
+		t.Errorf("a run whose publisher wrote where explain looks is given -r:\n%s", got)
+	}
+	// Renamed, explain does not find it by itself.
+	d.PublishedSARIF = filepath.Join(".draugr", "out", "app.sarif")
+	if got = renderConsole(t, d); !strings.Contains(got, "draugr explain <rule> -r .draugr/out/app.sarif") {
+		t.Errorf("a renamed SARIF is offered without -r:\n%s", got)
+	}
+	// -o is what the run wrote itself, and the console names that.
+	d = withReports(goldenFullData(), "out", "json", "sarif")
+	d.PublishedSARIF = filepath.Join("elsewhere", "out", "results.sarif")
+	if got = renderConsole(t, d); !strings.Contains(got, "draugr explain <rule> -r out/results.sarif") {
+		t.Errorf("a run with -o is sent to its publisher's copy:\n%s", got)
+	}
+}
+
 // A run that wrote reports with -o but left sarif out of --report has no file for explain to read,
 // so TRY gives the run that writes it, keeping the formats and the directory the reader chose, ahead
 // of the explain row that reads it. Both where explain looks without -r and where it does not.

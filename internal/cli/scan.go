@@ -640,7 +640,9 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 			noDescriptor: detected.isSynthesized(),
 		}),
 		ReportsDir: opts.outputDir,
-		Reports:    reportFormats(&opts),
+		// Only where a file publisher will write: -o names its own folder, and --no-publish runs none.
+		PublishedSARIF: publishedSARIF(opts.outputDir == "" && !opts.noPublish, model.Config.Publishers),
+		Reports:        reportFormats(&opts),
 		// With nothing declared, every component is read as public and critical. The report says so
 		// beside the counts rather than leaving a reader to take a ranking as a statement about their
 		// application.
@@ -1627,4 +1629,29 @@ func localSources(sources []saga.Source) []string {
 		}
 	}
 	return out
+}
+
+// publishedSARIF is the file the first `file` publisher writes this run's full SARIF to, where
+// publishers run: the path `draugr explain -r` reads. A SARIF narrowed by minPriority leaves rules
+// out, so explain would not find them in it, and is passed over. Empty where none writes one.
+func publishedSARIF(publishing bool, pubs []saga.PublisherConfig) string {
+	if !publishing {
+		return ""
+	}
+	for _, p := range pubs {
+		if p.Kind != "file" || p.Dir == "" {
+			continue
+		}
+		for _, r := range p.Reports {
+			if r.Format != "sarif" || r.MinPriority != "" {
+				continue
+			}
+			name := r.Filename
+			if name == "" {
+				name = report.Filename("sarif")
+			}
+			return filepath.Join(p.Dir, name)
+		}
+	}
+	return ""
 }

@@ -137,6 +137,11 @@ type Data struct {
 	// the HTML report where it cut a block short, naming only the flags the run lacks.
 	ReportsDir string
 	Reports    []string
+	// PublishedSARIF is the file a `file` publisher writes this run's full SARIF to, on a run with
+	// no -o that publishes, and empty otherwise. The console is rendered before those publishers
+	// write, so the caller names it from the descriptor, and the `draugr explain` row hands it over
+	// rather than sending the reader to a folder this run did not write.
+	PublishedSARIF string
 	// Published are the runs the draugr-api servers recorded, set once the run has gone to them and
 	// empty where it went to none. The report a server receives is rendered before it is recorded,
 	// so only what this machine shows and writes afterwards can name them.
