@@ -1154,7 +1154,8 @@ where every one is a test and `N findings in docs, examples or tests` otherwise,
 heading says `shipped code first`. On a run the gate failed, the findings that fail it are listed
 first, ahead of shipped code, and the heading says `gate failures first, then shipped code`. Where
 every finding that fails it is marked, the run's last lines say so and name this setting for each
-control that takes it, and for `secrets`, which takes none, an exclusion alone. `report.json` carries the label on each finding as `nonShipping`.
+control that takes it, counting the findings it clears. Findings under `secrets`, which takes none, are
+counted on a line of their own, with an exclusion as their only way out. `report.json` carries the label on each finding as `nonShipping`.
 
 The suppression's `origin` is `setting` and its `source` is the key that decided, as for
 development dependencies. [`draugr init`](cli.md#draugr-init-dir) proposes an `ignore` line for each of
