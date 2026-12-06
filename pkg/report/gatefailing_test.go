@@ -126,34 +126,84 @@ func TestTheGateLeavesTheOrderAloneWhereNothingMoves(t *testing.T) {
 	}
 }
 
-// The closer's account names the setting only for a control that takes it, says test files only
-// where every failing finding is in one, and says nothing where any failing finding ships.
+// The closer's account names the setting only for a control that takes it and counts only the findings
+// it clears, names the ones under a control that takes none apart with why they stay counted, says test
+// files only where every failing finding is in one, and says nothing where any failing finding ships.
 func TestNonShippingFailureWords(t *testing.T) {
+	const either = "exclude each with a reason in config.exclude, or suppress every finding in docs, examples or tests with:"
 	for _, tc := range []struct {
-		name       string
-		s          summary
-		says, hint string
-		settings   []string
+		name string
+		s    summary
+		want gateFailureAccount
 	}{
-		{"none fail", summary{}, "", "", nil},
-		{"one ships", summary{gateFailing: 2, gateFailingNonShipping: 1, gateFailingTests: 1, gateFailingControls: []string{"sast"}}, "", "", nil},
-		{"one, in a test", summary{gateFailing: 1, gateFailingNonShipping: 1, gateFailingTests: 1, gateFailingControls: []string{"iac"}},
-			"the finding that fails the gate is in a test file",
-			"exclude it with a reason in config.exclude, or suppress every finding in docs, examples or tests with:",
-			[]string{"config.controls.iac.nonShippingPaths: suppress"}},
-		{"docs and tests, two controls", summary{gateFailing: 3, gateFailingNonShipping: 3, gateFailingTests: 1, gateFailingControls: []string{"sast", "sca"}},
-			"all 3 findings that fail the gate are in docs, examples or tests",
-			"exclude each with a reason in config.exclude, or suppress every finding in docs, examples or tests with:",
-			[]string{"config.controls.sast.nonShippingPaths: suppress", "config.controls.sca.nonShippingPaths: suppress"}},
-		{"secrets takes no setting", summary{gateFailing: 2, gateFailingNonShipping: 2, gateFailingTests: 2, gateFailingControls: []string{"secrets"}},
-			"both findings that fail the gate are in test files",
-			"exclude each with a reason in config.exclude", nil},
+		{"none fail", summary{}, gateFailureAccount{}},
+		{"one ships", summary{gateFailing: 2, gateFailingNonShipping: 1, gateFailingTests: 1, gateFailingControls: map[string]int{"sast": 1}}, gateFailureAccount{}},
+		{"one, in a test", summary{gateFailing: 1, gateFailingNonShipping: 1, gateFailingTests: 1, gateFailingControls: map[string]int{"iac": 1}},
+			gateFailureAccount{
+				says:     "the finding that fails the gate is in a test file",
+				hint:     "exclude it with a reason in config.exclude, or suppress every finding in docs, examples or tests with:",
+				settings: []string{"config.controls.iac.nonShippingPaths: suppress"},
+			}},
+		{"docs and tests, two controls", summary{gateFailing: 3, gateFailingNonShipping: 3, gateFailingTests: 1, gateFailingControls: map[string]int{"sast": 2, "sca": 1}},
+			gateFailureAccount{
+				says:     "all 3 findings that fail the gate are in docs, examples or tests",
+				hint:     either,
+				settings: []string{"config.controls.sast.nonShippingPaths: suppress", "config.controls.sca.nonShippingPaths: suppress"},
+			}},
+		{"secrets alone", summary{gateFailing: 2, gateFailingNonShipping: 2, gateFailingTests: 2, gateFailingControls: map[string]int{"secrets": 2}},
+			gateFailureAccount{
+				says:    "both findings that fail the gate are in test files",
+				hint:    "exclude each with a reason in config.exclude",
+				counted: "they stay counted under secrets: a credential is live wherever it is committed, if it is real",
+			}},
+		{"secrets beside sast and sca", summary{gateFailing: 17, gateFailingNonShipping: 17, gateFailingTests: 9, gateFailingControls: map[string]int{"sast": 5, "sca": 6, "secrets": 6}},
+			gateFailureAccount{
+				says:     "all 17 findings that fail the gate are in docs, examples or tests",
+				hint:     "exclude each with a reason in config.exclude, or suppress the 11 under sast and sca with:",
+				settings: []string{"config.controls.sast.nonShippingPaths: suppress", "config.controls.sca.nonShippingPaths: suppress"},
+				counted:  "the 6 under secrets stay counted, since a credential is live wherever it is committed, if it is real: exclude each with a reason",
+			}},
+		{"one under a control without the setting", summary{gateFailing: 2, gateFailingNonShipping: 2, gateFailingControls: map[string]int{"sast": 1, "licenses": 1}},
+			gateFailureAccount{
+				says:     "both findings that fail the gate are in docs, examples or tests",
+				hint:     "exclude each with a reason in config.exclude, or suppress the one under sast with:",
+				settings: []string{"config.controls.sast.nonShippingPaths: suppress"},
+				counted:  "the one under licenses stays counted, since licenses takes no nonShippingPaths setting: exclude it with a reason",
+			}},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
-			says, hint, settings := nonShippingFailure(tc.s)
-			if says != tc.says || hint != tc.hint || !slices.Equal(settings, tc.settings) {
-				t.Errorf("got\n  %q\n  %q\n  %q\nwant\n  %q\n  %q\n  %q", says, hint, settings, tc.says, tc.hint, tc.settings)
+			got := nonShippingFailure(tc.s)
+			if got.says != tc.want.says || got.hint != tc.want.hint || got.counted != tc.want.counted || !slices.Equal(got.settings, tc.want.settings) {
+				t.Errorf("got\n  %q\n  %q\n  %q\n  %q\nwant\n  %q\n  %q\n  %q\n  %q",
+					got.says, got.hint, got.settings, got.counted, tc.want.says, tc.want.hint, tc.want.settings, tc.want.counted)
 			}
 		})
+	}
+}
+
+// A run failing on test findings under sast and on credentials in docs under secrets offers the sast
+// setting for the sast ones alone and names the secrets ones apart, in the closer a reader sees.
+func TestTheCloserNamesSecretsTheSettingDoesNotClear(t *testing.T) {
+	d := testFailedData("sast", true)
+	d.Run.Controls["secrets"] = plugin.ControlResult{Report: sarif.Report{Results: []sarif.Result{{
+		Tool: "gitleaks", RuleID: "aws-access-token", Level: sarif.LevelError, Message: "AWS access token",
+		Control: "secrets", Component: "api", Repository: "https://example.test/api.git", Priority: "P1",
+		Location: sarif.Location{URI: "docs/deploy.rst", StartLine: 1}, NonShipping: "docs",
+	}}}}
+	d.Verdict.Controls = append(d.Verdict.Controls, norn.ControlOutcome{Control: "secrets", Verdict: norn.Fail})
+	var buf bytes.Buffer
+	if err := (consoleReporter{}).Render(&buf, d); err != nil {
+		t.Fatal(err)
+	}
+	out := buf.String()
+	t.Logf("rendered:\n%s", out)
+	for _, line := range []string{
+		"all 3 findings that fail the gate are in docs, examples or tests\n",
+		"exclude each with a reason in config.exclude, or suppress the 2 under sast with:\n    config.controls.sast.nonShippingPaths: suppress\n",
+		"the one under secrets stays counted, since a credential is live wherever it is committed, if it is real: exclude it with a reason\n",
+	} {
+		if !strings.Contains(out, line) {
+			t.Errorf("console lacks %q", line)
+		}
 	}
 }

@@ -3,6 +3,7 @@ package report
 import (
 	"fmt"
 	"io"
+	"maps"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -81,12 +82,15 @@ func writeCloser(e *endWriter, col tui.Painter, s summary, d Data, first *findin
 			_, _ = fmt.Fprintf(e, "  %s\n", col.Paint(cDim, line))
 		}
 	}
-	if says, hint, settings := nonShippingFailure(s); says != "" {
-		writeWrapped(e, col, cAccent, "  ", says)
-		writeWrapped(e, col, cDim, "  ", hint)
+	if f := nonShippingFailure(s); f.says != "" {
+		writeWrapped(e, col, cAccent, "  ", f.says)
+		writeWrapped(e, col, cDim, "  ", f.hint)
 		// A line each, never wrapped, so each reads as the descriptor writes it and copies whole.
-		for _, setting := range settings {
+		for _, setting := range f.settings {
 			_, _ = fmt.Fprintf(e, "    %s\n", setting)
+		}
+		if f.counted != "" {
+			writeWrapped(e, col, cDim, "  ", f.counted)
 		}
 	}
 	if first != nil {
@@ -233,38 +237,90 @@ func closerFix(col tui.Painter, f finding) (plain, painted string) {
 // does not: a credential committed in a test fixture is as live as one beside the code if it is real.
 var nonShippingSetting = []string{"iac", "sast", "sca"}
 
-// nonShippingFailure is the closer's account of a run that failed only on findings under docs,
-// examples or tests: a line saying so, with the count and the label the rows wear, and a hint naming
-// the ways out, and the settings that take one of them, each as the descriptor writes it. All empty
-// where any finding that fails the gate is in shipped code, or none does.
+// gateFailureAccount is the closer's account of a run that failed only on findings under docs,
+// examples or tests: says states it, hint gives the ways out, settings are the lines that set such
+// findings aside, each as the descriptor writes it, and counted names the findings under a control
+// that takes no such setting, which only an exclusion clears.
+type gateFailureAccount struct {
+	says, hint string
+	settings   []string
+	counted    string
+}
+
+// nonShippingFailure is that account: a line saying so, with the count and the label the rows wear,
+// and the ways out. The zero value where any finding that fails the gate is in shipped code, or none
+// does.
 //
 // The rows label each such finding and the counts say how many there are, and neither says that they
 // are why the run failed. That is the first thing a reader of a newly failing run needs, and the one
 // thing they cannot work out from a listing that puts shipped code first.
-func nonShippingFailure(s summary) (says, hint string, settings []string) {
+//
+// A setting is offered only for the findings it clears, counted, so a reader who applies every line
+// printed is not left with a run that still fails. The rest are named apart, with the reason they
+// stay counted.
+func nonShippingFailure(s summary) gateFailureAccount {
 	n := s.gateFailing
 	if n == 0 || s.gateFailingNonShipping < n {
-		return "", "", nil
+		return gateFailureAccount{}
 	}
+	var f gateFailureAccount
 	where := sarif.JustificationNonShipping
 	if s.gateFailingTests == n {
 		where = english.Choose(n, "in a test file", "in test files")
 	}
-	says = "the finding that fails the gate is " + where
+	f.says = "the finding that fails the gate is " + where
 	switch {
 	case n == 2:
-		says = "both findings that fail the gate are " + where
+		f.says = "both findings that fail the gate are " + where
 	case n > 2:
-		says = fmt.Sprintf("all %d findings that fail the gate are %s", n, where)
+		f.says = fmt.Sprintf("all %d findings that fail the gate are %s", n, where)
 	}
-	hint = english.Choose(n, "exclude it", "exclude each") + " with a reason in config.exclude"
-	for _, c := range s.gateFailingControls {
+	controls := slices.Sorted(maps.Keys(s.gateFailingControls))
+	var settable, other []string
+	cleared, kept := 0, 0
+	for _, c := range controls {
 		if slices.Contains(nonShippingSetting, c) {
-			settings = append(settings, "config.controls."+c+".nonShippingPaths: suppress")
+			settable = append(settable, c)
+			cleared += s.gateFailingControls[c]
+			f.settings = append(f.settings, "config.controls."+c+".nonShippingPaths: suppress")
+			continue
 		}
+		other = append(other, c)
+		kept += s.gateFailingControls[c]
 	}
-	if len(settings) > 0 {
-		hint += ", or suppress every finding " + sarif.JustificationNonShipping + " with:"
+	f.hint = english.Choose(n, "exclude it", "exclude each") + " with a reason in config.exclude"
+	switch {
+	case cleared == 0:
+	case kept == 0:
+		f.hint += ", or suppress every finding " + sarif.JustificationNonShipping + " with:"
+	default:
+		f.hint += ", or suppress the " + countWord(cleared) + " under " + english.And(settable) + " with:"
 	}
-	return says, hint, settings
+	if kept > 0 {
+		f.counted = keptCounted(kept, other, cleared == 0)
+	}
+	return f
+}
+
+// countWord is a count the closer's prose reads well with: "one" for 1, the number otherwise.
+func countWord(n int) string {
+	if n == 1 {
+		return "one"
+	}
+	return fmt.Sprint(n)
+}
+
+// keptCounted names the failing findings under controls that take no nonShippingPaths, which stay
+// counted wherever they sit and leave only an exclusion. all says they are every failing finding,
+// where the hint above already offers nothing else.
+func keptCounted(n int, controls []string, all bool) string {
+	why := english.And(controls) + " " + english.Choose(len(controls), "takes", "take") + " no nonShippingPaths setting"
+	if slices.Equal(controls, []string{"secrets"}) {
+		why = "a credential is live wherever it is committed, if it is real"
+	}
+	if all {
+		return english.Choose(n, "it stays counted under ", "they stay counted under ") + english.And(controls) + ": " + why
+	}
+	return fmt.Sprintf("the %s under %s %s counted, since %s: %s with a reason", countWord(n), english.And(controls),
+		english.Choose(n, "stays", "stay"), why, english.Choose(n, "exclude it", "exclude each"))
 }

@@ -1050,11 +1050,12 @@ type summary struct {
 	aside int
 	// gateFailing is how many counted findings fail the gate on a run that failed, and
 	// gateFailingNonShipping and gateFailingTests how many of them sit under docs, examples or tests,
-	// and in tests. gateFailingControls are the controls those non-shipping ones were reported under.
+	// and in tests. gateFailingControls counts those non-shipping ones by the control they were
+	// reported under, since only some controls take the setting that sets them aside.
 	// Counted over every finding, for the reason bySignal is: a listing cut at ten rows still has to
 	// say what fails the run.
 	gateFailing, gateFailingNonShipping, gateFailingTests int
-	gateFailingControls                                   []string
+	gateFailingControls                                   map[string]int
 	// gateFirst says the findings view moved what fails the gate ahead of findings that do not
 	// (gateFailingFirst), which the heading then names as the order.
 	gateFirst bool
@@ -1249,10 +1250,10 @@ func (s *summary) countGateFailing(f finding) {
 	if f.nonShipping == nonshipping.Test {
 		s.gateFailingTests++
 	}
-	if !slices.Contains(s.gateFailingControls, f.control) {
-		s.gateFailingControls = append(s.gateFailingControls, f.control)
-		sort.Strings(s.gateFailingControls)
+	if s.gateFailingControls == nil {
+		s.gateFailingControls = map[string]int{}
 	}
+	s.gateFailingControls[f.control]++
 }
 
 // findingOf is one result as the human reporters and the fix list hold it.
