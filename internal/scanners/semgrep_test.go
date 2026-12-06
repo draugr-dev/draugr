@@ -2,6 +2,7 @@ package scanners
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -26,7 +27,12 @@ func TestSemgrepInfo(t *testing.T) {
 }
 
 func TestSemgrepArgs(t *testing.T) {
-	argv := semgrepArgs("/work/repo", nil)
+	// A repository with its own .semgrepignore, so Semgrep reads that and is passed no list.
+	dir := t.TempDir()
+	if err := os.WriteFile(filepath.Join(dir, ".semgrepignore"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	argv := semgrepArgs(dir, nil)
 	want := []string{
 		"semgrep", "scan",
 		"--sarif",
@@ -37,7 +43,7 @@ func TestSemgrepArgs(t *testing.T) {
 		"--no-error",
 		"--metrics=off",
 		"--config", "p/default",
-		"/work/repo",
+		dir,
 	}
 	if len(argv) != len(want) {
 		t.Fatalf("argv = %v", argv)

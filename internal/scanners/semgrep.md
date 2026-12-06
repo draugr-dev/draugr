@@ -89,6 +89,26 @@ lists each under `unlistedSetAsides`. A pull request that adds or edits one, or 
 it merges, as [`draugr diff`](../../docs/reference/cli.md#draugr-diff-basesarif-headsarif)
 describes.
 
+Where no `.semgrepignore` applies, Semgrep falls back to a built-in list of paths to skip. Draugr
+passes that list in its place, as Semgrep 1.187.0 has it, less `test/`, `tests/` and `*_test.go`:
+those files are read, and the `sast` control's
+[`nonShippingPaths`](../controllers/sast.md#non-shipping-paths) decides what their findings count for, as it does for
+any other test file. The rest of the list still leaves out version-control folders, built and
+vendored code (`build/`, `dist/`, `vendor/`, `*.min.js`), installed packages and virtual
+environments (`node_modules/`, `.npm/`, `.yarn/`, `.venv/`, `.env/`, `.tox/`, `_opam/`, `_build/`,
+`_cargo/`) and `testsuite/`. A repository that writes a `.semgrepignore`, even an empty
+one, gets exactly what it writes: Semgrep reads the file, and Draugr passes no list.
+
+A repository with a `.semgrepignore` below its root and none at it is the one case Draugr cannot
+pass the list for. Semgrep still applies its built-in list there, and the flag that turns the list
+off would drop the nested files too. Each test file the list left out is then listed unread,
+`left out by Semgrep's built-in ignore list, which applies while the repository's root has no
+.semgrepignore · a .semgrepignore at the root replaces it`, and counts toward
+[`gate.failOnCaveats`](../../docs/reference/saga-schema.md#configgate) as any unread file does. A
+file a nested `.semgrepignore` covers is not listed, since that file may be what left it out. To
+have the test files read, add a `.semgrepignore` at the root holding the rest of the built-in list
+above; an empty one would let in `node_modules/`, `vendor/` and the other paths it leaves out.
+
 ## Severity
 
 A result's severity comes from its rule's `impact` and `likelihood`, each `LOW`, `MEDIUM` or

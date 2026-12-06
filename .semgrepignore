@@ -1,0 +1,38 @@
+# Semgrep's built-in ignore list, from src/targeting/default.semgrepignore at v1.187.0
+# (https://github.com/semgrep/semgrep/blob/v1.187.0/src/targeting/default.semgrepignore),
+# without test/, tests/ and *_test.go.
+#
+# Semgrep uses its built-in list only while the repository's root has no .semgrepignore. This tree
+# has .semgrepignore files below the root, in test fixtures, which a scan has to keep reading, so
+# Draugr cannot pass the list in Semgrep's place here as it does for a repository with none. This
+# file stands in for it, so this repository is scanned the way Draugr scans every other: test
+# files are read, and the sast control's nonShippingPaths labels their findings. An empty file
+# would let in the rest of the list, built, vendored and installed code that is not this project's
+# source.
+
+# Administrative folder or file used by popular version control systems
+.git
+.svn
+.hg
+_darcs
+CVS
+
+# Paths to files and folders that are typically large and ignorable
+build/
+vendor/
+dist/
+*.min.js
+.env/
+.tox/
+
+# Package managers
+node_modules/
+.npm/
+.yarn/
+.venv/
+_opam/
+_build/
+_cargo/
+
+# Common test paths, less test/, tests/ and *_test.go
+testsuite/
