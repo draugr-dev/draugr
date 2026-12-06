@@ -4311,14 +4311,42 @@ func sharesTool(a, b map[string]bool) bool {
 // a version prefix in Grype's (`epoch=1` against `1:4.13`); and Alpine's `distro` is `3.24.2` in
 // one and `alpine-3.24.2` in the other. The key drops `upstream`, reads the epoch either way, and
 // compares `distro` without the namespace in front of it.
+//
+// A Dart package from pub.dev is `pkg:pub/jose@0.3.4` in Trivy's URL and
+// `pkg:pub/jose@0.3.4?hosted_url=pub.dev` in Grype's. pub.dev is the registry a package comes from
+// when nothing names another, so the key drops `hosted_url` where it names pub.dev and keeps it
+// where it names any other host, whose package is a different one that shares the name.
 func correlationPURL(purl string) string {
 	switch {
+	case strings.HasPrefix(purl, "pkg:pub/"):
+		return pubPURL(purl)
 	case strings.HasPrefix(purl, "pkg:golang/"):
 		return strings.ToLower(versionorder.GoPURL(purl))
 	case strings.HasPrefix(purl, "pkg:deb/"), strings.HasPrefix(purl, "pkg:rpm/"), strings.HasPrefix(purl, "pkg:apk/"):
 		return osPackagePURL(purl)
 	}
 	return purl
+}
+
+// pubDefaultHosts are the ways a package URL names pub.dev as a Dart package's registry.
+var pubDefaultHosts = []string{"pub.dev", "https://pub.dev", "https://pub.dev/", "pub.dartlang.org", "https://pub.dartlang.org"}
+
+// pubPURL is a Dart package URL keyed without a `hosted_url` qualifier naming pub.dev, and as
+// written otherwise.
+func pubPURL(purl string) string {
+	base, query, ok := strings.Cut(purl, "?")
+	if !ok {
+		return purl
+	}
+	qs, err := url.ParseQuery(query)
+	if err != nil || !slices.Contains(pubDefaultHosts, strings.ToLower(qs.Get("hosted_url"))) {
+		return purl
+	}
+	qs.Del("hosted_url")
+	if len(qs) == 0 {
+		return base
+	}
+	return base + "?" + qs.Encode()
 }
 
 // osPackagePURL is an operating system package's URL in the one notation correlationPURL compares,
