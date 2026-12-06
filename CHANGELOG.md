@@ -16,9 +16,9 @@ _Nothing yet._
 
 ### Fixed
 
-- **A dependency-health warning during a scan starts on a line of its own.** When deps.dev did not answer, its warning was printed onto the end of the progress line.
+- **A failing run now says when every finding that fails the gate is in tests, docs or examples.** Its last lines count them and give two ways to clear them: exclude each with a reason in `config.exclude`, or set `config.controls.<control>.nonShippingPaths: suppress`. On a failing run, FIX FIRST now starts with the findings that fail the gate.
 
-- **A run that fails only on findings in tests, docs or examples now says so.** Its last lines count them and name the two ways out: an exclusion with a reason, or `nonShippingPaths: suppress` for the control. On a failing run, Fix first lists what fails the gate first, so the finding it ends on is one that fails it.
+- **The dependency-health warning now starts on its own line.** When deps.dev does not answer during a scan, the warning no longer runs onto the end of the progress line.
 
 ## [0.201.3] - 2026-12-06
 
