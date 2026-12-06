@@ -1,1 +1,0 @@
-- **A Dart advisory that `trivy-fs` and `grype-fs` both find is counted once.** It was counted twice, because Grype names pub.dev in the package URL and Trivy does not. The counted row now says "also found by grype".

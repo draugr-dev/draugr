@@ -12,6 +12,32 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.201.3] - 2026-12-06
+
+### Fixed
+
+- **A passing sast gate can now fail: test files Semgrep skipped by default are now read.** Without a `.semgrepignore`, `test/`, `tests/` and Go `_test.go` files count, labeled non-shipping: fix or exclude each finding, or set `nonShippingPaths: suppress`. With `.semgrepignore` files only below the root, they stay skipped and are listed unread; a root `.semgrepignore` replaces Semgrep's built-in list.
+
+- **`--report vex` no longer publishes a supplier's claim as your own.** A vulnerability a supplier's VEX document excused is written as `under_investigation`, with `status_notes` naming the supplier, their document and the date of their claim. Your scan's gate still honors the claim, and an exclusion with its own `vex:` status keeps its `not_affected`.
+
+- **A Dart advisory that `trivy-fs` and `grype-fs` both find is counted once.** It was counted twice, because Grype names pub.dev in the package URL and Trivy does not. The counted row now says "also found by grype".
+
+- **A failed dependency-health lookup is reported.** When deps.dev does not answer, `SIGNALS` now shows `malicious` and `deprecated` as `not read · deps.dev did not answer` in the console, Markdown and HTML, and `results.sarif` records why under `consulted`, instead of reading like dependency health turned off. A partial answer still ranks what it found and says it is incomplete.
+
+- **A license denial says whose policy denied it.** A license listed only in a component's `controls.licenses` read `Denied by this project's license policy`, which the console cuts before the setting it names. It now reads `Denied by the "api" component's license policy`, and `this project's` is kept for a license `config.controls.licenses` lists.
+
+- **A scanner refused at planning is refused once.** A component with several repositories printed the same refusal for an unaccepted effect, or for an option the scanner rejects, once per repository. It now prints each refusal once per component.
+
+- **`draugr validate` prints a provenance signer's refusal once.** A signer declared under `config.controls` with no identity is now refused once rather than once per component that inherits it, and the refusal ends there instead of pointing to `draugr controls --options`, which lists scanner options and says nothing about signers.
+
+- **`draugr validate` refuses a project SBOM in a format it cannot be assembled in.** `config.sbom.scope` `project` or `both` with a format other than `cyclonedx-json` is now refused before a scan, by `validate` and the editor schema, with the message the scan gave at the end of the run.
+
+- **Each subtree listed for one repository gets its own SBOM, and per-component files are renamed.** Each inventory is now named for its `paths`, as `.#app`, so the project document gives each its own `bom-ref`, which CycloneDX requires to be unique, and the per-component files read `sbom-api-app.cdx.json` instead of `sbom-api--2.cdx.json`.
+
+- **Options for a scanner that never runs are named.** A block of options for a non-default scanner, such as `mendSca` with a product token, did nothing without `enabled: true`, and nothing said so. `draugr validate` and `draugr scan` now warn about it, naming the block, unless some block in the descriptor enables the scanner.
+
+- **The `draugr explain` hint names the report your run wrote.** With no `-o`, a run whose `file` publisher writes `results.sarif` to another folder was told to read `.draugr/out`, which could hold an older report. The hint now names that file, with `-r` where `draugr explain` would not find it by itself.
+
 ## [0.201.2] - 2026-12-05
 
 ### Fixed
@@ -7829,7 +7855,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.2...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.3...HEAD
+[0.201.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.3
 [0.201.2]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.2
 [0.201.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.1
 [0.201.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.0
