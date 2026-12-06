@@ -328,7 +328,8 @@ func (r consoleReporter) Render(w io.Writer, d Data) error {
 		limit := consoleFixFirstLimit(d.TopN)
 		// Folded in the blocks a shortlist draws, and not under --top 0, which asks for every
 		// finding, nor in the compact view, whose point is showing how much there is.
-		rows := s.findings
+		rows, moved := gateFailingFirst(s.findings)
+		s.gateFirst = moved
 		if limit >= 0 && d.View != ViewCompact {
 			rows = foldFindings(rows)
 		}
@@ -478,6 +479,33 @@ func writeEffects(w io.Writer, col tui.Painter, s summary, d Data) {
 	}
 }
 
+// gateFailingFirst is the findings view's order on a run the gate failed: every finding that fails the
+// gate ahead of every one that does not, each part in the order sortFindings gave it. moved says the
+// order changed, which it does only where a finding that does not fail the gate was listed first.
+//
+// Only here, and not in sortFindings or the fix list's ranking, which put shipped code first whatever
+// the bands, so that a test fixture's P1 does not bury the shipped code's findings (see rankOrder).
+// That is the right order for a reader choosing what to work on, and the wrong one for a reader whose
+// run just failed and who needs to know why. A run that failed only on findings in tests would
+// otherwise open its list, and end its closer, on a shipped P3 whose fix leaves the run red.
+func gateFailingFirst(fs []finding) ([]finding, bool) {
+	failing := make([]finding, 0, len(fs))
+	var rest []finding
+	moved := false
+	for _, f := range fs {
+		if f.failsGate {
+			moved = moved || len(rest) > 0
+			failing = append(failing, f)
+			continue
+		}
+		rest = append(rest, f)
+	}
+	if !moved {
+		return fs, false
+	}
+	return append(failing, rest...), true
+}
+
 // fixFirstHeading names what the table below it actually contains.
 //
 // "Fix first" describes a shortlist, and the default is one, ten of however many, worst first. With
@@ -507,6 +535,9 @@ func fixFirstHeading(col tui.Painter, s summary, shown, total int) string {
 		order = english.And(lastKinds(s.findings)) + " last, by priority"
 	default:
 		order = "shipped code first, by priority"
+	}
+	if s.gateFirst {
+		order = "what fails the gate first, then " + order
 	}
 	// The heading counts findings, the ones the rows stand for and of how many where the list is cut,
 	// and never the rows, which the reader can see and which may each stand for several findings.
