@@ -12,6 +12,14 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.201.4] - 2026-12-06
+
+### Fixed
+
+- **A dependency-health warning during a scan starts on a line of its own.** When deps.dev did not answer, its warning was printed onto the end of the progress line.
+
+- **A run that fails only on findings in tests, docs or examples now says so.** Its last lines count them and name the two ways out: an exclusion with a reason, or `nonShippingPaths: suppress` for the control. On a failing run, Fix first lists what fails the gate first, so the finding it ends on is one that fails it.
+
 ## [0.201.3] - 2026-12-06
 
 ### Fixed
@@ -7855,7 +7863,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.3...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.4...HEAD
+[0.201.4]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.4
 [0.201.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.3
 [0.201.2]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.2
 [0.201.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.1
