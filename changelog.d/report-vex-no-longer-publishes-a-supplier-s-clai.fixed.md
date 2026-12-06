@@ -1,1 +1,0 @@
-- **`--report vex` no longer publishes a supplier's claim as your own.** A vulnerability a supplier's VEX document excused is written as `under_investigation`, with `status_notes` naming the supplier, their document and the date of their claim. Your scan's gate still honors the claim, and an exclusion with its own `vex:` status keeps its `not_affected`.

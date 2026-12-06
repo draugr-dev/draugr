@@ -1,1 +1,0 @@
-- **A failed dependency-health lookup is reported.** When deps.dev does not answer, `SIGNALS` now shows `malicious` and `deprecated` as `not read · deps.dev did not answer` in the console, Markdown and HTML, and `results.sarif` records why under `consulted`, instead of reading like dependency health turned off. A partial answer still ranks what it found and says it is incomplete.

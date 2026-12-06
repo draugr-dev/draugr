@@ -1,1 +1,0 @@
-- **A license denial says whose policy denied it.** A license listed only in a component's `controls.licenses` read `Denied by this project's license policy`, which the console cuts before the setting it names. It now reads `Denied by the "api" component's license policy`, and `this project's` is kept for a license `config.controls.licenses` lists.

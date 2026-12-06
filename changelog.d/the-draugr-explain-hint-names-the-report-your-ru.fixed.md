@@ -1,1 +1,0 @@
-- **The `draugr explain` hint names the report your run wrote.** With no `-o`, a run whose `file` publisher writes `results.sarif` to another folder was told to read `.draugr/out`, which could hold an older report. The hint now names that file, with `-r` where `draugr explain` would not find it by itself.
