@@ -235,8 +235,6 @@ jobs:
           # branch is urgent enough to block the change that introduces it, and two thresholds
           # would mean a P1 that is allowed in and never allowed out.
           fail-on-new: P1
-          # Adds the root .semgrepignore and the test-code exclusions; remove once merged.
-          trust-descriptor-change: 2cfc647fb5265c7b
           # A merge queue entry gets the pull request's gate, a diff against the commit the queue
           # built it on, gated by fail-on-new above. `auto` would pick a full scan there, as it does
           # for every event that is not a pull request, and a full scan judges the whole tree, so
