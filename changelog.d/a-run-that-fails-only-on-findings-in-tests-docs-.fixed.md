@@ -1,1 +1,0 @@
-- **A run that fails only on findings in tests, docs or examples now says so.** Its last lines count them and name the two ways out: an exclusion with a reason, or `nonShippingPaths: suppress` for the control. On a failing run, Fix first lists what fails the gate first, so the finding it ends on is one that fails it.
