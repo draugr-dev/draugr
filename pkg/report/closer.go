@@ -257,14 +257,14 @@ func nonShippingFailure(s summary) (says, hint string, settings []string) {
 	case n > 2:
 		says = fmt.Sprintf("all %d findings that fail the gate are %s", n, where)
 	}
-	hint = "exclude each with a reason in config.exclude"
+	hint = english.Choose(n, "exclude it", "exclude each") + " with a reason in config.exclude"
 	for _, c := range s.gateFailingControls {
 		if slices.Contains(nonShippingSetting, c) {
 			settings = append(settings, "config.controls."+c+".nonShippingPaths: suppress")
 		}
 	}
 	if len(settings) > 0 {
-		hint += ", or set aside every finding " + sarif.JustificationNonShipping + ":"
+		hint += ", or suppress every finding " + sarif.JustificationNonShipping + " with:"
 	}
 	return says, hint, settings
 }

@@ -537,7 +537,7 @@ func fixFirstHeading(col tui.Painter, s summary, shown, total int) string {
 		order = "shipped code first, by priority"
 	}
 	if s.gateFirst {
-		order = "what fails the gate first, then " + order
+		order = "gate failures first, then " + strings.Replace(order, "shipped code first", "shipped code", 1)
 	}
 	// The heading counts findings, the ones the rows stand for and of how many where the list is cut,
 	// and never the rows, which the reader can see and which may each stand for several findings.

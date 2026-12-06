@@ -83,9 +83,9 @@ func TestARunFailedOnlyByTestFindingsSaysSo(t *testing.T) {
 		t.Errorf("rows in order %v, want %v: what fails the gate first, then shipped code first", got, want)
 	}
 	for _, line := range []string{
-		"5 findings, what fails the gate first, then shipped code first, by priority",
+		"5 findings, gate failures first, then shipped code, by priority",
 		"both findings that fail the gate are in test files",
-		"exclude each with a reason in config.exclude, or set aside every finding in docs, examples or tests:\n    config.controls.sast.nonShippingPaths: suppress\n",
+		"exclude each with a reason in config.exclude, or suppress every finding in docs, examples or tests with:\n    config.controls.sast.nonShippingPaths: suppress\n",
 	} {
 		if !strings.Contains(out, line) {
 			t.Errorf("console lacks %q", line)
@@ -139,11 +139,11 @@ func TestNonShippingFailureWords(t *testing.T) {
 		{"one ships", summary{gateFailing: 2, gateFailingNonShipping: 1, gateFailingTests: 1, gateFailingControls: []string{"sast"}}, "", "", nil},
 		{"one, in a test", summary{gateFailing: 1, gateFailingNonShipping: 1, gateFailingTests: 1, gateFailingControls: []string{"iac"}},
 			"the finding that fails the gate is in a test file",
-			"exclude each with a reason in config.exclude, or set aside every finding in docs, examples or tests:",
+			"exclude it with a reason in config.exclude, or suppress every finding in docs, examples or tests with:",
 			[]string{"config.controls.iac.nonShippingPaths: suppress"}},
 		{"docs and tests, two controls", summary{gateFailing: 3, gateFailingNonShipping: 3, gateFailingTests: 1, gateFailingControls: []string{"sast", "sca"}},
 			"all 3 findings that fail the gate are in docs, examples or tests",
-			"exclude each with a reason in config.exclude, or set aside every finding in docs, examples or tests:",
+			"exclude each with a reason in config.exclude, or suppress every finding in docs, examples or tests with:",
 			[]string{"config.controls.sast.nonShippingPaths: suppress", "config.controls.sca.nonShippingPaths: suppress"}},
 		{"secrets takes no setting", summary{gateFailing: 2, gateFailingNonShipping: 2, gateFailingTests: 2, gateFailingControls: []string{"secrets"}},
 			"both findings that fail the gate are in test files",

@@ -1152,9 +1152,9 @@ another manifest that ships also holds is counted under that manifest's copy.
 In the console, the marked total is printed with the band counts, as `N findings in test files`
 where every one is a test and `N findings in docs, examples or tests` otherwise, and the Fix first
 heading says `shipped code first`. On a run the gate failed, the findings that fail it are listed
-first, ahead of shipped code, and the heading says `what fails the gate first`. Where every finding
-that fails it is marked, the run's last lines say so and name this setting for each control that
-takes it. `report.json` carries the label on each finding as `nonShipping`.
+first, ahead of shipped code, and the heading says `gate failures first, then shipped code`. Where
+every finding that fails it is marked, the run's last lines say so and name this setting for each
+control that takes it, and for `secrets`, which takes none, an exclusion alone. `report.json` carries the label on each finding as `nonShipping`.
 
 The suppression's `origin` is `setting` and its `source` is the key that decided, as for
 development dependencies. [`draugr init`](cli.md#draugr-init-dir) proposes an `ignore` line for each of
