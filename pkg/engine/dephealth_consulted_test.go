@@ -90,10 +90,10 @@ func TestAFailedDependencyHealthLookupIsRecordedWithWhy(t *testing.T) {
 		known map[string]dephealth.Package
 		want  sarif.Consulted
 	}{
-		"failed": {want: sarif.Consulted{Signal: dephealth.DatasetName, Failed: "deps.dev: 503"}},
+		"failed": {want: sarif.Consulted{Signal: dephealth.DatasetName, Failed: "deps.dev: 503", Asked: 2}},
 		"failed part-way": {
 			known: map[string]dephealth.Package{"pkg:npm/api@1.0.0": {}},
-			want:  sarif.Consulted{Signal: dephealth.DatasetName, AsOf: "2026-10-31", Entries: 1, Failed: "deps.dev: 503"},
+			want:  sarif.Consulted{Signal: dephealth.DatasetName, AsOf: "2026-10-31", Entries: 1, Failed: "deps.dev: 503", Asked: 2},
 		},
 	} {
 		consulted, _ := healthRun(t, tc.known, errors.New("deps.dev: 503"))

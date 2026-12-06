@@ -1226,3 +1226,38 @@ func TestScannerDataReachesTheDocument(t *testing.T) {
 		t.Error("a run whose scanners report nothing wrote a scannerData key")
 	}
 }
+
+// A lookup made during the run that did not answer is in report.json with why and how many packages it
+// was asked about, beside the datasets that answered, so a script reading it can tell the run from one
+// that never asked.
+func TestReportJSONRecordsALookupThatFailed(t *testing.T) {
+	run := prioritizedRun()
+	run.Consulted = []sarif.Consulted{
+		{Signal: "kev", AsOf: "2026-10-30", Entries: 1},
+		{Signal: "dependency-health", Entries: 1, Failed: "deps.dev: 503", Asked: 3},
+	}
+	var buf bytes.Buffer
+	if err := RenderJSON(&buf, saga.Release{Version: "1"}, run, sampleVerdict(), ""); err != nil {
+		t.Fatal(err)
+	}
+	var doc struct {
+		Consulted []sarif.Consulted `json:"consulted"`
+	}
+	if err := json.Unmarshal(buf.Bytes(), &doc); err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(doc.Consulted, run.Consulted) {
+		t.Errorf("consulted = %+v, want %+v", doc.Consulted, run.Consulted)
+	}
+	if !strings.Contains(buf.String(), `"failed": "deps.dev: 503"`) || !strings.Contains(buf.String(), `"asked": 3`) {
+		t.Errorf("report.json does not spell the failure as results.sarif does:\n%s", buf.String())
+	}
+
+	buf.Reset()
+	if err := RenderJSON(&buf, saga.Release{Version: "1"}, prioritizedRun(), sampleVerdict(), ""); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(buf.String(), `"consulted"`) {
+		t.Error("a run that consulted nothing writes a consulted key")
+	}
+}

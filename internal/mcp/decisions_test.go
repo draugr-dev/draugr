@@ -256,3 +256,17 @@ func TestNoFeedsMeansNoneWereConsulted(t *testing.T) {
 		t.Errorf("feeds = %+v, want none for a scan that loaded no exploitability data", out.Feeds)
 	}
 }
+
+// A lookup that failed comes back from summarize_report with why and how many packages it was asked
+// about, so a model reading the feeds can tell it from one that answered.
+func TestAFailedLookupIsInTheFeeds(t *testing.T) {
+	rep := sarif.Report{
+		Consulted: []sarif.Consulted{{Signal: "dependency-health", Entries: 1, Failed: "deps.dev: 503", Asked: 3}},
+		Results:   []sarif.Result{{RuleID: "r", Level: sarif.LevelError}},
+	}
+	out := summarized(rep, "", 0)
+	want := []Feed{{Signal: "dependency-health", Entries: 1, Failed: "deps.dev: 503", Asked: 3}}
+	if len(out.Feeds) != 1 || out.Feeds[0] != want[0] {
+		t.Errorf("feeds = %+v, want %+v", out.Feeds, want)
+	}
+}
