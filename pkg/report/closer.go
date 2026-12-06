@@ -10,6 +10,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/saga"
+	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/tui"
 )
 
@@ -78,6 +79,14 @@ func writeCloser(e *endWriter, col tui.Painter, s summary, d Data, first *findin
 		}
 		for _, line := range lines {
 			_, _ = fmt.Fprintf(e, "  %s\n", col.Paint(cDim, line))
+		}
+	}
+	if says, hint, settings := nonShippingFailure(s); says != "" {
+		writeWrapped(e, col, cAccent, "  ", says)
+		writeWrapped(e, col, cDim, "  ", hint)
+		// A line each, never wrapped, so each reads as the descriptor writes it and copies whole.
+		for _, setting := range settings {
+			_, _ = fmt.Fprintf(e, "    %s\n", setting)
 		}
 	}
 	if first != nil {
@@ -218,4 +227,44 @@ func closerFix(col tui.Painter, f finding) (plain, painted string) {
 	}
 	phrase := fixPhrase(f)
 	return join(name, "fix "+phrase), join(name, col.Paint(cDim, "fix")+" "+col.Paint(tui.StyleFixed, phrase))
+}
+
+// nonShippingSetting lists the controls that take nonShippingPaths, which the hint can name. secrets
+// does not: a credential committed in a test fixture is as live as one beside the code if it is real.
+var nonShippingSetting = []string{"iac", "sast", "sca"}
+
+// nonShippingFailure is the closer's account of a run that failed only on findings under docs,
+// examples or tests: a line saying so, with the count and the label the rows wear, and a hint naming
+// the ways out, and the settings that take one of them, each as the descriptor writes it. All empty
+// where any finding that fails the gate is in shipped code, or none does.
+//
+// The rows label each such finding and the counts say how many there are, and neither says that they
+// are why the run failed. That is the first thing a reader of a newly failing run needs, and the one
+// thing they cannot work out from a listing that puts shipped code first.
+func nonShippingFailure(s summary) (says, hint string, settings []string) {
+	n := s.gateFailing
+	if n == 0 || s.gateFailingNonShipping < n {
+		return "", "", nil
+	}
+	where := sarif.JustificationNonShipping
+	if s.gateFailingTests == n {
+		where = english.Choose(n, "in a test file", "in test files")
+	}
+	says = "the finding that fails the gate is " + where
+	switch {
+	case n == 2:
+		says = "both findings that fail the gate are " + where
+	case n > 2:
+		says = fmt.Sprintf("all %d findings that fail the gate are %s", n, where)
+	}
+	hint = english.Choose(n, "exclude it", "exclude each") + " with a reason in config.exclude"
+	for _, c := range s.gateFailingControls {
+		if slices.Contains(nonShippingSetting, c) {
+			settings = append(settings, "config.controls."+c+".nonShippingPaths: suppress")
+		}
+	}
+	if len(settings) > 0 {
+		hint += ", or suppress every finding " + sarif.JustificationNonShipping + " with:"
+	}
+	return says, hint, settings
 }

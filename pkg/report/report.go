@@ -854,6 +854,9 @@ type finding struct {
 	control, ruleID, tool, priority, location, message string
 	// fingerprint identifies the finding across runs.
 	fingerprint string
+	// failsGate says this finding is one the gate failed the run on. Set by summarize, on a run that
+	// failed, and nowhere else: the fix list and report.json rank without it.
+	failsGate bool
 	// component is which part of the application the finding belongs to, empty for a
 	// project-scoped control. A location alone is ambiguous once a descriptor has more than one.
 	component string
@@ -1045,6 +1048,16 @@ type summary struct {
 	// aside is how many counted findings are listed after the rest for a reason of their own, such
 	// as code a generator wrote, so the heading does not call the order priority alone.
 	aside int
+	// gateFailing is how many counted findings fail the gate on a run that failed, and
+	// gateFailingNonShipping and gateFailingTests how many of them sit under docs, examples or tests,
+	// and in tests. gateFailingControls are the controls those non-shipping ones were reported under.
+	// Counted over every finding, for the reason bySignal is: a listing cut at ten rows still has to
+	// say what fails the run.
+	gateFailing, gateFailingNonShipping, gateFailingTests int
+	gateFailingControls                                   []string
+	// gateFirst says the findings view moved what fails the gate ahead of findings that do not
+	// (gateFailingFirst), which the heading then names as the order.
+	gateFirst bool
 
 	// What the run could not do, and what it set aside. A report that omits these describes a thinner
 	// run rather than a broken one. And a reader cannot tell the difference, which is the reading that
@@ -1085,6 +1098,9 @@ func summarize(d Data) summary {
 		names = append(names, name)
 	}
 	sort.Strings(names)
+	// The gate's own test, applied per finding, and only on a run it failed: on a passing run no
+	// finding fails it, and asking would only cost the time.
+	gate, judged := d.Gate.skald().Policy, d.Verdict.Verdict == norn.Fail
 
 	for _, name := range names {
 		rep := d.Run.Controls[name].Report
@@ -1197,7 +1213,12 @@ func summarize(d Data) summary {
 			} else if res.Aside != "" {
 				s.aside++
 			}
-			s.findings = append(s.findings, findingOf(name, rep, res))
+			f := findingOf(name, rep, res)
+			if judged && gate.FindingFails(f.control, res) {
+				f.failsGate = true
+				s.countGateFailing(f)
+			}
+			s.findings = append(s.findings, f)
 		}
 	}
 	sortFindings(s.findings)
@@ -1216,6 +1237,22 @@ func summarize(d Data) summary {
 		s.findings = kept
 	}
 	return s
+}
+
+// countGateFailing counts a finding that fails the gate, and where it sits.
+func (s *summary) countGateFailing(f finding) {
+	s.gateFailing++
+	if f.nonShipping == "" {
+		return
+	}
+	s.gateFailingNonShipping++
+	if f.nonShipping == nonshipping.Test {
+		s.gateFailingTests++
+	}
+	if !slices.Contains(s.gateFailingControls, f.control) {
+		s.gateFailingControls = append(s.gateFailingControls, f.control)
+		sort.Strings(s.gateFailingControls)
+	}
 }
 
 // findingOf is one result as the human reporters and the fix list hold it.
