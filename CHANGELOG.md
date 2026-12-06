@@ -16,6 +16,10 @@ _Nothing yet._
 
 ### Fixed
 
+- **A passing sast gate can now fail: test files Semgrep skipped by default are now read.** Without a `.semgrepignore`, `test/`, `tests/` and Go `_test.go` files count, labeled non-shipping: fix or exclude each finding, or set `nonShippingPaths: suppress`. With `.semgrepignore` files only below the root, they stay skipped and are listed unread; a root `.semgrepignore` replaces Semgrep's built-in list.
+
+- **`--report vex` no longer publishes a supplier's claim as your own.** A vulnerability a supplier's VEX document excused is written as `under_investigation`, with `status_notes` naming the supplier, their document and the date of their claim. Your scan's gate still honors the claim, and an exclusion with its own `vex:` status keeps its `not_affected`.
+
 - **A Dart advisory that `trivy-fs` and `grype-fs` both find is counted once.** It was counted twice, because Grype names pub.dev in the package URL and Trivy does not. The counted row now says "also found by grype".
 
 - **A failed dependency-health lookup is reported.** When deps.dev does not answer, `SIGNALS` now shows `malicious` and `deprecated` as `not read · deps.dev did not answer` in the console, Markdown and HTML, and `results.sarif` records why under `consulted`, instead of reading like dependency health turned off. A partial answer still ranks what it found and says it is incomplete.
@@ -28,13 +32,9 @@ _Nothing yet._
 
 - **`draugr validate` refuses a project SBOM in a format it cannot be assembled in.** `config.sbom.scope` `project` or `both` with a format other than `cyclonedx-json` is now refused before a scan, by `validate` and the editor schema, with the message the scan gave at the end of the run.
 
-- **One repository listed once per subtree gets one SBOM per subtree.** Each inventory is now named for its `paths`, as `.#app`, so the project document gives each its own `bom-ref`, which CycloneDX requires to be unique, and the per-component files read `sbom-api-app.cdx.json` instead of `sbom-api--2.cdx.json`.
+- **Each subtree listed for one repository gets its own SBOM, and per-component files are renamed.** Each inventory is now named for its `paths`, as `.#app`, so the project document gives each its own `bom-ref`, which CycloneDX requires to be unique, and the per-component files read `sbom-api-app.cdx.json` instead of `sbom-api--2.cdx.json`.
 
 - **Options for a scanner that never runs are named.** A block of options for a non-default scanner, such as `mendSca` with a product token, did nothing without `enabled: true`, and nothing said so. `draugr validate` and `draugr scan` now warn about it, naming the block, unless some block in the descriptor enables the scanner.
-
-- **`--report vex` no longer publishes a supplier's claim as your own.** A vulnerability a supplier's VEX document excused is written as `under_investigation`, with `status_notes` naming the supplier, their document and the date of their claim. Your scan's gate still honors the claim, and an exclusion with its own `vex:` status keeps its `not_affected`.
-
-- **sast reads test files Semgrep skipped by default, so a passing gate can now fail.** Without a `.semgrepignore`, `test/`, `tests/` and Go `_test.go` files went unread. Their findings now count, labeled non-shipping: fix or exclude each, or set `nonShippingPaths: suppress`. Where `.semgrepignore` files sit only below the root, those files are listed unread instead; a root `.semgrepignore` fixes that.
 
 - **The `draugr explain` hint names the report your run wrote.** With no `-o`, a run whose `file` publisher writes `results.sarif` to another folder was told to read `.draugr/out`, which could hold an older report. The hint now names that file, with `-r` where `draugr explain` would not find it by itself.
 
