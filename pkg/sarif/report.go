@@ -1475,6 +1475,10 @@ type Consulted struct {
 	// signal, which reads exactly like one nobody asked for, and only one of them is a check that
 	// was meant to run.
 	Failed string `json:"failed,omitempty"`
+	// Asked is how many packages a lookup that failed was asked about, so a reader can tell a lookup
+	// that answered for most of them from one that answered for none: Entries of Asked. Zero for a
+	// dataset that answered, or one read from a file rather than looked up.
+	Asked int `json:"asked,omitempty"`
 }
 
 // Provenance is one scanner's account of a run it performed.

@@ -4619,6 +4619,7 @@ func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]
 				c = []sarif.Consulted{{Signal: dephealth.DatasetName}}
 			}
 			c[0].Failed = err.Error()
+			c[0].Asked = len(purls)
 			return c
 		}
 	}

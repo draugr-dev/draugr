@@ -108,6 +108,12 @@ type jsonReport struct {
 	// Exploitability names the datasets that enriched this run's severities, so a report can
 	// be checked against the data it was computed from. Absent when no enrichment ran.
 	Exploitability []FeedProvenance `json:"exploitability,omitempty"`
+	// Consulted is each dataset the run ranked with as results.sarif records it: what it is, as of
+	// when, how many records it held, and for a lookup made during the run that did not answer in
+	// full, why and how many packages it was asked about. The datasets read from a file are also in
+	// Exploitability, with where they came from; a lookup such as dependency health is only here.
+	// Without it a run whose lookup failed reads like one that never asked. Absent when none was.
+	Consulted []sarif.Consulted `json:"consulted,omitempty"`
 	// ScannerData is the state of each data source the run's scanners read: the tool, the data,
 	// its version, when its publisher built it and when this machine downloaded it, as the tools
 	// report them. Beside Exploitability because both answer how current the data behind a finding
@@ -1385,6 +1391,7 @@ func RenderJSONFor(w io.Writer, project string, release saga.Release, run engine
 
 	doc.Priorities, doc.Suppressed, doc.Findings = summarizePriorities(run, minPriority)
 	doc.Exploitability = feeds
+	doc.Consulted = run.Consulted
 	doc.Reachability = reachabilityOf(run)
 
 	reports := make([]sarif.Report, 0, len(run.Controls))

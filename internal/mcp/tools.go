@@ -321,6 +321,8 @@ type Feed struct {
 	Stale     bool    `json:"stale,omitempty" jsonschema:"the copy was older than the scan's maxAge when it was read"`
 	Entries   int     `json:"entries,omitempty"`
 	Threshold float64 `json:"threshold,omitempty" jsonschema:"the EPSS probability at or above which a finding was raised"`
+	Failed    string  `json:"failed,omitempty" jsonschema:"why a lookup made during the scan did not answer in full; entries then counts what it did answer. Its signals were not checked for the rest"`
+	Asked     int     `json:"asked,omitempty" jsonschema:"how many packages a lookup that failed was asked about; entries of asked answered"`
 }
 
 // SummarizeOutput is the ranked answer to "what should I fix?".
@@ -437,7 +439,7 @@ func summarize(rep sarif.Report, actions []report.Action, minPriority string, li
 	out.Accepted = accepted
 	for _, c := range rep.Consulted {
 		out.Feeds = append(out.Feeds, Feed{
-			Signal: c.Signal, AsOf: c.AsOf, Stale: c.Stale, Entries: c.Entries, Threshold: c.Threshold,
+			Signal: c.Signal, AsOf: c.AsOf, Stale: c.Stale, Entries: c.Entries, Threshold: c.Threshold, Failed: c.Failed, Asked: c.Asked,
 		})
 	}
 	out.Next = nextStep(out, actions, minPriority)

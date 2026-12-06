@@ -1,0 +1,1 @@
+- **`report.json` now records a dependency-health lookup that failed.** Its `consulted` list carries the same entries as `results.sarif`, with why the lookup failed and, in the new `asked`, how many packages it was asked about. A script can tell that run from one that never asked, and `summarize_report` returns both.
