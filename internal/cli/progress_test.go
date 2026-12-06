@@ -2,10 +2,15 @@ package cli
 
 import (
 	"bytes"
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"regexp"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/draugr-dev/draugr/internal/enrich"
 
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/tui"
@@ -531,5 +536,48 @@ func TestDoneLeavesTheRowAboveTheFrame(t *testing.T) {
 		if s.row != 1 || s.col != 0 {
 			t.Errorf("%d-row frame: the report would start at row %d col %d, want the frame's first row", drawn, s.row, s.col)
 		}
+	}
+}
+
+// The dependency-health lookup runs mid-scan, while the progress line is drawn, so a warning that it
+// did not answer erases the line before it prints rather than landing on the end of it.
+func TestADependencyHealthWarningErasesTheProgressLine(t *testing.T) {
+	cacheHome(t)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		http.Error(w, "unavailable", http.StatusServiceUnavailable)
+	}))
+	t.Cleanup(srv.Close)
+	orig := enrich.DepsDevEndpoint
+	enrich.DepsDevEndpoint = srv.URL
+	t.Cleanup(func() { enrich.DepsDevEndpoint = orig })
+
+	// The line a terminal would show. The scan draws none of its own here, since its stderr is not a
+	// terminal, so this one stays the line on the terminal throughout.
+	var term bytes.Buffer
+	p := newProgressLineFor(&term)
+	t.Cleanup(func() { p.done(); active.Store(nil) })
+	p.update(engine.ProgressEvent{Total: 6, Complete: 6})
+	term.Reset()
+
+	reg := engine.NewRegistry()
+	reg.RegisterController(fakeController{})
+	reg.RegisterScanner(pkgScanner{})
+	path := writeSaga(t, strings.Replace(sagaWithKEV, "  exploitability:\n    kev: cache\n",
+		"  dependencyHealth:\n    enabled: true\n", 1))
+	stderr := captureStderr(t)
+	var out bytes.Buffer
+	if err := runScan(context.Background(), path,
+		scanOptions{failOn: "error", minPriority: "P4", format: "json", epssThreshold: 0.5, setFlags: map[string]bool{}},
+		reg, &out); err != nil && !strings.Contains(err.Error(), "policy verdict: fail") {
+		t.Fatal(err)
+	}
+
+	drawn := term.String()
+	at := strings.Index(drawn, "dependency health:")
+	if at < 0 {
+		t.Fatalf("the warning did not go through the progress line's writer; terminal %q, stderr %q", drawn, stderr())
+	}
+	if !strings.HasSuffix(drawn[:at], "\r\033[2K") {
+		t.Errorf("the warning was not preceded by an erase of the drawn line: %q", drawn[:at])
 	}
 }

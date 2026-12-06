@@ -1,0 +1,1 @@
+- **A dependency-health warning during a scan starts on a line of its own.** When deps.dev did not answer, its warning was printed onto the end of the progress line.

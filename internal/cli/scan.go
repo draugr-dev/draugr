@@ -439,8 +439,10 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 			return fmt.Errorf("the organization's policy refuses this run: %s", refusedRules(orgPolicy))
 		}
 	}
+	// Through LogWriter: the dependency-health lookup runs mid-scan, while the progress line is
+	// drawn, and its warning would otherwise land on the end of that line.
 	enrichment, err := enrich.Load(ctx, exploitSettings(opts, model.Config.Exploitability),
-		model.Config.DependencyHealth, os.Stderr)
+		model.Config.DependencyHealth, LogWriter(os.Stderr))
 	if err != nil {
 		return err
 	}
