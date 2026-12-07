@@ -12,6 +12,14 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.201.5] - 2026-12-07
+
+### Fixed
+
+- **A run that fails on findings in docs, examples or tests no longer suggests `nonShippingPaths` for `secrets` findings.** The final lines now say how many findings the suggested settings clear and list the `secrets` ones separately. Those stay counted until you exclude each with a reason in `config.exclude`.
+
+- **`report.json` now records a failed dependency-health lookup.** Its `consulted` list matches `results.sarif`, including why the lookup failed. The new `asked` field gives how many packages were asked about, so a script can tell a failed lookup from no lookup. `summarize_report` returns both.
+
 ## [0.201.4] - 2026-12-06
 
 ### Fixed
@@ -7863,7 +7871,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.4...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.5...HEAD
+[0.201.5]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.5
 [0.201.4]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.4
 [0.201.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.3
 [0.201.2]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.2
