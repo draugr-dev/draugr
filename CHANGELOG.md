@@ -16,9 +16,9 @@ _Nothing yet._
 
 ### Fixed
 
-- **A run failing on findings in docs or tests no longer offers `nonShippingPaths` for its `secrets` findings.** The closer counts the findings the setting clears and names the `secrets` ones apart: a credential is live wherever it is committed, so only an exclusion with a reason clears it.
+- **A run that fails on findings in docs, examples or tests no longer suggests `nonShippingPaths` for `secrets` findings.** The final lines now say how many findings the suggested settings clear and list the `secrets` ones separately. Those stay counted until you exclude each with a reason in `config.exclude`.
 
-- **`report.json` now records a dependency-health lookup that failed.** Its `consulted` list carries the same entries as `results.sarif`, with why the lookup failed and, in the new `asked`, how many packages it was asked about. A script can tell that run from one that never asked, and `summarize_report` returns both.
+- **`report.json` now records a failed dependency-health lookup.** Its `consulted` list matches `results.sarif`, including why the lookup failed. The new `asked` field gives how many packages were asked about, so a script can tell a failed lookup from no lookup. `summarize_report` returns both.
 
 ## [0.201.4] - 2026-12-06
 
