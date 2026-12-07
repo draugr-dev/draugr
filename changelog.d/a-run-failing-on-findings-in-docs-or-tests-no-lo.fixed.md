@@ -1,1 +1,0 @@
-- **A run failing on findings in docs or tests no longer offers `nonShippingPaths` for its `secrets` findings.** The closer counts the findings the setting clears and names the `secrets` ones apart: a credential is live wherever it is committed, so only an exclusion with a reason clears it.
