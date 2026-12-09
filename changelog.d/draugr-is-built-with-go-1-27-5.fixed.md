@@ -1,1 +1,0 @@
-- **Draugr is built with Go 1.27.5**, which carries Go's security fixes to `encoding/json` and `net/http`, which Draugr uses to read scanner output and reach registries and advisory feeds, and to `mime` and `mime/multipart`, which `net/http` links in.

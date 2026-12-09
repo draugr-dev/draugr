@@ -1,0 +1,1 @@
+- **Releases up to 0.201.5 can spend excessive CPU or memory on what a server they contact sends: a long invalid hostname, very many trailers, or a crafted media type or multipart header** (CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049). govulncheck traces all four from `draugr scan`. Upgrade: this release is built with Go 1.27.5 and `golang.org/x/net` v0.64.0.
