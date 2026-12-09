@@ -1,0 +1,1 @@
+- **Releases up to 0.201.5 can spend excessive CPU on a long invalid hostname, such as a redirect a server sends, or on a response carrying very many trailers** (CVE-2026-97044, CVE-2026-97047). govulncheck traces both from Draugr's own HTTP requests. Upgrade: this release is built with Go 1.27.5 and `golang.org/x/net` v0.64.0, which fix them.

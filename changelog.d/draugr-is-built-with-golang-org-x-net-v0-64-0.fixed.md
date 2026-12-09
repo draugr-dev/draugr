@@ -1,1 +1,0 @@
-- **Draugr is built with `golang.org/x/net` v0.64.0**, which fixes CVE-2026-97044 and CVE-2026-97047, two ways to make an HTTP client or server spend excessive CPU. Draugr links the module's `idna`, `http2` and `html` packages, which its HTTP requests and its reading of web pages use.
