@@ -368,6 +368,25 @@ authenticated run is distinguishable from an anonymous one. Their findings are n
 cache key carries the same marker, so configuring credentials invalidates results gathered without
 them rather than reusing them.
 
+**The scan checks that its credential still works when it ends.** A session can end partway: the
+spec lists an operation that logs out or resets data, and the fuzzing calls it, or the token expires
+before the scan does. The operations behind the login then answer an error, and the run would read
+as though they had been tested signed in. So for a host with `spec`, Draugr requests one operation
+that needs the credential before Nuclei starts and again once it ends, and records both answers as
+`credentialCheck`. It picks the first GET, by path, that the spec marks with `security` (its own,
+or the document's), that has no path parameter, and that the scan already sends:
+
+- **Refused before the scan** (401 or 403): the scan stops before Nuclei sends anything, naming
+  the operation and the status, as for an empty variable.
+- **Worked before and not after** (any status from 400 on): the control is in error as a partial
+  scan. Its findings are kept, the error names the operation and both statuses, and `authenticated`
+  reads `bearer, until the credential stopped working`.
+- **Worked both times**: `credentialCheck` reads `GET /me answered 200 before the scan and after it`.
+
+Where the host has no `spec`, or the spec marks no such GET, `credentialCheck` says the check was
+not made and why. An operation whose `security` makes the credential optional (`[{}]`) answers
+without one as well, so it is never picked.
+
 ## Links
 
 - Nuclei: https://github.com/projectdiscovery/nuclei
