@@ -1,0 +1,1 @@
+- **A namespace another component claims is no longer counted again for the component that declares its cluster whole.** Its pods and policies are reported once, for the team that owns the namespace, and the whole-cluster scan's scope names the namespaces it left out.

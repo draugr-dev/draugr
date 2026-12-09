@@ -247,7 +247,7 @@ func evaluateAccess(
 	out := map[string]policyVerdict{}
 	scoped := len(namespaces) > 0
 
-	bindings, err := listNamespaced(namespaces, func(ns string) (*rbacv1.RoleBindingList, error) {
+	bindings, err := listNamespaced(ctx, namespaces, func(ns string) (*rbacv1.RoleBindingList, error) {
 		return client.RbacV1().RoleBindings(ns).List(ctx, metav1.ListOptions{})
 	}, func(l *rbacv1.RoleBindingList) []rbacv1.RoleBinding { return l.Items })
 	if err != nil {
@@ -308,11 +308,11 @@ func evaluateNetworkPolicies(ctx context.Context, client kubernetes.Interface, n
 			readFailed(ctx, []string{"5.3.2"}, "list", "namespaces", err)
 			return policyVerdict{}, false
 		}
-		for _, ns := range list.Items {
+		for _, ns := range unclaimed(ctx, list.Items) {
 			names = append(names, ns.Name)
 		}
 	}
-	policies, err := listNamespaced(namespaces, func(ns string) (*networkingv1.NetworkPolicyList, error) {
+	policies, err := listNamespaced(ctx, namespaces, func(ns string) (*networkingv1.NetworkPolicyList, error) {
 		return client.NetworkingV1().NetworkPolicies(ns).List(ctx, metav1.ListOptions{})
 	}, func(l *networkingv1.NetworkPolicyList) []networkingv1.NetworkPolicy { return l.Items })
 	if err != nil {
