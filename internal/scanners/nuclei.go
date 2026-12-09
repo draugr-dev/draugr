@@ -32,6 +32,10 @@ type nucleiScanner struct {
 	// reach checks the endpoint answers before Nuclei runs (see nucleiReach). Nil skips the check,
 	// for a test that fakes run against an address nothing listens on.
 	reach func(ctx context.Context, url, header string) error
+	// credential requests one operation with the scan's header and returns its status, so an
+	// authenticated scan learns whether its credential worked before it ran and still worked after
+	// (see credentialCheck). Nil makes no check, for a test that fakes run.
+	credential func(ctx context.Context, url, header string) (int, error)
 	// resolvConf is where the machine's DNS resolvers are read from, for -r. Empty passes no -r, for a
 	// test that does not care about the command line's resolvers.
 	resolvConf string
@@ -89,6 +93,7 @@ func NewNuclei() plugin.Scanner {
 		run:        execNuclei,
 		templates:  sharedNucleiTemplates,
 		reach:      nucleiReach,
+		credential: nucleiCredentialStatus,
 		resolvConf: nucleiResolvConf,
 	}
 }
@@ -363,8 +368,9 @@ func (s nucleiScanner) Scan(ctx context.Context, target plugin.Target, cfg plugi
 	// without the first the spec would narrow the scan it was declared to widen.
 	argvs := [][]string{nucleiArgv(host.URL, headerFile, options)}
 	var spec preparedSpec
+	var endpoint string
 	if host.Spec != nil {
-		endpoint, err := endpointForSpec(host.URL)
+		endpoint, err = endpointForSpec(host.URL)
 		if err != nil {
 			return sarif.Report{}, fmt.Errorf("nuclei: %w", err)
 		}
@@ -404,6 +410,14 @@ func (s nucleiScanner) Scan(ctx context.Context, target plugin.Target, cfg plugi
 		argvs = append(argvs, nucleiSpecArgv(spec.Path, specHeaderFile, options))
 	}
 
+	// An authenticated scan asks an operation that needs the credential whether it works, now and
+	// again once the scan ends. A credential refused now stops the scan before a probe is sent, as an
+	// empty one does; one that stops working during the scan leaves it partial.
+	check := s.checkCredential(ctx, host, spec, endpoint, header)
+	if check != nil && check.err == nil && rejected(check.before) {
+		return sarif.Report{}, check.rejectedError(host.URL)
+	}
+
 	// A spec scan's two runs select templates differently, the first those that do not fuzz and the
 	// second those that do, and a set the descriptor narrowed, by naming templates or tags, can hold
 	// none for one of them. Nuclei then exits 1 with "no templates provided for scan". That run is
@@ -438,11 +452,14 @@ func (s nucleiScanner) Scan(ctx context.Context, target plugin.Target, cfg plugi
 		return sarif.Report{}, errors.New("nuclei: the templates this scan may use hold none that run at the " +
 			"endpoint and none that fuzz the spec's operations, so nothing was scanned")
 	}
+	if check != nil && check.worked() {
+		check.after, check.err = s.credential(ctx, endpoint+check.path, header)
+	}
 	report := sarif.Report{Tool: s.info.Name, Results: results}
 	// Recorded so a reader can tell which of two very different scans produced this. An
 	// authenticated run reaches the application; an anonymous one reaches the login page, and
 	// their findings are not comparable.
-	prov := nucleiProvenance(host, spec, ran)
+	prov := nucleiProvenance(host, spec, ran, check)
 	prov.Fields = append(prov.Fields, nucleiOptionFields(cfg)...)
 	if !nucleiNamesTemplates(cfg) {
 		prov.Fields = append(prov.Fields, nucleiLeftOut(leftOut))
@@ -451,12 +468,41 @@ func (s nucleiScanner) Scan(ctx context.Context, target plugin.Target, cfg plugi
 		prov.Fields = append(prov.Fields, *resolverField)
 	}
 	report.Provenance = append(report.Provenance, prov)
-	// Nuclei stopped testing the endpoint partway, so the scan read part of it. The findings stand, and
-	// the control is in error rather than reading as a complete scan.
+	// Nuclei stopped testing the endpoint partway, or the credential stopped working, so the scan read
+	// part of what it was declared to. The findings stand, and the control is in error rather than
+	// reading as a complete scan.
+	var partial []error
 	if dropped != nil {
-		return report, &plugin.PartialScanError{Report: report, Err: nucleiDropError(host.URL, *dropped)}
+		partial = append(partial, nucleiDropError(host.URL, *dropped))
+	}
+	if check != nil && check.lost() {
+		partial = append(partial, check.lostError(host.URL))
+	}
+	if len(partial) > 0 {
+		return report, &plugin.PartialScanError{Report: report, Err: errors.Join(partial...)}
 	}
 	return report, nil
+}
+
+// checkCredential makes the first half of an authenticated scan's credential check: the operation
+// it will request, and what that answered before the scan. Nil for an anonymous scan, and where the
+// scanner makes no check.
+func (s nucleiScanner) checkCredential(ctx context.Context, host plugin.HostTarget, spec preparedSpec,
+	endpoint, header string) *credentialCheck {
+	if header == "" || s.credential == nil {
+		return nil
+	}
+	c := credentialCheck{variable: host.Auth.TokenEnv}
+	switch {
+	case host.Spec == nil:
+		c.notMade = "the host declares no spec, so no operation is known to need the credential"
+	case spec.Secured == "":
+		c.notMade = "the spec marks no GET operation without path parameters as needing a credential"
+	default:
+		c.path = spec.Secured
+		c.before, c.err = s.credential(ctx, endpoint+c.path, header)
+	}
+	return &c
 }
 
 // nucleiProvenance says whether the scan authenticated, and as what, by naming the variable, never
@@ -468,7 +514,11 @@ func (s nucleiScanner) Scan(ctx context.Context, target plugin.Target, cfg plugi
 //
 // For a host with spec, ran says which of its two runs had templates to run, the default templates
 // at the endpoint and then the fuzzing of the spec's operations.
-func nucleiProvenance(host plugin.HostTarget, spec preparedSpec, ran []bool) sarif.Provenance {
+//
+// For an authenticated scan, check says whether the credential still worked when the scan ended. One
+// that stopped working is recorded as such beside the type, since the scan was authenticated only
+// until then.
+func nucleiProvenance(host plugin.HostTarget, spec preparedSpec, ran []bool, check *credentialCheck) sarif.Provenance {
 	fields := []sarif.Field{{Key: "endpoint", Value: plugin.SourceURL(host.URL)}}
 	if host.Spec != nil {
 		fields = append(fields,
@@ -485,9 +535,16 @@ func nucleiProvenance(host plugin.HostTarget, spec preparedSpec, ran []bool) sar
 		}
 	}
 	if host.Auth != nil {
+		kind := host.Auth.Kind
+		if check != nil && check.lost() {
+			kind += ", until the credential stopped working"
+		}
 		fields = append(fields,
-			sarif.Field{Key: "authenticated", Value: host.Auth.Kind},
+			sarif.Field{Key: "authenticated", Value: kind},
 			sarif.Field{Key: "credentialFrom", Value: "$" + host.Auth.TokenEnv})
+		if check != nil {
+			fields = append(fields, sarif.Field{Key: "credentialCheck", Value: check.field()})
+		}
 	}
 	return sarif.Provenance{Tool: "nuclei", Fields: fields}
 }

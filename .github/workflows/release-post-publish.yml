@@ -52,7 +52,7 @@ on:
 env:
   TAG: ${{ inputs.tag }}
   # The patch ci.yml pins, for the reason given there.
-  GO_VERSION: "1.27.4"
+  GO_VERSION: "1.27.5"
 
 permissions:
   contents: read

@@ -12,6 +12,24 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.201.7] - 2026-12-09
+
+0.201.6 was never published, so
+[its changes](https://github.com/draugr-dev/draugr/blob/main/CHANGELOG.md#02016---2026-12-09) ship
+in this release.
+
+### Security
+
+- **Every release before 0.201.7 can be driven to excessive CPU or memory by a server `draugr scan` contacts, through a long invalid hostname, many trailers, or a crafted media type or multipart header** (CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049). govulncheck traces all four from `draugr scan`. Fixed by building with Go 1.27.5 and `golang.org/x/net` v0.64.0. Upgrade to 0.201.7.
+
+## [0.201.6] - 2026-12-09
+
+### Fixed
+
+- **A pod or namespace that another component claims is now reported once, for that component.** The component that declares the whole cluster no longer counts it too, as long as the claiming component scans it in the same run, and its scan's scope lists the namespaces it left out.
+
+- **An authenticated `dast` scan now reports when its credential stops working.** With an OpenAPI `spec`, Draugr requests a GET the spec marks as needing the credential before and after the scan. A 401 or 403 first stops the scan. A failure at the end puts the control in error, keeps the findings, and names the operation and both status codes.
+
 ## [0.201.5] - 2026-12-07
 
 ### Fixed
@@ -7871,7 +7889,9 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.5...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.7...HEAD
+[0.201.7]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.7
+[0.201.6]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.6
 [0.201.5]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.5
 [0.201.4]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.4
 [0.201.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.3
