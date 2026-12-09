@@ -16,7 +16,7 @@
 
 # The Go toolchain: it builds Draugr, and govulncheck loads the scanned module's packages with it.
 # Kept on the Go version Draugr's CI builds with.
-FROM golang:1.27.4-trixie AS go
+FROM golang:1.27.5-trixie AS go
 
 ARG DRAUGR_VERSION=latest
 # go install checks the module against Go's checksum database, and fetches a newer toolchain
