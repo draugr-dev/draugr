@@ -12,6 +12,14 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.201.6] - 2026-12-09
+
+### Fixed
+
+- **A pod or namespace that another component claims is now reported once, for that component.** The component that declares the whole cluster no longer counts it too, as long as the claiming component scans it in the same run, and its scan's scope lists the namespaces it left out.
+
+- **An authenticated `dast` scan now reports when its credential stops working.** With an OpenAPI `spec`, Draugr requests a GET the spec marks as needing the credential before and after the scan. A 401 or 403 first stops the scan. A failure at the end puts the control in error, keeps the findings, and names the operation and both status codes.
+
 ## [0.201.5] - 2026-12-07
 
 ### Fixed
@@ -7871,7 +7879,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.5...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.6...HEAD
+[0.201.6]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.6
 [0.201.5]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.5
 [0.201.4]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.4
 [0.201.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.3
