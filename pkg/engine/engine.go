@@ -1309,6 +1309,7 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// here rather than in the controller because only the registry knows what a scanner can
 	// do, and the rule is about the scanner rather than about any one control.
 	planned, skipped := dropUnnarrowable(e.reg, planned)
+	planned = excludeClaimedNamespaces(planned)
 	planned = e.widenToModules(ctx, planned, model)
 
 	ctx, runSpan := tracer.Start(ctx, "engine.run",

@@ -431,3 +431,20 @@ func TestFileTargetKeysOnItsContent(t *testing.T) {
 		t.Errorf("%d cache keys for three converter declarations, want three", len(converters))
 	}
 }
+
+// A whole-cluster audit that leaves namespaces out answers differently from one that leaves none
+// out, so the two never share a cached result; the order they are listed in does not matter.
+func TestTheNamespacesLeftOutAreInTheCacheKey(t *testing.T) {
+	whole := KubernetesTarget{Cluster: "prod", Context: "prod"}
+	without := KubernetesTarget{Cluster: "prod", Context: "prod", ExcludeNamespaces: []string{"web", "payments"}}
+	reordered := KubernetesTarget{Cluster: "prod", Context: "prod", ExcludeNamespaces: []string{"payments", "web"}}
+	if whole.CacheDetail() == without.CacheDetail() {
+		t.Errorf("same cache detail %q with and without namespaces left out", whole.CacheDetail())
+	}
+	if without.CacheDetail() != reordered.CacheDetail() {
+		t.Errorf("%q and %q differ only in order", without.CacheDetail(), reordered.CacheDetail())
+	}
+	if got := without.CacheDetail(); !strings.HasSuffix(got, ";without=payments,web") {
+		t.Errorf("cache detail = %q", got)
+	}
+}

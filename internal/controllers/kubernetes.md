@@ -43,6 +43,14 @@ admission webhooks, the CNI and the rest of the cluster-scoped checks are the wh
 component's. On a shared cluster that files each cluster-wide answer once, rather than once per
 team that owns a namespace of it.
 
+**A namespace another component claims is counted for that component only.** The whole-cluster
+component's namespace-scoped checks leave out every namespace another component on the same cluster
+names in `namespaces`, so a pod in `payments` is counted for the component that owns `payments` and
+not again for the one that owns the cluster. A namespace nobody claims stays with the whole-cluster
+component. The scan's `scope` names what it left out: `whole cluster, except namespaces payments,
+web, which other components claim`. kube-bench reads every namespace in its own queries, so it cannot
+leave one out.
+
 Two components on the same cluster and scope produce two jobs with the same target, which the engine
 collapses. The shared case costs one scan, not two.
 

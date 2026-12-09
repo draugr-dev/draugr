@@ -122,3 +122,49 @@ func TestNamespaceListReadsAsAScope(t *testing.T) {
 		}
 	}
 }
+
+func excluded(pj PlannedJob) string {
+	return strings.Join(pj.Job.Target.(plugin.KubernetesTarget).ExcludeNamespaces, ",")
+}
+
+// A whole-cluster audit leaves out what other components on the cluster claim, and nothing else: not
+// a namespace its own component claims, not one claimed on another cluster, and nothing for an audit
+// that is itself narrowed.
+func TestAWholeClusterAuditLeavesOutWhatOtherComponentsClaim(t *testing.T) {
+	staging := infraJob("api-reader", "staging-web", "web")
+	staging.Job.Target = plugin.KubernetesTarget{Cluster: "staging", Context: "staging", Namespaces: []string{"web"}}
+	planned := []PlannedJob{
+		infraJob("api-reader", "payments", "payments", "ledger"),
+		infraJob("api-reader", "web", "web", "payments"),
+		infraJob("api-reader", "platform", "platform-tools"),
+		infraJob("api-reader", "platform"),
+		infraJob("whole-cluster-only", "platform"),
+		staging,
+	}
+	out := excludeClaimedNamespaces(planned)
+
+	if got, want := excluded(out[3]), "ledger,payments,web"; got != want {
+		t.Errorf("the whole-cluster audit leaves out %q, want %q", got, want)
+	}
+	if got := excluded(out[4]); got != "ledger,payments,web" {
+		t.Errorf("every whole-cluster job of the component leaves out the same, got %q", got)
+	}
+	for _, i := range []int{0, 1, 2, 5} {
+		if got := excluded(out[i]); got != "" {
+			t.Errorf("job %d is narrowed and leaves out %q, want nothing", i, got)
+		}
+	}
+	if got := excluded(planned[3]); got != "" {
+		t.Errorf("the caller's plan was changed: %q", got)
+	}
+}
+
+// With no component claiming part of a cluster, the plan comes back as it went in.
+func TestNothingClaimedLeavesThePlanAlone(t *testing.T) {
+	planned := []PlannedJob{infraJob("api-reader", "prod"),
+		{Control: "sca", Component: "app", Job: plugin.ScanJob{Scanner: "x", Target: plugin.RepositoryTarget{URL: "."}}}}
+	out := excludeClaimedNamespaces(planned)
+	if excluded(out[0]) != "" {
+		t.Errorf("leaves out %q with nothing claimed", excluded(out[0]))
+	}
+}

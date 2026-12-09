@@ -207,6 +207,13 @@ belong to the component that declares the whole cluster, so a shared cluster's a
 rather than once per team that owns a namespace of it. A scoped scan's required reads are all inside
 its namespaces, so a credential limited to them can run it; [Permissions](#permissions) lists them.
 
+**A namespace another component claims is left out of the whole-cluster scan.** When one component
+declares the cluster whole and others name namespaces of it, the whole-cluster scan reads every
+namespace and then drops what lies in theirs, from its pods, service accounts, roles, bindings and
+namespace list, so each pod and namespace is counted once, for the team that owns it. It reads the
+whole cluster and filters afterwards here because its credential can already read everything. The
+cluster-scoped checks are unaffected, and the scope names the namespaces it left out.
+
 The scope is part of the finding's location (`kubernetes/prod-cluster[team-a,team-a-jobs]`) and
 part of the cache key. The same rule id against the same cluster means something different
 depending on how much of it was examined.

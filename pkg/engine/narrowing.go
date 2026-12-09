@@ -2,6 +2,7 @@ package engine
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -68,6 +69,55 @@ func dropUnnarrowable(reg *Registry, planned []PlannedJob) ([]PlannedJob, []Skip
 		return skipped[i].Scanner < skipped[j].Scanner
 	})
 	return kept, skipped
+}
+
+// excludeClaimedNamespaces gives each whole-cluster audit the namespaces other components claim on the
+// same cluster, so its namespaced checks leave them out.
+//
+// A component that declares a cluster whole and one that claims a namespace of it both audit that
+// namespace otherwise, and its pods and policies are counted twice: once for the team that owns the
+// namespace and again for the one that owns the cluster, whose list then holds work that is not
+// theirs. The cluster-scoped checks stay with the whole-cluster component, which is the only one that
+// runs them.
+//
+// Only another component's claim counts. A component that declares a cluster whole and also a
+// namespace of it has said twice what it audits, and that is its own call.
+func excludeClaimedNamespaces(planned []PlannedJob) []PlannedJob {
+	claimed := map[string]map[string][]string{} // cluster -> component -> namespaces
+	for _, pj := range planned {
+		infra, ok := pj.Job.Target.(plugin.KubernetesTarget)
+		if !ok || len(infra.Namespaces) == 0 {
+			continue
+		}
+		if claimed[infra.Cluster] == nil {
+			claimed[infra.Cluster] = map[string][]string{}
+		}
+		claimed[infra.Cluster][pj.Component] = append(claimed[infra.Cluster][pj.Component], infra.Namespaces...)
+	}
+	if len(claimed) == 0 {
+		return planned
+	}
+	out := make([]PlannedJob, len(planned))
+	for i, pj := range planned {
+		out[i] = pj
+		infra, ok := pj.Job.Target.(plugin.KubernetesTarget)
+		if !ok || len(infra.Namespaces) > 0 {
+			continue
+		}
+		var without []string
+		for component, namespaces := range claimed[infra.Cluster] {
+			if component != pj.Component {
+				without = append(without, namespaces...)
+			}
+		}
+		if len(without) == 0 {
+			continue
+		}
+		slices.Sort(without)
+		infra.ExcludeNamespaces = slices.Compact(without)
+		out[i].Job.Target = infra
+	}
+	return out
 }
 
 // namespaceList renders the namespaces a component claimed, so the note says what was asked for
