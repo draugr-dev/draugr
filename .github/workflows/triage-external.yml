@@ -1,5 +1,8 @@
 # Label anything opened from outside the org, so it can be found without remembering to look.
 #
+# This workflow never checks out or runs code from a pull request. It reads issue and pull request
+# metadata through the API and adds a label, nothing else, and each job's token can do only that.
+#
 # A public project's first external issue arrives among a hundred of the maintainers' own, and it
 # is the one that most rewards a fast reply, someone spent their time on a tool they do not have
 # to use. A filter over authors finds them, but only if you think to run it. A label puts them in
@@ -39,11 +42,8 @@ on:
     - cron: "17 * * * *" # hourly, at 17 minutes past
   workflow_dispatch:
 
-# Nothing here checks out or runs code from a pull request. It reads fields of an issue or of the
-# open pull requests and adds a label.
-permissions:
-  issues: write
-  pull-requests: write
+# No permissions by default; each job asks for what labeling takes.
+permissions: {}
 
 # Maintainers, by login. See the note above on why author_association cannot answer this alone.
 env:
@@ -56,6 +56,8 @@ jobs:
       github.event.issue.user.type != 'Bot' &&
       !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
     runs-on: ubuntu-latest
+    permissions:
+      issues: write
     steps:
       - name: Mark it external
         env:
@@ -75,6 +77,10 @@ jobs:
   pull-requests:
     if: github.event_name != 'issues'
     runs-on: ubuntu-latest
+    # Read the open pull requests; a pull request's labels are written through its issue.
+    permissions:
+      pull-requests: write
+      issues: write
     steps:
       - name: Mark open pull requests from outside external
         env:
