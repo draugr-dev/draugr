@@ -14,6 +14,10 @@ _Nothing yet._
 
 ## [0.201.7] - 2026-12-09
 
+0.201.6 was tagged but never published, so
+[its changes](https://github.com/draugr-dev/draugr/blob/main/CHANGELOG.md#02016---2026-12-09) ship
+in this release.
+
 ### Security
 
 - **Releases up to 0.201.5 can spend excessive CPU or memory on what a server they contact sends: a long invalid hostname, very many trailers, or a crafted media type or multipart header** (CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049). govulncheck traces all four from `draugr scan`. Upgrade: this release is built with Go 1.27.5 and `golang.org/x/net` v0.64.0.
