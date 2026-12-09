@@ -1,1 +1,0 @@
-- **An authenticated `dast` scan now says when its credential stopped working.** With a `spec`, it requests an operation that needs the credential before and after the scan. A credential refused at the start stops the scan; one refused at the end leaves the control in error, naming the operation and both statuses, instead of reporting an authenticated run.
