@@ -108,7 +108,7 @@ For the full verification story (cosign, SLSA provenance, SBOMs) see
 
 ## From source
 
-Requires Go 1.26+.
+Requires Go 1.27.1+.
 
 ```bash
 git clone https://github.com/draugr-dev/draugr.git
@@ -125,6 +125,8 @@ make install-latest
 ```
 
 ## With Go
+
+Requires Go 1.27.1+.
 
 ```bash
 go install github.com/draugr-dev/draugr/cmd/draugr@latest

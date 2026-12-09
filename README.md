@@ -251,7 +251,7 @@ A security tool should hold itself to what it checks. Draugr does:
 
 ## Development
 
-Requires Go 1.26+. `make build` builds `./bin/draugr`; `make gate` runs the full local gate (fmt,
+Requires Go 1.27.1+. `make build` builds `./bin/draugr`; `make gate` runs the full local gate (fmt,
 vet, lint, race tests with coverage and govulncheck). See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## License

@@ -20,7 +20,7 @@ scanner/controller integrations, and code.
 
 ## Development
 
-Requires **Go 1.26+** and the external scanners for whatever controls you touch (or run
+Requires **Go 1.27.1+** and the external scanners for whatever controls you touch (or run
 `draugr tools install` to fetch pinned, verified copies).
 
 ```bash
