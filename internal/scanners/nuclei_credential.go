@@ -148,9 +148,11 @@ func (c credentialCheck) field() string {
 func (c credentialCheck) lostError(endpoint string) error {
 	return fmt.Errorf("the credential from $%s stopped working during the scan of %s: GET %s answered %d "+
 		"before it and %d after it, so the operations that need it may have been tested signed out. "+
-		"Its findings are kept. Leave out of spec.methods, or of the spec, any operation that logs out, "+
-		"resets data or revokes the credential, give the credential a lifetime longer than the scan, "+
-		"and rerun", c.variable, endpoint, c.path, c.before, c.after)
+		"Its findings are kept. A token that expires before the scan ends is the usual cause: the scan reads "+
+		"$%s once and cannot refresh it, so give it a lifetime longer than the scan. If the spec holds an "+
+		"operation that logs out, resets data or revokes the credential, take that operation out of the spec "+
+		"document, since spec.methods chooses methods, not operations. Then rerun",
+		c.variable, endpoint, c.path, c.before, c.after, c.variable)
 }
 
 // rejectedError is the scan's error when the credential is refused before the scan starts.

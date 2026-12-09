@@ -380,7 +380,10 @@ or the document's), that has no path parameter, and that the scan already sends:
   the operation and the status, as for an empty variable.
 - **Worked before and not after** (any status from 400 on): the control is in error as a partial
   scan. Its findings are kept, the error names the operation and both statuses, and `authenticated`
-  reads `bearer, until the credential stopped working`.
+  reads `bearer, until the credential stopped working`. The error says what to change: the scan
+  reads the variable once and has no way to refresh the credential, so a token that expires before
+  the scan ends needs a longer lifetime, and an operation that logs out, resets data or revokes it
+  has to come out of the spec document, since `methods` chooses methods, not operations.
 - **Worked both times**: `credentialCheck` reads `GET /me answered 200 before the scan and after it`.
 
 Where the host has no `spec`, or the spec marks no such GET, `credentialCheck` says the check was

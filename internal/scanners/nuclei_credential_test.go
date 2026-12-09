@@ -132,7 +132,9 @@ func TestAScanWhoseCredentialStopsWorkingIsPartial(t *testing.T) {
 		t.Errorf("findings: %d in the error, %d returned, want both runs' kept", len(partial.Report.Results), len(rep.Results))
 	}
 	for _, want := range []string{"$DRAUGR_TEST_API_TOKEN stopped working during the scan of http://api.test",
-		"GET /me answered 200 before it and 500 after it"} {
+		"GET /me answered 200 before it and 500 after it",
+		"cannot refresh it, so give it a lifetime longer than the scan",
+		"take that operation out of the spec document"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Errorf("err = %v, want %q", err, want)
 		}
