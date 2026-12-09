@@ -16,9 +16,9 @@ _Nothing yet._
 
 ### Fixed
 
-- **A namespace another component claims is no longer counted again for the component that declares its cluster whole.** Its pods and policies are reported once, for the team that owns the namespace, and the whole-cluster scan's scope names the namespaces it left out.
+- **A pod or namespace that another component claims is now reported once, for that component.** The component that declares the whole cluster no longer counts it too, as long as the claiming component scans it in the same run, and its scan's scope lists the namespaces it left out.
 
-- **An authenticated `dast` scan now says when its credential stopped working.** With a `spec`, it requests an operation that needs the credential before and after the scan. A credential refused at the start stops the scan; one refused at the end leaves the control in error, naming the operation and both statuses, instead of reporting an authenticated run.
+- **An authenticated `dast` scan now reports when its credential stops working.** With an OpenAPI `spec`, Draugr requests a GET the spec marks as needing the credential before and after the scan. A 401 or 403 first stops the scan. A failure at the end puts the control in error, keeps the findings, and names the operation and both status codes.
 
 ## [0.201.5] - 2026-12-07
 
