@@ -80,19 +80,25 @@ func dropUnnarrowable(reg *Registry, planned []PlannedJob) ([]PlannedJob, []Skip
 // theirs. The cluster-scoped checks stay with the whole-cluster component, which is the only one that
 // runs them.
 //
-// Only another component's claim counts. A component that declares a cluster whole and also a
-// namespace of it has said twice what it audits, and that is its own call.
+// A claim counts only where it is checked: a job in this plan, for another component, running the
+// same scanner over that namespace. A component with the control switched off, its scanner turned
+// off, or left out of the run plans no such job, so its namespaces stay in the whole-cluster audit
+// rather than going unchecked everywhere. Run after dropUnnarrowable, so a job dropped there claims
+// nothing either. A component that declares a cluster whole and also a namespace of it has said
+// twice what it audits, and that is its own call.
 func excludeClaimedNamespaces(planned []PlannedJob) []PlannedJob {
-	claimed := map[string]map[string][]string{} // cluster -> component -> namespaces
+	type key struct{ cluster, scanner string }
+	claimed := map[key]map[string][]string{} // cluster and scanner -> component -> namespaces
 	for _, pj := range planned {
 		infra, ok := pj.Job.Target.(plugin.KubernetesTarget)
 		if !ok || len(infra.Namespaces) == 0 {
 			continue
 		}
-		if claimed[infra.Cluster] == nil {
-			claimed[infra.Cluster] = map[string][]string{}
+		k := key{infra.Cluster, pj.Job.Scanner}
+		if claimed[k] == nil {
+			claimed[k] = map[string][]string{}
 		}
-		claimed[infra.Cluster][pj.Component] = append(claimed[infra.Cluster][pj.Component], infra.Namespaces...)
+		claimed[k][pj.Component] = append(claimed[k][pj.Component], infra.Namespaces...)
 	}
 	if len(claimed) == 0 {
 		return planned
@@ -105,7 +111,7 @@ func excludeClaimedNamespaces(planned []PlannedJob) []PlannedJob {
 			continue
 		}
 		var without []string
-		for component, namespaces := range claimed[infra.Cluster] {
+		for component, namespaces := range claimed[key{infra.Cluster, pj.Job.Scanner}] {
 			if component != pj.Component {
 				without = append(without, namespaces...)
 			}

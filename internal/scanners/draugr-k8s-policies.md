@@ -210,7 +210,9 @@ its namespaces, so a credential limited to them can run it; [Permissions](#permi
 **A namespace another component claims is left out of the whole-cluster scan.** When one component
 declares the cluster whole and others name namespaces of it, the whole-cluster scan reads every
 namespace and then drops what lies in theirs, from its pods, service accounts, roles, bindings and
-namespace list, so each pod and namespace is counted once, for the team that owns it. It reads the
+namespace list, so each pod and namespace is counted once, for the team that owns it. Only a claim
+another component's `draugr-k8s-policies` job checks in the same run counts; a namespace whose
+owner has the control or this scanner turned off stays in the whole-cluster scan. It reads the
 whole cluster and filters afterwards here because its credential can already read everything. The
 cluster-scoped checks are unaffected, and the scope names the namespaces it left out.
 

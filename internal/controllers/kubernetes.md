@@ -47,7 +47,9 @@ team that owns a namespace of it.
 component's namespace-scoped checks leave out every namespace another component on the same cluster
 names in `namespaces`, so a pod in `payments` is counted for the component that owns `payments` and
 not again for the one that owns the cluster. A namespace nobody claims stays with the whole-cluster
-component. The scan's `scope` names what it left out: `whole cluster, except namespaces payments,
+component, and so does one claimed by a component that does not audit it in the same run, because
+its `kubernetes` control is off, the scanner is turned off for it or the run leaves it out: a
+namespace is left out only where another job checks it. The scan's `scope` names what it left out: `whole cluster, except namespaces payments,
 web, which other components claim`. kube-bench reads every namespace in its own queries, so it cannot
 leave one out.
 
