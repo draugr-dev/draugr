@@ -35,6 +35,10 @@ type preparedSpec struct {
 	// JSON says a kept operation declares a JSON response, so the scan's requests ask for JSON as a
 	// client of the API would (see specAccept).
 	JSON bool
+	// Secured is the path of the GET operation an authenticated scan requests before and after it
+	// runs, to learn whether its credential still works (see securedGet); empty where the spec marks
+	// none.
+	Secured string
 	// Cleanup removes the rewritten copy.
 	Cleanup func()
 }
@@ -103,6 +107,7 @@ func prepareSpec(specPath, endpoint string, methods []string) (preparedSpec, err
 	kept, dropped := filterOperations(paths, allowed)
 	unfillable := countUnfillable(paths)
 	declaresJSON := declaresJSONResponse(paths)
+	secured := securedGet(doc, paths)
 	if kept == 0 {
 		return preparedSpec{}, fmt.Errorf(
 			"%s declares no %s operation, so this scan would send no requests. Add the methods you "+
@@ -130,7 +135,8 @@ func prepareSpec(specPath, endpoint string, methods []string) (preparedSpec, err
 		return preparedSpec{}, err
 	}
 	return preparedSpec{
-		Path: out.Name(), Kept: kept, Dropped: dropped, Unfillable: unfillable, JSON: declaresJSON, Cleanup: cleanup,
+		Path: out.Name(), Kept: kept, Dropped: dropped, Unfillable: unfillable, JSON: declaresJSON, Secured: secured,
+		Cleanup: cleanup,
 	}, nil
 }
 
