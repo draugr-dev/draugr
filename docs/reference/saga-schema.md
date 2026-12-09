@@ -330,7 +330,9 @@ a repository or image added later silently defaults back to `self`.
 the component declares the whole cluster. The cluster-wide checks, such as ClusterRoleBindings,
 admission webhooks and the CNI, run only for a component that declares the whole cluster, so a
 shared cluster's answer is filed once. A namespaced entry gets the checks about objects in its
-namespaces. `kube-bench` runs checks written as cluster-wide `kubectl` queries and `kube-bench-job`
+namespaces, and the whole-cluster component's namespace-scoped checks leave those namespaces out
+when the claiming component runs the same checks, so each is counted once, for the component that
+claims it. `kube-bench` runs checks written as cluster-wide `kubectl` queries and `kube-bench-job`
 reads a node's own filesystem, which has no namespace, so neither can honor a scope and neither is
 run against a component that sets `namespaces`. The alternative would be a report that
 looks scoped and lists somebody else's namespaces against this component, so the scan is not

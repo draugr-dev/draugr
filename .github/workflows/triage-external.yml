@@ -1,5 +1,8 @@
 # Label anything opened from outside the org, so it can be found without remembering to look.
 #
+# This workflow never checks out or runs code from a pull request. It reads issue and pull request
+# metadata through the API and adds a label, nothing else, and each job's token can do only that.
+#
 # A public project's first external issue arrives among a hundred of the maintainers' own, and it
 # is the one that most rewards a fast reply, someone spent their time on a tool they do not have
 # to use. A filter over authors finds them, but only if you think to run it. A label puts them in
@@ -19,38 +22,49 @@
 # that can read private org membership, which is a secret to hold and rotate for a label.
 #
 # Making org membership public would remove the need for the list entirely.
+#
+# Bots are left out for the same reason: release and dependency pull requests come through as
+# CONTRIBUTOR, and nobody is waiting on a reply to one.
+#
+# Pull requests are labeled by a sweep rather than when they open. Labeling one as it opens needs a
+# write token on an event a stranger starts, which is `pull_request_target`; GitHub blocks that event
+# by default in public repositories, and allowing it hands every outside pull request a privileged
+# run. The `pull_request` event is safe but gives a fork's run a read-only token, which cannot add a
+# label, so it misses exactly the pull requests this exists for. A scheduled run starts from nothing
+# a stranger controls and reads only the list of open pull requests, so a new one is labeled within
+# the hour.
 name: Triage external
 
 on:
   issues:
     types: [opened, reopened]
-  pull_request_target:
-    types: [opened, reopened]
+  schedule:
+    - cron: "17 * * * *" # hourly, at 17 minutes past
+  workflow_dispatch:
 
-# pull_request_target runs with the base repository's token, so this must not check out or run
-# anything from the fork. It reads one field of the event and adds a label; nothing else.
-permissions:
-  issues: write
-  pull-requests: write
+# No permissions by default; each job asks for what labeling takes.
+permissions: {}
 
 # Maintainers, by login. See the note above on why author_association cannot answer this alone.
 env:
   INSIDERS: '["wils0ns", "filipecesar"]'
 
 jobs:
-  label:
-    runs-on: ubuntu-latest
-    # Both event payloads carry these fields under the same names.
+  issue:
     if: >-
-      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'),
-                github.event.issue.author_association || github.event.pull_request.author_association)
+      github.event_name == 'issues' &&
+      github.event.issue.user.type != 'Bot' &&
+      !contains(fromJSON('["OWNER", "MEMBER", "COLLABORATOR"]'), github.event.issue.author_association)
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
     steps:
       - name: Mark it external
         env:
           GH_TOKEN: ${{ github.token }}
-          NUMBER: ${{ github.event.issue.number || github.event.pull_request.number }}
-          ASSOCIATION: ${{ github.event.issue.author_association || github.event.pull_request.author_association }}
-          AUTHOR: ${{ github.event.issue.user.login || github.event.pull_request.user.login }}
+          NUMBER: ${{ github.event.issue.number }}
+          ASSOCIATION: ${{ github.event.issue.author_association }}
+          AUTHOR: ${{ github.event.issue.user.login }}
         run: |
           set -euo pipefail
           if echo "$INSIDERS" | jq -e --arg a "$AUTHOR" 'index($a)' >/dev/null; then
@@ -59,3 +73,33 @@ jobs:
           fi
           echo "$AUTHOR: author_association=$ASSOCIATION → external"
           gh issue edit "$NUMBER" --repo "$GITHUB_REPOSITORY" --add-label external
+
+  pull-requests:
+    if: github.event_name != 'issues'
+    runs-on: ubuntu-latest
+    # Read the open pull requests; a pull request's labels are written through its issue.
+    permissions:
+      pull-requests: write
+      issues: write
+    steps:
+      - name: Mark open pull requests from outside external
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Open pull requests by people, without the label yet: number, author, association.
+          gh api --paginate "repos/$GITHUB_REPOSITORY/pulls?state=open&per_page=100" --jq '.[]
+            | select(.user.type != "Bot")
+            | select([.labels[].name] | index("external") | not)
+            | [.number, .user.login, .author_association] | @tsv' > "$RUNNER_TEMP/open.tsv"
+          labeled=0
+          while IFS=$'\t' read -r number author association; do
+            case "$association" in OWNER|MEMBER|COLLABORATOR) continue ;; esac
+            if echo "$INSIDERS" | jq -e --arg a "$author" 'index($a)' >/dev/null; then
+              continue
+            fi
+            echo "#$number by $author: author_association=$association → external"
+            gh api -X POST "repos/$GITHUB_REPOSITORY/issues/$number/labels" -f 'labels[]=external' >/dev/null
+            labeled=$((labeled + 1))
+          done < "$RUNNER_TEMP/open.tsv"
+          echo "labeled $labeled of $(wc -l < "$RUNNER_TEMP/open.tsv") open pull requests without the label"

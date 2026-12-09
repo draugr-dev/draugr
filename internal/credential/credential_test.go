@@ -300,6 +300,7 @@ var carriesTheName = map[string]string{
 	"pkg/plugin/target.go Marker":                  "keys two jobs against one endpoint apart",
 	"internal/controllers/dast.go hostAuth":        "copies the descriptor's block into the scanner's",
 	"internal/scanners/nuclei.go nucleiProvenance": "records which variable authenticated the scan",
+	"internal/scanners/nuclei.go checkCredential":  "names the variable in the credential check's errors",
 	"pkg/saga/importsource.go validateFileOnly":    "refuses the field on an import that reads a file",
 	"pkg/engine/engine.go planImports":             "copies the descriptor's import into its target",
 	"internal/preflight/preflight.go Run":          "keys one check per source and variable",
