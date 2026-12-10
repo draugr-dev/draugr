@@ -79,8 +79,8 @@ var gcpCheckReads = map[string][]string{
 	"logging_log_metric_filter_and_alert_for_vpc_network_route_changes_enabled":          {"logging", "monitoring"},
 }
 
-// gcpAPIService maps a Google API's name, as a request URL names it, to the Prowler service that
-// calls it, for reading a denial out of Prowler's log.
+// gcpAPIService maps a Google API's name, as a request URL or Prowler's disabled-API line names it,
+// to the Prowler service that calls it, for reading a denial out of Prowler's log.
 var gcpAPIService = map[string]string{
 	"accessapproval": "accessapproval", "apikeys": "apikeys", "bigquery": "bigquery",
 	"cloudkms": "kms", "cloudresourcemanager": "cloudresourcemanager", "compute": "compute",
