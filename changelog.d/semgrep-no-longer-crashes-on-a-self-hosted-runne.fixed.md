@@ -1,0 +1,1 @@
+- **Semgrep no longer crashes on a self-hosted runner whose home outlives the job.** `draugr tools install` built Semgrep with the first Python on `PATH`, which can be a CI tool cache's Python that starts only with the installing job's `LD_LIBRARY_PATH`. It now picks one that runs without it, and reinstalls a copy that does not start.
