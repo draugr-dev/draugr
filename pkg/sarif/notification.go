@@ -1,6 +1,7 @@
 package sarif
 
 import (
+	"encoding/json"
 	"net/url"
 	"strings"
 )
@@ -38,15 +39,65 @@ type NotificationLocation struct {
 	Repository string
 }
 
-// sarifInvocations is a run's invocations array, written and never read.
+// sarifInvocations is a run's invocations array.
 //
 // FromSARIF reads every scanner's SARIF as well as Draugr's, and a typed field would let one foreign
-// member of an unexpected shape fail the whole file. Nothing here reads the array back, so a report
-// loaded from a file has the findings it would have without it.
+// member of an unexpected shape fail the whole file. So it is read for the one thing read back from
+// it, which controls could not run, and an array of another shape reads as none: a report loaded
+// from a file has the findings it would have without it.
 type sarifInvocations []sarifInvocation
 
-// UnmarshalJSON discards the array. See sarifInvocations.
-func (*sarifInvocations) UnmarshalJSON([]byte) error { return nil }
+// UnmarshalJSON keeps each notification's message, kind and controls. See sarifInvocations.
+func (s *sarifInvocations) UnmarshalJSON(data []byte) error {
+	var read []struct {
+		ToolExecutionNotifications []struct {
+			Message    sarifMessage `json:"message"`
+			Properties struct {
+				Kind     string   `json:"kind"`
+				Controls []string `json:"controls"`
+			} `json:"properties"`
+		} `json:"toolExecutionNotifications"`
+	}
+	if json.Unmarshal(data, &read) != nil {
+		*s = nil
+		return nil
+	}
+	out := make(sarifInvocations, 0, len(read))
+	for _, inv := range read {
+		var kept sarifInvocation
+		for _, n := range inv.ToolExecutionNotifications {
+			kept.ToolExecutionNotifications = append(kept.ToolExecutionNotifications, sarifNotification{
+				Message:    n.Message,
+				Properties: sarifNotificationProperties{Kind: n.Properties.Kind, Controls: n.Properties.Controls},
+			})
+		}
+		out = append(out, kept)
+	}
+	*s = out
+	return nil
+}
+
+// ScanErrorKind is the notification kind Draugr writes for a control that could not run.
+const ScanErrorKind = "scan-error"
+
+// scanErrorsOf is what the run's scan-error notifications say, by control: each message without the
+// control's name, which the writer puts in front of it.
+func scanErrorsOf(invocations sarifInvocations, into map[string][]string) map[string][]string {
+	for _, inv := range invocations {
+		for _, n := range inv.ToolExecutionNotifications {
+			if n.Properties.Kind != ScanErrorKind {
+				continue
+			}
+			for _, control := range n.Properties.Controls {
+				if into == nil {
+					into = map[string][]string{}
+				}
+				into[control] = append(into[control], strings.TrimPrefix(n.Message.Text, control+": "))
+			}
+		}
+	}
+	return into
+}
 
 // sarifInvocation is SARIF's invocation object, of which Draugr writes one per run.
 type sarifInvocation struct {
