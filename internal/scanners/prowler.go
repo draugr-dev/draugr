@@ -476,8 +476,12 @@ func (s prowlerScanner) preflight(ctx context.Context, project string) (map[stri
 		return nil, fmt.Errorf("prowler: %w", err)
 	}
 	if len(granted) == 0 {
-		return nil, fmt.Errorf("prowler: the credentials hold none of the permissions the checks read "+
-			"on project %s; grant roles/viewer and roles/serviceusage.serviceUsageConsumer", project)
+		who := "the credentials"
+		if named, ok := tester.(interface{ Credentials() string }); ok {
+			who = named.Credentials()
+		}
+		return nil, fmt.Errorf("prowler: %s hold none of the permissions the checks read "+
+			"on project %s; grant roles/viewer and roles/serviceusage.serviceUsageConsumer", who, project)
 	}
 	return deniedServices(granted), nil
 }

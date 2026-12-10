@@ -149,3 +149,115 @@ func TestNewFindsCredentialsFromTheEnvironment(t *testing.T) {
 func writeFile(path, body string) error {
 	return os.WriteFile(path, []byte(body), 0o600)
 }
+
+// userKey is a sign-in of the kind `gcloud auth application-default login` writes.
+const userKey = `{"type":"authorized_user","client_id":"id","client_secret":"secret","refresh_token":"token"}`
+
+// signIns gives the test a home whose ~/.config/gcloud holds a sign-in, and a separate gcloud folder,
+// returned, that holds one when withSDKFile is set: two accounts on one machine.
+func signIns(t *testing.T, withSDKFile bool) (home, sdk string) {
+	t.Helper()
+	home, sdk = t.TempDir(), t.TempDir()
+	if err := os.MkdirAll(home+"/.config/gcloud", 0o700); err != nil {
+		t.Fatal(err)
+	}
+	if err := writeFile(home+"/.config/gcloud/"+adcFile, userKey); err != nil {
+		t.Fatal(err)
+	}
+	if withSDKFile {
+		if err := writeFile(sdk+"/"+adcFile, userKey); err != nil {
+			t.Fatal(err)
+		}
+	}
+	t.Setenv("HOME", home)
+	t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", "")
+	t.Setenv("CLOUDSDK_CONFIG", "")
+	return home, sdk
+}
+
+func never() bool  { return false }
+func always() bool { return true }
+
+// The sign-in Prowler uses is the one in CLOUDSDK_CONFIG where that is set, so the permission check
+// reads that one and not ~/.config/gcloud, and says which it read.
+func TestCredentialsAreFoundWhereProwlerFindsThem(t *testing.T) {
+	home, sdk := signIns(t, true)
+	if _, source, err := find(context.Background(), never); err != nil || source != home+"/.config/gcloud/"+adcFile {
+		t.Errorf("no variable: %q, %v", source, err)
+	}
+	t.Setenv("CLOUDSDK_CONFIG", sdk)
+	if _, source, err := find(context.Background(), never); err != nil || source != sdk+"/"+adcFile {
+		t.Errorf("CLOUDSDK_CONFIG: %q, %v", source, err)
+	}
+	key := t.TempDir() + "/key.json"
+	if err := writeFile(key, userKey); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GOOGLE_APPLICATION_CREDENTIALS", key)
+	if _, source, err := find(context.Background(), never); err != nil || source != key {
+		t.Errorf("GOOGLE_APPLICATION_CREDENTIALS beside CLOUDSDK_CONFIG: %q, %v", source, err)
+	}
+}
+
+// A CLOUDSDK_CONFIG folder with no sign-in leaves Prowler the metadata server or nothing, never
+// ~/.config/gcloud, and the check does the same.
+func TestAnEmptyCloudSDKFolderNeverFallsBackToTheHomeFolder(t *testing.T) {
+	_, sdk := signIns(t, false)
+	t.Setenv("CLOUDSDK_CONFIG", sdk)
+	_, _, err := find(context.Background(), never)
+	if !errors.Is(err, ErrNoCredentials) || !strings.Contains(err.Error(), "CLOUDSDK_CONFIG names "+sdk) {
+		t.Errorf("off Google Cloud = %v", err)
+	}
+	creds, source, err := find(context.Background(), always)
+	if err != nil || source != metadataServer || creds.TokenSource == nil {
+		t.Errorf("on Google Cloud = %q, %v", source, err)
+	}
+}
+
+func TestAnUnreadableCloudSDKSignInIsAnError(t *testing.T) {
+	for name, body := range map[string]string{"not JSON": "{", "an unknown type": `{"type":"nothing"}`} {
+		t.Run(name, func(t *testing.T) {
+			_, sdk := signIns(t, false)
+			if err := writeFile(sdk+"/"+adcFile, body); err != nil {
+				t.Fatal(err)
+			}
+			t.Setenv("CLOUDSDK_CONFIG", sdk)
+			if _, _, err := find(context.Background(), never); err == nil || !strings.Contains(err.Error(), sdk+"/"+adcFile) {
+				t.Errorf("error = %v, want one naming the file", err)
+			}
+		})
+	}
+	_, sdk := signIns(t, false)
+	if err := os.Mkdir(sdk+"/"+adcFile, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("CLOUDSDK_CONFIG", sdk)
+	if _, _, err := find(context.Background(), never); err == nil || errors.Is(err, ErrNoCredentials) {
+		t.Errorf("a folder in the file's place = %v", err)
+	}
+}
+
+// A message names the credentials it checked, since a machine can hold more than one sign-in.
+func TestATesterNamesItsCredentials(t *testing.T) {
+	for source, want := range map[string]string{
+		"":             "the credentials",
+		metadataServer: "the credentials from the metadata server",
+		"/x/adc.json":  "the credentials in /x/adc.json",
+	} {
+		if got := (&Tester{source: source}).Credentials(); got != want {
+			t.Errorf("%q: %q, want %q", source, got, want)
+		}
+	}
+	_, sdk := signIns(t, true)
+	t.Setenv("CLOUDSDK_CONFIG", sdk)
+	tester, err := New(context.Background())
+	if err != nil || tester.Credentials() != "the credentials in "+sdk+"/"+adcFile {
+		t.Errorf("New = %v, %v", tester, err)
+	}
+	srv, _ := fakeIAM(t, "shop-prod-4821")
+	tester.client, tester.endpoint = srv.Client(), srv.URL
+	if _, err := tester.Granted(context.Background(), "shop-data-1177", []string{"a.b.c"}); err == nil ||
+		!strings.Contains(err.Error(), "or the credentials in "+sdk+"/"+adcFile+" cannot read it") {
+		t.Errorf("refused = %v", err)
+	}
+}
