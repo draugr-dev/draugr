@@ -1,1 +1,0 @@
-- **Building Draugr from source, `go install` included, needs Go 1.27.1 or later**, up from 1.26, because the updated `osv-scalibr` module requires it. The released binaries are unaffected.
