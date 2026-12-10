@@ -94,6 +94,9 @@ type Result struct {
 	Unrun         []string
 	NoBaseFor     []string
 	UnrunAccepted bool
+	// NotCompared are the base's findings from a control the head scan could not run. They are not
+	// fixed: nothing at the head looked for them.
+	NotCompared []sarif.Result
 
 	// baseClassUnknown is set where the base report cannot say what its components declared, so a
 	// reranked finding's causes leave the classification out: see recordsClassification.
@@ -909,6 +912,7 @@ func (r Result) Counted() Result {
 	out.Unaccepted = counted(r.Unaccepted)
 	out.Held.SelfAccepted = counted(r.Held.SelfAccepted)
 	out.Held.Unscanned = counted(r.Held.Unscanned)
+	out.NotCompared = counted(r.NotCompared)
 	out.Moved = nil
 	for _, m := range r.Moved {
 		if !m.Correlated() {
