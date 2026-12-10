@@ -760,3 +760,20 @@ func TestProwlerLocation(t *testing.T) {
 		}
 	}
 }
+
+// namedGrants is a tester that says which credentials it asks with, as gcpaccess's does.
+type namedGrants struct{ *grantAll }
+
+func (namedGrants) Credentials() string { return "the credentials in /x/adc.json" }
+
+// A machine can hold more than one Google sign-in, so the refusal names the one the scan checked.
+func TestNoPermissionNamesTheCredentialsChecked(t *testing.T) {
+	s := newTestProwler(&fakeProwler{checks: []string{"a_b"}}, &grantAll{})
+	s.access = func(context.Context) (permissionTester, error) {
+		return namedGrants{&grantAll{deny: gcpPermissions()}}, nil
+	}
+	_, err := s.Scan(context.Background(), shopProd, nil)
+	if err == nil || !strings.Contains(err.Error(), "the credentials in /x/adc.json hold none of the permissions") {
+		t.Errorf("error = %v", err)
+	}
+}

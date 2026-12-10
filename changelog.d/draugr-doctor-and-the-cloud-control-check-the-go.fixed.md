@@ -1,0 +1,1 @@
+- **`draugr doctor` and the `cloud` control check the Google sign-in Prowler uses when `CLOUDSDK_CONFIG` is set.** Both had read `~/.config/gcloud`, which can hold another account, so a check could pass or fail for credentials the scan never used. Their messages now name the credentials file they checked.

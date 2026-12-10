@@ -59,7 +59,8 @@ the whole subscription.
 
 - **Google Cloud:** the Application Default Credentials every Google client reads,
   `GOOGLE_APPLICATION_CREDENTIALS`, `gcloud auth application-default login`, or the metadata server
-  of the machine the scan runs on. Read access is enough: `roles/viewer` and
+  of the machine the scan runs on. A sign-in made with `CLOUDSDK_CONFIG` set is read from that
+  folder, as Prowler reads it, and `draugr doctor` names the file it checked. Read access is enough: `roles/viewer` and
   `roles/serviceusage.serviceUsageConsumer` on the project, and `storage.buckets.getIamPolicy`,
   which Viewer lacks, cover every check.
 - **AWS:** the default credential chain every AWS SDK reads, `AWS_PROFILE`, the shared config and
