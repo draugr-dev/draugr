@@ -1272,7 +1272,8 @@ func currentManaged(destDir, name, version string) (installRecord, string, bool)
 		return installRecord{}, "", false
 	}
 	var entry string
-	if _, ok := PythonTool(name); ok {
+	_, python := PythonTool(name)
+	if python {
 		entry = filepath.Join(pythonEnvDir(root, name), "bin", name)
 	}
 	if spec, ok := NodeTool(name); ok {
@@ -1282,6 +1283,11 @@ func currentManaged(destDir, name, version string) (installRecord, string, bool)
 		if _, err := os.Stat(entry); err != nil {
 			return installRecord{}, "", false
 		}
+	}
+	// A virtual environment holds a link to the interpreter that built it, which can need what only
+	// the installing job had.
+	if python && !startsAlone(path, name) {
+		return installRecord{}, "", false
 	}
 	return rec, path, true
 }

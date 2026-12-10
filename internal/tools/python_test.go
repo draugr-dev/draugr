@@ -542,7 +542,9 @@ func TestFindPythonExplainsWhatToDo(t *testing.T) {
 		for _, name := range names {
 			standin.Write(t, filepath.Join(dir, name), []byte(script), 0o700)
 		}
-		t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+		// Only this folder: findPython tries every interpreter of a name on PATH, so a real one
+		// further along would answer. The script needs no command from PATH.
+		t.Setenv("PATH", dir)
 
 		_, err := findPython(t.Context(), minPythonMinor)
 		if err == nil {
@@ -553,4 +555,129 @@ func TestFindPythonExplainsWhatToDo(t *testing.T) {
 			t.Errorf("the error should name the version found: %v", err)
 		}
 	})
+}
+
+// loaderBound writes an interpreter that reports release `with` while LD_LIBRARY_PATH is set and
+// `without` in its absence, the way an interpreter built against a shared libpython picks up
+// another release's library in a job that lacks its variable. An empty `without` crashes instead.
+func loaderBound(t *testing.T, path, with, without string) {
+	t.Helper()
+	alone := "echo " + without
+	if without == "" {
+		alone = "exit 139"
+	}
+	script := "#!/bin/sh\ncase \"$LD_LIBRARY_PATH\" in\n  '') " + alone + " ;;\n  *) echo " + with + " ;;\nesac\n"
+	standin.Write(t, path, []byte(script), 0o700)
+}
+
+// An interpreter first on PATH that runs as another release once the installing job's loader
+// variables are gone is passed over for the next one on PATH of the same name, which runs alike in
+// both. A virtual environment links to the interpreter that built it, so building with the first
+// would leave a tool that crashes in every later job.
+func TestFindPythonPassesOverAnInterpreterThatNeedsTheJobsEnvironment(t *testing.T) {
+	for _, tc := range []struct{ name, without string }{
+		{"reports another release", "3.12.3"},
+		{"crashes", ""},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			cache, system := t.TempDir(), t.TempDir()
+			loaderBound(t, filepath.Join(cache, "python3.12"), "3.12.16", tc.without)
+			loaderBound(t, filepath.Join(system, "python3.12"), "3.12.3", "3.12.3")
+			t.Setenv("PATH", cache+string(os.PathListSeparator)+system)
+			t.Setenv("LD_LIBRARY_PATH", filepath.Join(cache, "lib"))
+
+			got, err := findPython(t.Context(), 10)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if want := filepath.Join(system, "python3.12"); got != want {
+				t.Errorf("findPython = %q, want %q, the interpreter that runs without the job's variables", got, want)
+			}
+		})
+	}
+}
+
+// With nothing else on PATH, the error names the interpreter and why it was refused, rather than
+// saying no Python was found while one plainly is.
+func TestFindPythonNamesTheInterpreterThatNeedsTheJobsEnvironment(t *testing.T) {
+	cache := t.TempDir()
+	loaderBound(t, filepath.Join(cache, "python3.12"), "3.12.16", "3.12.3")
+	t.Setenv("PATH", cache)
+	t.Setenv("LD_LIBRARY_PATH", filepath.Join(cache, "lib"))
+
+	_, err := findPython(t.Context(), 10)
+	if err == nil {
+		t.Fatal("expected an error with only an interpreter that needs LD_LIBRARY_PATH")
+	}
+	for _, want := range []string{filepath.Join(cache, "python3.12"), "LD_LIBRARY_PATH"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the error should mention %q: %v", want, err)
+		}
+	}
+}
+
+// The same file reached through two PATH entries is probed once, and a relative entry is passed
+// over, as exec.LookPath would.
+func TestLookAllListsEachInterpreterOnce(t *testing.T) {
+	dir, link := t.TempDir(), t.TempDir()
+	loaderBound(t, filepath.Join(dir, "python3.12"), "3.12.3", "3.12.3")
+	if err := os.Symlink(filepath.Join(dir, "python3.12"), filepath.Join(link, "python3.12")); err != nil {
+		t.Fatal(err)
+	}
+	sep := string(os.PathListSeparator)
+	t.Setenv("PATH", "."+sep+dir+sep+link+sep+filepath.Join(dir, "missing"))
+
+	got := lookAll("python3.12")
+	if len(got) != 1 || got[0] != filepath.Join(dir, "python3.12") {
+		t.Errorf("lookAll = %q, want only the file in %s", got, dir)
+	}
+}
+
+func TestReleaseAtLeast(t *testing.T) {
+	for _, tc := range []struct {
+		release string
+		ok      bool
+		version string
+	}{
+		{"3.12.16", true, "3.12"},
+		{"3.9.2", false, "3.9"},
+		{"3.10", true, "3.10"},
+		{"2.7.18", false, "2.7"},
+		{"3", false, "3"},
+		{"3.x.1", false, "3.x"},
+	} {
+		ok, version := releaseAtLeast(tc.release, 10)
+		if ok != tc.ok || version != tc.version {
+			t.Errorf("releaseAtLeast(%q) = %v, %q, want %v, %q", tc.release, ok, version, tc.ok, tc.version)
+		}
+	}
+}
+
+// A tool installed at its pinned version, unchanged since, is still not current once it fails to
+// start without the loader variables: its record matches byte for byte while every scan in a later
+// job crashes, so only running it tells, and the install has to build it again.
+func TestAPythonToolThatStartsOnlyWithTheJobsEnvironmentIsNotCurrent(t *testing.T) {
+	root := t.TempDir()
+	destDir := filepath.Join(root, "bin")
+	fakePython(t, filepath.Join(t.TempDir(), "calls"), "--require-hashes", "check")
+	if _, err := installPythonTool(t.Context(), "semgrep", "", destDir, pythonInstallable["semgrep"]); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("LD_LIBRARY_PATH", filepath.Join(root, "lib"))
+	if _, ok := Current(destDir, "semgrep", ""); !ok {
+		t.Fatal("a tool that starts should be current")
+	}
+
+	entry := filepath.Join(pythonEnvDir(root, "semgrep"), "bin", "semgrep")
+	loaderBound(t, entry, "1.188.0", "")
+	if _, ok := Current(destDir, "semgrep", ""); ok {
+		t.Error("a tool that crashes without LD_LIBRARY_PATH was reported current, so it would never be reinstalled")
+	}
+}
+
+// A tool with no version probe has nothing to run, so its record stands.
+func TestStartsAloneTakesAToolWithoutAProbeOnItsRecord(t *testing.T) {
+	if !startsAlone(filepath.Join(t.TempDir(), "absent"), "no-such-tool") {
+		t.Error("a tool outside the catalog should be taken on its record")
+	}
 }
