@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"maps"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -495,7 +496,6 @@ func TestProwlerReadsDenialsFromItsLog(t *testing.T) {
 {"timestamp": "t", "filename": "compute_service.py:99", "level": "ERROR", "module": "compute_service", "message": "HttpError 403 returned "Permission 'compute.zones.list' denied on resource '//compute.googleapis.com/projects/shop-prod-4821'""}
 {"timestamp": "t", "level": "ERROR", "message": "an unrelated failure"}
 {"timestamp": "t", "filename": "logging_service.py:74", "level": "ERROR", "module": "logging_service", "message": "HttpError[57]: <HttpError 403 when requesting https://logging.googleapis.com/v2/organizations/463126129727/sinks?alt=json returned "Permission 'logging.sinks.list' denied on resource '//logging.googleapis.com/organizations/463126129727' (or it may not exist).""}
-{"timestamp": "t", "filename": "service.py:78", "level": "ERROR", "module": "service", "message": "dns API has not been used in project shop-prod-4821 before or it is disabled."}
 `,
 	}
 	report, err := newTestProwler(f, &grantAll{}).Scan(context.Background(), shopProd, nil)
@@ -515,7 +515,7 @@ func TestProwlerReadsDenialsFromItsLog(t *testing.T) {
 		t.Errorf("unread = %v\nwant %v", groups, want)
 	}
 	// A denial on the organization leaves the project's logging checks alone and is said in the
-	// account of the run; a disabled API is no denial at all.
+	// account of the run.
 	if got := report.Provenance[0].Describe(); !strings.Contains(got, "organization: not read, denied logging.sinks.list") {
 		t.Errorf("provenance = %q", got)
 	}
@@ -553,6 +553,90 @@ func TestADisabledAPIIsNamedAndLeavesItsOrganizationCheckUnread(t *testing.T) {
 	}
 	if strings.Contains(got, "does not name") {
 		t.Errorf("a disabled API is called an unnamed permission: %s", got)
+	}
+}
+
+// gcpBaseLine is a line Prowler's GCP service base, service.py, logs at ERROR, in the JSON form the
+// scanner asks for.
+func gcpBaseLine(file, message string) string {
+	return `{"timestamp": "t", "filename": "` + file + `", "level": "ERROR", "module": "service", "message": "` + message + `"}`
+}
+
+// Prowler asks Service Usage whether each service's API is on before using it, and drops the
+// project from a service whose API is off without calling it, so no 403 follows and its checks have
+// no result. Each such check is unread, naming the API, rather than one with nothing to check. The
+// line names the service's API: its class's name for most, the API's own for Cloud SQL. The message
+// is Prowler 5.53.0's, from service.py, with its project replaced.
+func TestAServiceProwlerSkippedAsDisabledIsUnread(t *testing.T) {
+	disabled := func(api string) string {
+		return gcpBaseLine("service.py:78", api+" API has not been used in project shop-prod-4821 before or it is disabled. "+
+			"Enable it by visiting https://console.developers.google.com/apis/api/"+api+".googleapis.com/overview?project=shop-prod-4821 then retry.")
+	}
+	f := &fakeProwler{
+		checks: []string{"iam_sa_no_administrative_privileges", "cloudsql_instance_public_ip",
+			"compute_instance_public_ip", "dns_dnssec_disabled"},
+		findings: []map[string]any{ocsf("compute_instance_public_ip", "PASS", "high", "us-central1", "compute/a")},
+		log:      disabled("iam") + "\n" + disabled("sqladmin") + "\n",
+	}
+	report, err := newTestProwler(f, &grantAll{}).Scan(context.Background(), shopProd, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var unread []string
+	for _, u := range report.Unchecked {
+		unread = append(unread, u.Check+": "+u.Reason)
+	}
+	slices.Sort(unread)
+	want := []string{
+		"cloudsql_instance_public_ip: sqladmin.googleapis.com disabled",
+		"iam_sa_no_administrative_privileges: iam.googleapis.com disabled",
+	}
+	if !slices.Equal(unread, want) {
+		t.Errorf("unread = %v, want %v", unread, want)
+	}
+	var nothing []string
+	for _, u := range report.UnsettledChecks {
+		nothing = append(nothing, u.RuleID)
+	}
+	if !slices.Equal(nothing, []string{prowlerRulePrefix + "dns_dnssec_disabled"}) {
+		t.Errorf("nothing to check = %v, want the DNS check alone", nothing)
+	}
+}
+
+// Where Prowler could not ask whether an API is on, it drops the project from the service just the
+// same. An HTTP error names the API in its URL, and leaves that service's checks unread; any other
+// failure names no service, and leaves every check with no result unread, while a check with a
+// result keeps it. The messages follow service.py's form, "<class>[<line>]: <error>".
+func TestAServiceWhoseAPIStateProwlerCouldNotReadIsUnread(t *testing.T) {
+	named := gcpBaseLine("service.py:83", `HttpError[73]: <HttpError 500 when requesting https://serviceusage.googleapis.com/v1/projects/shop-prod-4821/services/dns.googleapis.com?alt=json returned "Internal error">`)
+	project, _ := loggedDenials(writeAzureLog(t, named+"\n"))
+	if want := map[string]string{"dns": "dns.googleapis.com state unknown"}; !maps.Equal(project, want) {
+		t.Errorf("a named failure = %v, want %v", project, want)
+	}
+
+	f := &fakeProwler{
+		checks:   []string{"compute_instance_public_ip", "dns_dnssec_disabled", "kms_key_rotation_enabled"},
+		findings: []map[string]any{ocsf("compute_instance_public_ip", "FAIL", "high", "us-central1", "compute/a")},
+		log:      gcpBaseLine("service.py:83", "TransportError[73]: connection reset") + "\n",
+	}
+	report, err := newTestProwler(f, &grantAll{}).Scan(context.Background(), shopProd, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var unread []string
+	for _, u := range report.Unchecked {
+		unread = append(unread, u.Check+": "+u.Reason)
+	}
+	slices.Sort(unread)
+	want := []string{
+		"dns_dnssec_disabled: API state unknown, Prowler's log names no service",
+		"kms_key_rotation_enabled: API state unknown, Prowler's log names no service",
+	}
+	if !slices.Equal(unread, want) {
+		t.Errorf("unread = %v, want %v", unread, want)
+	}
+	if len(report.Results) != 1 || len(report.UnsettledChecks) != 0 {
+		t.Errorf("results = %d, nothing to check = %v; want the compute finding and none", len(report.Results), report.UnsettledChecks)
 	}
 }
 

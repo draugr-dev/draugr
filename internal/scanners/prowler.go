@@ -3,6 +3,7 @@ package scanners
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -563,7 +564,20 @@ var (
 	permissionRE = regexp.MustCompile(`Permission '([a-zA-Z0-9_.]+)' denied`)
 	// aboveRE is a request against the organization or a folder rather than the project.
 	aboveRE = regexp.MustCompile(`googleapis\.com/(?:v[0-9a-z]+/)?(?:organizations|folders)/`)
+	// disabledRE is the line Prowler logs when Service Usage says a service's API is off in the
+	// project. Prowler then drops the project from that service without calling it, so no 403
+	// follows, and every check of the service has no result.
+	disabledRE = regexp.MustCompile(`"message":\s*"([a-z]+) API has not been used in project \S+ before or it is disabled`)
+	// baseModuleRE is a line from Prowler's service base, service.py, which asks whether each
+	// service's API is on and builds its client. A failure of either drops the project from the
+	// service the same way.
+	baseModuleRE = regexp.MustCompile(`"module":\s*"service"`)
 )
+
+// gcpAnyService is the key loggedDenials gives a failure of Prowler's service base that does not
+// say which service it was building. Any check with no result may be one the failure dropped, so
+// prowlerReport holds each of those unread rather than calling it a check with nothing to check.
+const gcpAnyService = "*"
 
 // loggedDenials reads Prowler's log for permission failures: within the project, the services
 // they leave unread, each with the denied permission where the log names it; above it, the
@@ -587,7 +601,18 @@ func loggedDenials(path string) (project map[string]string, above []string) {
 	sc.Buffer(make([]byte, 0, 64*1024), 4<<20)
 	for sc.Scan() {
 		line := sc.Text()
+		if m := disabledRE.FindStringSubmatch(line); m != nil {
+			// The line names the API Prowler asked about, which is the service's own name or its API's.
+			service := cmp.Or(gcpAPIService[m[1]], m[1])
+			if _, seen := project[service]; !seen {
+				project[service] = m[1] + ".googleapis.com disabled"
+			}
+			continue
+		}
 		if !denialRE.MatchString(line) {
+			if baseModuleRE.MatchString(line) {
+				baseFailure(project, line)
+			}
 			continue
 		}
 		reason := "denied a permission Prowler's log does not name"
@@ -619,6 +644,23 @@ func loggedDenials(path string) (project map[string]string, above []string) {
 	}
 	slices.Sort(above)
 	return project, above
+}
+
+// baseFailure records a failure of Prowler's service base other than a refusal: asking Service
+// Usage whether an API is on, or building a service's client. An HTTP error names the API it asked
+// about in its URL; any other names nothing, so every check with no result is left in doubt.
+func baseFailure(project map[string]string, line string) {
+	for _, sub := range apiRE.FindAllStringSubmatch(line, -1) {
+		if service, ok := gcpAPIService[sub[2]]; ok {
+			if _, seen := project[service]; !seen {
+				project[service] = sub[2] + ".googleapis.com state unknown"
+			}
+			return
+		}
+	}
+	if _, seen := project[gcpAnyService]; !seen {
+		project[gcpAnyService] = "API state unknown, Prowler's log names no service"
+	}
 }
 
 // deniedIn names the services a denial line is about: the API whose service-usage entry it asked
@@ -710,6 +752,12 @@ func prowlerReport(account plugin.AccountTarget, cloud prowlerCloud, compliance 
 		case cloud.notEvaluated != "" && manual[check] && !answered[check]:
 			report.Unchecked = append(report.Unchecked,
 				sarif.Unchecked{Scanner: prowlerScannerName, Check: check, Group: reads[0], Reason: cloud.notEvaluated})
+			unread[check] = true
+		case denied[gcpAnyService] != "" && !seen[check]:
+			// A failure that named no service may have dropped this check's, and a check with no
+			// result cannot show it was read.
+			report.Unchecked = append(report.Unchecked, sarif.Unchecked{Scanner: prowlerScannerName, Check: check,
+				Group: reads[0], Reason: denied[gcpAnyService], Kind: sarif.UncheckedDenied})
 			unread[check] = true
 		}
 	}

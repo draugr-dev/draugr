@@ -1,0 +1,1 @@
+- **`cloud` no longer reports a Google service whose API is off as having nothing to check.** Prowler skips such a service without calling it, so its checks had no result and read as settled. They are now unread, with the reason `iam.googleapis.com disabled`, or `state unknown` where Prowler could not tell whether the API is on.
