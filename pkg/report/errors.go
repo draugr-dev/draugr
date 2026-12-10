@@ -74,8 +74,9 @@ var bareFailure = regexp.MustCompile(`^(?i:fatal|error|exit status \d+)$`)
 // identifierOnly matches a clause that is only an identifier: a UUID, a request id, a digest.
 var identifierOnly = regexp.MustCompile(`^(?:sha256:)?[0-9a-fA-F]{8,}(?:-[0-9a-fA-F]{4,})*$`)
 
-// quotedSpan matches a single-quoted address or path inside a clause.
-var quotedSpan = regexp.MustCompile(`'[^']*'`)
+// quotedSpan matches a single-quoted address or path inside a clause. Its opening quote follows a
+// space or opens the clause, which an apostrophe in prose, "the pipeline's environment", never does.
+var quotedSpan = regexp.MustCompile(`(?:^|\s)'[^']*'`)
 
 // kubeForbidden matches the Kubernetes API server's refusal of a request: `User "<identity>" cannot
 // <verb> resource "<resource>" in API group "<group>"`, then `at the cluster scope` or `in the
@@ -129,7 +130,7 @@ func shortReason(detail string, width int) string {
 		}
 		return truncate(strings.TrimSuffix(prev, "."), width)
 	}
-	if (strings.Contains(reason, "://") || strings.Contains(reason, "'")) && len(parts) > 1 {
+	if (strings.Contains(reason, "://") || quotedSpan.MatchString(reason)) && len(parts) > 1 {
 		prev := strings.TrimSpace(parts[len(parts)-2])
 		if k := strings.Index(prev, ". "); k > 0 {
 			prev = prev[:k]

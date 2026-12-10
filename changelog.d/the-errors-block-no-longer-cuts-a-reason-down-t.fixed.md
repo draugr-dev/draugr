@@ -1,0 +1,1 @@
+- **The ERRORS block no longer cuts a reason down to its field name when the reason has an apostrophe in it.** A possessive such as "the pipeline's environment" was taken for a quoted address, so an unlisted `auth.tokenEnv` showed only `auth.tokenEnv` instead of naming the variable and what to set.
