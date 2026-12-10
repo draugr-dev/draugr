@@ -700,9 +700,12 @@ func renderFixFirst(w io.Writer, col tui.Painter, fs []finding, compact bool, bl
 // installed version where asked for, and the lowest release that clears it
 // (fixedRelease). Both empty for a finding that is
 // not about a package; fixed is empty where no release clears it.
+//
+// A license finding's package is named by its rule id instead, with no version and no release: a
+// license is replaced or accepted, never upgraded away.
 func packageFix(f finding, installed bool) (name, fixed string) {
 	if f.pkg == nil || f.pkg.Name == "" {
-		return "", ""
+		return licensePackage(f), ""
 	}
 	name = f.pkg.Name
 	if installed && f.pkg.Version != "" {

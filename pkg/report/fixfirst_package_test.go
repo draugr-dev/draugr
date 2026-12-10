@@ -55,3 +55,49 @@ func TestCompactFixKeepsThePhraseWithoutAPackage(t *testing.T) {
 		t.Errorf("packageFix with no version or fix = %q, %q", name, fixed)
 	}
 }
+
+// A license finding's package is named by its rule id, and a development dependency's license wears
+// the dev mark beside it, in both views. Its fix is a decision about the license, never an upgrade.
+// The finding is the one a lockfile development dependency gives with devDependencies: report.
+func TestALicenseFindingNamesItsPackageAndItsKind(t *testing.T) {
+	d := Data{Run: engine.Result{Controls: map[string]plugin.ControlResult{
+		"licenses": {Report: sarif.Report{Results: []sarif.Result{{
+			RuleID: "license/LGPL-3.0-only/pa11y", Level: sarif.LevelError, Priority: "P1", Tool: "trivy-license",
+			Message:  "pa11y is LGPL-3.0-only. Denied by this project's license policy (config.controls.licenses.deny).",
+			Location: sarif.Location{URI: "package-lock.json", StartLine: 23},
+			Package:  &sarif.Package{Dev: true},
+		}}}},
+	}}}
+	full := renderWith(t, consoleReporter{}, d)
+	if want := "scanner trivy-license · dev dependency pa11y · fix replace the package, or accept its license"; !strings.Contains(full, want) {
+		t.Errorf("full view: missing %q:\n%s", want, full)
+	}
+	d.View = ViewCompact
+	compact := renderWith(t, consoleReporter{}, d)
+	if want := "dev pa11y · replace the package, or accept its license"; !strings.Contains(compact, want) {
+		t.Errorf("compact view: missing %q:\n%s", want, compact)
+	}
+}
+
+// The fix phrase follows where the license was found: a package in the reader's own manifest, one
+// in an image somebody else builds, or a file.
+func TestALicenseFixIsADecision(t *testing.T) {
+	for ruleID, want := range map[string]string{
+		"license/MIT/@scope/left-pad": "replace the package, or accept its license",
+		"license/GPL-3.0-only":        "review the file's license",
+	} {
+		if got := fixPhrase(finding{control: "licenses", ruleID: ruleID}); got != want {
+			t.Errorf("%s: %q, want %q", ruleID, got, want)
+		}
+	}
+	upstream := finding{control: "licenses", ruleID: "license/GPL-1.0-only/libaudit1", builtUpstream: true}
+	if got := fixPhrase(upstream); got != "accept the license, or use another image" {
+		t.Errorf("a package in an image = %q", got)
+	}
+	if name, _ := packageFix(finding{control: "licenses", ruleID: "license/MIT/@scope/left-pad"}, true); name != "@scope/left-pad" {
+		t.Errorf("a scoped package's name = %q", name)
+	}
+	if name, _ := packageFix(finding{control: "sast", ruleID: "license/MIT/x"}, true); name != "" {
+		t.Errorf("a rule id outside the licenses control named %q", name)
+	}
+}
