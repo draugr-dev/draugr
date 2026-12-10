@@ -27,7 +27,8 @@ case "$1" in
   help)
     if [ -n "$STUB_OLD" ]; then echo "  draugr diff <base.sarif> <head.sarif> [flags]"
     else echo "  draugr diff [base.sarif] <head.sarif> [flags]"; echo "  --saga string   the descriptor"
-      echo "  --trust-descriptor-change digest   the descriptor to trust"; fi
+      echo "  --trust-descriptor-change digest   the descriptor to trust"
+      [ -z "$STUB_DIFF_ALLOWS" ] || echo "  --allow-scan-errors   pass a diff whose head scan could not run a control"; fi
     echo "  --format string   console, markdown, json, sarif"
     echo "  --repository string"
     # As long as the real help, and longer: a reader that stops at the first match closes the pipe
@@ -48,7 +49,8 @@ case "$1" in
     [ -e "$saga" ] || { echo "no descriptor at $saga" >&2; exit 1; }
     [ -z "$STUB_SCANS" ] || git rev-parse HEAD >> "$STUB_SCANS"
     if grep acceptedBy "$saga" >/dev/null; then echo "acceptedBy was removed" >&2; exit 1; fi
-    mkdir -p "$out"; echo '{"version":"2.1.0","runs":[]}' > "$out/results.sarif" ;;
+    mkdir -p "$out"; echo '{"version":"2.1.0","runs":[]}' > "$out/results.sarif"
+    [ -z "$STUB_SCAN_ERRORS" ] || echo '{"controls":[{"control":"sast","scanErrors":["segfault"]}]}' > "$out/report.json" ;;
   diff)
     if [ "$2" = "--help" ]; then exec "$0" help; fi
     echo "diff ${*:2}" >> "$STUB_LOG"
@@ -667,5 +669,35 @@ func TestTheActionReadsThePullRequestHeadOnlyOnPullRequestEvents(t *testing.T) {
 	}
 	if strings.Contains(actionDiffScript(t), "${{") {
 		t.Error("the diff step's script interpolates an expression; pass it in through env")
+	}
+}
+
+// A head scan that could not run a control fails the step under a release whose diff does not fail
+// on it itself, read from the head's report.json, and passes where args accepts partial results.
+func TestTheActionFailsAnIncompleteHeadUnderAnOlderDiff(t *testing.T) {
+	t.Parallel()
+	files := []string{"draugr.saga.yaml", "app.js"}
+	out, _, ok := runActionDiff(t, []string{"draugr.saga.yaml"}, files, "STUB_SCAN_ERRORS=1")
+	if ok || !strings.Contains(out, "could not run every control") {
+		t.Errorf("the step passed over a head scan that could not run a control:\n%s", out)
+	}
+	out, _, ok = runActionDiff(t, []string{"draugr.saga.yaml"}, files, "STUB_SCAN_ERRORS=1", "INPUT_ARGS=--allow-scan-errors")
+	if !ok {
+		t.Errorf("args accepting partial results should pass the step:\n%s", out)
+	}
+}
+
+// A release whose diff fails an incomplete head on its own is left to, and is handed
+// --allow-scan-errors where args passes it to the scans.
+func TestTheActionHandsTheDiffTheAcceptanceOfPartialResults(t *testing.T) {
+	t.Parallel()
+	files := []string{"draugr.saga.yaml", "app.js"}
+	out, diffs, ok := runActionDiff(t, []string{"draugr.saga.yaml"}, files, "STUB_SCAN_ERRORS=1", "STUB_DIFF_ALLOWS=1")
+	if !ok || strings.Contains(diffs, "--allow-scan-errors") {
+		t.Errorf("the diff decides on a head scan's errors here, and none were accepted:\n%s\n%s", out, diffs)
+	}
+	_, diffs, _ = runActionDiff(t, []string{"draugr.saga.yaml"}, files, "STUB_DIFF_ALLOWS=1", "INPUT_ARGS=--allow-scan-errors")
+	if !strings.Contains(diffs, "--allow-scan-errors") {
+		t.Errorf("args accepted partial results and the diff was not told:\n%s", diffs)
 	}
 }

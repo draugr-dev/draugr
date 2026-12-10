@@ -35,6 +35,9 @@ type diffOptions struct {
 	minPriority       string
 	repository        string
 	publish           bool
+	// allowScanErrors accepts a head scan that could not run a control, where `draugr scan
+	// --allow-scan-errors` would accept it.
+	allowScanErrors bool
 	// saga is --saga as typed: the descriptor, or a directory holding one, whose
 	// config.gate.failOnNew applies where neither --fail-on-new spelling is passed.
 	saga string
@@ -145,6 +148,9 @@ func newDiffCommand() *cobra.Command {
 		"keep only new findings from this repository, plus those belonging to none (an image, a "+
 			"host). For a code-scanning upload, whose paths anchor to one checkout, a finding "+
 			"from elsewhere would annotate a same-named file here")
+	cmd.Flags().BoolVar(&opts.allowScanErrors, "allow-scan-errors", false,
+		"pass a diff whose head scan could not run a control, as scan --allow-scan-errors passes "+
+			"the scan; without it such a diff fails whatever gate was asked for")
 	cmd.Flags().BoolVar(&opts.publish, "publish", false, "post the diff as a sticky pull-request comment (GitHub, GitLab or Azure DevOps, detected from the CI environment)")
 	return cmd
 }
@@ -227,6 +233,10 @@ func runDiff(ctx context.Context, basePath, headPath string, opts diffOptions, w
 	// change adds anything, and failing the diff where it fails the scan.
 	result.LeftOut = diff.LeftOutOf(head)
 	result.Gate.FailOnUncommitted = opts.gate != nil && slices.Contains(opts.gate.FailOnCaveats, saga.CaveatUncommittedFiles)
+	// What either scan could not run, which the findings alone never say: a control that did not
+	// run has no findings on that side, the same as one that ran and found nothing.
+	result.Unrun, result.NoBaseFor = diff.UnrunOf(base, head)
+	result.UnrunAccepted = opts.allowScanErrors && len(result.Unrun) > 0 && !slices.ContainsFunc(result.Unrun, notWaivable)
 
 	view, err := resolveDiffView(opts.view)
 	if err != nil {
@@ -251,7 +261,7 @@ func runDiff(ctx context.Context, basePath, headPath string, opts diffOptions, w
 		publishErr = publishDiff(ctx, result, render)
 	}
 
-	if err := gateFailure(result); err != nil {
+	if err := diffFailure(result); err != nil {
 		return alsoPublish(err, publishErr)
 	}
 	// The gate passed and only delivery failed, which is still non-zero. But the message has to

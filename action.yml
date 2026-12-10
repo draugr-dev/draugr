@@ -564,6 +564,18 @@ runs:
           diff_args+=(--publish)
         fi
         [ -n "$INPUT_FAIL_ON_NEW" ]          && diff_args+=(--fail-on-new "$INPUT_FAIL_ON_NEW")
+        # A head scan that could not run a control read none of the change with it, so the diff fails
+        # as the scan does, unless args accepts partial results for the scans and so for the diff.
+        # A release whose diff reads that from the head's results.sarif fails on its own; an older
+        # one is held to it here, from the controls with scan errors in the head's report.json.
+        accept_scan_errors=""
+        case " $INPUT_ARGS " in *" --allow-scan-errors "*) accept_scan_errors=1 ;; esac
+        head_unrun=""
+        if draugr help diff 2>&1 | grep -- '--allow-scan-errors' >/dev/null; then
+          [ -n "$accept_scan_errors" ] && diff_args+=(--allow-scan-errors)
+        elif [ -z "$accept_scan_errors" ] && grep '"scanErrors"' "$head_out/report.json" >/dev/null 2>&1; then
+          head_unrun=1
+        fi
         [ -n "$INPUT_FAIL_ON_NEW_PRIORITY" ] && diff_args+=(--fail-on-new-priority "$INPUT_FAIL_ON_NEW_PRIORITY")
         # Asked for, as --saga is below. A release whose diff has no such flag does not hold a change
         # to its base's descriptor, so there is nothing for the input to set aside.
@@ -600,6 +612,10 @@ runs:
         # before the findings it tripped on are handed to code scanning below.
         gate=0
         draugr diff "${diff_args[@]}" || gate=$?
+        if [ -n "$head_unrun" ] && [ "$gate" = 0 ]; then
+          echo "::error::The head scan could not run every control, so this change was not read by them; its log above names each. This Draugr release's diff does not fail on it, so the action does. Update Draugr, or add --allow-scan-errors to args to accept partial results."
+          gate=1
+        fi
 
         # What code scanning receives on a pull request. By default the findings this branch
         # introduced: an upload of the whole repository annotates a reviewer with hundreds they did

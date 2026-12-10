@@ -132,6 +132,13 @@ func counts(r Result) []int {
 // of two identical scans has to say it compared something.
 func headline(r Result, emoji bool) []string {
 	parts := heldCounts(r, emoji)
+	// First of all, because no count after it covers what those controls would have found.
+	if part := r.unrunCount(); part != "" {
+		if emoji {
+			part = "⚠️ " + part
+		}
+		parts = append(parts, part)
+	}
 	// Before the counts, because every count after it describes a scan that did not read the change.
 	// A reader who takes only the first line has to learn that from it.
 	if part := r.leftOutCount(); part != "" {
@@ -216,8 +223,12 @@ func splitUnchanged(fs []sarif.Result) (open, held []sarif.Result) {
 	return open, held
 }
 
-// verdict is what the gate decided, or empty where nothing was asked of this run.
+// verdict is what the gate decided, or empty where nothing was asked of this run. A head scan that
+// could not run a control fails whether or not a gate was asked for, as the scan itself does.
 func verdict(r Result) (string, bool) {
+	if r.UnrunFails() {
+		return "FAIL", true
+	}
 	if !r.Gate.Stated() {
 		return "", false
 	}
@@ -362,6 +373,7 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 
 	writeBandRows(w, col, r)
 	writeGate(w, col, r)
+	writeUnrun(w, col, r)
 	writeLeftOut(w, col, r)
 	if r.NoBase {
 		_, _ = fmt.Fprintf(w, "%s\n\n", col.Paint(tui.StyleMuted, noBaseNote+"."))
@@ -372,7 +384,7 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 	case len(entries) == 0 && len(r.Objects) == 0:
 		// Not in the color of a pass where the scan left the change out: nothing about it was checked.
 		style := tui.StylePass
-		if len(r.LeftOut) > 0 {
+		if len(r.LeftOut) > 0 || len(r.Unrun) > 0 {
 			style = tui.StyleAccent
 		}
 		_, _ = fmt.Fprintln(w, col.Paint(style, nothingChanged(r)))
@@ -813,6 +825,23 @@ func writeGate(w io.Writer, col tui.Painter, r Result) {
 	_, _ = fmt.Fprintln(w)
 }
 
+// writeUnrun says which controls either scan could not run, in the color of a failure where that
+// fails the diff.
+func writeUnrun(w io.Writer, col tui.Painter, r Result) {
+	notes := r.UnrunNotes()
+	if len(notes) == 0 {
+		return
+	}
+	style := tui.StyleAccent
+	if r.UnrunFails() {
+		style = tui.StyleFail
+	}
+	for _, note := range notes {
+		_, _ = fmt.Fprintf(w, "%s\n", col.Paint(style, note+"."))
+	}
+	_, _ = fmt.Fprintln(w)
+}
+
 // writeLeftOut says which repositories' uncommitted files the head scan left out, whether or not a
 // gate was asked for, because without it a diff with nothing new reads as a change that adds nothing.
 func writeLeftOut(w io.Writer, col tui.Painter, r Result) {
@@ -958,6 +987,9 @@ func writeMarkdownVerdict(w io.Writer, r Result) {
 			_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
 		}
 	}
+	for _, note := range r.UnrunNotes() {
+		_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
+	}
 	for _, note := range r.LeftOutNotes() {
 		_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
 	}
@@ -1090,6 +1122,10 @@ type jsonDiff struct {
 	// LeftOut are the head's repositories whose uncommitted files the head scan did not read, absent
 	// where it left none out.
 	LeftOut []sarif.RepositoryRef `json:"leftOut,omitempty"`
+	// CouldNotRun are the controls the head scan could not run, and NoBaseFor those the base scan
+	// could not run where the head's did, each absent where there were none.
+	CouldNotRun []string `json:"couldNotRun,omitempty"`
+	NoBaseFor   []string `json:"noBaseFor,omitempty"`
 }
 
 // jsonHeld is Held as the JSON format carries it.
@@ -1205,13 +1241,15 @@ func renderJSON(w io.Writer, r Result) error {
 			NewBySeverity: countSeverities(r.New), FixedBySeverity: countSeverities(r.Fixed),
 			NewByPriority: countPriorities(r.New), FixedByPriority: countPriorities(r.Fixed),
 		},
-		New:        r.New,
-		Fixed:      r.Fixed,
-		Moved:      make([]jsonMove, 0, len(r.Moved)),
-		Reranked:   make([]jsonRerank, 0, len(r.Reranked)),
-		NoBase:     r.NoBase,
-		HeldToBase: heldJSON(r.Held),
-		LeftOut:    r.LeftOut,
+		New:         r.New,
+		Fixed:       r.Fixed,
+		Moved:       make([]jsonMove, 0, len(r.Moved)),
+		Reranked:    make([]jsonRerank, 0, len(r.Reranked)),
+		NoBase:      r.NoBase,
+		HeldToBase:  heldJSON(r.Held),
+		LeftOut:     r.LeftOut,
+		CouldNotRun: r.Unrun,
+		NoBaseFor:   r.NoBaseFor,
 	}
 	for _, m := range r.Moved {
 		doc.Moved = append(doc.Moved, jsonMove{Finding: m.Result, FromComponent: m.Was.Component, FromPriority: m.Was.Priority})

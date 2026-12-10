@@ -16,6 +16,11 @@ import (
 // A diff whose only news is findings that moved component or changed band has still compared
 // something, and their sections follow, so it does not claim every finding was already where it was.
 func nothingChanged(r Result) string {
+	// A control the head scan could not run reported nothing because it read nothing, so "already
+	// there" would vouch for code it never saw. The note above the listing names it.
+	if len(r.Unrun) > 0 {
+		return "Nothing new was reported by the controls that ran."
+	}
 	// A control the change stopped looked at nothing, so "already there" would claim what nobody
 	// checked, whether or not the run trusted the change to stop it. The note above the listing names
 	// the control.

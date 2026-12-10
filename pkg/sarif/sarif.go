@@ -926,6 +926,9 @@ func (r *Report) readRun(i int, run sarifRun) runReader {
 	if run.Properties != nil {
 		r.UnsettledChecks = append(r.UnsettledChecks, run.Properties.UnsettledChecks...)
 	}
+	// What could not run is the other half of what was read: a control absent from the results may
+	// have found nothing or never started, and only this says which.
+	r.ScanErrors = scanErrorsOf(run.Invocations, r.ScanErrors)
 	// SARIF lets a result omit its level and inherit it from the rule's
 	// defaultConfiguration. Some tools (e.g. Semgrep) rely on this. Index the rules so
 	// we can resolve a result's severity from its ruleId.
