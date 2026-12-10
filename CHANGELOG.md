@@ -16,19 +16,17 @@ _Nothing yet._
 
 ### Changed
 
-- **Building Draugr from source, `go install` included, needs Go 1.27.1 or later**, up from 1.26, because the updated `osv-scalibr` module requires it. The released binaries are unaffected.
+- **Building Draugr from source, `go install` included, now needs Go 1.27.1 or later.** It needed 1.26 before. The released binaries are unaffected.
 
-- **`draugr tools install` fetches semgrep 1.188.0**, which was pinned at 1.187.0.
-
-- **`draugr tools install` fetches trivy 0.77.0**, which was pinned at 0.76.2.
+- **`draugr tools install` now fetches semgrep 1.188.0 and trivy 0.77.0**, up from 1.187.0 and 0.76.2. Run it again to replace a copy you already installed.
 
 ### Fixed
 
-- **`cloud` no longer reports a Google service whose API is off as having nothing to check.** Prowler skips such a service without calling it, so its checks had no result and read as settled. They are now unread, with the reason `iam.googleapis.com disabled`, or `state unknown` where Prowler could not tell whether the API is on.
+- **`cloud` no longer reports a Google service whose API is turned off as having nothing to check.** Prowler skips such a service without calling it, so its checks had no result, which read as a project holding none of those resources. They are now listed as unread, with the reason `iam.googleapis.com disabled`, or `state unknown` where Prowler could not tell whether the API is on.
 
-- **`draugr doctor` and the `cloud` control check the Google sign-in Prowler uses when `CLOUDSDK_CONFIG` is set.** Both had read `~/.config/gcloud`, which can hold another account, so a check could pass or fail for credentials the scan never used. Their messages now name the credentials file they checked.
+- **When `CLOUDSDK_CONFIG` is set, `draugr doctor` and the `cloud` control now check the Google credentials Prowler uses.** They had read `~/.config/gcloud`, which can hold another account, so a check could pass or fail for credentials the scan never used. Their messages now name the credentials file they checked.
 
-- **The ERRORS block no longer cuts a reason down to its field name when the reason has an apostrophe in it.** A possessive such as "the pipeline's environment" was taken for a quoted address, so an unlisted `auth.tokenEnv` showed only `auth.tokenEnv` instead of naming the variable and what to set.
+- **The ERRORS block no longer cuts a reason short when it contains an apostrophe.** A phrase such as "the pipeline's environment" was read as the start of a quoted name. For an `auth.tokenEnv` naming a variable `DRAUGR_TOKEN_ENVS` does not list, the block showed only `auth.tokenEnv` instead of the variable and what to set.
 
 ## [0.201.7] - 2026-12-09
 
