@@ -12,6 +12,22 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.202.0] - 2026-12-10
+
+### Changed
+
+- **Building Draugr from source, `go install` included, now needs Go 1.27.1 or later.** It needed 1.26 before. The released binaries are unaffected.
+
+- **`draugr tools install` now fetches semgrep 1.188.0 and trivy 0.77.0**, up from 1.187.0 and 0.76.2. Run it again to replace a copy you already installed.
+
+### Fixed
+
+- **`cloud` no longer reports a Google service whose API is turned off as having nothing to check.** Prowler skips such a service without calling it, so its checks had no result, which read as a project holding none of those resources. They are now listed as unread, with the reason `iam.googleapis.com disabled`, or `state unknown` where Prowler could not tell whether the API is on.
+
+- **When `CLOUDSDK_CONFIG` is set, `draugr doctor` and the `cloud` control now check the Google credentials Prowler uses.** They had read `~/.config/gcloud`, which can hold another account, so a check could pass or fail for credentials the scan never used. Their messages now name the credentials file they checked.
+
+- **The ERRORS block no longer cuts a reason short when it contains an apostrophe.** A phrase such as "the pipeline's environment" was read as the start of a quoted name. For an `auth.tokenEnv` naming a variable `DRAUGR_TOKEN_ENVS` does not list, the block showed only `auth.tokenEnv` instead of the variable and what to set.
+
 ## [0.201.7] - 2026-12-09
 
 0.201.6 was never published, so
@@ -7889,7 +7905,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.7...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.0...HEAD
+[0.202.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.0
 [0.201.7]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.7
 [0.201.6]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.6
 [0.201.5]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.5
