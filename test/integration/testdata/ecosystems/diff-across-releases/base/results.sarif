@@ -6,7 +6,7 @@
       "tool": {
         "driver": {
           "name": "Draugr",
-          "version": "0.201.7",
+          "version": "0.202.0",
           "rules": [
             {
               "id": "draugr-fixture-os-popen",
@@ -132,7 +132,7 @@
         "draugr/provenance": [
           {
             "tool": "semgrep",
-            "version": "1.187.0",
+            "version": "1.188.0",
             "fields": {
               "repository": "./diff-across-releases",
               "revision": "<commit:0>"
@@ -140,7 +140,7 @@
           },
           {
             "tool": "trivy-fs",
-            "version": "trivy@0.76.2;db@2026-01-01T00:00:00Z",
+            "version": "trivy@0.77.0;db@2026-01-01T00:00:00Z",
             "fields": {
               "repository": "./diff-across-releases",
               "revision": "<commit:0>"
