@@ -235,7 +235,7 @@ func runDiff(ctx context.Context, basePath, headPath string, opts diffOptions, w
 	result.Gate.FailOnUncommitted = opts.gate != nil && slices.Contains(opts.gate.FailOnCaveats, saga.CaveatUncommittedFiles)
 	// What either scan could not run, which the findings alone never say: a control that did not
 	// run has no findings on that side, the same as one that ran and found nothing.
-	result.Unrun, result.NoBaseFor = diff.UnrunOf(base, head)
+	result = result.WithUnrun(base, head)
 	result.UnrunAccepted = opts.allowScanErrors && len(result.Unrun) > 0 && !slices.ContainsFunc(result.Unrun, notWaivable)
 
 	view, err := resolveDiffView(opts.view)

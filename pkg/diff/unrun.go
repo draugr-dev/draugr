@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
 
@@ -22,6 +23,30 @@ func UnrunOf(base, head sarif.Report) (unrun, noBaseFor []string) {
 		}
 	}
 	return unrun, noBaseFor
+}
+
+// WithUnrun is the result with what the two scans could not run, from UnrunOf, and with the base's
+// findings from a control the head could not run taken out of Fixed into NotCompared. A finding at
+// the base whose control read nothing at the head is absent because nobody looked, so counting it
+// fixed would report good news nothing checked.
+//
+// A head finding of a control the base could not run stays new, and the gate counts it: with
+// nothing to compare it to, the change may have introduced it. UnrunNotes says why it is new.
+func (r Result) WithUnrun(base, head sarif.Report) Result {
+	r.Unrun, r.NoBaseFor = UnrunOf(base, head)
+	if len(r.Unrun) == 0 {
+		return r
+	}
+	fixed := r.Fixed[:0:0]
+	for _, f := range r.Fixed {
+		if _, unread := head.ScanErrors[f.Control]; unread && f.Control != "" {
+			r.NotCompared = append(r.NotCompared, f)
+			continue
+		}
+		fixed = append(fixed, f)
+	}
+	r.Fixed = fixed
+	return r
 }
 
 // UnrunFails reports whether what the head scan could not run fails the diff: it does whatever gate
@@ -44,6 +69,10 @@ func (r Result) UnrunNotes() []string {
 	if len(r.Unrun) > 0 {
 		note := strings.Join(r.Unrun, ", ") + " could not run in the head scan, so the change was not read by " +
 			map[bool]string{true: "it", false: "them"}[len(r.Unrun) == 1]
+		if n := len(r.NotCompared); n > 0 {
+			note += ", and " + english.Count(n, "finding") + " from the base " +
+				english.Choose(n, "reads", "read") + " as not compared rather than fixed"
+		}
 		if r.UnrunAccepted {
 			note += "; --allow-scan-errors accepted the partial results"
 		}

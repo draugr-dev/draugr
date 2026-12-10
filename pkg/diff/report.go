@@ -1126,6 +1126,9 @@ type jsonDiff struct {
 	// could not run where the head's did, each absent where there were none.
 	CouldNotRun []string `json:"couldNotRun,omitempty"`
 	NoBaseFor   []string `json:"noBaseFor,omitempty"`
+	// NotCompared are the base's findings from a control the head scan could not run, which are not
+	// fixed, absent where there were none.
+	NotCompared []sarif.Result `json:"notCompared,omitempty"`
 }
 
 // jsonHeld is Held as the JSON format carries it.
@@ -1250,6 +1253,7 @@ func renderJSON(w io.Writer, r Result) error {
 		LeftOut:     r.LeftOut,
 		CouldNotRun: r.Unrun,
 		NoBaseFor:   r.NoBaseFor,
+		NotCompared: r.NotCompared,
 	}
 	for _, m := range r.Moved {
 		doc.Moved = append(doc.Moved, jsonMove{Finding: m.Result, FromComponent: m.Was.Component, FromPriority: m.Was.Priority})
