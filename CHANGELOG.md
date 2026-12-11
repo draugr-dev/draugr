@@ -12,6 +12,12 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.202.2] - 2026-12-11
+
+### Fixed
+
+- **A license finding in `results.sarif` now carries its package's name, and its version where the manifest holds one.** It carried only the `dev` mark, so a tool reading the SARIF could not tell which package the license came from.
+
 ## [0.202.1] - 2026-12-11
 
 ### Fixed
@@ -7917,7 +7923,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.1...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.2...HEAD
+[0.202.2]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.2
 [0.202.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.1
 [0.202.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.0
 [0.201.7]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.7
