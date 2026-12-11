@@ -309,7 +309,7 @@ func parseTrivyLicenses(out []byte, dir string, cfg plugin.Config) (sarif.Report
 
 	report := sarif.Report{Tool: trivyLicenseScannerName, Rules: map[string]sarif.Rule{}}
 	lineOf := doc.lineFinder(dir)
-	dev := doc.devLicenses()
+	withPackage := doc.licensePackages()
 
 	for _, res := range doc.Results {
 		if in, ok := trivyInput(dir, res.Class, res.Target, len(res.Packages)); ok {
@@ -330,7 +330,7 @@ func parseTrivyLicenses(out []byte, dir string, cfg plugin.Config) (sarif.Report
 			if !ok {
 				continue
 			}
-			report.Results = append(report.Results, dev(licenseResult(lic, level, why, lineOf), lic))
+			report.Results = append(report.Results, withPackage(licenseResult(lic, level, why, lineOf), lic))
 			report.Rules[licenseRuleID(licenseID(lic), lic.PkgName)] = licenseRule(lic)
 		}
 		for _, m := range res.Modified {
@@ -344,7 +344,7 @@ func parseTrivyLicenses(out []byte, dir string, cfg plugin.Config) (sarif.Report
 			if !ok {
 				continue
 			}
-			found := dev(licenseResult(m.Finding, level, why, lineOf), m.Finding)
+			found := withPackage(licenseResult(m.Finding, level, why, lineOf), m.Finding)
 			found.Suppression = &sarif.Suppression{
 				Kind:          "external",
 				Origin:        sarif.OriginScanner,
@@ -502,34 +502,51 @@ func (d trivyLicenseDoc) lineFinder(dir string) func(trivyLicense) int {
 	}
 }
 
-// devLicenses returns a function that gives a license finding the development mark where every
-// package of its name in its manifest is a development dependency.
+// licensePackages returns a function that gives a license finding the package Trivy tied it to: its
+// name, its version where the manifest holds one version of it, and the development mark where
+// every package of its name in the manifest is a development dependency.
 //
-// Trivy reports a license with its package's name and manifest, and the mark only on the package
-// list it reports for the same manifest. Every copy of the name, because a license carries no
-// version: a lockfile can hold one version as a development dependency and another at runtime, and
-// a license read from either is then one the shipped code may carry.
+// Trivy reports a license with its package's name and manifest, and the version and the mark only on
+// the package list it reports for the same manifest. Every copy of the name, because a license
+// carries no version: a lockfile can hold one version as a development dependency and another at
+// runtime, and a license read from either is then one the shipped code may carry. For the same
+// reason two versions of the name leave the version out, rather than naming one of them.
 //
-// The mark travels as a package with no name. The package is already named in the rule and the
-// message, and a name here would make the finding read as a dependency to upgrade, which no license
-// finding is.
-func (d trivyLicenseDoc) devLicenses() func(sarif.Result, trivyLicense) sarif.Result {
+// The package travels in the SARIF a consumer reads. Draugr's own reports read it as a license's
+// package, never as a dependency to upgrade: no version changes a license.
+func (d trivyLicenseDoc) licensePackages() func(sarif.Result, trivyLicense) sarif.Result {
 	type key struct{ file, name string }
-	dev := map[key]bool{}
+	type seen struct {
+		dev      bool
+		versions []string
+	}
+	packages := map[key]*seen{}
 	for _, res := range d.Results {
 		for _, p := range res.Packages {
 			k := key{res.Target, p.Name}
-			if seen, ok := dev[k]; ok {
-				dev[k] = seen && p.Dev
-				continue
+			s, ok := packages[k]
+			if !ok {
+				s = &seen{dev: true}
+				packages[k] = s
 			}
-			dev[k] = p.Dev
+			s.dev = s.dev && p.Dev
+			if p.Version != "" && !slices.Contains(s.versions, p.Version) {
+				s.versions = append(s.versions, p.Version)
+			}
 		}
 	}
 	return func(r sarif.Result, lic trivyLicense) sarif.Result {
-		if lic.PkgName != "" && dev[key{lic.FilePath, lic.PkgName}] {
-			r.Package = &sarif.Package{Dev: true}
+		if lic.PkgName == "" {
+			return r
 		}
+		pkg := &sarif.Package{Name: lic.PkgName}
+		if s, ok := packages[key{lic.FilePath, lic.PkgName}]; ok {
+			pkg.Dev = s.dev
+			if len(s.versions) == 1 {
+				pkg.Version = s.versions[0]
+			}
+		}
+		r.Package = pkg
 		return r
 	}
 }
