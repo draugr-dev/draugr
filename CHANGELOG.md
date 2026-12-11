@@ -12,6 +12,18 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.202.1] - 2026-12-11
+
+### Fixed
+
+- **`draugr diff` now fails when the scan of your change could not run a control**, such as Semgrep, and names it. The GitHub Action's pull-request check passed in that case. Pass `--allow-scan-errors` to accept the partial results, as with `draugr scan`.
+
+- **`draugr diff` no longer reports a finding as fixed when the scan of your change could not run the control that found it.** The finding is set aside as not compared. The note names the control, and `--format json` lists it as `notCompared`.
+
+- **Semgrep no longer crashes on self-hosted runners whose home directory persists between jobs.** `draugr tools install` could build it with a Python that starts only in the installing job's environment. It now picks one that starts without it, and the next `draugr tools install` rebuilds a broken copy.
+
+- **A license finding now names its package and marks a development dependency with `dev`.** Its fix used to read `no package reported`. It now says to replace the package or accept its license.
+
 ## [0.202.0] - 2026-12-10
 
 ### Changed
@@ -7905,7 +7917,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.1...HEAD
+[0.202.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.1
 [0.202.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.0
 [0.201.7]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.7
 [0.201.6]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.6

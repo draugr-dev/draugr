@@ -1,1 +1,0 @@
-- **A license finding names its package, with `dev` beside a development dependency, as `devDependencies: report` promises.** Its fix read `no package reported`, and now says to replace the package or accept its license.

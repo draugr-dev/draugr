@@ -1,1 +1,0 @@
-- **`draugr diff` fails when the head scan could not run a control**, naming it, whatever gate was asked for, as `draugr scan` does. The GitHub Action's pull-request check passed in that case. `--allow-scan-errors` accepts it, and a control the base scan could not run is named.
