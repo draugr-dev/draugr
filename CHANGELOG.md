@@ -16,7 +16,7 @@ _Nothing yet._
 
 ### Fixed
 
-- **A license finding in `results.sarif` now carries its package's name, and its version where the manifest holds one.** It carried only the `dev` mark, so a tool reading the SARIF could not tell which package the license came from.
+- **License findings in `results.sarif` now name their package.** Each finding's `properties.package` holds the package's `name` and, where the manifest lists a single version of it, its `version`; before, it was empty or missing. Console output and other reports are unchanged.
 
 ## [0.202.1] - 2026-12-11
 
