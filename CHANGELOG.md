@@ -16,13 +16,13 @@ _Nothing yet._
 
 ### Fixed
 
-- **A license finding names its package, with `dev` beside a development dependency, as `devDependencies: report` promises.** Its fix read `no package reported`, and now says to replace the package or accept its license.
+- **`draugr diff` now fails when the scan of your change could not run a control**, such as Semgrep, and names it. The GitHub Action's pull-request check passed in that case. Pass `--allow-scan-errors` to accept the partial results, as with `draugr scan`.
 
-- **`draugr diff` fails when the head scan could not run a control**, naming it, whatever gate was asked for, as `draugr scan` does. The GitHub Action's pull-request check passed in that case. `--allow-scan-errors` accepts it, and a control the base scan could not run is named.
+- **`draugr diff` no longer reports a finding as fixed when the scan of your change could not run the control that found it.** The finding is set aside as not compared. The note names the control, and `--format json` lists it as `notCompared`.
 
-- **`draugr diff` no longer counts a finding as fixed when the head scan could not run the control that made it.** It is set aside as not compared, counted in the note naming the control and listed as `notCompared` in `--format json`.
+- **Semgrep no longer crashes on self-hosted runners whose home directory persists between jobs.** `draugr tools install` could build it with a Python that starts only in the installing job's environment. It now picks one that starts without it, and the next `draugr tools install` rebuilds a broken copy.
 
-- **Semgrep no longer crashes on a self-hosted runner whose home outlives the job.** `draugr tools install` built Semgrep with the first Python on `PATH`, which can be a CI tool cache's Python that starts only with the installing job's `LD_LIBRARY_PATH`. It now picks one that runs without it, and reinstalls a copy that does not start.
+- **A license finding now names its package and marks a development dependency with `dev`.** Its fix used to read `no package reported`. It now says to replace the package or accept its license.
 
 ## [0.202.0] - 2026-12-10
 
