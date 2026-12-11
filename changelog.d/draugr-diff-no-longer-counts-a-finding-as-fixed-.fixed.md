@@ -1,1 +1,0 @@
-- **`draugr diff` no longer counts a finding as fixed when the head scan could not run the control that made it.** It is set aside as not compared, counted in the note naming the control and listed as `notCompared` in `--format json`.
