@@ -1,0 +1,1 @@
+- **Grype findings in a pom.xml cite the line that declares the dependency.** A finding about a dependency declared in a pom now cites its `<dependency>` instead of line 1, and one whose dependency comes from a parent POM or a BOM loses the line rather than pointing at the top of the file.
