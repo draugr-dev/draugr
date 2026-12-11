@@ -2251,7 +2251,7 @@ func (e *Engine) stampJobFields(report sarif.Report, pj PlannedJob) sarif.Report
 		// The policy the fix list splits this finding's upgrade by, recorded on the finding so a
 		// report read back without the descriptor, by `fix_list` or `draugr diff`, gives the same
 		// advice. Only on a finding about a package, which is the only kind an upgrade is for.
-		if pj.UpgradePolicy != "" && out.Results[i].Package != nil {
+		if pj.UpgradePolicy != "" && out.Results[i].Package != nil && pj.Control != "licenses" {
 			out.Results[i].UpgradePolicy = string(pj.UpgradePolicy)
 			out.Results[i].UpgradePolicyFrom = pj.UpgradePolicyFrom
 		}

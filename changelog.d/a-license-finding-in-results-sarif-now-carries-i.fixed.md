@@ -1,0 +1,1 @@
+- **A license finding in `results.sarif` now carries its package's name, and its version where the manifest holds one.** It carried only the `dev` mark, so a tool reading the SARIF could not tell which package the license came from.

@@ -142,9 +142,10 @@ func TestLicensesCountsDevelopmentDependenciesWhereAComponentAsks(t *testing.T) 
 	}
 }
 
-// A name that is a development dependency in one entry and a runtime one in another is not marked:
-// a license carries no version, so it may be the shipped copy's.
-func TestALicenseIsMarkedOnlyWhereEveryCopyIsDev(t *testing.T) {
+// A license finding carries the package Trivy tied it to: its name, its version where the manifest
+// holds one version of it, and the development mark only where every copy of the name is a
+// development dependency, since a license carries no version and may be the shipped copy's.
+func TestALicenseFindingCarriesItsPackage(t *testing.T) {
 	doc := trivyLicenseDoc{}
 	doc.Results = append(doc.Results, struct {
 		Target   string                 `json:"Target"`
@@ -156,14 +157,18 @@ func TestALicenseIsMarkedOnlyWhereEveryCopyIsDev(t *testing.T) {
 	}{Target: "package-lock.json", Packages: []trivyPackage{
 		{Name: "a", Version: "1", Dev: true}, {Name: "a", Version: "2"}, {Name: "b", Version: "1", Dev: true},
 	}})
-	mark := doc.devLicenses()
-	for name, want := range map[string]bool{"a": false, "b": true} {
-		r := mark(sarif.Result{}, trivyLicense{PkgName: name, FilePath: "package-lock.json"})
-		if got := r.Package != nil && r.Package.Dev; got != want {
-			t.Errorf("%s: dev %v, want %v", name, got, want)
+	withPackage := doc.licensePackages()
+	for name, want := range map[string]sarif.Package{
+		"a": {Name: "a"},                          // two versions, one of them shipped
+		"b": {Name: "b", Version: "1", Dev: true}, // one version, a development dependency
+		"c": {Name: "c"},                          // named by Trivy, absent from the package list
+	} {
+		r := withPackage(sarif.Result{}, trivyLicense{PkgName: name, FilePath: "package-lock.json"})
+		if r.Package == nil || *r.Package != want {
+			t.Errorf("%s: package %+v, want %+v", name, r.Package, want)
 		}
 	}
-	if r := mark(sarif.Result{}, trivyLicense{FilePath: "LICENSE"}); r.Package != nil {
-		t.Errorf("a license found in a file was marked: %+v", r.Package)
+	if r := withPackage(sarif.Result{}, trivyLicense{FilePath: "LICENSE"}); r.Package != nil {
+		t.Errorf("a license found in a file was given a package: %+v", r.Package)
 	}
 }
