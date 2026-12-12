@@ -5,6 +5,407 @@
 # Written by the live tier (go test -tags integration -run TestLive -update-live with
 # DRAUGR_LIVE=1). A nightly run that finds a difference proposes it as a pull request.
 packages:
+  "":
+    - name: adduser
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: apt
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: base-files
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: base-passwd
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: bash
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: bsdutils
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: ca-certificates
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: ca-certificates-bundle
+      version: ""
+      in: cgr.dev/chainguard/static:latest
+      foundBy: [licenses/trivy-license]
+    - name: coreutils
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: dash
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: debian-archive-keyring
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: debianutils
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: diffutils
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: dpkg
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: e2fsprogs
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: findutils
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: gcc-12-base
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: gpgv
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: grep
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: gzip
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: hostname
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: init-system-helpers
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libacl1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libapt-pkg6.0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libattr1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libaudit-common
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libaudit1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libblkid1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libbz2-1.0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libc-bin
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libc6
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libcap-ng0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libcap2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libcom-err2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libdb5.3
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libdebconfclient0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libext2fs2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libffi8
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libgcrypt20
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libgdbm6
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libgmp10
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libgnutls30
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libgpg-error0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libgssapi-krb5-2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libhogweed6
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libidn2-0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libk5crypto3
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libkeyutils1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libkrb5-3
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libkrb5support0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: liblz4-1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: liblzma5
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libmd0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libmount1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libnettle8
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libnsl2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libp11-kit0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libpam-modules
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libpam-modules-bin
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libpam-runtime
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libpam0g
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libpcre2-8-0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libreadline8
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libseccomp2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libselinux1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libsemanage-common
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libsemanage2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libsepol2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libsmartcols1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libsqlite3-0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libss2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libssl3
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libsystemd0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libtasn1-6
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libtinfo6
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libtirpc-common
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libtirpc3
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libudev1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libunistring2
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libuuid1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libxxhash0
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: libzstd1
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: login
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: logsave
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: mawk
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: mount
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: ncurses-base
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: ncurses-bin
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: netbase
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: openssl
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: passwd
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: perl-base
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: readline-common
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: sed
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: sysvinit-utils
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: tar
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: tzdata
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: usr-is-merged
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: util-linux
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
+    - name: util-linux-extra
+      version: ""
+      in: python:3.8-slim
+      foundBy: [licenses/trivy-license]
   gomod:
     - name: golang.org/x/text
       version: v0.3.0
@@ -23,6 +424,10 @@ packages:
       version: 1.8.3
       in: web/static/js/jquery.min.js
       foundBy: [sca/retirejs]
+    - name: lodash
+      version: 4.17.20
+      in: worker/package-lock.json
+      foundBy: [sca/trivy]
   pip:
     - name: Flask
       version: 0.12.2
@@ -47,11 +452,9 @@ files:
     foundBy: [sast/Bandit, sast/Semgrep OSS]
   - file: app/config.example.pem
     foundBy: [sast/Semgrep OSS, secrets/gitleaks]
-  - file: cgr.dev/chainguard/static:latest
-    foundBy: [licenses/trivy-license]
   - file: checkout/main.go
     foundBy: [sast/Semgrep OSS]
   - file: deploy/pod.yaml
     foundBy: [iac/Trivy, sast/Semgrep OSS]
-  - file: python:3.8-slim
-    foundBy: [licenses/trivy-license]
+  - file: worker/reconcile.js
+    foundBy: [sast/Semgrep OSS]
