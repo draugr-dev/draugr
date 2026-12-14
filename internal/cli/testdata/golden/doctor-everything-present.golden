@@ -7,7 +7,7 @@ docker       ✓ found  27.3.1   /somewhere/docker
 git          ✓ found  2.55.0   /somewhere/git
 gitleaks     ✓ found  8.30.1   /somewhere/gitleaks
 gosec        ✓ found  2.30.0   /somewhere/gosec
-govulncheck  ✓ found  1.10.0   /somewhere/govulncheck
+govulncheck  ✓ found  1.11.0   /somewhere/govulncheck
 grype        ✓ found  0.122.1  /somewhere/grype
 kics         ✓ found  2.2.1    /somewhere/kics
 kube-bench   ✓ found  0.17.0   /somewhere/kube-bench
@@ -17,7 +17,7 @@ nuclei       ✓ found  3.11.1   /somewhere/nuclei
 osv-scanner  ✓ found  2.7.1    /somewhere/osv-scanner
 prowler      ✓ found  5.53.0   /somewhere/prowler
 retire       ✓ found  6.1.2    /somewhere/retire
-semgrep      ✓ found  1.188.0  /somewhere/semgrep
+semgrep      ✓ found  1.189.0  /somewhere/semgrep
 syft         ✓ found  1.57.2   /somewhere/syft
 trivy        ✓ found  0.77.0   /somewhere/trivy
 
