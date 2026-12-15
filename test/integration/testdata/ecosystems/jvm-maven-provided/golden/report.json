@@ -15,7 +15,7 @@
       "locations": [
         {
           "kind": "manifest",
-          "line": 1,
+          "line": 8,
           "path": "report/pom.xml",
           "repository": "./jvm-maven-provided"
         }
@@ -30,7 +30,7 @@
       "title": "Upgrade log4j-core 2.14.1",
       "versioning": "maven",
       "where": [
-        "report/pom.xml:1"
+        "report/pom.xml:8"
       ]
     }
   ],
