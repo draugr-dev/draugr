@@ -175,11 +175,21 @@ A runner that cannot reach it verifies against a copy instead: point
 `config.controls.provenance.trustRoot` at a trusted-root JSON file, which becomes
 `cosign --trusted-root`. Without either, verification reports an error rather than a pass.
 
+Under `--offline`, cosign runs only with `trustRoot` set, because without a file it fetches the root
+from its CDN on every verify, a cached copy or not. With it, Draugr also passes cosign's own
+`--offline`, since the trusted root alone does not keep cosign from asking the transparency log
+about a signature with no inclusion proof. cosign answers such a signature with `offline
+verification failed`, and the control reports the image as not checked: it is signed, but nobody
+has confirmed by whom.
+
 ## What is sent
 
-The digest of each image checked, to the registry holding it, and to the Sigstore transparency log
-where a signature carries no inclusion proof of its own. Most signatures made in the last few
-years carry one, and cosign then verifies the log entry offline and contacts nothing.
+The digest of each image checked, to the registry holding it. An inclusion proof is a receipt,
+stored with the signature, that it was recorded in the Sigstore transparency log, a public,
+append-only record of signatures. Where a signature carries none, cosign asks the Sigstore transparency log for it, sending the
+signature, its certificate and a hash of what it signed, which identify the image to the log. Most
+signatures made in the last few years carry one, and cosign then verifies the log entry offline
+and contacts nothing. Under `--offline` the log is never asked.
 
 No source, no manifest and no credential leaves the machine. The registry already knows which
 digests you pull; the transparency log is public, and an entry looked up there is an entry anybody

@@ -22,12 +22,17 @@ All commands accept these **global flags**:
 makes. See [precedence](../guides/configuration.md#flags-always-win) for what wins over the file.
 
 **`--offline`** says once that this machine has no network, and every place Draugr would reach out
-honors it. Optional fetches are skipped with a line saying so. A command whose whole purpose is to
+honors it. An offline scan reaches only the targets the descriptor names, and no third party.
+Optional fetches are skipped with a line saying so. A command whose whole purpose is to
 download (`feeds update`, `tools install`, `self-update`) refuses and names what it would have
 fetched. A scan runs against whatever each tool already has on disk, and a tool with nothing on disk
 reports an error rather than a clean result. A descriptor's
 [dependency-health](saga-schema.md#dependency-health-configdependencyhealth) lookup is not made, and
-`SIGNALS` says its two rows were not read.
+`SIGNALS` says its two rows were not read. The
+[provenance](../../internal/scanners/cosign.md#data) control checks signatures only against a trust
+root on disk, `config.controls.provenance.trustRoot`, and without one it reports an error naming
+that setting; a signature only the Sigstore transparency log could confirm is reported as not
+checked.
 
 `draugr doctor` lists every host a scan contacts besides its targets, per control, so a runner can
 be prepared from that list rather than one failure at a time. See

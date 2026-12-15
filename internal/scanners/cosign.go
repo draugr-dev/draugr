@@ -8,6 +8,7 @@ import (
 	"os/exec"
 	"strings"
 
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/toolexec"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -56,6 +57,44 @@ const (
 // a read where nothing verifies fails earlier with `no matching attestations`. Earlier releases
 // exited 0 on the same image, and this scanner reads both answers the same way.
 const cosignOnlyAttestations = "no matching signatures exist"
+
+// cosignOfflineUnproven is what cosign says under its own --offline about a signature that
+// carries no inclusion proof: the only way left to show it is in the transparency log is to ask
+// the log. cosign 3.1.6 wraps it as "no matching signatures", which exits 12, the code that
+// otherwise means another signer, so it is read by the sentence before the code is.
+const cosignOfflineUnproven = "offline verification failed"
+
+// sigstoreTrustRootURL is where cosign fetches Sigstore's trust root when no file is named.
+const sigstoreTrustRootURL = "https://tuf-repo-cdn.sigstore.dev"
+
+// offlineRefusal is the error for a check this run cannot make: offline, with no trust root named.
+//
+// Without a file, cosign fetches Sigstore's trust root from its CDN on every verify, a cached copy
+// or not, and a run told to reach only its targets does not reach a third party for it. The
+// message names the setting that makes the check possible offline, so the reader keeps the control
+// rather than loses it.
+func offlineRefusal(expect expectation) error {
+	if !netpolicy.Offline() || expect.TrustRoot != "" {
+		return nil
+	}
+	// The setting leads: the console gives a target's reason one line, and the part a reader can
+	// act on is the part that has to survive the cut.
+	return fmt.Errorf("set config.controls.provenance.trustRoot to a trusted_root.json file to "+
+		"check signatures offline; without one cosign would fetch Sigstore's trust root from %s, "+
+		"and %s", sigstoreTrustRootURL, netpolicy.Because())
+}
+
+// unprovenOffline reports a signature cosign could not prove offline as not checked.
+//
+// It is never a finding. The image is signed, and whether by the declared signer is exactly what
+// went unasked, so reading it as unsigned or as somebody else's would report a check nobody made.
+func unprovenOffline(ref string, stderr []byte) error {
+	if !strings.Contains(string(stderr), cosignOfflineUnproven) {
+		return nil
+	}
+	return fmt.Errorf("not checked offline: no inclusion proof, so only the Sigstore transparency "+
+		"log can confirm the signature on %s; scan online to check it", ref)
+}
 
 // onlyAttestationsVerified reports whether cosign verified the image's attestation under the
 // identity asked for and refused only because it is not a cosign signature.
@@ -159,10 +198,16 @@ func NewCosign() plugin.Scanner {
 				Hosts: []string{"tuf-repo-cdn.sigstore.dev"},
 				Local: "--trusted-root <file>, set as config.controls.provenance.trustRoot",
 			}},
+			// Two effects rather than one, because only the second is a third party: the registry
+			// holds the image the descriptor names, and an offline run still reaches it.
 			Effects: []plugin.Effect{{
+				Kind:   plugin.EffectDisclosure,
+				Detail: "the digest of each image checked, to the registry holding it",
+			}, {
 				Kind: plugin.EffectDisclosure,
-				Detail: "the digest of each image checked, to the registry holding it and, where a " +
-					"signature carries no inclusion proof, to the Sigstore transparency log",
+				Detail: "where a signature carries no inclusion proof, the signature, its certificate " +
+					"and a hash of what it signed, to the Sigstore transparency log",
+				Online: true,
 			}},
 		},
 		run: runCosign,
@@ -203,6 +248,9 @@ func (s *cosignVerifier) Scan(ctx context.Context, target plugin.Target, cfg plu
 	}
 
 	expect := expectationFrom(cfg)
+	if err := offlineRefusal(expect); err != nil {
+		return sarif.Report{}, err
+	}
 	result, observed, err := s.check(ctx, ref, expect)
 	if err != nil {
 		return sarif.Report{}, err
@@ -257,6 +305,9 @@ func (s *cosignVerifier) check(ctx context.Context, ref string, expect expectati
 		return s.observe(ctx, ref, expect)
 	}
 	_, stderr, code, err := s.run(ctx, cosignArgs(ref, expect, false))
+	if err := unprovenOffline(ref, stderr); err != nil {
+		return nil, "", err
+	}
 	// An attestation rather than a signature: cosign exits 1 and names the identity it found in
 	// the same breath, so there is nothing to read back. This is the shape a GitHub artifact
 	// attestation takes, which makes it the common path rather than the exotic one.
@@ -358,7 +409,13 @@ func WhoSigned(ctx context.Context, ref, trustRoot string) (Signature, error) {
 }
 
 func (s *cosignVerifier) whoSigned(ctx context.Context, ref string, expect expectation) (Signature, error) {
+	if err := offlineRefusal(expect); err != nil {
+		return Signature{}, err
+	}
 	sig, code, stderr, err := s.identityOf(ctx, ref, expect)
+	if err := unprovenOffline(ref, stderr); err != nil {
+		return Signature{}, err
+	}
 	switch {
 	case code == 0 && err != nil:
 		// cosign verified something and printed what this could not read. Not an absence of
@@ -585,6 +642,14 @@ func cosignArgs(ref string, expect expectation, readBack bool) []string {
 	}
 	if expect.TrustRoot != "" {
 		argv = append(argv, "--trusted-root", expect.TrustRoot)
+	}
+	// cosign's own --offline stops it asking the transparency log about a signature with no
+	// inclusion proof, which the trusted root alone does not: cosign 3.1.6 sets up its log client
+	// before it reads the root. It is deprecated there, and test/integration holds that the pinned
+	// cosign still takes it. offlineRefusal has already refused a run with no root, which this
+	// flag alone would leave fetching one.
+	if netpolicy.Offline() {
+		argv = append(argv, "--offline")
 	}
 	// --insecure-ignore-tlog is never passed. Without the log there is nothing to say the
 	// certificate was valid when it signed rather than valid now, and a short-lived certificate

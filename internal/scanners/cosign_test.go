@@ -845,3 +845,102 @@ func TestWhoSignedCarriesTheTrustRoot(t *testing.T) {
 		t.Errorf("the trust root did not reach cosign: %v", (*calls)[0])
 	}
 }
+
+// What cosign 3.1.6 prints under its own --offline for a signature with no inclusion proof, as its
+// source builds it: pkg/cosign/verify.go returns "offline verification failed" for the signature,
+// and verifySignatures wraps every failure as "no matching signatures", which exits 12.
+const offlineUnproven = "Error: no matching signatures: offline verification failed"
+
+// Without a file, cosign fetches Sigstore's trust root from its CDN on every verify, so an offline
+// run with no trust root asks cosign nothing and names the setting that would let it.
+func TestCosignRefusesOfflineWithoutATrustRoot(t *testing.T) {
+	offline(t)
+	s, calls := stubCosign(t)
+	_, err := s.Scan(context.Background(), plugin.ImageTarget{Ref: "ghcr.io/acme/p:1.0"}, expecting())
+	if err == nil {
+		t.Fatal("an offline run with no trust root should refuse")
+	}
+	if !strings.HasPrefix(err.Error(), "set config.controls.provenance.trustRoot") {
+		t.Errorf("the setting should lead, since the console shows a reason's first line: %v", err)
+	}
+	for _, want := range []string{"tuf-repo-cdn.sigstore.dev", "--offline or DRAUGR_OFFLINE is set"} {
+		if !strings.Contains(err.Error(), want) {
+			t.Errorf("the refusal should say %q: %v", want, err)
+		}
+	}
+	if len(*calls) != 0 {
+		t.Errorf("cosign should not run: %v", *calls)
+	}
+}
+
+// A trust root makes the check possible offline, and cosign's own --offline keeps it from the
+// transparency log, which the root alone does not.
+func TestCosignRunsOfflineWithATrustRoot(t *testing.T) {
+	offline(t)
+	s, calls := stubCosign(t, ok(signedJSON))
+	cfg := expecting()
+	cfg["trustRoot"] = "/etc/draugr/root.json"
+	if rep := scan(t, s, cfg); len(rep.Results) != 0 {
+		t.Errorf("a signature verified offline is not a finding: %v", rep.Results)
+	}
+	argv := (*calls)[0]
+	if !slices.Contains(argv, "--offline") || !slices.Contains(argv, "--trusted-root") {
+		t.Errorf("cosign should run with --offline and the trusted root: %v", argv)
+	}
+}
+
+// Online, cosign is asked as before, with no --offline of its own.
+func TestCosignOnlinePassesNoOfflineFlag(t *testing.T) {
+	s, calls := stubCosign(t, ok(signedJSON))
+	scan(t, s, expecting())
+	if slices.Contains((*calls)[0], "--offline") {
+		t.Errorf("an online run should not pass --offline: %v", (*calls)[0])
+	}
+}
+
+// A signature cosign could not prove offline exits 12, the code that otherwise means another
+// signer. It is reported as not checked, never as somebody else's signature or as unsigned, both
+// for a declared signer and for an image the control only observes.
+func TestCosignReportsAnUnprovenSignatureAsNotChecked(t *testing.T) {
+	observing := plugin.Config{"unmatched": "observe", "trustRoot": "/etc/draugr/root.json"}
+	declared := expecting()
+	declared["trustRoot"] = "/etc/draugr/root.json"
+	for name, cfg := range map[string]plugin.Config{"declared": declared, "observed": observing} {
+		t.Run(name, func(t *testing.T) {
+			offline(t)
+			s, _ := stubCosign(t, exitsSaying(cosignExitNoMatch, offlineUnproven))
+			rep, err := s.Scan(context.Background(), plugin.ImageTarget{Ref: "ghcr.io/acme/p:1.0"}, cfg)
+			if err == nil || !strings.HasPrefix(err.Error(), "not checked offline") ||
+				!strings.Contains(err.Error(), "transparency log") {
+				t.Fatalf("err = %v, want a not-checked error naming the transparency log", err)
+			}
+			if len(rep.Results) != 0 {
+				t.Errorf("an unchecked signature is not a finding: %v", rep.Results)
+			}
+		})
+	}
+}
+
+// Discovery asks the same question, so it refuses the same way.
+func TestWhoSignedRefusesOfflineWithoutATrustRoot(t *testing.T) {
+	offline(t)
+	if _, err := WhoSigned(context.Background(), "ghcr.io/acme/p:1.0", ""); err == nil ||
+		!strings.Contains(err.Error(), "trustRoot") {
+		t.Errorf("err = %v, want a refusal naming trustRoot", err)
+	}
+}
+
+// Offline, the transparency log is not reached, so the run does not list it among what it sent;
+// the registry holding the image is a target and still is.
+func TestCosignOfflineEffectsLeaveOutTheTransparencyLog(t *testing.T) {
+	info := NewCosign().Info()
+	online := plugin.EffectsFor(info, plugin.Config{})
+	offline(t)
+	got := plugin.EffectsFor(info, plugin.Config{})
+	if len(online) != 2 || len(got) != 1 {
+		t.Fatalf("effects online %d, offline %d; want 2 and 1", len(online), len(got))
+	}
+	if strings.Contains(got[0].Detail, "transparency log") || !strings.Contains(got[0].Detail, "registry") {
+		t.Errorf("offline effect = %q, want the registry alone", got[0].Detail)
+	}
+}
