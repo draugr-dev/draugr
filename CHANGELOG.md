@@ -20,7 +20,7 @@ _Nothing yet._
 
 ### Security
 
-- **An offline scan no longer sends your package list to deps.dev.** In 0.128.0 through 0.202.3, `--offline` and `DRAUGR_OFFLINE` did not stop `config.dependencyHealth` from sending deps.dev the name and version of every package a scan found. If a Saga you scanned offline on a connected machine sets `dependencyHealth.enabled: true`, that list was sent (https://github.com/draugr-dev/draugr/issues/2747).
+- **An offline scan no longer sends your package list to deps.dev.** In 0.128.0 through 0.202.3, `--offline` and `DRAUGR_OFFLINE` did not stop `config.dependencyHealth` from sending deps.dev the name and version of every package a scan found. If a Saga you scanned offline on a connected machine sets `dependencyHealth.enabled: true`, that list was sent (https://github.com/draugr-dev/draugr/security/advisories/GHSA-8phv-hf3q-9g4m, https://github.com/draugr-dev/draugr/issues/2747).
 
 ## [0.202.3] - 2026-12-15
 
