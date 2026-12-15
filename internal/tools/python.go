@@ -7,8 +7,10 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // pythonPins holds the generated, hash-pinned requirement sets. Embedded so an install needs
@@ -159,11 +161,34 @@ func linkPythonEntryPoint(envDir, tool, shim string) error {
 	return os.WriteFile(shim, []byte(script), 0o750) // #nosec G306 -- a launcher has to be executable
 }
 
-// findPython returns an interpreter new enough for the package.
+// loaderVars are the variables that change which shared libraries an interpreter loads or where it
+// finds its standard library. A CI job can set them for an interpreter it put on PATH, such as one
+// from a runner's tool cache built against a shared libpython, and a later run of the tool, in
+// another job on the same machine, may not have them.
+var loaderVars = []string{"LD_LIBRARY_PATH", "DYLD_LIBRARY_PATH", "DYLD_FALLBACK_LIBRARY_PATH",
+	"PYTHONHOME", "PYTHONPATH"}
+
+// withoutLoaderVars is env with loaderVars taken out.
+func withoutLoaderVars(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		if k, _, _ := strings.Cut(kv, "="); !slices.Contains(loaderVars, k) {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
+// findPython returns an interpreter new enough for the package that runs without the loader
+// variables of the process installing it.
 //
-// Named candidates first, newest first, then the bare `python3` a distribution provides. Checking
-// the version here rather than letting pip fail turns forty lines of resolver output into one
-// sentence naming what to install.
+// Named candidates first, newest first, then the bare `python3` a distribution provides, each
+// looked for in every PATH directory rather than only the first: the first can be an interpreter
+// that starts only with this job's LD_LIBRARY_PATH, and loads another release's libpython under its
+// own standard library in a job without it, which crashes. Such an interpreter reports a different
+// release once the variables are taken away, and is passed over for the next. Checking the version
+// here rather than letting pip fail turns forty lines of resolver output into one sentence naming
+// what to install.
 func findPython(ctx context.Context, minMinor int) (string, error) {
 	if minMinor == 0 {
 		minMinor = minPythonMinor
@@ -174,19 +199,33 @@ func findPython(ctx context.Context, minMinor int) (string, error) {
 	}
 	candidates = append(candidates, "python3")
 
-	var found string
+	var found, needsEnv string
 	for _, name := range candidates {
-		path, err := exec.LookPath(name)
-		if err != nil {
-			continue
+		for _, path := range lookAll(name) {
+			release, err := pythonRelease(ctx, path, os.Environ())
+			if err != nil {
+				continue
+			}
+			if alone, err := pythonRelease(ctx, path, withoutLoaderVars(os.Environ())); err != nil || alone != release {
+				if needsEnv == "" {
+					needsEnv = path
+				}
+				continue
+			}
+			ok, version := releaseAtLeast(release, minMinor)
+			if ok {
+				return path, nil
+			}
+			if found == "" && version != "" {
+				found = version
+			}
 		}
-		ok, version := pythonAtLeast(ctx, path, minMinor)
-		if ok {
-			return path, nil
-		}
-		if found == "" && version != "" {
-			found = version
-		}
+	}
+	if needsEnv != "" && found == "" {
+		return "", RuntimeMissing(fmt.Errorf(
+			"python 3.%d or newer is required and %s runs only with variables such as LD_LIBRARY_PATH "+
+				"that a later run may not have, install a Python that runs without them, such as the "+
+				"distribution's, or install the tool yourself and leave it on PATH", minMinor, needsEnv))
 	}
 	if found != "" {
 		return "", RuntimeMissing(fmt.Errorf(
@@ -198,14 +237,55 @@ func findPython(ctx context.Context, minMinor int) (string, error) {
 			"install the tool yourself and leave it on PATH", minMinor))
 }
 
+// lookAll is every executable named name on PATH, in PATH order, each file once. A relative PATH
+// entry is passed over, as exec.LookPath refuses an answer from one.
+func lookAll(name string) []string {
+	var out, seen []string
+	for _, dir := range filepath.SplitList(os.Getenv("PATH")) {
+		if !filepath.IsAbs(dir) {
+			continue
+		}
+		path, err := exec.LookPath(filepath.Join(dir, name))
+		if err != nil {
+			continue
+		}
+		resolved, err := filepath.EvalSymlinks(path)
+		if err != nil || slices.Contains(seen, resolved) {
+			continue
+		}
+		seen = append(seen, resolved)
+		out = append(out, path)
+	}
+	return out
+}
+
+// pythonRelease is the release an interpreter runs as under env, sys.version's first word, such as
+// "3.12.16". It comes from the libpython the interpreter loaded, so the same file can answer two
+// releases in two environments.
+func pythonRelease(ctx context.Context, path string, env []string) (string, error) {
+	cmd := exec.CommandContext(ctx, path, "-c", "import sys;print(sys.version.split()[0])") // #nosec G204 -- an interpreter found on PATH
+	cmd.Env = env
+	out, err := cmd.Output()
+	if err != nil {
+		return "", err
+	}
+	return strings.TrimSpace(string(out)), nil
+}
+
 // pythonAtLeast reports whether an interpreter is new enough, and what version it is.
 func pythonAtLeast(ctx context.Context, path string, minMinor int) (bool, string) {
-	out, err := exec.CommandContext(ctx, path, "-c",
-		"import sys;print('%d.%d'%sys.version_info[:2])").Output()
+	release, err := pythonRelease(ctx, path, os.Environ())
 	if err != nil {
 		return false, ""
 	}
-	version := strings.TrimSpace(string(out))
+	return releaseAtLeast(release, minMinor)
+}
+
+// releaseAtLeast reports whether a release such as "3.12.16" is at least 3.minMinor, and its
+// major.minor.
+func releaseAtLeast(release string, minMinor int) (bool, string) {
+	parts := strings.SplitN(release, ".", 3)
+	version := strings.Join(parts[:min(2, len(parts))], ".")
 	major, minor, ok := strings.Cut(version, ".")
 	if !ok || major != "3" {
 		return false, version
@@ -215,6 +295,22 @@ func pythonAtLeast(ctx context.Context, path string, minMinor int) (bool, string
 		return false, version
 	}
 	return n >= minMinor, version
+}
+
+// startsAlone reports whether an installed tool runs its version probe without the loader
+// variables, as a later job on the same machine will run it. A tool whose interpreter needs them
+// matches its record byte for byte and crashes on every scan, so the record alone is no evidence
+// that it works. A tool with no probe is taken on its record.
+var startsAlone = func(path, name string) bool {
+	tool, ok := Catalog()[name]
+	if !ok || len(tool.VersionArgs) == 0 {
+		return true
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	cmd := exec.CommandContext(ctx, path, tool.VersionArgs...) // #nosec G204 -- the launcher Draugr wrote
+	cmd.Env = append(withoutLoaderVars(os.Environ()), tool.ProbeEnv...)
+	return cmd.Run() == nil
 }
 
 // execLookPath is exec.LookPath, named so a test can reach it.

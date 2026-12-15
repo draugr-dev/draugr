@@ -10,6 +10,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/diff"
+	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/skald"
@@ -229,6 +230,29 @@ func gateFailure(r diff.Result) error {
 	}
 	return nil
 }
+
+// diffFailure is what a diff exits with: its gate's failure, and a head scan that could not run a
+// control, which fails the diff whatever gate was asked for, as it fails the scan. Comparing the
+// findings of a control that read nothing at the head says nothing about the change.
+func diffFailure(r diff.Result) error {
+	gate := gateFailure(r)
+	if !r.UnrunFails() {
+		return gate
+	}
+	unwaived := slices.DeleteFunc(slices.Clone(r.Unrun), engine.Waivable)
+	why, hint := strings.Join(r.Unrun, ", ")+" could not run", " (use --allow-scan-errors to accept partial results)"
+	if len(unwaived) > 0 {
+		why = strings.Join(unwaived, ", ") + " could not run"
+		hint = ". --allow-scan-errors does not apply: it accepts a failed scanner, and no scanner ran"
+	}
+	if gate != nil {
+		return fmt.Errorf("%w; the head scan is also incomplete: %s", gate, why)
+	}
+	return fmt.Errorf("head scan incomplete: %s%s", why, hint)
+}
+
+// notWaivable is a control whose failure --allow-scan-errors cannot accept.
+func notWaivable(control string) bool { return !engine.Waivable(control) }
 
 var errBothDiffGates = errors.New(
 	"--fail-on-new and --fail-on-new-priority are two spellings of one decision and a run has " +

@@ -34,6 +34,11 @@ func TestShortReasonKeepsWhatWentWrong(t *testing.T) {
 		{"gitleaks: git clone: exit status 128: fatal: repository '/home/u/shop/app' does not exist",
 			"repository does not exist"},
 		{"draugr-k8s-policies: " + strings.Repeat("x", 120), strings.Repeat("x", whyWidth-1) + "…"},
+		// An apostrophe in prose is no quoted address, so the clause holding it is the reason, beside
+		// git's single-quoted repository above.
+		{"nuclei: auth.tokenEnv: $STAGING_API_TOKEN is not listed in $DRAUGR_TOKEN_ENVS. Set DRAUGR_TOKEN_ENVS=STAGING_API_TOKEN in the pipeline's environment (comma-separated for several)",
+			"$STAGING_API_TOKEN is not listed in $DRAUGR_TOKEN_ENVS. Set DRAUGR_TOKEN_ENVS=S…"},
+		{"run x: token: the runner's variable isn't set", "the runner's variable isn't set"},
 		// An imported SARIF file that cannot be read for this run says why, the file being the target,
 		// and what to do, whole within the width.
 		{"sarif-import: reports/bandit.sarif: scanned 4f2a9c1e7b3d, this run reads 123509aace3d. Run the tool again",

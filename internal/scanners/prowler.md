@@ -51,6 +51,13 @@ coverage figure counts the checks the installed Prowler runs.
    no check unread, except the essential-contacts check, which reads nothing else. An API the
    project has not enabled is named as that, `essentialcontacts.googleapis.com disabled`, as Google
    answers it with the same 403.
+3. **A service Prowler skipped is unread, not empty.** Before using a service, Prowler asks Service
+   Usage whether its API is on in the project. If the API is off, Prowler drops the project from
+   that service without calling it, so nothing is refused and its checks have no result. The log
+   line that says so leaves each check of the service unread, as `iam.googleapis.com disabled`,
+   rather than reported as having nothing to check. Where Prowler could not ask, the reason is
+   `dns.googleapis.com state unknown`. A failure that names no service leaves every check with no
+   result unread, because any of them may be one it dropped.
 
 ### AWS
 

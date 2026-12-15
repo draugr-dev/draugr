@@ -87,6 +87,9 @@ func (s draugrK8sPoliciesScanner) Scan(ctx context.Context, target plugin.Target
 
 	infra, _ := target.(plugin.KubernetesTarget)
 	ctx, refused := withRefusals(ctx)
+	if len(infra.Namespaces) == 0 {
+		ctx = withClaimedNamespaces(ctx, infra.ExcludeNamespaces)
+	}
 	decided, err := evaluatePoliciesSkipping(ctx, client, infra.Namespaces, func(pod *corev1.Pod) bool {
 		return ownedByThisRun(kubeCtx, pod)
 	})
@@ -94,6 +97,9 @@ func (s draugrK8sPoliciesScanner) Scan(ctx context.Context, target plugin.Target
 		return sarif.Report{}, fmt.Errorf("%s: %w", draugrK8sPoliciesScannerName, err)
 	}
 	report := policiesReport(decided, clusterScopeLabel(target), infra.Namespaces, refused.byCheck)
+	if len(infra.Namespaces) == 0 && len(infra.ExcludeNamespaces) > 0 {
+		setScope(&report, scopeWithout(infra.ExcludeNamespaces))
+	}
 
 	// A managed cluster has a section of its benchmark that this scanner does not read. Say so,
 	// rather than letting the report imply the benchmark is only what was assessed. Detection
@@ -264,7 +270,7 @@ func evaluatePoliciesSkipping(
 		clusterRoles = crs.Items
 	}
 
-	roles, err := listNamespaced(namespaces, func(ns string) (*rbacv1.RoleList, error) {
+	roles, err := listNamespaced(ctx, namespaces, func(ns string) (*rbacv1.RoleList, error) {
 		return client.RbacV1().Roles(ns).List(ctx, metav1.ListOptions{})
 	}, func(l *rbacv1.RoleList) []rbacv1.Role { return l.Items })
 	if err != nil {
@@ -272,7 +278,7 @@ func evaluatePoliciesSkipping(
 	}
 	out["5.1.3"] = checkWildcardRules(roles, clusterRoles)
 
-	accounts, err := listNamespaced(namespaces, func(ns string) (*corev1.ServiceAccountList, error) {
+	accounts, err := listNamespaced(ctx, namespaces, func(ns string) (*corev1.ServiceAccountList, error) {
 		return client.CoreV1().ServiceAccounts(ns).List(ctx, metav1.ListOptions{})
 	}, func(l *corev1.ServiceAccountList) []corev1.ServiceAccount { return l.Items })
 	if err != nil {
@@ -280,7 +286,7 @@ func evaluatePoliciesSkipping(
 	}
 	out["5.1.5"] = checkDefaultServiceAccounts(accounts)
 
-	pods, err := listNamespaced(namespaces, func(ns string) (*corev1.PodList, error) {
+	pods, err := listNamespaced(ctx, namespaces, func(ns string) (*corev1.PodList, error) {
 		return client.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{})
 	}, func(l *corev1.PodList) []corev1.Pod { return l.Items })
 	if err != nil {
@@ -846,6 +852,7 @@ func allowedForAllAuthenticated(ctx context.Context, client kubernetes.Interface
 // matters, because a credential scoped to a few namespaces cannot perform the cluster-wide list at
 // all. Filtering after the fact would work only for people who did not need the feature.
 func listNamespaced[L any, T any](
+	ctx context.Context,
 	namespaces []string,
 	list func(ns string) (L, error),
 	items func(L) []T,
@@ -855,7 +862,7 @@ func listNamespaced[L any, T any](
 		if err != nil {
 			return nil, err
 		}
-		return items(l), nil
+		return unclaimed(ctx, items(l)), nil
 	}
 	var out []T
 	for _, ns := range namespaces {

@@ -13,7 +13,7 @@ import (
 
 const (
 	// scanErrorKind is the notification kind of a scan error, beside the kinds of caveat.
-	scanErrorKind = "scan-error"
+	scanErrorKind = sarif.ScanErrorKind
 	// notificationsPerKind is how many notifications of one kind a SARIF file lists. A file that grows
 	// without limit is one a platform refuses, and then it says nothing at all.
 	notificationsPerKind = 200

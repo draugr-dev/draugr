@@ -442,3 +442,76 @@ func TestDiffWithTheHeadAloneGatesEveryFinding(t *testing.T) {
 		t.Error("no reports at all was accepted")
 	}
 }
+
+// sarifWithScanErrors writes a report whose scan could not run the controls named, as results.sarif
+// records them, and returns its path.
+func sarifWithScanErrors(t *testing.T, name string, controls ...string) string {
+	t.Helper()
+	var ns []sarif.Notification
+	for _, c := range controls {
+		ns = append(ns, sarif.Notification{Kind: sarif.ScanErrorKind, Level: sarif.LevelError,
+			Message: c + ": run semgrep: signal: segmentation fault (core dumped)", Controls: []string{c}})
+	}
+	data, err := sarif.Report{Tool: "draugr", Results: []sarif.Result{
+		{RuleID: "CVE-1", Level: sarif.LevelWarning, Message: "x"},
+	}}.MarshalSARIFWith(sarif.MarshalOptions{Notifications: ns})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return writeFile(t, name, string(data))
+}
+
+// A head scan that could not run a control fails the diff, gate or no gate, as it fails the scan:
+// the findings it compares say nothing about what that control would have found in the change.
+func TestADiffOfAnIncompleteHeadFails(t *testing.T) {
+	base := sarifWithScanErrors(t, "base.sarif", "sast")
+	head := sarifWithScanErrors(t, "head.sarif", "sast")
+	for _, opts := range []diffOptions{{format: "console"}, {format: "console", failOnNew: "P1"}} {
+		var out bytes.Buffer
+		err := runDiff(t.Context(), base, head, opts, &out)
+		if err == nil || !strings.Contains(err.Error(), "head scan incomplete: sast could not run") ||
+			!strings.Contains(err.Error(), "--allow-scan-errors") {
+			t.Errorf("fail-on-new %q: err = %v, want the head scan named incomplete", opts.failOnNew, err)
+		}
+	}
+
+	var out bytes.Buffer
+	if err := runDiff(t.Context(), base, head, diffOptions{format: "console", allowScanErrors: true}, &out); err != nil {
+		t.Errorf("--allow-scan-errors should accept a failed scanner: %v", err)
+	}
+	if !strings.Contains(out.String(), "--allow-scan-errors accepted") {
+		t.Errorf("the acceptance should be said:\n%s", out.String())
+	}
+}
+
+// --allow-scan-errors accepts a scanner that failed, never a run that planned nothing, as on scan.
+func TestAllowScanErrorsDoesNotAcceptAnUnplannedHead(t *testing.T) {
+	head := sarifWithScanErrors(t, "head.sarif", "(planning)")
+	err := runDiff(t.Context(), "", head, diffOptions{format: "console", allowScanErrors: true}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "does not apply") {
+		t.Errorf("err = %v, want the flag refused for a planning failure", err)
+	}
+}
+
+// Where the gate trips as well, it leads, and the incomplete scan is said after it.
+func TestAnIncompleteHeadIsSaidBesideATrippedGate(t *testing.T) {
+	base := writeFile(t, "base.sarif", sarifDoc("CVE-9", "warning", "img", "P3"))
+	head := sarifWithScanErrors(t, "head.sarif", "sast")
+	err := runDiff(t.Context(), base, head, diffOptions{format: "console", failOnNew: "low"}, &bytes.Buffer{})
+	if err == nil || !strings.Contains(err.Error(), "the head scan is also incomplete: sast could not run") {
+		t.Errorf("err = %v, want the gate and the incomplete head both", err)
+	}
+}
+
+// A base scan that could not run a control still diffs, and says which control has no base.
+func TestAnIncompleteBaseStillDiffs(t *testing.T) {
+	base := sarifWithScanErrors(t, "base.sarif", "sast")
+	head := sarifWithScanErrors(t, "head.sarif")
+	var out bytes.Buffer
+	if err := runDiff(t.Context(), base, head, diffOptions{format: "console"}, &out); err != nil {
+		t.Fatalf("an incomplete base should not fail the diff: %v", err)
+	}
+	if !strings.Contains(out.String(), "sast could not run in the base scan") {
+		t.Errorf("the control with no base should be named:\n%s", out.String())
+	}
+}

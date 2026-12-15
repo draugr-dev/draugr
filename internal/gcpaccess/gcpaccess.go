@@ -8,7 +8,8 @@
 // The credentials are Application Default Credentials, the ones Prowler and every Google client
 // library read: GOOGLE_APPLICATION_CREDENTIALS, `gcloud auth application-default login`, or the
 // metadata server of the machine the scan runs on. Asking with the same credentials is what makes
-// the answer about the scan rather than about this process.
+// the answer about the scan rather than about this process, so they are found in the order Prowler's
+// library, google-auth, finds them, CLOUDSDK_CONFIG included.
 package gcpaccess
 
 import (
@@ -18,11 +19,16 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"net/http"
 	"net/url"
+	"os"
+	"path/filepath"
+	"runtime"
 	"slices"
 
+	"cloud.google.com/go/compute/metadata"
 	"golang.org/x/oauth2/google"
 )
 
@@ -40,22 +46,100 @@ const batch = 100
 var ErrNoCredentials = errors.New("no Google Cloud credentials found: set GOOGLE_APPLICATION_CREDENTIALS " +
 	"to a key or a workload identity configuration, or run `gcloud auth application-default login`")
 
+// adcFile is the file `gcloud auth application-default login` writes into gcloud's folder.
+const adcFile = "application_default_credentials.json"
+
+// metadataServer is the source named for credentials from the metadata server of the machine.
+const metadataServer = "the metadata server"
+
 // Tester asks which permissions the credentials hold.
 type Tester struct {
 	client   *http.Client
 	endpoint string
+	// source is where the credentials came from, a file or the metadata server, empty where the
+	// caller brought its own client.
+	source string
 }
 
 // New finds the Application Default Credentials and returns a Tester that asks with them.
 func New(ctx context.Context) (*Tester, error) {
-	creds, err := google.FindDefaultCredentials(ctx, scope)
+	creds, source, err := find(ctx, metadata.OnGCE)
 	if err != nil {
-		// The library's own words add a documentation link and nothing a reader can act on beyond
-		// what ErrNoCredentials says; they are logged for whoever is debugging the lookup.
-		slog.DebugContext(ctx, "no application default credentials", "error", err)
-		return nil, ErrNoCredentials
+		return nil, err
 	}
-	return &Tester{client: oauth2Client(ctx, creds), endpoint: endpoint}, nil
+	return &Tester{client: oauth2Client(ctx, creds), endpoint: endpoint, source: source}, nil
+}
+
+// find looks for the credentials where google-auth, the library Prowler signs in with, does:
+// GOOGLE_APPLICATION_CREDENTIALS, then gcloud's folder, then the metadata server. gcloud's folder
+// is CLOUDSDK_CONFIG where that is set, which golang.org/x/oauth2 never reads: it always looks in
+// ~/.config/gcloud, which may hold another account's sign-in. It returns the credentials and
+// where they came from.
+func find(ctx context.Context, onGCE func() bool) (*google.Credentials, string, error) {
+	dir := os.Getenv("CLOUDSDK_CONFIG")
+	if env := os.Getenv("GOOGLE_APPLICATION_CREDENTIALS"); env != "" || dir == "" {
+		creds, err := google.FindDefaultCredentials(ctx, scope)
+		if err != nil {
+			// The library's own words add a documentation link and nothing a reader can act on
+			// beyond what ErrNoCredentials says; they are logged for whoever is debugging the lookup.
+			slog.DebugContext(ctx, "no application default credentials", "error", err)
+			return nil, "", ErrNoCredentials
+		}
+		switch {
+		case env != "":
+			return creds, env, nil
+		case len(creds.JSON) > 0:
+			return creds, wellKnownFile(), nil
+		}
+		return creds, metadataServer, nil
+	}
+	path := filepath.Join(dir, adcFile)
+	data, err := os.ReadFile(path) // #nosec G304 G703 -- the credentials file in the gcloud folder the user named, as google-auth reads it
+	switch {
+	case errors.Is(err, fs.ErrNotExist) && onGCE():
+		return &google.Credentials{TokenSource: google.ComputeTokenSource("", scope)}, metadataServer, nil
+	case errors.Is(err, fs.ErrNotExist):
+		return nil, "", fmt.Errorf("%w (CLOUDSDK_CONFIG names %s, which holds no %s)", ErrNoCredentials, dir, adcFile)
+	case err != nil:
+		return nil, "", fmt.Errorf("read Google Cloud credentials: %w", err)
+	}
+	// The file is the one gcloud wrote, which google-auth reads as it is, so it is read here with the
+	// type it declares, as golang.org/x/oauth2 reads the same file in ~/.config/gcloud.
+	var declared struct {
+		Type string `json:"type"`
+	}
+	if err := json.Unmarshal(data, &declared); err != nil {
+		return nil, "", fmt.Errorf("read Google Cloud credentials %s: %w", path, err)
+	}
+	creds, err := google.CredentialsFromJSONWithTypeAndParams(ctx, data, google.CredentialsType(declared.Type),
+		google.CredentialsParams{Scopes: []string{scope}})
+	if err != nil {
+		return nil, "", fmt.Errorf("read Google Cloud credentials %s: %w", path, err)
+	}
+	return creds, path, nil
+}
+
+// wellKnownFile is where golang.org/x/oauth2 found credentials when no variable named them, by its
+// own rule: %APPDATA%\gcloud on Windows, ~/.config/gcloud elsewhere.
+func wellKnownFile() string {
+	if runtime.GOOS == "windows" {
+		return filepath.Join(os.Getenv("APPDATA"), "gcloud", adcFile)
+	}
+	home, _ := os.UserHomeDir()
+	return filepath.Join(home, ".config", "gcloud", adcFile)
+}
+
+// Credentials names the credentials the Tester asks with, for a message: "the credentials in
+// <file>", "the credentials from the metadata server", or "the credentials" where the caller
+// brought its own client.
+func (t *Tester) Credentials() string {
+	switch t.source {
+	case "":
+		return "the credentials"
+	case metadataServer:
+		return "the credentials from " + metadataServer
+	}
+	return "the credentials in " + t.source
 }
 
 // NewWith returns a Tester asking endpoint through client, for a caller that brings its own.
@@ -110,7 +194,7 @@ func (t *Tester) ask(ctx context.Context, project string, perms []string) ([]str
 	switch resp.StatusCode {
 	case http.StatusOK:
 	case http.StatusForbidden, http.StatusNotFound:
-		return nil, fmt.Errorf("project %s does not exist, or the credentials cannot read it", project)
+		return nil, fmt.Errorf("project %s does not exist, or %s cannot read it", project, t.Credentials())
 	default:
 		return nil, fmt.Errorf("ask Google Cloud about project %s: %s: %s", project, resp.Status, apiMessage(raw))
 	}

@@ -12,6 +12,58 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.202.2] - 2026-12-11
+
+### Fixed
+
+- **License findings in `results.sarif` now name their package.** Each finding's `properties.package` holds the package's `name` and, where the manifest lists a single version of it, its `version`; before, it was empty or missing. Console output and other reports are unchanged.
+
+## [0.202.1] - 2026-12-11
+
+### Fixed
+
+- **`draugr diff` now fails when the scan of your change could not run a control**, such as Semgrep, and names it. The GitHub Action's pull-request check passed in that case. Pass `--allow-scan-errors` to accept the partial results, as with `draugr scan`.
+
+- **`draugr diff` no longer reports a finding as fixed when the scan of your change could not run the control that found it.** The finding is set aside as not compared. The note names the control, and `--format json` lists it as `notCompared`.
+
+- **Semgrep no longer crashes on self-hosted runners whose home directory persists between jobs.** `draugr tools install` could build it with a Python that starts only in the installing job's environment. It now picks one that starts without it, and the next `draugr tools install` rebuilds a broken copy.
+
+- **A license finding now names its package and marks a development dependency with `dev`.** Its fix used to read `no package reported`. It now says to replace the package or accept its license.
+
+## [0.202.0] - 2026-12-10
+
+### Changed
+
+- **Building Draugr from source, `go install` included, now needs Go 1.27.1 or later.** It needed 1.26 before. The released binaries are unaffected.
+
+- **`draugr tools install` now fetches semgrep 1.188.0 and trivy 0.77.0**, up from 1.187.0 and 0.76.2. Run it again to replace a copy you already installed.
+
+### Fixed
+
+- **`cloud` no longer reports a Google service whose API is turned off as having nothing to check.** Prowler skips such a service without calling it, so its checks had no result, which read as a project holding none of those resources. They are now listed as unread, with the reason `iam.googleapis.com disabled`, or `state unknown` where Prowler could not tell whether the API is on.
+
+- **When `CLOUDSDK_CONFIG` is set, `draugr doctor` and the `cloud` control now check the Google credentials Prowler uses.** They had read `~/.config/gcloud`, which can hold another account, so a check could pass or fail for credentials the scan never used. Their messages now name the credentials file they checked.
+
+- **The ERRORS block no longer cuts a reason short when it contains an apostrophe.** A phrase such as "the pipeline's environment" was read as the start of a quoted name. For an `auth.tokenEnv` naming a variable `DRAUGR_TOKEN_ENVS` does not list, the block showed only `auth.tokenEnv` instead of the variable and what to set.
+
+## [0.201.7] - 2026-12-09
+
+0.201.6 was never published, so
+[its changes](https://github.com/draugr-dev/draugr/blob/main/CHANGELOG.md#02016---2026-12-09) ship
+in this release.
+
+### Security
+
+- **Every release before 0.201.7 can be driven to excessive CPU or memory by a server `draugr scan` contacts, through a long invalid hostname, many trailers, or a crafted media type or multipart header** (CVE-2026-97044, CVE-2026-97047, CVE-2026-97048, CVE-2026-97049). govulncheck traces all four from `draugr scan`. Fixed by building with Go 1.27.5 and `golang.org/x/net` v0.64.0. Upgrade to 0.201.7.
+
+## [0.201.6] - 2026-12-09
+
+### Fixed
+
+- **A pod or namespace that another component claims is now reported once, for that component.** The component that declares the whole cluster no longer counts it too, as long as the claiming component scans it in the same run, and its scan's scope lists the namespaces it left out.
+
+- **An authenticated `dast` scan now reports when its credential stops working.** With an OpenAPI `spec`, Draugr requests a GET the spec marks as needing the credential before and after the scan. A 401 or 403 first stops the scan. A failure at the end puts the control in error, keeps the findings, and names the operation and both status codes.
+
 ## [0.201.5] - 2026-12-07
 
 ### Fixed
@@ -7871,7 +7923,12 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.201.5...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.2...HEAD
+[0.202.2]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.2
+[0.202.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.1
+[0.202.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.0
+[0.201.7]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.7
+[0.201.6]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.6
 [0.201.5]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.5
 [0.201.4]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.4
 [0.201.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.201.3

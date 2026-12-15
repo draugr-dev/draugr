@@ -17,9 +17,9 @@ nuclei       ✓ found  3.11.1   /somewhere/nuclei
 osv-scanner  ✓ found  2.7.1    /somewhere/osv-scanner
 prowler      ✓ found  5.53.0   /somewhere/prowler
 retire       ✓ found  6.1.2    /somewhere/retire
-semgrep      ✓ found  1.187.0  /somewhere/semgrep
+semgrep      ✓ found  1.188.0  /somewhere/semgrep
 syft         ✓ found  1.57.2   /somewhere/syft
-trivy        ✓ found  0.76.2   /somewhere/trivy
+trivy        ✓ found  0.77.0   /somewhere/trivy
 
 NETWORK  (besides its targets · --offline stops all of it)
   draugr scan

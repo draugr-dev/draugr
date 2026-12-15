@@ -1244,6 +1244,11 @@ type Report struct {
 	// Left out of Draugr's own JSON, since it describes the log the report was read from rather than
 	// any finding.
 	AutomationID string `json:"-"`
+	// ScanErrors are the controls the run could not run, each with what stopped it, read back by
+	// FromSARIF from the scan-error notifications Draugr writes, and nil where there were none. A
+	// control with no findings and no entry here ran and found nothing; one with an entry was not
+	// read at all. Read only, like AutomationID: MarshalOptions.Notifications writes them.
+	ScanErrors map[string][]string `json:"-"`
 	// Rules is the metadata the scanner published about the rules it applied, keyed by rule id. A
 	// result names its rule; the rule is what explains it. Carrying this through is what lets a
 	// reader, in a terminal, an editor, or a pull request. Find out what "DS-0002" means. Not every

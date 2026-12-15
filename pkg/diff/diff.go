@@ -88,6 +88,15 @@ type Result struct {
 	// because it read their commit: see LeftOutOf. A change that is not committed is not in the head
 	// scan, so a diff with nothing new may have compared everything but the change.
 	LeftOut []sarif.RepositoryRef
+	// Unrun are the controls the head scan could not run, and NoBaseFor those that ran at the head
+	// and could not run at the base: see UnrunOf. UnrunAccepted is --allow-scan-errors accepting the
+	// first, which it does only where `draugr scan` would.
+	Unrun         []string
+	NoBaseFor     []string
+	UnrunAccepted bool
+	// NotCompared are the base's findings from a control the head scan could not run. They are not
+	// fixed: nothing at the head looked for them.
+	NotCompared []sarif.Result
 
 	// baseClassUnknown is set where the base report cannot say what its components declared, so a
 	// reranked finding's causes leave the classification out: see recordsClassification.
@@ -903,6 +912,7 @@ func (r Result) Counted() Result {
 	out.Unaccepted = counted(r.Unaccepted)
 	out.Held.SelfAccepted = counted(r.Held.SelfAccepted)
 	out.Held.Unscanned = counted(r.Held.Unscanned)
+	out.NotCompared = counted(r.NotCompared)
 	out.Moved = nil
 	for _, m := range r.Moved {
 		if !m.Correlated() {

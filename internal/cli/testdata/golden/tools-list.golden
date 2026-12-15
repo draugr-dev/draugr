@@ -14,6 +14,6 @@ nuclei       scanner   dast                     3.11.1   draugr tools install   
 osv-scanner  scanner   sca                      2.7.1    draugr tools install                 ✗ not found
 prowler      scanner   cloud                    -        -                                    ✗ not found
 retire       scanner   sca                      6.1.2    draugr tools install · needs Node    ✗ not found
-semgrep      scanner   sast                     1.187.0  draugr tools install · needs Python  ✗ not found
+semgrep      scanner   sast                     1.188.0  draugr tools install · needs Python  ✗ not found
 syft         utility   -                        1.57.2   draugr tools install                 ✗ not found
-trivy        scanner   iac,images,licenses,sca  0.76.2   draugr tools install                 ✓ 0.76.2 (<path>)
+trivy        scanner   iac,images,licenses,sca  0.77.0   draugr tools install                 ✓ 0.77.0 (<path>)

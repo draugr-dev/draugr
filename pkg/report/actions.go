@@ -275,12 +275,22 @@ func aboutDependency(f finding) bool {
 	if f.pkg != nil && f.pkg.Name != "" {
 		return true
 	}
+	return licensePackage(f) != ""
+}
+
+// licensePackage is the package a license finding is about, read from its rule id,
+// `license/<spdx>/<package>`, or "" for any other finding and for a license read from a file.
+//
+// The scanner leaves the package unnamed on purpose, so that no license reads as a dependency to
+// upgrade and a finding's identity stays the rule and the file. The rule id names it instead, and
+// the package name may itself hold slashes, so it is everything after the license segment.
+func licensePackage(f finding) string {
 	rest, ok := strings.CutPrefix(f.ruleID, "license/")
 	if !ok || f.control != "licenses" {
-		return false
+		return ""
 	}
 	_, pkg, _ := strings.Cut(rest, "/")
-	return pkg != ""
+	return pkg
 }
 
 // locations are every distinct place the action's findings are, in the order first seen, then the
@@ -1276,8 +1286,9 @@ func licenseTitle(f finding) string {
 	if !ok || rest == "" {
 		return truncate(firstSentence(f.message), actionTitleWidth)
 	}
-	spdx, pkg, ok := strings.Cut(rest, "/")
-	if !ok || pkg == "" {
+	spdx, _, _ := strings.Cut(rest, "/")
+	pkg := licensePackage(f)
+	if pkg == "" {
 		return truncate("Review the files licensed "+spdx, actionTitleWidth)
 	}
 	return truncate("Replace or accept "+pkg+", licensed "+spdx, actionTitleWidth)

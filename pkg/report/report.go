@@ -1133,7 +1133,7 @@ func summarize(d Data) summary {
 					recorded:      recordedIn(res),
 					expires:       res.Suppression.Expires,
 					helpURI:       rep.HelpURI(res.RuleID),
-					pkg:           res.Package,
+					pkg:           findingPackage(name, res.Package),
 				})
 				continue
 			}
@@ -1265,6 +1265,19 @@ func (s *summary) countGateFailing(f finding) {
 // The control is the one the result names where it names one, and otherwise the report it was
 // filed under. A run files results by control and leaves the field empty; a merged results.sarif
 // has one report and every result carries its own, stamped when the run's reports were merged.
+// findingPackage is the package a finding of control is about, as the reports read it. A license
+// finding's package keeps its development mark and loses its name and version: every report reads a
+// named package as one to upgrade, and no version changes a license. licensePackage names it from the
+// rule id instead, as it does for a report written before the scanner named it.
+func findingPackage(control string, p *sarif.Package) *sarif.Package {
+	if control != "licenses" || p == nil {
+		return p
+	}
+	kept := *p
+	kept.Name, kept.Version, kept.PURL = "", "", ""
+	return &kept
+}
+
 func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 	if res.Control != "" {
 		control = res.Control
@@ -1297,7 +1310,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		score:   res.Score, hasScore: res.HasScore,
 		remediation:     res.Remediation(),
 		builtUpstream:   res.BuiltUpstream,
-		pkg:             res.Package,
+		pkg:             findingPackage(control, res.Package),
 		module:          res.Module,
 		privilegeDrop:   res.PrivilegeDrop,
 		operatingSystem: res.OperatingSystem,

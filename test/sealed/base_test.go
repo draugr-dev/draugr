@@ -39,7 +39,12 @@ func TestBaseRelease(t *testing.T) {
 	}
 }
 
-// A scenario's base comes from one of the two newest releases in CHANGELOG.md. A release pull
+// unpublished holds versions that have a CHANGELOG section and a tag but no published release,
+// because the release run stopped before publishing. No pipeline runs one and no binary of it can
+// write a base, so the two newest releases a base may come from are counted without them.
+var unpublished = []string{"0.201.6"}
+
+// A scenario's base comes from one of the two newest published releases in CHANGELOG.md. A release pull
 // request promotes the changelog, so the second release after a base was written fails here until
 // the base is written again by the newer of the two:
 //
@@ -54,8 +59,10 @@ func TestEachSealedBaseIsFromARecentRelease(t *testing.T) {
 		t.Fatal(err)
 	}
 	var recent []string
-	for _, m := range regexp.MustCompile(`(?m)^## \[(\d+\.\d+\.\d+)\]`).FindAllSubmatch(changelog, 2) {
-		recent = append(recent, string(m[1]))
+	for _, m := range regexp.MustCompile(`(?m)^## \[(\d+\.\d+\.\d+)\]`).FindAllSubmatch(changelog, -1) {
+		if v := string(m[1]); !slices.Contains(unpublished, v) && len(recent) < 2 {
+			recent = append(recent, v)
+		}
 	}
 	if len(recent) == 0 {
 		t.Fatal("CHANGELOG.md names no release")

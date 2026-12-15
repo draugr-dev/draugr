@@ -69,13 +69,15 @@ func callerInAccount(ctx context.Context, id awsaccess.Identifier, account strin
 	return fmt.Sprintf("account %s · the credentials are %s", account, caller.ARN), nil
 }
 
+// projectReadable reports whether the credentials can read the declared Google Cloud project, naming
+// the credentials it asked with, since a machine can hold more than one sign-in.
 func projectReadable(ctx context.Context, tester *gcpaccess.Tester, project string) (string, error) {
 	granted, err := tester.Granted(ctx, project, []string{readProject})
 	if err != nil {
 		return "", err
 	}
 	if !slices.Contains(granted, readProject) {
-		return "", fmt.Errorf("the credentials hold no role on project %s that can read it (%s)", project, readProject)
+		return "", fmt.Errorf("%s hold no role on project %s that can read it (%s)", tester.Credentials(), project, readProject)
 	}
-	return fmt.Sprintf("project %s · the credentials can read it", project), nil
+	return fmt.Sprintf("project %s · %s can read it", project, tester.Credentials()), nil
 }

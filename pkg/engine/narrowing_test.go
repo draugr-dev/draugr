@@ -3,9 +3,11 @@ package engine
 import (
 	"context"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/draugr-dev/draugr/pkg/plugin"
+	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
 
@@ -120,5 +122,121 @@ func TestNamespaceListReadsAsAScope(t *testing.T) {
 		if got := namespaceList(tc.in); got != tc.want {
 			t.Errorf("namespaceList(%v) = %q, want %q", tc.in, got, tc.want)
 		}
+	}
+}
+
+func excluded(pj PlannedJob) string {
+	return strings.Join(pj.Job.Target.(plugin.KubernetesTarget).ExcludeNamespaces, ",")
+}
+
+// A whole-cluster audit leaves out what other components on the cluster claim, and nothing else: not
+// a namespace its own component claims, not one claimed on another cluster, and nothing for an audit
+// that is itself narrowed.
+func TestAWholeClusterAuditLeavesOutWhatOtherComponentsClaim(t *testing.T) {
+	staging := infraJob("api-reader", "staging-web", "web")
+	staging.Job.Target = plugin.KubernetesTarget{Cluster: "staging", Context: "staging", Namespaces: []string{"web"}}
+	planned := []PlannedJob{
+		infraJob("api-reader", "payments", "payments", "ledger"),
+		infraJob("api-reader", "web", "web", "payments"),
+		infraJob("api-reader", "platform", "platform-tools"),
+		infraJob("api-reader", "platform"),
+		infraJob("whole-cluster-only", "platform"),
+		staging,
+	}
+	out := excludeClaimedNamespaces(planned)
+
+	if got, want := excluded(out[3]), "ledger,payments,web"; got != want {
+		t.Errorf("the whole-cluster audit leaves out %q, want %q", got, want)
+	}
+	if got := excluded(out[4]); got != "" {
+		t.Errorf("no other component runs whole-cluster-only on a namespace, so nothing is checked "+
+			"elsewhere and nothing may be left out; got %q", got)
+	}
+	for _, i := range []int{0, 1, 2, 5} {
+		if got := excluded(out[i]); got != "" {
+			t.Errorf("job %d is narrowed and leaves out %q, want nothing", i, got)
+		}
+	}
+	if got := excluded(planned[3]); got != "" {
+		t.Errorf("the caller's plan was changed: %q", got)
+	}
+}
+
+// With no component claiming part of a cluster, the plan comes back as it went in.
+func TestNothingClaimedLeavesThePlanAlone(t *testing.T) {
+	planned := []PlannedJob{infraJob("api-reader", "prod"),
+		{Control: "sca", Component: "app", Job: plugin.ScanJob{Scanner: "x", Target: plugin.RepositoryTarget{URL: "."}}}}
+	out := excludeClaimedNamespaces(planned)
+	if excluded(out[0]) != "" {
+		t.Errorf("leaves out %q with nothing claimed", excluded(out[0]))
+	}
+}
+
+// clusterController plans one job per cluster entry of a component, as the kubernetes control does.
+type clusterController struct{ scanner string }
+
+func (clusterController) Info() plugin.ControllerInfo {
+	return plugin.ControllerInfo{Name: "kubernetes", Scope: plugin.ScopeComponent}
+}
+
+func (c clusterController) Plan(_ saga.Model, comp *saga.Component) ([]plugin.ScanJob, error) {
+	var jobs []plugin.ScanJob
+	for _, ref := range comp.Kubernetes {
+		jobs = append(jobs, plugin.ScanJob{Scanner: c.scanner, Target: plugin.KubernetesTarget{
+			Cluster: ref.Cluster, Context: ref.Cluster, Namespaces: ref.Namespaces}})
+	}
+	return jobs, nil
+}
+
+func (clusterController) Aggregate(reports []sarif.Report) (plugin.ControlResult, error) {
+	return plugin.ControlResult{Control: "kubernetes", Report: sarif.Merge(reports...)}, nil
+}
+
+// targetRecorder keeps every Kubernetes target it is asked to scan.
+type targetRecorder struct {
+	mu      sync.Mutex
+	targets []plugin.KubernetesTarget
+}
+
+func (*targetRecorder) Info() plugin.ScannerInfo {
+	return plugin.ScannerInfo{Name: "api-reader", TargetKinds: []plugin.TargetKind{plugin.TargetKubernetes}}
+}
+
+func (r *targetRecorder) Scan(_ context.Context, target plugin.Target, _ plugin.Config) (sarif.Report, error) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	r.targets = append(r.targets, target.(plugin.KubernetesTarget))
+	return sarif.Report{Tool: "api-reader"}, nil
+}
+
+// A namespace claimed by a component that does not run the control is not checked anywhere else, so
+// the whole-cluster audit keeps it. Through the whole run, because whether a claim is checked is
+// decided by what gets planned.
+func TestANamespaceWhoseOwnerDoesNotScanStaysInTheWholeClusterAudit(t *testing.T) {
+	reg := NewRegistry()
+	reg.RegisterController(clusterController{scanner: "api-reader"})
+	rec := &targetRecorder{}
+	reg.RegisterScanner(rec)
+	m := saga.Model{
+		Release: saga.Release{Version: "1"},
+		Config:  saga.Config{Controls: map[string]saga.ControllerSettings{"kubernetes": {"enabled": true}}},
+		Components: []saga.Component{
+			{Name: "payments", Kubernetes: []saga.ClusterRef{{Cluster: "prod", Namespaces: []string{"payments"}}},
+				Controls: map[string]saga.ControllerSettings{"kubernetes": {"enabled": false}}},
+			{Name: "web", Kubernetes: []saga.ClusterRef{{Cluster: "prod", Namespaces: []string{"web"}}}},
+			{Name: "platform", Kubernetes: []saga.ClusterRef{{Cluster: "prod"}}},
+		},
+	}
+	if _, err := New(reg).Run(context.Background(), m); err != nil {
+		t.Fatal(err)
+	}
+	var whole []string
+	for _, tg := range rec.targets {
+		if len(tg.Namespaces) == 0 {
+			whole = append(whole, strings.Join(tg.ExcludeNamespaces, ","))
+		}
+	}
+	if len(whole) != 1 || whole[0] != "web" {
+		t.Errorf("the whole-cluster audit left out %q, want only web: payments' owner has the control off", whole)
 	}
 }

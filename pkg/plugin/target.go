@@ -345,6 +345,11 @@ type KubernetesTarget struct {
 	Context string
 	// Namespaces narrows the audit to part of the cluster. Empty means all of it.
 	Namespaces []string
+	// ExcludeNamespaces are the namespaces other components on the same cluster claim, which an
+	// audit of the whole cluster leaves out of its namespaced checks, so a workload is counted once,
+	// for the component that owns it. Set by the engine when it plans the run, for a target with no
+	// Namespaces; the cluster-scoped checks still run.
+	ExcludeNamespaces []string
 	// Benchmark and Version select the CIS benchmark a tool audits against, for a tool that takes
 	// one. Empty lets the tool choose from the cluster.
 	Benchmark, Version string
@@ -379,8 +384,17 @@ func (t KubernetesTarget) Identity() string {
 // CacheDetail is what decides a cluster's result beyond its identity: the context that reached
 // it and the benchmark it was measured against. Part of the cache and dedupe key, so a run
 // through another context, or against another benchmark, is never answered with an earlier one.
+//
+// The namespaces it leaves out are here too: they change the answer, so a run where another component
+// claims part of the cluster must not reuse the result of one where none did.
 func (t KubernetesTarget) CacheDetail() string {
-	return "context=" + t.Context + ";benchmark=" + t.Benchmark + ";version=" + t.Version
+	detail := "context=" + t.Context + ";benchmark=" + t.Benchmark + ";version=" + t.Version
+	if len(t.ExcludeNamespaces) > 0 {
+		ns := slices.Clone(t.ExcludeNamespaces)
+		slices.Sort(ns)
+		detail += ";without=" + strings.Join(ns, ",")
+	}
+	return detail
 }
 
 // AccountTarget is a cloud account, as the descriptor's `accounts:` declares it.

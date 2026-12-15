@@ -374,6 +374,10 @@
             "component": "licenses-deny",
             "control": "licenses",
             "fingerprint": "<cleared>",
+            "package": {
+              "name": "inherits",
+              "version": "2.0.4"
+            },
             "priority": "P1",
             "repository": "./options-trivy-license",
             "scanner": "trivy-license",
@@ -406,6 +410,10 @@
             "component": "trivy-license-deny",
             "control": "licenses",
             "fingerprint": "<cleared>",
+            "package": {
+              "name": "ms",
+              "version": "2.1.3"
+            },
             "priority": "P1",
             "repository": "./options-trivy-license",
             "scanner": "trivy-license",
@@ -466,7 +474,8 @@
             "fingerprint": "<cleared>",
             "package": {
               "dev": true,
-              "name": ""
+              "name": "ms",
+              "version": "2.1.3"
             },
             "priority": "P2",
             "repository": "./options-trivy-license",
@@ -512,7 +521,8 @@
             "fingerprint": "<cleared>",
             "package": {
               "dev": true,
-              "name": ""
+              "name": "ms",
+              "version": "2.1.3"
             },
             "priority": "P2",
             "repository": "./options-trivy-license",
@@ -546,6 +556,10 @@
             "component": "licenses-warn-isc",
             "control": "licenses",
             "fingerprint": "<cleared>",
+            "package": {
+              "name": "inherits",
+              "version": "2.0.4"
+            },
             "priority": "P2",
             "repository": "./options-trivy-license",
             "scanner": "trivy-license",
@@ -578,6 +592,10 @@
             "component": "licenses-warn",
             "control": "licenses",
             "fingerprint": "<cleared>",
+            "package": {
+              "name": "tslib",
+              "version": "2.6.2"
+            },
             "priority": "P2",
             "repository": "./options-trivy-license",
             "scanner": "trivy-license",
@@ -610,6 +628,10 @@
             "component": "trivy-license-warn",
             "control": "licenses",
             "fingerprint": "<cleared>",
+            "package": {
+              "name": "sprintf-js",
+              "version": "1.1.3"
+            },
             "priority": "P2",
             "repository": "./options-trivy-license",
             "scanner": "trivy-license",
@@ -642,6 +664,10 @@
             "component": "trivyignore",
             "control": "licenses",
             "fingerprint": "<cleared>",
+            "package": {
+              "name": "argparse",
+              "version": "2.0.1"
+            },
             "priority": "P2",
             "repository": "./options-trivy-license",
             "scanner": "trivy-license",

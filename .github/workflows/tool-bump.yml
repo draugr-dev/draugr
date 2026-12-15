@@ -27,7 +27,7 @@ on:
 
 # The patch ci.yml pins, for the reason given there.
 env:
-  GO_VERSION: "1.27.4"
+  GO_VERSION: "1.27.5"
 
 permissions:
   contents: read
@@ -408,7 +408,12 @@ jobs:
             echo "::error::a proof landed in /tmp/proof rather than in a folder named for its tool: $(ls /tmp/proof)"
             exit 1
           fi
+          # A push GitHub fails on its side, such as a pack it could not write, is tried again before
+          # the proof is given up: a proof takes a quarter of an hour to make and a week to come
+          # round again. One that still fails leaves only its own tool out, and the step after this
+          # fails the job, so the failure is reported without withdrawing every other proven tool.
           staged=()
+          unpushed=()
           for meta in /tmp/proof/*/meta.json; do
             [ -f "$meta" ] || continue
             tool=$(jq -r .tool "$meta")
@@ -416,13 +421,37 @@ jobs:
             git checkout --quiet --detach "$base"
             git apply --index "$(dirname "$meta")/pin.patch"
             git commit --quiet -m "Proof: $tool at $to"
-            git push --quiet origin "HEAD:refs/heads/tool-bump/proof/$tool-$GITHUB_RUN_ID"
-            staged+=("$tool")
+            pushed=false
+            for wait in 0 15 60; do
+              sleep "$wait"
+              if git push --quiet origin "HEAD:refs/heads/tool-bump/proof/$tool-$GITHUB_RUN_ID"; then
+                pushed=true
+                break
+              fi
+              echo "::warning::pushing the proof of $tool at $to failed; trying again"
+            done
+            if [ "$pushed" = true ]; then
+              staged+=("$tool")
+            else
+              echo "::error::could not push the proof of $tool at $to after three attempts"
+              unpushed+=("$tool")
+            fi
           done
           list=$(printf '%s\n' "${staged[@]}" | jq -R . | jq -cs 'map(select(. != ""))')
           echo "tools=$list" >> "$GITHUB_OUTPUT"
           echo "any=$(jq -r 'length > 0' <<<"$list")" >> "$GITHUB_OUTPUT"
           echo "staged: $list"
+          echo "unpushed=${unpushed[*]}" >> "$GITHUB_OUTPUT"
+
+      # Its own step, so the push step ends green and its outputs reach the integration runs
+      # whatever happened to one tool's push.
+      - name: Fail for a proof that could not be pushed
+        if: steps.push.outputs.unpushed != ''
+        env:
+          UNPUSHED: ${{ steps.push.outputs.unpushed }}
+        run: |
+          echo "::error::proven but not pushed, so not proposed this run: $UNPUSHED"
+          exit 1
 
   # The integration suite against each tool's branch, the two jobs every pull request runs. A tool
   # that fails here is left out of the pull request like one that failed its proof, rather than

@@ -671,7 +671,7 @@ func TestNucleiProvenanceStatesEachFactOnce(t *testing.T) {
 		Spec: &plugin.HostSpec{Path: "./openapi.yaml", Methods: []string{"get", "head"}},
 		Auth: &plugin.HostAuth{Kind: "bearer", TokenEnv: "DRAUGR_TEST_TOK"}, // #nosec G101 -- the name of an environment variable
 	}
-	prov := nucleiProvenance(host, preparedSpec{Kept: 2}, []bool{true, true})
+	prov := nucleiProvenance(host, preparedSpec{Kept: 2}, []bool{true, true}, nil)
 	got := map[string]string{}
 	for _, f := range prov.Fields {
 		got[f.Key] = f.Value

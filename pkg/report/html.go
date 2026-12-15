@@ -370,6 +370,19 @@ type htmlUnmatched struct {
 	Reason   string
 }
 
+// licenseFix is what a license finding asks of the reader: a decision, since no release of a
+// package changes the license it carries. A package in an image somebody else builds comes with the
+// image, and a license read from a file belongs to the file.
+func licenseFix(f finding) string {
+	switch {
+	case licensePackage(f) == "":
+		return "review the file's license"
+	case f.builtUpstream:
+		return "accept the license, or use another image"
+	}
+	return "replace the package, or accept its license"
+}
+
 // fixPhrase says what to do about a finding, in one clause.
 //
 // For a package: there is a release that ends it, there is no release yet, or somebody else has to
@@ -409,7 +422,9 @@ func fixPhrase(f finding) string {
 	// that reported no package metadata has still reported a dependency, and telling somebody to
 	// change their code about a CVE in a lockfile is an instruction they cannot carry out.
 	switch f.control {
-	case "sca", "images", "licenses":
+	case "licenses":
+		return licenseFix(f)
+	case "sca", "images":
 		return "no package reported"
 	case "provenance":
 		return provenanceFix(f.ruleID)
@@ -1157,6 +1172,10 @@ func toHTMLFinding(f finding) htmlFinding {
 	if f.pkg != nil {
 		pkgName = f.pkg.Name
 		pkgLabel = strings.TrimSpace(f.pkg.Name + " " + f.pkg.Version)
+	}
+	if pkgName == "" {
+		pkgName = licensePackage(f)
+		pkgLabel = pkgName
 	}
 	kind := fix
 	if strings.HasPrefix(fix, "upgrade to ") {
