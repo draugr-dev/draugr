@@ -196,6 +196,10 @@ tests the setting a Trivy check tests, that check, and Draugr counts the two fin
   This needs a Trivy recent enough to list what `.trivyignore` excluded (0.53.0 or later), whose
   report says which checks are about the whole file.
 
+Semgrep's missing-user rules are matched with `DS-0002` the same way, across the sast and iac
+controls ([`semgrep`](semgrep.md#counted-once)), so a Dockerfile with no `USER` that KICS, Trivy and
+Semgrep all flag is still one finding.
+
 A finding that could match two copies on the other side, such as a KICS query reported twice inside
 one Trivy region, is matched to neither and counted on its own. A pair missing from the table costs a
 duplicate, counted twice and visible, where a wrong pair would count one setting under another, so

@@ -302,6 +302,8 @@ func parseSemgrep(out []byte, dir string, cfg plugin.Config) (sarif.Report, erro
 	for _, prefix := range prefixes {
 		renameSemgrepRules(&report, prefix)
 	}
+	// After the ids are shortened, so a rule matches by the id the table names.
+	markSemgrepSameChecks(&report)
 	markGenerated(dir, report.Results)
 	report.Results = dropLocalActions(dir, report.Results)
 	markActions(dir, report.Results)

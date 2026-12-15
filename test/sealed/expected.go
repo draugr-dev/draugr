@@ -163,6 +163,9 @@ type FindingExpectation struct {
 	// Suppressed is the origin of the suppression the finding has to carry: saga, vex, tool or
 	// scanner. Empty means the finding has to arrive active.
 	Suppressed string `yaml:"suppressed,omitempty"`
+	// CountedUnder is the scanner whose copy of the same flaw the finding has to be counted under,
+	// as its correlation names it. Empty matches any, counted or not, as an annotation does.
+	CountedUnder string `yaml:"countedUnder,omitempty"`
 }
 
 // LeavesFieldsUnwritten reports whether a scan of the scenario leaves out fields the normalizers

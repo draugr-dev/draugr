@@ -13,3 +13,27 @@ rules:
     severity: ERROR
     message: eval runs its argument as code
     pattern: eval(...)
+
+  # Written for the sealed tier under the ids Semgrep's registry gives its own missing-user rules, so
+  # a scan reads them as it reads p/default's and pairs them with Trivy's DS-0002
+  # (internal/scanners/semgrep_same.go). The iac-sast-dockerfile scenario names what they report in
+  # its expected.yaml rather than with annotations, because it says which copy is counted.
+  - id: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
+    languages: [dockerfile]
+    severity: ERROR
+    message: an ENTRYPOINT with no USER before it starts as root
+    patterns:
+      - pattern: ENTRYPOINT $...ARGS
+      - pattern-not-inside: |
+          USER $NAME
+          ...
+
+  - id: dockerfile.security.missing-user.missing-user
+    languages: [dockerfile]
+    severity: ERROR
+    message: a CMD with no USER before it starts as root
+    patterns:
+      - pattern: CMD $...ARGS
+      - pattern-not-inside: |
+          USER $NAME
+          ...

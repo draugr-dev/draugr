@@ -24,6 +24,9 @@ type Finding struct {
 	// Suppressed is who set the finding aside, as the SARIF suppression's origin names it: saga,
 	// vex, tool or scanner. Empty for a finding nothing set aside.
 	Suppressed string
+	// CountedUnder is the scanner whose copy of the same flaw is counted in this one's place, as the
+	// result's correlation names it. Empty for a finding that is counted.
+	CountedUnder string
 }
 
 func (f Finding) String() string {
@@ -52,6 +55,9 @@ func (f Finding) String() string {
 	}
 	if f.Suppressed != "" {
 		s += " (suppressed: " + f.Suppressed + ")"
+	}
+	if f.CountedUnder != "" {
+		s += " (counted under " + f.CountedUnder + ")"
 	}
 	return s
 }
@@ -84,7 +90,10 @@ func Observe(sarif []byte) ([]Finding, error) {
 					Reachability *struct {
 						State string `json:"state"`
 					} `json:"reachability"`
-					Historical bool `json:"historical"`
+					Historical  bool `json:"historical"`
+					Correlation *struct {
+						CountedUnder string `json:"countedUnder"`
+					} `json:"correlation"`
 				} `json:"properties"`
 				Suppressions []struct {
 					Kind       string `json:"kind"`
@@ -114,6 +123,9 @@ func Observe(sarif []byte) ([]Finding, error) {
 			}
 			if r.Properties.Reachability != nil {
 				f.Reachability = r.Properties.Reachability.State
+			}
+			if r.Properties.Correlation != nil {
+				f.CountedUnder = r.Properties.Correlation.CountedUnder
 			}
 			if len(r.Suppressions) > 0 {
 				// Draugr names the origin on every suppression it writes. The kind stands in where one
@@ -146,6 +158,7 @@ func (w want) matches(f Finding) bool {
 		(w.f.Package == "" || w.f.Package == f.Package) &&
 		(w.f.Component == "" || w.f.Component == f.Component) &&
 		(w.f.Reachability == "" || w.f.Reachability == f.Reachability) &&
+		(w.f.CountedUnder == "" || w.f.CountedUnder == f.CountedUnder) &&
 		w.f.Historical == f.Historical && w.f.Suppressed == f.Suppressed
 }
 
@@ -161,7 +174,7 @@ func wants(exp Expected, anns []Annotation) ([]want, error) {
 		out = append(out, want{source: "expected.yaml", f: Finding{
 			Control: e.Control, Tool: e.Tool, Rule: e.Rule, File: file, Line: line,
 			Package: e.Package, Component: e.Component, Reachability: e.Reachability,
-			Historical: e.Historical, Suppressed: e.Suppressed,
+			Historical: e.Historical, Suppressed: e.Suppressed, CountedUnder: e.CountedUnder,
 		}})
 	}
 	for _, s := range exp.Secrets {
