@@ -519,11 +519,14 @@ func notRead(s summary, flag string) []didLine {
 // A lookup that failed raises nothing, which without its own row reads exactly like dependency
 // health turned off, and the malicious row is the one a reader would most want to know was never
 // checked. One that answered only in part still lists what it raised, and says it did not finish.
+// One not made because the run was offline says so, since waiting for deps.dev would not help.
 func healthDid(signal, title string) func(Data, summary) ([]didLine, []string) {
 	return func(d Data, s summary) ([]didLine, []string) {
 		n := s.bySignal[signal]
 		c, asked := healthConsulted(d)
 		switch {
+		case asked && c.Offline:
+			return []didLine{{text: "not read · offline, so deps.dev was not asked", unread: true}}, nil
 		case asked && c.Failed != "" && c.Entries == 0 && n == 0:
 			return []didLine{{text: "not read · deps.dev did not answer", unread: true}}, nil
 		case asked && c.Failed != "":

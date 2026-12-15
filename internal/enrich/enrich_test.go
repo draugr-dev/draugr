@@ -12,6 +12,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/depsdev"
 	"github.com/draugr-dev/draugr/internal/exploitdata"
 	"github.com/draugr-dev/draugr/internal/feeds"
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/scanners"
 	"github.com/draugr-dev/draugr/pkg/dephealth"
 	"github.com/draugr-dev/draugr/pkg/saga"
@@ -70,6 +71,12 @@ func TestDependencyHealthDetail(t *testing.T) {
 	}
 	if got := DependencyHealthDetail(&saga.DependencyHealthConfig{Enabled: true}); !strings.Contains(got, "api.deps.dev") {
 		t.Errorf("enabled: %q, want the host named", got)
+	}
+	// Offline the lookup is not made, so a consent prompt does not ask about sending what it will not.
+	netpolicy.SetOffline(true)
+	t.Cleanup(func() { netpolicy.SetOffline(false) })
+	if got := DependencyHealthDetail(&saga.DependencyHealthConfig{Enabled: true}); got != "" {
+		t.Errorf("offline: %q, want nothing", got)
 	}
 }
 

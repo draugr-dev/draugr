@@ -1484,6 +1484,10 @@ type Consulted struct {
 	// that answered for most of them from one that answered for none: Entries of Asked. Zero for a
 	// dataset that answered, or one read from a file rather than looked up.
 	Asked int `json:"asked,omitempty"`
+	// Offline marks a lookup that was not made because the run was told to make no network calls.
+	// Failed then names the setting. Kept apart from a lookup the service did not answer, because
+	// the two ask different things of a reader: wait and run again, or run where there is a network.
+	Offline bool `json:"offline,omitempty"`
 }
 
 // Provenance is one scanner's account of a run it performed.
