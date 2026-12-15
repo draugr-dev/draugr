@@ -42,7 +42,8 @@ downloaded.
 
 The last row is the one `--offline` cannot help with. Scanning a remote image or probing a live
 endpoint *is* a network operation. If a target is unreachable, the control reports an error rather
-than a pass.
+than a pass. An offline scan reaches only the targets the descriptor names, such as an image
+registry (a mirror inside the air gap works) or an endpoint. It contacts no log, feed or API.
 
 `draugr doctor` prints what a scan contacts besides its targets, per control: each host a scanner
 fetches reference data from, and each third party a disclosing scanner tells about a target. Given
@@ -84,6 +85,13 @@ and `report.json` keeps them under `scannerData`.
 Trivy records its download date inside the cache. Grype, Nuclei and retire.js do not, so their
 download date is the files' modification time, and a copy made without `cp -p` or `rsync -a` reads
 as downloaded on the day it was copied.
+
+**The `provenance` control needs Sigstore's trust root as a file.** Run `cosign initialize` on
+the connected machine, copy `~/.sigstore/root/tuf-repo-cdn.sigstore.dev/targets/trusted_root.json` (or the same path
+under `$TUF_ROOT`, if you set it) across, and point `config.controls.provenance.trustRoot` at it. Offline, cosign then verifies
+against that file and asks the transparency log nothing. A signature with no inclusion proof of its
+own, which only the log can confirm, is reported as not checked rather than as unsigned. Without
+`trustRoot`, the control reports an error naming the setting.
 
 **The `iac` control needs nothing copied.** Offline, Draugr passes `--skip-check-update` and Trivy
 evaluates the misconfiguration checks built into the pinned release instead of fetching the checks
