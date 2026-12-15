@@ -2194,7 +2194,8 @@ verified**, and a scan never installs a tool.
 ### `draugr tools outdated`
 
 Asks each tool's upstream what it publishes now and reports it beside the version this Draugr
-installs. Nothing is downloaded and nothing on disk changes. Refused under `--offline`.
+installs, along with two pins nothing installs: the KICS image the `kics` scanner runs, and the Go
+that builds Draugr. Nothing is downloaded and nothing on disk changes. Refused under `--offline`.
 
 ```console
 $ draugr tools outdated
@@ -2204,7 +2205,7 @@ gitleaks     8.30.1   8.30.1    current
 …
 trivy        0.74.0   0.76.0    draugr tools install trivy --version 0.76.0
 
-6 of 12 behind the version their upstream publishes.
+6 of 15 behind the version their upstream publishes.
 ```
 
 A tool whose upstream could not be asked shows `?` and `could not ask:` with the reason, and the
@@ -2229,8 +2230,16 @@ moved.
 Being behind does not fail the command. It exits non-zero only when a tool could not be asked, in
 both output modes.
 
-In the JSON, each tool has `tool`, `pinned`, `latest` and `behind`, and `govulncheck` also has
-`pinnedGo` and `latestGo`. A tool that could not be asked carries `error` and has `behind: false`,
+`kics` is the image the `kics` scanner runs, compared with the newest release of
+`https://github.com/Checkmarx/kics` and with the digest Docker Hub serves for that release's tag.
+Each cell names a version and the start of its digest, as `2.2.1 · sha256:49ccc54b6ae7`. It is
+behind when the release has moved, or when the pinned release's tag now names another digest.
+`go` is the Go release Draugr's own builds use, compared with the newest stable Go, and a patch
+release counts as behind. Neither is something you install: both reach you in a Draugr release, and
+the row says so in place of a command.
+
+In the JSON, each tool has `tool`, `pinned`, `latest` and `behind`, `govulncheck` also has
+`pinnedGo` and `latestGo`, and `kics` also has `pinnedDigest` and `latestDigest`. A tool that could not be asked carries `error` and has `behind: false`,
 the same value a current tool has, so check `error` or the exit code rather than `behind` alone.
 
 ### `draugr tools install [tool...]`

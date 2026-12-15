@@ -88,6 +88,10 @@ type Drift struct {
 	// newest stable release go.dev publishes. Both empty for a tool not built with Go.
 	PinnedGo string
 	LatestGo string
+	// PinnedDigest and LatestDigest are, for an image (the KICS row), the digest the pin names and
+	// the one its registry serves for the upstream's newest tag. Both empty for anything else.
+	PinnedDigest string
+	LatestDigest string
 	// Err is why Latest or LatestGo is empty. A network that refused is a different answer from
 	// "current", and reporting the second for the first is how a checker comes to report
 	// everything current while reaching nothing.
@@ -101,7 +105,15 @@ type Drift struct {
 // a pin ahead of its upstream is a real state, a release withdrawn after Draugr pinned it, which
 // somebody needs to see rather than have reported as current.
 func (d Drift) Behind() bool {
-	return d.Err == nil && ((d.Latest != "" && d.Latest != d.Pinned) || d.GoBehind())
+	return d.Err == nil && ((d.Latest != "" && d.Latest != d.Pinned) || d.GoBehind() || d.DigestMoved())
+}
+
+// DigestMoved reports whether an image's tag at the pinned version now resolves to another digest
+// than the one pinned: the tag was pushed again. The digest is what a scan runs, so a tag that
+// moved is a different build of the tool and its queries, and somebody needs to look before it is
+// pinned.
+func (d Drift) DigestMoved() bool {
+	return d.Latest == d.Pinned && d.LatestDigest != "" && d.LatestDigest != d.PinnedDigest
 }
 
 // GoBehind reports whether go.dev's newest stable Go is another language version than the one a
@@ -128,7 +140,20 @@ func PinnedVersion(name string) string {
 	return GoVersion(name)
 }
 
-// Outdated compares every pinned tool against its upstream, in name order.
+// Two pins Draugr keeps outside `tools install`, reported by Outdated beside the tools it installs.
+// Nothing installs either, so neither is in upstreams, which holds the installable tools only.
+const (
+	// KICSRow is the row for the KICS image the kics scanner runs, KICSImage.
+	KICSRow = "kics"
+	// GoRow is the row for the Go that builds Draugr itself, BuildGo.
+	GoRow = "go"
+)
+
+// kicsUpstream is where KICS is published.
+var kicsUpstream = Upstream{KindGitHubRelease, "Checkmarx/kics"}
+
+// Outdated compares every pinned tool against its upstream, in name order, with the KICS image and
+// the Go that builds Draugr among them.
 //
 // One entry per tool whatever happened, including the ones that could not be reached. A list that
 // silently omits a tool nobody could ask about is a list that says everything is fine.
@@ -139,30 +164,103 @@ func Outdated(ctx context.Context, client *http.Client) []Drift {
 	}
 	sort.Strings(names)
 
-	// Asked once, and only when a tool is built with Go. Every Go-built tool is held to the same
-	// release list.
+	// Asked once, and only when something is held to it. Every Go-built tool and Draugr's own build
+	// are held to the same release list.
 	var latestGo string
 	var goErr error
 	asked := false
+	newestGo := func() (string, error) {
+		if !asked {
+			latestGo, goErr = LatestGo(ctx, client)
+			asked = true
+		}
+		return latestGo, goErr
+	}
 
-	out := make([]Drift, 0, len(names))
+	out := make([]Drift, 0, len(names)+2)
 	for _, name := range names {
 		d := Drift{Tool: name, Pinned: PinnedVersion(name), PinnedGo: GoToolchain(name)}
 		d.Latest, d.Err = Latest(ctx, client, name)
 		if d.PinnedGo != "" {
-			if !asked {
-				latestGo, goErr = LatestGo(ctx, client)
-				asked = true
-			}
-			d.LatestGo = latestGo
+			g, err := newestGo()
+			d.LatestGo = g
 			if d.Err == nil {
-				d.Err = goErr
+				d.Err = err
 			}
 		}
 		out = append(out, d)
 	}
+	out = append(out, kicsDrift(ctx, client))
+	build := Drift{Tool: GoRow, Pinned: strings.TrimPrefix(BuildGo, "go")}
+	g, err := newestGo()
+	build.Latest, build.Err = strings.TrimPrefix(g, "go"), err
+	out = append(out, build)
+	sort.Slice(out, func(i, j int) bool { return out[i].Tool < out[j].Tool })
 	return out
 }
+
+// kicsDrift is the KICS image's row: the release Checkmarx publishes now, and the digest Docker Hub
+// serves for that release's tag, beside the pinned image.
+func kicsDrift(ctx context.Context, client *http.Client) Drift {
+	pinnedDigest := KICSImage[strings.LastIndex(KICSImage, "@")+1:]
+	d := Drift{Tool: KICSRow, Pinned: KICSVersion, PinnedDigest: pinnedDigest}
+	if client == nil {
+		client = http.DefaultClient
+	}
+	latest, err := LatestKICS(ctx, client)
+	if err != nil {
+		d.Err = err
+		return d
+	}
+	d.Latest = latest
+	d.LatestDigest, d.Err = ImageDigest(ctx, client, KICSRegistry, "v"+latest)
+	return d
+}
+
+// LatestKICS is the newest KICS release Checkmarx publishes, as 2.2.3.
+func LatestKICS(ctx context.Context, client *http.Client) (string, error) {
+	if client == nil {
+		client = http.DefaultClient
+	}
+	return githubRelease(ctx, client, kicsUpstream.Ref)
+}
+
+// KICSRegistry is the Docker Hub repository the KICS image is published to.
+const KICSRegistry = "checkmarx/kics"
+
+// dockerHubTags is where Docker Hub answers what a tag of a repository resolves to.
+var dockerHubTags = "https://hub.docker.com/v2/namespaces/%s/repositories/%s/tags/%s"
+
+// ImageDigest is the digest Docker Hub serves for repo:tag, as sha256:<hex>. For an image published
+// for several platforms it is the index's digest, the one `docker buildx imagetools inspect` prints
+// and the one KICSImage pins, so one pin serves every platform.
+func ImageDigest(ctx context.Context, client *http.Client, repo, tag string) (string, error) {
+	namespace, name, ok := strings.Cut(repo, "/")
+	if !ok || !tagLike.MatchString(tag) {
+		return "", fmt.Errorf("%s:%s is not an image reference this can ask about", repo, tag)
+	}
+	if client == nil {
+		client = http.DefaultClient
+	}
+	var answer struct {
+		Digest string `json:"digest"`
+	}
+	if err := getJSON(ctx, client, fmt.Sprintf(dockerHubTags, namespace, name, tag), &answer); err != nil {
+		return "", err
+	}
+	// Written into a pin and pulled by digest, so held to the one shape a digest has.
+	if !digestLike.MatchString(answer.Digest) {
+		return "", fmt.Errorf("the digest Docker Hub names for %s:%s, %q, is not a digest", repo, tag, answer.Digest)
+	}
+	return answer.Digest, nil
+}
+
+var (
+	// tagLike is the shape of an image tag this package asks about.
+	tagLike = regexp.MustCompile(`^[A-Za-z0-9_][A-Za-z0-9_.-]{0,127}$`)
+	// digestLike is the shape of an image digest.
+	digestLike = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
+)
 
 // goReleases is go.dev's list of current Go releases, newest first.
 const goReleases = "https://go.dev/dl/?mode=json"

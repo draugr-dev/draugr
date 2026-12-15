@@ -261,8 +261,10 @@ func TestOutdatedReportsEveryToolInNameOrder(t *testing.T) {
 		routes[page] = redirect
 	}
 	drift := Outdated(context.Background(), &http.Client{Transport: &upstreamTransport{routes: routes}})
-	if len(drift) != len(upstreams) {
-		t.Fatalf("%d rows for %d tools", len(drift), len(upstreams))
+	// Every installable tool, and the two pins outside `tools install`: the KICS image and the Go
+	// that builds Draugr.
+	if len(drift) != len(upstreams)+2 {
+		t.Fatalf("%d rows for %d tools and 2 other pins", len(drift), len(upstreams))
 	}
 	byTool := map[string]Drift{}
 	for i, d := range drift {
@@ -282,6 +284,104 @@ func TestOutdatedReportsEveryToolInNameOrder(t *testing.T) {
 	}
 	if d := byTool["govulncheck"]; d.Err == nil || d.Behind() || d.PinnedGo != govulncheckToolchain {
 		t.Errorf("govulncheck with go.dev unreachable: %+v", d)
+	}
+	for _, row := range []string{KICSRow, GoRow} {
+		if d := byTool[row]; d.Err == nil || d.Behind() || d.Pinned == "" {
+			t.Errorf("%s unreachable reads as current, or names no pin: %+v", row, d)
+		}
+	}
+}
+
+// kicsDigest is the digest Docker Hub serves for a KICS tag in these tests.
+const kicsDigest = "sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120"
+
+// The KICS image is read from Checkmarx's latest release and from the digest Docker Hub serves for
+// that release's tag. It is behind when the release has moved, and when the pinned release's tag
+// now names another digest, a tag pushed again. Docker Hub is asked without the GitHub token.
+func TestOutdatedReportsTheKICSImageWithItsDigest(t *testing.T) {
+	t.Setenv("GITHUB_TOKEN", "test-token")
+	pinnedDigest := KICSImage[strings.LastIndex(KICSImage, "@")+1:]
+	for _, tc := range []struct {
+		name, tag, digest string
+		behind, moved     bool
+	}{
+		{"a newer release", "v9.9.9", kicsDigest, true, false},
+		{"the pinned release, unchanged", "v" + KICSVersion, pinnedDigest, false, false},
+		{"the pinned release's tag pushed again", "v" + KICSVersion, kicsDigest, true, true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			page, redirect := latestRelease("Checkmarx/kics", tc.tag)
+			tr := &upstreamTransport{routes: map[string]func(http.ResponseWriter, *http.Request){
+				page: redirect,
+				"hub.docker.com/v2/namespaces/checkmarx/repositories/kics/tags/" + tc.tag: serveJSON(
+					`{"name":"` + tc.tag + `","digest":"` + tc.digest + `"}`),
+			}}
+			var d Drift
+			for _, x := range Outdated(context.Background(), &http.Client{Transport: tr}) {
+				if x.Tool == KICSRow {
+					d = x
+				}
+			}
+			if d.Err != nil || d.Pinned != KICSVersion || d.PinnedDigest != pinnedDigest ||
+				d.Latest != strings.TrimPrefix(tc.tag, "v") || d.LatestDigest != tc.digest ||
+				d.Behind() != tc.behind || d.DigestMoved() != tc.moved {
+				t.Errorf("kics = %+v, want behind %v, digest moved %v", d, tc.behind, tc.moved)
+			}
+			for _, r := range tr.seen {
+				if r.URL.Host == "hub.docker.com" && r.Header.Get("Authorization") != "" {
+					t.Error("the GitHub token was sent to Docker Hub")
+				}
+			}
+		})
+	}
+}
+
+// A digest Docker Hub serves is written into a pin, so anything but a sha256 digest is an error
+// rather than a value, and so is an answer with none.
+func TestAnImageDigestThatIsNotOneIsRefused(t *testing.T) {
+	for name, body := range map[string]string{
+		"not a digest": `{"digest":"sha256:../../etc"}`,
+		"no digest":    `{"name":"v1"}`,
+	} {
+		tr := &upstreamTransport{routes: map[string]func(http.ResponseWriter, *http.Request){
+			"hub.docker.com/v2/namespaces/checkmarx/repositories/kics/tags/v1": serveJSON(body),
+		}}
+		if got, err := ImageDigest(context.Background(), &http.Client{Transport: tr}, "checkmarx/kics", "v1"); err == nil {
+			t.Errorf("%s: digest %q, want an error", name, got)
+		}
+	}
+	for _, ref := range [][2]string{{"kics", "v1"}, {"checkmarx/kics", "v1/../x"}} {
+		if _, err := ImageDigest(context.Background(), nil, ref[0], ref[1]); err == nil {
+			t.Errorf("%s:%s asked about", ref[0], ref[1])
+		}
+	}
+}
+
+// The Go that builds Draugr is behind on a patch release too, since a patch release is where Go's
+// security fixes land, and it is read from the same go.dev list the Go-built tools are.
+func TestOutdatedHoldsDraugrsBuildGoToTheNewestPatch(t *testing.T) {
+	pinned := strings.TrimPrefix(BuildGo, "go")
+	for _, tc := range []struct {
+		name, newest string
+		behind       bool
+	}{
+		{"a newer patch", BuildGo + "9", true},
+		{"the pinned release", BuildGo, false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			tr := &upstreamTransport{routes: map[string]func(http.ResponseWriter, *http.Request){
+				"go.dev/dl/": serveJSON(`[{"version":"` + tc.newest + `","stable":true}]`),
+			}}
+			var d Drift
+			for _, x := range Outdated(context.Background(), &http.Client{Transport: tr}) {
+				if x.Tool == GoRow {
+					d = x
+				}
+			}
+			if d.Err != nil || d.Pinned != pinned || d.Latest != strings.TrimPrefix(tc.newest, "go") || d.Behind() != tc.behind {
+				t.Errorf("go = %+v, want behind %v", d, tc.behind)
+			}
+		})
 	}
 }
 
