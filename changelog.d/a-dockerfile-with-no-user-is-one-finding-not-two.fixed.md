@@ -1,1 +1,0 @@
-- **A Dockerfile with no `USER` is one finding, not two.** Trivy reports it under iac and Semgrep under sast, at different priorities and with different fixes. Semgrep's copies are now counted under Trivy's, at the higher priority, and the fix list has one action for it.
