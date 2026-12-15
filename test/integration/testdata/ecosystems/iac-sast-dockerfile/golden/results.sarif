@@ -1,0 +1,338 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "automationDetails": {
+        "id": "iac-sast-dockerfile/"
+      },
+      "originalUriBaseIds": {
+        "%SRCROOT%": {
+          "description": {
+            "text": "The root of the scanned source tree."
+          }
+        }
+      },
+      "properties": {
+        "draugr/provenance": [
+          {
+            "component": "iac-sast-dockerfile",
+            "fields": {
+              "controls": "[\"iac\",\"sast\"]",
+              "criticality": "",
+              "exposure": "",
+              "repositories": "[\"./iac-sast-dockerfile\"]",
+              "repositoryScopes": "[{\"url\":\"./iac-sast-dockerfile\"}]",
+              "settings": "{\"sast\":{\"semgrep\":\"b7dc266d05bfd164\"}}"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "fields": {
+              "controls": "[]",
+              "exclusions": "[]",
+              "files": "[{\"kind\":\"setting\",\"path\":\"${{ DRAUGR_SEALED_SEMGREP_RULES }}\",\"digests\":[\"3c14e98110ed4aff\"]}]"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "fields": {
+              "repository": "./iac-sast-dockerfile",
+              "revision": "<cleared>"
+            },
+            "tool": "semgrep",
+            "version": "<cleared>"
+          },
+          {
+            "fields": {
+              "repository": "./iac-sast-dockerfile",
+              "revision": "<cleared>"
+            },
+            "tool": "trivy-config",
+            "version": "<cleared>"
+          }
+        ]
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Dockerfile",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Specify at least 1 USER command in Dockerfile with non-root user as argument"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "component": "iac-sast-dockerfile",
+            "control": "iac",
+            "correlation": {
+              "alsoFoundBy": [
+                {
+                  "ruleId": "dockerfile.security.missing-user-entrypoint.missing-user-entrypoint",
+                  "severity": "high",
+                  "tool": "Semgrep OSS"
+                },
+                {
+                  "ruleId": "dockerfile.security.missing-user.missing-user",
+                  "severity": "high",
+                  "tool": "Semgrep OSS"
+                }
+              ]
+            },
+            "detail": "Specify at least 1 USER command in Dockerfile with non-root user as argument",
+            "fingerprint": "<cleared>",
+            "priority": "P1",
+            "repository": "./iac-sast-dockerfile",
+            "scanner": "trivy-config",
+            "security-severity": "8",
+            "title": "Image user should not be 'root'",
+            "tool": "Trivy"
+          },
+          "ruleId": "DS-0002"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Dockerfile",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 4
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "an ENTRYPOINT with no USER before it starts as root"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "component": "iac-sast-dockerfile",
+            "control": "sast",
+            "correlation": {
+              "countedUnder": "Trivy"
+            },
+            "fingerprint": "<cleared>",
+            "priority": "P1",
+            "repository": "./iac-sast-dockerfile",
+            "scanner": "semgrep",
+            "tool": "Semgrep OSS"
+          },
+          "ruleId": "dockerfile.security.missing-user-entrypoint.missing-user-entrypoint"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Dockerfile",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a CMD with no USER before it starts as root"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "component": "iac-sast-dockerfile",
+            "control": "sast",
+            "correlation": {
+              "countedUnder": "Trivy"
+            },
+            "fingerprint": "<cleared>",
+            "priority": "P1",
+            "repository": "./iac-sast-dockerfile",
+            "scanner": "semgrep",
+            "tool": "Semgrep OSS"
+          },
+          "ruleId": "dockerfile.security.missing-user.missing-user"
+        },
+        {
+          "level": "note",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "Dockerfile",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "Add HEALTHCHECK instruction in your Dockerfile"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "component": "iac-sast-dockerfile",
+            "control": "iac",
+            "detail": "Add HEALTHCHECK instruction in your Dockerfile",
+            "fingerprint": "<cleared>",
+            "priority": "P3",
+            "repository": "./iac-sast-dockerfile",
+            "scanner": "trivy-config",
+            "security-severity": "2",
+            "title": "No HEALTHCHECK defined",
+            "tool": "Trivy"
+          },
+          "ruleId": "DS-0026"
+        }
+      ],
+      "taxonomies": [
+        {
+          "isComprehensive": false,
+          "name": "Trivy rules",
+          "taxa": [
+            {
+              "id": "DS-0002",
+              "name": "Image user should not be 'root'"
+            }
+          ]
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "Draugr",
+          "rules": [
+            {
+              "fullDescription": {
+                "text": "Running containers with 'root' user can lead to a container escape situation. It is a best practice to run containers as non-root users, which can be done by adding a 'USER' statement to the Dockerfile."
+              },
+              "help": {
+                "text": "Misconfiguration DS-0002\nType: Dockerfile Security Check\nSeverity: HIGH\nCheck: Image user should not be 'root'\nMessage: Specify at least 1 USER command in Dockerfile with non-root user as argument\nLink: [DS-0002](https://avd.aquasec.com/misconfig/ds-0002)\nRunning containers with 'root' user can lead to a container escape situation. It is a best practice to run containers as non-root users, which can be done by adding a 'USER' statement to the Dockerfile."
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ds-0002",
+              "id": "DS-0002",
+              "name": "Image user should not be 'root'",
+              "properties": {
+                "tags": [
+                  "scanner:Trivy"
+                ]
+              },
+              "shortDescription": {
+                "text": "Image user should not be 'root'"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "You should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers."
+              },
+              "help": {
+                "text": "Misconfiguration DS-0026\nType: Dockerfile Security Check\nSeverity: LOW\nCheck: No HEALTHCHECK defined\nMessage: Add HEALTHCHECK instruction in your Dockerfile\nLink: [DS-0026](https://avd.aquasec.com/misconfig/ds-0026)\nYou should add HEALTHCHECK instruction in your docker container images to perform the health check on running containers."
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ds-0026",
+              "id": "DS-0026",
+              "name": "No HEALTHCHECK defined",
+              "properties": {
+                "tags": [
+                  "scanner:Trivy"
+                ]
+              },
+              "shortDescription": {
+                "text": "No HEALTHCHECK defined"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "a CMD with no USER before it starts as root"
+              },
+              "help": {
+                "text": "a CMD with no USER before it starts as root"
+              },
+              "id": "dockerfile.security.missing-user.missing-user",
+              "name": "dockerfile.security.missing-user.missing-user",
+              "properties": {
+                "tags": [
+                  "scanner:Semgrep OSS"
+                ]
+              },
+              "relationships": [
+                {
+                  "kinds": [
+                    "superset"
+                  ],
+                  "target": {
+                    "id": "DS-0002",
+                    "index": 0,
+                    "toolComponent": {
+                      "index": 0,
+                      "name": "Trivy rules"
+                    }
+                  }
+                }
+              ],
+              "shortDescription": {
+                "text": "Semgrep Finding: dockerfile.security.missing-user.missing-user"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "an ENTRYPOINT with no USER before it starts as root"
+              },
+              "help": {
+                "text": "an ENTRYPOINT with no USER before it starts as root"
+              },
+              "id": "dockerfile.security.missing-user-entrypoint.missing-user-entrypoint",
+              "name": "dockerfile.security.missing-user-entrypoint.missing-user-entrypoint",
+              "properties": {
+                "tags": [
+                  "scanner:Semgrep OSS"
+                ]
+              },
+              "relationships": [
+                {
+                  "kinds": [
+                    "superset"
+                  ],
+                  "target": {
+                    "id": "DS-0002",
+                    "index": 0,
+                    "toolComponent": {
+                      "index": 0,
+                      "name": "Trivy rules"
+                    }
+                  }
+                }
+              ],
+              "shortDescription": {
+                "text": "Semgrep Finding: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint"
+              }
+            }
+          ],
+          "version": "<cleared>"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

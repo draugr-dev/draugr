@@ -144,6 +144,33 @@ with Semgrep's value.
 A result a `nosemgrep` comment suppressed has no entry in the JSON report, so it takes the rating of
 another result of the same rule, and keeps its level where there is none.
 
+## Counted once
+
+Semgrep's default pack checks Dockerfiles too, and two of its rules,
+`dockerfile.security.missing-user-entrypoint.missing-user-entrypoint` and
+`dockerfile.security.missing-user.missing-user`, report what Trivy's `DS-0002` reports under the iac
+control: an image with no `USER`, which runs as root. Where both run on one Dockerfile, the image is
+one finding, though one tool reports under sast and the other under iac:
+
+```
+  P1  high      DS-0002
+      Image user should not be 'root'
+      Specify at least 1 USER command in Dockerfile with non-root user as argument
+      scanner trivy · fix change the infrastructure
+      Dockerfile:1 · also found by Semgrep OSS (low)
+```
+
+The stronger rating is counted, as it is for [KICS and Trivy](kics.md#counted-once), and Semgrep's
+copies stay in `results.sarif` marked as counted under Trivy's. A Dockerfile with an `ENTRYPOINT`
+and a `CMD` and no `USER` gets a copy from each rule, and all three are one finding. An exclusion
+written against any copy covers the others.
+
+They are matched only where the Dockerfile has no `USER` at all. That is where Trivy's finding is
+about the whole file and Semgrep's falls inside it. Where the last `USER` is root, Trivy reports
+that line and Semgrep's rules do not fire. Where a `USER` comes after the `ENTRYPOINT`, Semgrep fires
+and Trivy does not, so each is a finding of its own. The match uses the rule ids the registry gives
+these two rules, so a copy of them loaded from a file under other ids is counted on its own.
+
 ## Data
 
 The **rule pack**, from `semgrep.dev`. `p/default` is resolved on **every** invocation: there is

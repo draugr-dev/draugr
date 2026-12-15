@@ -418,3 +418,44 @@ func TestCheckHoldsTheSuppression(t *testing.T) {
 		t.Errorf("problems = %v, want the active finding missing and the suppressed one unexpected", problems)
 	}
 }
+
+func TestCheckHoldsWhereAFindingIsCounted(t *testing.T) {
+	// A copy of a flaw another scanner's finding is counted for carries the scanner it is counted
+	// under. An expectation naming it holds the copy to it; one that names none accepts the copy
+	// counted or not, as an annotation does.
+	const reported = `{"runs":[{"results":[
+ {"ruleId":"DS-0002","locations":[{"physicalLocation":{"artifactLocation":{"uri":"Dockerfile"},"region":{"startLine":1}}}],
+  "properties":{"tool":"Trivy","control":"iac","correlation":{"alsoFoundBy":[{"tool":"Semgrep OSS"}]}}},
+ {"ruleId":"missing-user","locations":[{"physicalLocation":{"artifactLocation":{"uri":"Dockerfile"},"region":{"startLine":5}}}],
+  "properties":{"tool":"Semgrep OSS","control":"sast","correlation":{"countedUnder":"Trivy"}}}
+]}]}`
+	got, err := Observe([]byte(reported))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got[0].CountedUnder != "" {
+		t.Errorf("the counted copy read as counted under %q", got[0].CountedUnder)
+	}
+	if want := "sast Semgrep OSS missing-user at Dockerfile:5 (counted under Trivy)"; got[1].String() != want {
+		t.Errorf("finding = %q, want %q", got[1], want)
+	}
+	exp := Expected{Findings: []FindingExpectation{
+		{Control: "iac", Rule: "DS-0002", Location: "Dockerfile:1"},
+		{Control: "sast", Rule: "missing-user", Location: "Dockerfile:5", CountedUnder: "Trivy"},
+	}}
+	if problems, err := Check(exp, nil, got); err != nil || len(problems) != 0 {
+		t.Fatalf("a matching scan reported %v (%v)", problems, err)
+	}
+	exp.Findings[1].CountedUnder = ""
+	if problems, err := Check(exp, nil, got); err != nil || len(problems) != 0 {
+		t.Errorf("an expectation naming no scanner refused the counted-under copy: %v (%v)", problems, err)
+	}
+	exp.Findings[1].CountedUnder = "KICS"
+	problems, err := Check(exp, nil, got)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(problems) != 2 {
+		t.Errorf("problems = %v, want the copy under KICS missing and the one under Trivy unexpected", problems)
+	}
+}

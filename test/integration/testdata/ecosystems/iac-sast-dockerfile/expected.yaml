@@ -1,0 +1,29 @@
+# A Dockerfile with no USER, scanned by Trivy under iac and by Semgrep under sast. The image runs as
+# root, and that is one finding: Trivy's DS-0002 is counted, at its priority, and Semgrep's two
+# copies, at the ENTRYPOINT and at the CMD, are counted under it.
+init:
+  controls: [sca, secrets, sast, iac]
+  components:
+    - name: iac-sast-dockerfile
+      repositories: ["."]
+
+# init names no Semgrep rules, so the scan with its descriptor fetches the default pack, which an
+# offline scan refuses; the sealed rules that report the missing USER never run there.
+initScan:
+  unreported:
+    - dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
+    - dockerfile.security.missing-user.missing-user
+
+findings:
+  - {control: iac, tool: Trivy, rule: DS-0002, location: "Dockerfile:1"}
+  - {control: iac, tool: Trivy, rule: DS-0026, location: "Dockerfile:1"}
+  - control: sast
+    tool: Semgrep OSS
+    rule: dockerfile.security.missing-user-entrypoint.missing-user-entrypoint
+    location: "Dockerfile:4"
+    countedUnder: Trivy
+  - control: sast
+    tool: Semgrep OSS
+    rule: dockerfile.security.missing-user.missing-user
+    location: "Dockerfile:5"
+    countedUnder: Trivy

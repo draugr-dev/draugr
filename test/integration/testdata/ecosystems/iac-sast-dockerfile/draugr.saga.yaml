@@ -1,0 +1,15 @@
+project: iac-sast-dockerfile
+release:
+  version: "1.0"
+config:
+  controls:
+    iac:
+      enabled: true
+    sast:
+      enabled: true
+      semgrep:
+        config: ${{ DRAUGR_SEALED_SEMGREP_RULES }}
+components:
+  - name: iac-sast-dockerfile
+    repositories:
+      - url: ./iac-sast-dockerfile

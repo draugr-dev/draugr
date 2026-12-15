@@ -1,0 +1,163 @@
+{
+  "actions": [
+    {
+      "clears": 1,
+      "component": "iac-sast-dockerfile",
+      "control": "iac",
+      "findings": "<cleared>",
+      "id": "5e34096b9ae1f7ff",
+      "kind": "infrastructure",
+      "locations": [
+        {
+          "kind": "file",
+          "line": 1,
+          "path": "Dockerfile",
+          "repository": "./iac-sast-dockerfile"
+        }
+      ],
+      "priority": "P1",
+      "ruleIds": [
+        "DS-0002"
+      ],
+      "severity": "high",
+      "summary": "Specify at least 1 USER command in Dockerfile with non-root user as argument",
+      "title": "Fix DS-0002 “Image user should not be 'root'”",
+      "where": [
+        "Dockerfile:1"
+      ]
+    },
+    {
+      "clears": 1,
+      "component": "iac-sast-dockerfile",
+      "control": "iac",
+      "findings": "<cleared>",
+      "id": "17f8923b3f454dbc",
+      "kind": "infrastructure",
+      "locations": [
+        {
+          "kind": "file",
+          "line": 1,
+          "path": "Dockerfile",
+          "repository": "./iac-sast-dockerfile"
+        }
+      ],
+      "priority": "P3",
+      "ruleIds": [
+        "DS-0026"
+      ],
+      "severity": "low",
+      "summary": "Add HEALTHCHECK instruction in your Dockerfile",
+      "title": "Fix DS-0026 “No HEALTHCHECK defined”",
+      "where": [
+        "Dockerfile:1"
+      ]
+    }
+  ],
+  "componentLabels": {
+    "iac-sast-dockerfile": {}
+  },
+  "controls": [
+    {
+      "errors": 1,
+      "highest": "high",
+      "highestPriority": "P1",
+      "name": "iac",
+      "notes": 1,
+      "threshold": "",
+      "total": 2,
+      "verdict": "fail",
+      "warnings": 0
+    },
+    {
+      "errors": 0,
+      "highest": "high",
+      "name": "sast",
+      "notes": 0,
+      "threshold": "",
+      "total": 0,
+      "verdict": "pass",
+      "warnings": 0
+    }
+  ],
+  "dependencyFiles": [
+    {
+      "component": "iac-sast-dockerfile",
+      "control": "iac",
+      "read": 1,
+      "scanners": [
+        "trivy-config"
+      ]
+    }
+  ],
+  "descriptor": {
+    "digest": "<cleared>",
+    "effective": "<cleared>",
+    "sources": [
+      {
+        "digest": "sha256:9b576b727f12b0e1e17dab2d3b34a4495e0daab16e1b455d4dd9591dca4d063b",
+        "path": "draugr.saga.yaml",
+        "root": true
+      }
+    ]
+  },
+  "draugr": "<cleared>",
+  "effects": {
+    "allowed": [],
+    "declared": [],
+    "used": []
+  },
+  "gate": {
+    "failOnPriority": "P1"
+  },
+  "priorities": {
+    "p1": 1,
+    "p2": 0,
+    "p3": 1,
+    "p4": 0
+  },
+  "project": "iac-sast-dockerfile",
+  "release": {
+    "version": "1.0"
+  },
+  "repositories": [
+    {
+      "revision": "<cleared>",
+      "url": "./iac-sast-dockerfile"
+    }
+  ],
+  "scanners": [
+    {
+      "name": "semgrep",
+      "version": "<cleared>"
+    },
+    {
+      "name": "trivy-config",
+      "version": "<cleared>"
+    }
+  ],
+  "stats": {
+    "byControlMs": "<cleared>",
+    "cache": {
+      "enabled": false,
+      "hits": 0
+    },
+    "cacheHits": 0,
+    "concurrency": "<cleared>",
+    "deduped": 0,
+    "durationMs": "<cleared>",
+    "jobs": 2,
+    "peakToolMemoryBytes": "<cleared>",
+    "scans": 2
+  },
+  "targets": [
+    {
+      "components": [
+        "iac-sast-dockerfile"
+      ],
+      "kind": "repository",
+      "status": "reached",
+      "target": "./iac-sast-dockerfile"
+    }
+  ],
+  "verdict": "fail"
+}

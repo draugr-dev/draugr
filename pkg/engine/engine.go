@@ -3197,7 +3197,7 @@ func countSilenced(controls map[string]plugin.ControlResult) int {
 // finding with the native finding of the same rule at the same line (codeGroups). Without it a tool
 // both imported and run counts every flaw twice, sometimes at two priorities.
 func applyCorrelation(controls map[string]plugin.ControlResult) (groups, extraSuppressed int) {
-	for name, cr := range controls {
+	for _, cr := range controls {
 		results := cr.Report.Results
 		pickCheck := func(results []sarif.Result, idxs []int) int {
 			return countedCheckOf(results, cr.Report.Rules, idxs)
@@ -3214,14 +3214,55 @@ func applyCorrelation(controls map[string]plugin.ControlResult) (groups, extraSu
 			g, extra := correlateGroup(results, idxs, pickCheck)
 			groups, extraSuppressed = groups+g, extraSuppressed+extra
 		}
-		for _, idxs := range sameCheckGroups(results, cr.Report.Rules) {
-			g, extra := correlateGroup(results, idxs, strongestOf)
-			groups, extraSuppressed = groups+g, extraSuppressed+extra
-		}
-
+	}
+	g, extra := correlateSameChecks(controls)
+	groups, extraSuppressed = groups+g, extraSuppressed+extra
+	for name, cr := range controls {
 		counts := cr.Report.Counts()
 		cr.Summary = plugin.Summary{Errors: counts.Error, Warnings: counts.Warning, Notes: counts.Note}
 		controls[name] = cr
+	}
+	return groups, extraSuppressed
+}
+
+// correlateSameChecks counts once the copies of one check that two tools report on one resource
+// (sameCheckGroupsOf), across every control rather than within each. Two tools can file one check
+// under two controls: Trivy reports a Dockerfile with no USER under iac, and Semgrep, whose Dockerfile
+// rules run with the code's, under sast. Counted within each control, that one missing line is two
+// findings at two priorities with two fixes, though one USER line clears both.
+//
+// The counted copy keeps its own control, and a copy counted under it stays in its own, marked as
+// counted elsewhere, so each control's report still lists everything its scanners found.
+func correlateSameChecks(controls map[string]plugin.ControlResult) (groups, extraSuppressed int) {
+	names := make([]string, 0, len(controls))
+	for name := range controls {
+		names = append(names, name)
+	}
+	sort.Strings(names)
+	type place struct {
+		control string
+		index   int
+	}
+	var copies []checkCopy
+	var where []place
+	for _, name := range names {
+		cr := controls[name]
+		for i, res := range cr.Report.Results {
+			copies = append(copies, checkCopy{res: res, rules: cr.Report.Rules, control: name})
+			where = append(where, place{name, i})
+		}
+	}
+	for _, idxs := range sameCheckGroupsOf(copies) {
+		results := make([]sarif.Result, len(idxs))
+		local := make([]int, len(idxs))
+		for k, j := range idxs {
+			results[k], local[k] = copies[j].res, k
+		}
+		g, extra := correlateGroup(results, local, strongestOf)
+		groups, extraSuppressed = groups+g, extraSuppressed+extra
+		for k, j := range idxs {
+			controls[where[j].control].Report.Results[where[j].index] = results[k]
+		}
 	}
 	return groups, extraSuppressed
 }
@@ -3615,21 +3656,49 @@ type sameCheckKey struct {
 // finding, which codeGroups pairs with its native copy; and a finding inside a downloaded module,
 // which is placed at the block that calls the module rather than at the resource.
 func sameCheckGroups(results []sarif.Result, rules map[string]sarif.Rule) [][]int {
-	eligible := func(res sarif.Result) bool {
+	copies := make([]checkCopy, len(results))
+	for i, res := range results {
+		copies[i] = checkCopy{res: res, rules: rules}
+	}
+	return sameCheckGroupsOf(copies)
+}
+
+// checkCopy is one finding as sameCheckGroupsOf reads it: the finding, the rules of the report it
+// is in, and the control that report belongs to.
+type checkCopy struct {
+	res     sarif.Result
+	rules   map[string]sarif.Rule
+	control string
+}
+
+// sameCheckGroupsOf groups each finding of a check with the findings that other tools' rules say
+// are the same check on the same resource (see sameCheckGroups), the groups ascending and in the
+// order of their first finding. copies may come from several controls.
+//
+// Within one control a group is a pair, made only where each side has exactly one match, as
+// sameCheckGroups says. A finding another control's tool also claims gains that copy too, and every
+// claimer from another control besides: Semgrep's missing-user rules fire on an ENTRYPOINT and on a
+// CMD that no USER precedes, so a Dockerfile with both and no USER is one missing line that Semgrep
+// reports twice and Trivy once. Two claimers from the finding's own control still pair with neither,
+// which keeps KICS's two DS-0002 queries apart where both report in one file.
+func sameCheckGroupsOf(copies []checkCopy) [][]int {
+	eligible := func(c checkCopy) bool {
+		res := c.res
 		if res.Scanner == plugin.ImportScanner || res.Module != nil || res.Location.URI == "" {
 			return false
 		}
 		if _, keyed := correlationKeyOf(res); keyed {
 			return false
 		}
-		_, check := benchmarkCheckOf(rules[res.RuleID])
+		_, check := benchmarkCheckOf(c.rules[res.RuleID])
 		return !check && toolProduct(res.Tool) != ""
 	}
 	targets := map[sameCheckKey][]int{}
-	for i, res := range results {
-		if !eligible(res) {
+	for i, c := range copies {
+		if !eligible(c) {
 			continue
 		}
+		res := c.res
 		key := sameCheckKey{
 			component: res.Component, repository: res.Repository, image: res.Image,
 			location: res.Location.URI, product: toolProduct(res.Tool), rule: sameCheckRuleID(res.RuleID),
@@ -3639,14 +3708,16 @@ func sameCheckGroups(results []sarif.Result, rules map[string]sarif.Rule) [][]in
 	if len(targets) == 0 {
 		return nil
 	}
+	type pair struct{ claimer, target int }
 	seen := map[[2]int]bool{}
-	var pairs [][2]int
+	var pairs []pair
 	claims := map[int]int{}
-	for i, res := range results {
-		if !eligible(res) || res.Location.StartLine <= 0 {
+	for i, c := range copies {
+		res := c.res
+		if !eligible(c) || res.Location.StartLine <= 0 {
 			continue
 		}
-		for _, taxon := range rules[res.RuleID].Taxa {
+		for _, taxon := range c.rules[res.RuleID].Taxa {
 			tool, id, ok := taxon.SameCheck()
 			if !ok || toolProduct(tool) == toolProduct(res.Tool) {
 				continue
@@ -3657,7 +3728,7 @@ func sameCheckGroups(results []sarif.Result, rules map[string]sarif.Rule) [][]in
 			}
 			var within []int
 			for _, j := range targets[key] {
-				if regionCovers(results[j].Location, res.Location.StartLine) {
+				if regionCovers(copies[j].res.Location, res.Location.StartLine) {
 					within = append(within, j)
 				}
 			}
@@ -3667,21 +3738,39 @@ func sameCheckGroups(results []sarif.Result, rules map[string]sarif.Rule) [][]in
 				claims[i] += len(within)
 				continue
 			}
-			pair := [2]int{min(i, within[0]), max(i, within[0])}
-			if seen[pair] {
+			both := [2]int{min(i, within[0]), max(i, within[0])}
+			if seen[both] {
 				continue
 			}
-			seen[pair] = true
-			pairs = append(pairs, pair)
-			claims[pair[0]]++
-			claims[pair[1]]++
+			seen[both] = true
+			pairs = append(pairs, pair{claimer: i, target: within[0]})
+			claims[i]++
+			claims[within[0]]++
 		}
 	}
-	var groups [][]int
+	claimers := map[int][]int{}
+	var order []int
 	for _, p := range pairs {
-		if claims[p[0]] == 1 && claims[p[1]] == 1 {
-			groups = append(groups, []int{p[0], p[1]})
+		if _, ok := claimers[p.target]; !ok {
+			order = append(order, p.target)
 		}
+		claimers[p.target] = append(claimers[p.target], p.claimer)
+	}
+	var groups [][]int
+	for _, t := range order {
+		own, alone := 0, claims[t] == len(claimers[t])
+		for _, i := range claimers[t] {
+			alone = alone && claims[i] == 1
+			if copies[i].control == copies[t].control {
+				own++
+			}
+		}
+		if !alone || own > 1 {
+			continue
+		}
+		group := append([]int{t}, claimers[t]...)
+		sort.Ints(group)
+		groups = append(groups, group)
 	}
 	sort.SliceStable(groups, func(a, b int) bool { return groups[a][0] < groups[b][0] })
 	return groups
