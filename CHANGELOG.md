@@ -12,6 +12,16 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.203.0] - 2026-12-15
+
+### Added
+
+- **`draugr tools outdated` reports the KICS image and the Go that builds Draugr.** The `kics` row compares the pinned image with the newest KICS release and the digest its tag names, and the `go` row counts a Go patch release as behind. There is nothing to run for either: both come with a Draugr release.
+
+### Security
+
+- **`--offline` no longer reaches Sigstore.** From 0.126.0, an offline scan fetched Sigstore's trust root and, for a signature with no inclusion proof, sent the signature, its certificate and a hash of what it signed to the transparency log. Offline, the provenance control now needs `config.controls.provenance.trustRoot`, and reports a signature only the log could confirm as not checked.
+
 ## [0.202.4] - 2026-12-15
 
 ### Fixed
@@ -7939,7 +7949,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.4...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.203.0...HEAD
+[0.203.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.203.0
 [0.202.4]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.4
 [0.202.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.3
 [0.202.2]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.2
