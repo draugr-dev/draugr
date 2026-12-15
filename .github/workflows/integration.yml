@@ -71,6 +71,14 @@ on:
         required: false
         default: ""
         type: string
+      toolchain:
+        description: >-
+          A Go release, as go1.27.6, to build and test with in place of GO_VERSION, for a caller
+          proving a move of the Go that builds Draugr. Go fetches it as GOTOOLCHAIN. Empty builds
+          with GO_VERSION.
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: read
@@ -97,6 +105,8 @@ env:
   # fails while the three differ.
   KUBE_BENCH_VERSION: "v0.17.0"
   KUBE_BENCH_COMMIT: "acf34ecbf184fdb9e68be176d9e2e4435bb44f1e"
+  # The Go a caller asked for, or empty, which Go reads as its default and builds with GO_VERSION.
+  GOTOOLCHAIN: ${{ inputs.toolchain }}
 
 jobs:
   integration:

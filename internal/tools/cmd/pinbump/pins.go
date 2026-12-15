@@ -94,15 +94,15 @@ func bumpKICS(ctx context.Context, root, was, version string, b kicsBump) (strin
 // countKICSQueries pulls image and counts the queries it holds: one metadata.json for each, under
 // the assets KICS reads its queries from. Run with the network cut, as a scan runs it.
 func countKICSQueries(ctx context.Context, image string) (int, error) {
-	// #nosec G204 -- docker, and an image reference built from a validated version and a digest
-	// held to sha256:<hex>
-	pull := exec.CommandContext(ctx, "docker", "pull", "--quiet", image)
+	// docker, and an image reference built from a version held to digits and dots and a digest held
+	// to sha256:<hex>, by the registry reader or by bumpPin.
+	pull := exec.CommandContext(ctx, "docker", "pull", "--quiet", image) // #nosec G204 G702 -- see above
 	pull.Stderr = os.Stderr
 	if err := pull.Run(); err != nil {
 		return 0, fmt.Errorf("docker pull: %w", err)
 	}
-	// #nosec G204 -- as above; the script is a constant
-	count := exec.CommandContext(ctx, "docker", "run", "--rm", "--pull", "never", "--network", "none",
+	// As above, and the script is a constant.
+	count := exec.CommandContext(ctx, "docker", "run", "--rm", "--pull", "never", "--network", "none", // #nosec G204 G702 -- see above
 		"--entrypoint", "sh", image, "-c",
 		`find /app/bin/assets/queries -name metadata.json | wc -l`)
 	var stderr bytes.Buffer

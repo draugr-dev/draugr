@@ -216,17 +216,17 @@ func TestBumpPinForTheBuildGo(t *testing.T) {
 	was := strings.TrimPrefix(tools.BuildGo, "go")
 
 	same := func(context.Context, string) (string, error) { return was, nil }
-	if said, err := bumpPin(context.Background(), root, tools.GoRow, "", same); err != nil || !strings.Contains(said, "already") {
+	if said, err := bumpPin(context.Background(), root, tools.GoRow, "", "", same); err != nil || !strings.Contains(said, "already") {
 		t.Errorf("at the pin: %q, %v", said, err)
 	}
-	if _, err := bumpPin(context.Background(), root, tools.GoRow, "1.99;rm", same); err == nil {
+	if _, err := bumpPin(context.Background(), root, tools.GoRow, "1.99;rm", "", same); err == nil {
 		t.Error("a version that is not one was taken")
 	}
 	failing := func(context.Context, string) (string, error) { return "", errors.New("go.dev is down") }
-	if _, err := bumpPin(context.Background(), root, tools.GoRow, "", failing); err == nil {
+	if _, err := bumpPin(context.Background(), root, tools.GoRow, "", "", failing); err == nil {
 		t.Error("an upstream that could not answer bumped anyway")
 	}
-	said, err := bumpPin(context.Background(), root, tools.GoRow, "go1.99.1", failing)
+	said, err := bumpPin(context.Background(), root, tools.GoRow, "go1.99.1", "", failing)
 	if err != nil || said != "go: "+was+" to 1.99.1" {
 		t.Errorf("named go1.99.1: %q, %v", said, err)
 	}
@@ -257,19 +257,19 @@ func TestBumpPinForKICS(t *testing.T) {
 	pinned := tools.KICSImage[strings.LastIndex(tools.KICSImage, "@")+1:]
 	liveKICS = fakeKICS(pinned, 1, &counted)
 	same := func(context.Context, string) (string, error) { return tools.KICSVersion, nil }
-	if said, err := bumpPin(context.Background(), root, tools.KICSRow, "", same); err != nil || !strings.Contains(said, "already") {
+	if said, err := bumpPin(context.Background(), root, tools.KICSRow, "", "", same); err != nil || !strings.Contains(said, "already") {
 		t.Errorf("at the pin: %q, %v", said, err)
 	}
 
 	liveKICS = fakeKICS(newDigest, 1902, &counted)
 	newer := func(context.Context, string) (string, error) { return "9.9.9", nil }
-	said, err := bumpPin(context.Background(), root, tools.KICSRow, "", newer)
+	said, err := bumpPin(context.Background(), root, tools.KICSRow, "", "", newer)
 	if err != nil || !strings.HasSuffix(said, "to checkmarx/kics:v9.9.9@"+newDigest) {
 		t.Errorf("to the upstream's release: %q, %v", said, err)
 	}
 
 	liveKICS = kicsBump{digest: func(context.Context, string) (string, error) { return "", errors.New("no tag") }}
-	if _, err := bumpPin(context.Background(), root, tools.KICSRow, "v9.9.10", newer); err == nil {
+	if _, err := bumpPin(context.Background(), root, tools.KICSRow, "v9.9.10", "", newer); err == nil {
 		t.Error("bumped to a tag the registry does not serve")
 	}
 }
@@ -306,5 +306,28 @@ func TestBumpBuildGoRefusesALayoutItDoesNotKnow(t *testing.T) {
 	}
 	if err := bumpBuildGo(context.Background(), root, was, "1.99.1"); err == nil || !strings.Contains(err.Error(), "ci.yml") {
 		t.Errorf("a workflow on another Go: %v", err)
+	}
+}
+
+// A digest named for KICS is the one pinned, whatever the registry serves for the tag by then, and
+// one that is not a digest, or one named for the Go, is refused.
+func TestBumpPinPinsTheDigestItIsGiven(t *testing.T) {
+	root := repoCopy(t, "internal/tools/tools.go", "internal/scanners/kics.md")
+	prior := liveKICS
+	t.Cleanup(func() { liveKICS = prior })
+	counted := 0
+	moved := "sha256:" + strings.Repeat("e", 64)
+	liveKICS = fakeKICS(moved, 1902, &counted) // what the tag names by the time the pull request opens
+	never := func(context.Context, string) (string, error) { return "", errors.New("not asked") }
+
+	said, err := bumpPin(context.Background(), root, tools.KICSRow, "9.9.9", newDigest, never)
+	if err != nil || !strings.HasSuffix(said, "@"+newDigest) {
+		t.Errorf("named digest: %q, %v", said, err)
+	}
+	if _, err := bumpPin(context.Background(), root, tools.KICSRow, "9.9.9", "sha256:../x", never); err == nil {
+		t.Error("took a digest that is not one")
+	}
+	if _, err := bumpPin(context.Background(), root, tools.GoRow, "1.99.1", newDigest, never); err == nil {
+		t.Error("took a digest for the Go")
 	}
 }
