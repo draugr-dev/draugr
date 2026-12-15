@@ -1,1 +1,0 @@
-- **An offline scan keeps your package list on the machine.** With `dependencyHealth` enabled, an offline scan sent every package it found to deps.dev. It now sends nothing, and `SIGNALS` says `malicious` and `deprecated` were not read because the run was offline (https://github.com/draugr-dev/draugr/issues/2747).
