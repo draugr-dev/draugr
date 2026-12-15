@@ -26,8 +26,8 @@ honors it. Optional fetches are skipped with a line saying so. A command whose w
 download (`feeds update`, `tools install`, `self-update`) refuses and names what it would have
 fetched. A scan runs against whatever each tool already has on disk, and a tool with nothing on disk
 reports an error rather than a clean result. A descriptor's
-[dependency-health](saga-schema.md#dependency-health-configdependencyhealth) lookup is not made, so
-no package list reaches deps.dev, and `SIGNALS` says its two rows were not read.
+[dependency-health](saga-schema.md#dependency-health-configdependencyhealth) lookup is not made, and
+`SIGNALS` says its two rows were not read.
 
 `draugr doctor` lists every host a scan contacts besides its targets, per control, so a runner can
 be prepared from that list rather than one failure at a time. See

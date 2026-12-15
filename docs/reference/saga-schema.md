@@ -1245,11 +1245,9 @@ Off unless you switch it on. Unlike the other two enrichments, which read a loca
 chose to fill, this one reaches [deps.dev](https://deps.dev) during the scan and sends it the name
 and version of every package the run found: each package a finding names, and each package `trivy-fs`
 or `grype-fs` listed in a dependency file, with or without a finding. Nothing else leaves the machine: no source,
-no findings, no descriptor. The run lists the lookup with its other effects, as
-`disclosure: the name and version of every package the run found, to deps.dev`, and `report.json`
-records it under [`effects.used`](report-schema.md#effects). It is a disclosure, so like a scanner's
-it runs without `config.allowEffects`; `enabled: true` is the decision. Under `--offline` the lookup
-is not made.
+no findings, no descriptor. The run lists the lookup among its [effects](report-schema.md#effects)
+as a `disclosure`. Like a scanner's disclosure, it needs no `config.allowEffects`: `enabled: true` is
+the decision.
 
 **Two statements move a finding, and both name who made them.**
 
