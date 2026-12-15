@@ -20,7 +20,7 @@ _Nothing yet._
 
 ### Security
 
-- **An offline scan no longer sends your package list to deps.dev.** From 0.128.0 through 0.202.3, a scan with `dependencyHealth` enabled sent deps.dev the name and version of every package it found even under `--offline` or `DRAUGR_OFFLINE`. It now sends nothing, and `SIGNALS` says the lookup was skipped because the run was offline (https://github.com/draugr-dev/draugr/issues/2747).
+- **An offline scan no longer sends your package list to deps.dev.** From 0.128.0 through 0.202.3, `--offline` and `DRAUGR_OFFLINE` did not stop `dependencyHealth` from sending deps.dev the name and version of every package a scan found. If a descriptor you scanned offline enabled it on a machine with internet access, that list reached deps.dev. Now nothing is sent (https://github.com/draugr-dev/draugr/issues/2747).
 
 ## [0.202.3] - 2026-12-15
 
