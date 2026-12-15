@@ -20,7 +20,7 @@ _Nothing yet._
 
 ### Security
 
-- **`--offline` no longer reaches Sigstore.** From 0.126.0, an offline scan fetched Sigstore's trust root and, for a signature with no inclusion proof, sent the signature, its certificate and a hash of what it signed to the transparency log. Offline, the provenance control now needs `config.controls.provenance.trustRoot`, and reports a signature only the log could confirm as not checked.
+- **`--offline` no longer reaches Sigstore** ([GHSA-q843-pg5w-fm2c](https://github.com/draugr-dev/draugr/security/advisories/GHSA-q843-pg5w-fm2c)). From 0.126.0 to 0.202.4, an offline scan with the provenance control enabled fetched Sigstore's trust root and, for a signature with no inclusion proof, sent the signature, its certificate and a hash of what it signed to the transparency log. If you ran one where nothing was meant to leave the machine, the log may have learned which images it checked. Offline, the provenance control now needs `config.controls.provenance.trustRoot`, and reports a signature only the log could confirm as not checked.
 
 ## [0.202.4] - 2026-12-15
 
