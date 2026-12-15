@@ -12,6 +12,12 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.202.3] - 2026-12-15
+
+### Fixed
+
+- **A Dockerfile with no `USER` is one finding, not two.** Trivy reports it under iac and Semgrep under sast, at different priorities and with different fixes. Semgrep's copies are now counted under Trivy's, at the higher priority, and the fix list has one action for it.
+
 ## [0.202.2] - 2026-12-11
 
 ### Fixed
@@ -7923,7 +7929,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.2...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.3...HEAD
+[0.202.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.3
 [0.202.2]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.2
 [0.202.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.1
 [0.202.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.0
