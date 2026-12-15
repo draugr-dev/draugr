@@ -17,13 +17,13 @@ findings:
   - control: sca
     tool: grype
     rule: CVE-2021-44228-log4j-core
-    location: default/pom.xml:1
+    location: default/pom.xml:8
     package: java-archive log4j-core 2.14.1
     component: default
     suppressed: setting
   - control: sca
     tool: grype
     rule: CVE-2021-44228-log4j-core
-    location: report/pom.xml:1
+    location: report/pom.xml:8
     package: java-archive log4j-core 2.14.1
     component: report
