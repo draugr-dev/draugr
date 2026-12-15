@@ -12,6 +12,16 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.202.4] - 2026-12-15
+
+### Fixed
+
+- **The effects list names what dependency health sends.** A run that asks deps.dev now lists `disclosure: the name and version of every package the run found, to deps.dev` beside its scanners' effects, in the console and under `effects.used` in `report.json` (https://github.com/draugr-dev/draugr/issues/2670).
+
+### Security
+
+- **An offline scan no longer sends your package list to deps.dev.** In 0.128.0 through 0.202.3, `--offline` and `DRAUGR_OFFLINE` did not stop `config.dependencyHealth` from sending deps.dev the name and version of every package a scan found. If a Saga you scanned offline on a connected machine sets `dependencyHealth.enabled: true`, that list was sent (https://github.com/draugr-dev/draugr/security/advisories/GHSA-8phv-hf3q-9g4m, https://github.com/draugr-dev/draugr/issues/2747).
+
 ## [0.202.3] - 2026-12-15
 
 ### Fixed
@@ -7929,7 +7939,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.3...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.202.4...HEAD
+[0.202.4]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.4
 [0.202.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.3
 [0.202.2]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.2
 [0.202.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.1

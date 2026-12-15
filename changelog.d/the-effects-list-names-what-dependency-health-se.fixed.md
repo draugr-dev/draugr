@@ -1,1 +1,0 @@
-- **The effects list names what dependency health sends.** A run that asks deps.dev now lists `disclosure: the name and version of every package the run found, to deps.dev` beside its scanners' effects, in the console and under `effects.used` in `report.json` (https://github.com/draugr-dev/draugr/issues/2670).
