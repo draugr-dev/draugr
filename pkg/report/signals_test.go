@@ -429,3 +429,21 @@ func TestAFailedDependencyHealthLookupIsListedAsNotRead(t *testing.T) {
 		t.Errorf("deprecated = %q", got["deprecated"])
 	}
 }
+
+// A lookup not made because the run was offline says so in place of "did not answer", which would
+// send a reader to wait for a service that was never asked.
+func TestAnOfflineDependencyHealthLookupSaysItWasNotAsked(t *testing.T) {
+	d := healthData(false)
+	d.Run.Consulted = []sarif.Consulted{{Signal: "dependency-health", Asked: 2, Offline: true,
+		Failed: "not asked, because --offline or DRAUGR_OFFLINE is set"}}
+	rows, _ := signals(d, summarize(d))
+	got := map[string]string{}
+	for _, r := range rows {
+		got[r.Name] = r.Did
+	}
+	for _, name := range []string{"malicious", "deprecated"} {
+		if want := "not read · offline, so deps.dev was not asked"; got[name] != want {
+			t.Errorf("%s = %q, want %q", name, got[name], want)
+		}
+	}
+}

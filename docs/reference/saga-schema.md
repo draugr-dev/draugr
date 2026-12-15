@@ -1245,7 +1245,9 @@ Off unless you switch it on. Unlike the other two enrichments, which read a loca
 chose to fill, this one reaches [deps.dev](https://deps.dev) during the scan and sends it the name
 and version of every package the run found: each package a finding names, and each package `trivy-fs`
 or `grype-fs` listed in a dependency file, with or without a finding. Nothing else leaves the machine: no source,
-no findings, no descriptor.
+no findings, no descriptor. The run lists the lookup among its [effects](report-schema.md#effects)
+as a `disclosure`. Like a scanner's disclosure, it needs no `config.allowEffects`: `enabled: true` is
+the decision.
 
 **Two statements move a finding, and both name who made them.**
 
@@ -1288,8 +1290,9 @@ When the lookup answers, `SIGNALS` lists `malicious` and `deprecated` with the f
 or `nothing raised`. When the lookup fails, both rows say `not read · deps.dev did not answer`, and
 `results.sarif` records why under `consulted`, so a run that could not check never reads as one that
 checked and found nothing. A lookup that answered for some packages lists what it raised and adds
-`deps.dev did not answer for every package`. The run carries on either way, since this signal never
-gates.
+`deps.dev did not answer for every package`. Under `--offline` both rows say
+`not read · offline, so deps.dev was not asked`. The run carries on either way, since this signal
+never gates.
 
 ```console
 SIGNALS

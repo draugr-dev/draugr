@@ -15,6 +15,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/controllers"
 	"github.com/draugr-dev/draugr/internal/depsdev"
 	"github.com/draugr-dev/draugr/internal/exploitdata"
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/scanners"
 	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/dephealth"
@@ -64,9 +65,9 @@ func Load(ctx context.Context, settings exploitdata.Settings, cfg *saga.Dependen
 }
 
 // DependencyHealthDetail says what dependency health sends and to whom, for a consent prompt, or ""
-// when cfg does not enable it.
+// when cfg does not enable it or this process is offline, where the lookup is not made.
 func DependencyHealthDetail(cfg *saga.DependencyHealthConfig) string {
-	if cfg == nil || !cfg.Enabled {
+	if cfg == nil || !cfg.Enabled || netpolicy.Offline() {
 		return ""
 	}
 	return "sends package URLs to " + depsdev.Host

@@ -46,6 +46,9 @@ const (
 	// DatasetName names dependency health in a run's consulted datasets. One entry for both
 	// signals, because one lookup answers both.
 	DatasetName = "dependency-health"
+	// Disclosure is what the lookup sends off the machine, worded as a scanner's disclosure effect
+	// is, so a run that asked lists it among its effects beside what its scanners sent.
+	Disclosure = "the name and version of every package the run found, to deps.dev"
 )
 
 // Finding types, as the upstream data names them.

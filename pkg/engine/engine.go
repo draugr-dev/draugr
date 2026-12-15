@@ -31,6 +31,7 @@ import (
 
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/git"
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/toolexec"
 	"github.com/draugr-dev/draugr/internal/tools"
 	"github.com/draugr-dev/draugr/internal/version"
@@ -1920,8 +1921,16 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// Recorded here rather than with the feeds the prioritizer was built with, because until now
 	// there was nothing to record: the lookup happens after the scanners, and a source asked before
 	// it has answered nothing.
-	if consulted := e.applyDependencyHealth(ctx, res.Controls, model); len(consulted) > 0 {
+	consulted, sent := e.applyDependencyHealth(ctx, res.Controls, model)
+	if len(consulted) > 0 {
 		res.Consulted = append(slices.Clone(res.Consulted), consulted...)
+	}
+	// Not a scanner's effect, so no scanner declares it, and the lookup sends the packages this run
+	// found to a third party all the same. Recorded once it was asked, whether or not it answered,
+	// because a request that failed partway may still have reached the service.
+	if sent {
+		res.Effects = dedupeEffects(append(slices.Clone(res.Effects),
+			plugin.Effect{Kind: plugin.EffectDisclosure, Detail: dephealth.Disclosure}))
 	}
 
 	// Reachability first, so a suppression decision is made against a fully enriched finding and
@@ -4662,7 +4671,12 @@ func WithDependencyHealth(resolve DependencyHealthResolver, src *dephealth.Sourc
 // applyDependencyHealth asks about every package this run found, then reranks the findings the
 // answer moves. It returns what the run's evidence records about the lookup: the dataset as
 // consulted, with why it did not answer in full where it did not, and nothing where nothing was
-// asked.
+// asked; and whether the packages were sent, which the run records as a disclosure.
+//
+// Under --offline it asks nothing. The lookup is the one part of a scan that sends what the run
+// found to a third party, and a run told to make no network calls is a run somebody expects to have
+// kept its dependency list on the machine. The dataset is still recorded, as not asked and why, so
+// the malicious and deprecated rows say they were not read rather than disappearing.
 //
 // Every package means every package a finding names and every package a dependency scan listed
 // without one. A package flagged as malicious rarely carries an advisory, so a lookup that read the
@@ -4674,9 +4688,9 @@ func WithDependencyHealth(resolve DependencyHealthResolver, src *dephealth.Sourc
 // Nuclei template cache makes. That line is recorded, though: whatever it did answer still ranks,
 // and the failure is kept beside it, so a report can tell "checked and nothing was raised" from
 // "could not check".
-func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]plugin.ControlResult, model saga.Model) []sarif.Consulted {
+func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]plugin.ControlResult, model saga.Model) ([]sarif.Consulted, bool) {
 	if e.resolveHealth == nil || e.health == nil {
-		return nil
+		return nil, false
 	}
 	seen := map[string]bool{}
 	var purls []string
@@ -4698,7 +4712,11 @@ func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]
 		}
 	}
 	if len(purls) == 0 {
-		return nil
+		return nil, false
+	}
+	if netpolicy.Offline() {
+		return []sarif.Consulted{{Signal: dephealth.DatasetName, Asked: len(purls), Offline: true,
+			Failed: "not asked, because " + netpolicy.Because()}}, false
 	}
 	sort.Strings(purls) // so two runs over one tree ask the same question in the same order
 	consulted := e.health.Consulted
@@ -4714,7 +4732,7 @@ func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]
 		}
 	}
 	if e.health.Empty() {
-		return consulted()
+		return consulted(), true
 	}
 	e.addMaliciousPackages(controls)
 	for name, cr := range controls {
@@ -4726,7 +4744,7 @@ func (e *Engine) applyDependencyHealth(ctx context.Context, controls map[string]
 		}
 		controls[name] = cr
 	}
-	return consulted()
+	return consulted(), true
 }
 
 // planImports plans a job for each file, or each service's alerts, a component imports, under the
