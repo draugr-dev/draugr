@@ -104,7 +104,13 @@ behind it moves the pin, govulncheck's Go included, then tries to break it:
 - a full scan of every control against a live project, **three times against a cold cache**;
 - the findings compared with what the previous pin produced.
 
-It opens one pull request per tool, with that comparison in the body, and merges nothing.
+It opens one pull request for every tool that passed, with each comparison in the body, and
+merges nothing.
+
+The same job moves two pins `tools install` does not fetch. The KICS image the `kics` scanner runs
+is kept at the exact image the job tested, named by its digest, because a tag can be pushed again.
+The Go that builds Draugr moves on a patch release too, since that is where Go's security fixes
+land, and the job builds and scans with the new Go before proposing it.
 
 **Three cold runs rather than one, and the reason is worth knowing if you run scanners
 concurrently yourself.** A scanner release once broke a control only when several tools raced for

@@ -6,6 +6,8 @@ import (
 	"regexp"
 	"strings"
 	"testing"
+
+	"github.com/draugr-dev/draugr/internal/tools"
 )
 
 var (
@@ -90,5 +92,24 @@ func TestTheDockerRecipeBuildsOnThePinnedGo(t *testing.T) {
 		if string(f[1]) != string(m[1]) {
 			t.Errorf("contrib/docker/Dockerfile builds on golang:%s, and ci.yml pins Go %s", f[1], m[1])
 		}
+	}
+}
+
+// TestTheBuildGoConstantIsThePinnedGo holds tools.BuildGo to the patch ci.yml pins. `draugr tools
+// outdated` reads the constant to say whether the Go that builds Draugr is behind, and pinbump moves
+// every copy from it, so a constant that disagrees with the workflows reports a pin nothing builds on.
+func TestTheBuildGoConstantIsThePinnedGo(t *testing.T) {
+	t.Parallel()
+
+	ci, err := os.ReadFile("../../.github/workflows/ci.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	m := goVersionPin.FindSubmatch(ci)
+	if m == nil {
+		t.Fatal("ci.yml declares no GO_VERSION")
+	}
+	if want := "go" + string(m[1]); tools.BuildGo != want {
+		t.Errorf("tools.BuildGo = %s, and ci.yml pins Go %s", tools.BuildGo, m[1])
 	}
 }

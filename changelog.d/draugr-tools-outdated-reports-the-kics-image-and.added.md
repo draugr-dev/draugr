@@ -1,0 +1,1 @@
+- **`draugr tools outdated` reports the KICS image and the Go that builds Draugr.** The `kics` row compares the pinned image with the newest KICS release and the digest its tag names, and the `go` row counts a Go patch release as behind. There is nothing to run for either: both come with a Draugr release.

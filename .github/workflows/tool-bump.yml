@@ -9,6 +9,10 @@
 # goes into one pull request. Its checks then run the integration suite with every new pin
 # installed at once, which a pull request per tool never would.
 #
+# Two pins `tools install` does not fetch move here too, through the same proof: the KICS image the
+# kics scanner runs (`kics`), and the Go that builds Draugr (`go`), whose patch releases carry Go's
+# security fixes. `tools outdated` reports both beside the tools.
+#
 # Nothing here merges anything. A scanner writing to somebody's machine at a new version is a
 # decision a person makes.
 name: Tool bump
@@ -130,7 +134,8 @@ jobs:
           # Whether the demo runs the tool at all. A tool its descriptor never reaches is not
           # tested by any scan below, and the pull request has to say so rather than imply it was.
           /tmp/draugr-before tools install --dry-run > /tmp/plan.txt
-          if grep -E "^  $TOOL +" /tmp/plan.txt > /dev/null; then
+          # The Go that builds Draugr is in every scan, since it builds the binary that runs them.
+          if [ "$TOOL" = "go" ] || grep -E "^  $TOOL +" /tmp/plan.txt > /dev/null; then
             echo "exercised=true" >> "$GITHUB_OUTPUT"
           else
             echo "exercised=false" >> "$GITHUB_OUTPUT"
@@ -165,10 +170,13 @@ jobs:
           # The command goldens print the pins, so they move with one. Regenerated here, and the
           # pull request's diff shows exactly which rows changed.
           go test ./internal/cli -run TestCommandGolden -update >/dev/null
-          read -r version to_go < <(go run ./cmd/draugr tools outdated --json \
-            | jq -r --arg t "$TOOL" '.[] | select(.tool == $t) | "\(.pinned) \(.pinnedGo // "")"')
+          read -r version to_go digest < <(go run ./cmd/draugr tools outdated --json \
+            | jq -r --arg t "$TOOL" '.[] | select(.tool == $t) | "\(.pinned) \(.pinnedGo // "") \(.pinnedDigest // "")"')
           echo "version=$version" >> "$GITHUB_OUTPUT"
           echo "to_go=$to_go" >> "$GITHUB_OUTPUT"
+          # The image this proof runs, which `assemble` pins by name: a tag can be pushed again
+          # between the proof and the pull request.
+          echo "digest=$digest" >> "$GITHUB_OUTPUT"
           # A tool named by hand is often one that is already current, and a run that scans for
           # twenty minutes and then fails on an empty commit says nothing about why. Answered
           # here, where the answer is one line and costs nothing.
@@ -182,6 +190,12 @@ jobs:
           # release with nothing in the notes is one users find by reading a diff.
           go run ./internal/tools/cmd/pinbump entry "$TOOL" "$from" "$from_go" "$version" "$to_go" \
             | ./scripts/changelog.sh add changed
+          # A move of the Go that builds Draugr is proven on that Go: the gate and every build after
+          # this step fetch it as GOTOOLCHAIN. The setup-go above installed the pinned one, and the
+          # workflow files that name it are not moved here (see the proof's hand-off below).
+          if [ "$TOOL" = "go" ]; then
+            echo "GOTOOLCHAIN=go$version" >> "$GITHUB_ENV"
+          fi
 
       - name: Unit tests and the repository's own gate
         if: steps.bump.outputs.moved == 'true'
@@ -213,6 +227,14 @@ jobs:
         run: |
           set -euo pipefail
           go build -o /tmp/draugr-after ./cmd/draugr
+          # A Go move proves nothing unless the new Go compiled the binary.
+          if [ "$TOOL" = "go" ]; then
+            built=$(go version /tmp/draugr-after | awk '{print $2}')
+            if [ "$built" != "go$VERSION" ]; then
+              echo "::error::$built compiled draugr, not go$VERSION"
+              exit 1
+            fi
+          fi
           cd "$RUNNER_TEMP/demo"
           /tmp/draugr-after tools install -y --force
           /tmp/draugr-after feeds update
@@ -235,10 +257,15 @@ jobs:
             fi
             # A control that already erred for another reason must not hide the new build breaking
             # it too, so an error naming the bumped tool fails the run unless that control's errors
-            # named it before the bump as well.
-            named=$(jq -c --arg t "$TOOL" --slurpfile b /tmp/before-errors.json '
-              ($b[0] | map({(.control): (.errors | any(test($t; "i")))}) | add // {}) as $was
-              | [.controls[] | select(((.scanErrors // []) | any(test($t; "i"))) and (($was[.name] // false) | not)) | .name]' "$out")
+            # named it before the bump as well. Not for the Go, whose name is a word in too many
+            # errors (gosec, govulncheck, a Go module) to say which build an error came from; a
+            # control newly erroring, checked above, is what catches a Go that broke a scan.
+            named="[]"
+            if [ "$TOOL" != "go" ]; then
+              named=$(jq -c --arg t "$TOOL" --slurpfile b /tmp/before-errors.json '
+                ($b[0] | map({(.control): (.errors | any(test($t; "i")))}) | add // {}) as $was
+                | [.controls[] | select(((.scanErrors // []) | any(test($t; "i"))) and (($was[.name] // false) | not)) | .name]' "$out")
+            fi
             if [ "$named" != "[]" ]; then
               echo "::error::cold run $run: an error names $TOOL on a control where none did before: $named"
               jq -r --argjson n "$named" '.controls[] | select(.name as $c | $n | index($c))
@@ -247,7 +274,7 @@ jobs:
             fi
             # Where the report states a version for the tool, it has to be the new one. Otherwise
             # the scans ran some other build and the comparison below is between two old ones.
-            if [ "$EXERCISED" = "true" ]; then
+            if [ "$EXERCISED" = "true" ] && [ "$TOOL" != "go" ]; then
               stale=$(jq -c --arg t "$TOOL" --arg v "$VERSION" '[.scanners[]
                 | select((.name | startswith($t)) or ((.version // "") | contains($t + "@")))
                 | select(.version != null and (.version | contains($v) | not))
@@ -314,6 +341,7 @@ jobs:
           VERSION: ${{ steps.bump.outputs.version }}
           FROM_GO: ${{ steps.bump.outputs.from_go }}
           TO_GO: ${{ steps.bump.outputs.to_go }}
+          DIGEST: ${{ steps.bump.outputs.digest }}
           EXERCISED: ${{ steps.before.outputs.exercised }}
         run: |
           set -euo pipefail
@@ -321,15 +349,22 @@ jobs:
           mkdir -p "$dir"
           # The pin alone, for `stage` to put on a branch the integration suite can check out. It
           # applies cleanly there because it is the only change on that branch.
-          git add internal/tools internal/cli/testdata/golden changelog.d
+          #
+          # Never a workflow file. `stage` pushes with GITHUB_TOKEN, which may not change one, and
+          # this patch comes from a job that ran a new third-party build. A Go move's proof branch
+          # therefore keeps the old GO_VERSION, and `integrate` builds with the new Go through its
+          # toolchain input instead. `assemble` moves the workflows, running pinbump itself.
+          git add internal/tools internal/cli/testdata/golden changelog.d internal/scanners/kics.md contrib/docker/Dockerfile
           git diff --cached --binary > "$dir/pin.patch"
           jq -n --arg tool "$TOOL" --arg from "$FROM" --arg to "$VERSION" --arg fromGo "$FROM_GO" --arg toGo "$TO_GO" \
-            --arg exercised "$EXERCISED" \
-            '{tool: $tool, from: $from, to: $to, fromGo: $fromGo, toGo: $toGo, exercised: ($exercised == "true")}' > "$dir/meta.json"
+            --arg digest "$DIGEST" --arg exercised "$EXERCISED" \
+            '{tool: $tool, from: $from, to: $to, fromGo: $fromGo, toGo: $toGo, digest: $digest, exercised: ($exercised == "true")}' > "$dir/meta.json"
           {
             go run ./internal/tools/cmd/pinbump heading "$TOOL" "$FROM" "$FROM_GO" "$VERSION" "$TO_GO"
             echo
-            if [ "$EXERCISED" = "true" ]; then
+            if [ "$TOOL" = "go" ]; then
+              echo "Every build in this proof used Go $VERSION, the three cold scans of the demo included."
+            elif [ "$EXERCISED" = "true" ]; then
               echo "The demo's descriptor runs \`$TOOL\`, and three cold scans ran it at $VERSION."
             else
               echo "**Not run by the demo.** Its descriptor does not use \`$TOOL\`, so no scan here"
@@ -384,6 +419,8 @@ jobs:
     outputs:
       tools: ${{ steps.push.outputs.tools }}
       any: ${{ steps.push.outputs.any }}
+      # The Go a staged move of the build Go proves, as go1.27.6, for `integrate` to build with.
+      toolchain: ${{ steps.push.outputs.toolchain }}
     steps:
       - name: Collect the proofs
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
@@ -432,6 +469,10 @@ jobs:
             done
             if [ "$pushed" = true ]; then
               staged+=("$tool")
+              # Held to the shape of a Go release, because it reaches an environment variable.
+              if [ "$tool" = "go" ] && [[ "$to" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+                echo "toolchain=go$to" >> "$GITHUB_OUTPUT"
+              fi
             else
               echo "::error::could not push the proof of $tool at $to after three attempts"
               unpushed+=("$tool")
@@ -470,6 +511,9 @@ jobs:
       ref: tool-bump/proof/${{ matrix.tool }}-${{ github.run_id }}
       suite: pull-request
       label: ${{ matrix.tool }}
+      # A move of the build Go is tested on that Go. Its proof branch keeps the old GO_VERSION,
+      # because the branch is pushed with a token that may not change a workflow.
+      toolchain: ${{ matrix.tool == 'go' && needs.stage.outputs.toolchain || '' }}
     # What any job in the called workflow asks for, whether or not it runs: a called workflow that
     # asks for more than its caller grants fails at startup with no job and no message.
     permissions:
@@ -526,6 +570,11 @@ jobs:
           done
           if compgen -G "/tmp/proof/*/meta.json" > /dev/null; then
             echo "any=true" >> "$GITHUB_OUTPUT"
+            # A move of the build Go changes GO_VERSION in the workflows, which a token may push
+            # only with the workflows permission. Asked for only then.
+            if [ -f /tmp/proof/go/meta.json ]; then
+              echo "workflows=write" >> "$GITHUB_OUTPUT"
+            fi
           else
             echo "any=false" >> "$GITHUB_OUTPUT"
             echo "::notice::no tool passed its proof and the integration suite, so there is nothing to propose"
@@ -554,10 +603,12 @@ jobs:
           private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
           # Requested by name, so the token holds what this job uses and nothing else the App is
           # granted. Contents pushes the bump branch, and pull requests opens its pull request.
-          # The commit stages internal/tools, the command goldens and changelog.d by name, never a
-          # workflow file.
+          # The commit stages its paths by name. Workflows is asked for only when the build Go
+          # moves, the one bump that changes a workflow file (GO_VERSION), and is empty otherwise,
+          # which the action reads as not asked for.
           permission-contents: write
           permission-pull-requests: write
+          permission-workflows: ${{ steps.any.outputs.workflows }}
 
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         if: steps.any.outputs.any == 'true'
@@ -582,8 +633,17 @@ jobs:
             from_go=$(jq -r .fromGo "$meta")
             to_go=$(jq -r .toGo "$meta")
             # The version and the Go the proof ran, named, so an upstream that published again in
-            # the meantime cannot put an unproven build in this pull request.
-            go run ./internal/tools/cmd/pinbump "$tool" "$to" "$to_go" | tee -a /tmp/bump.txt
+            # the meantime cannot put an unproven build in this pull request. For KICS the third
+            # argument is the image's digest, since its tag can be pushed again.
+            third=$to_go
+            if [ "$tool" = "kics" ]; then
+              third=$(jq -r .digest "$meta")
+            fi
+            go run ./internal/tools/cmd/pinbump "$tool" "$to" "$third" | tee -a /tmp/bump.txt
+            # The gate below builds on the Go this pull request moves to.
+            if [ "$tool" = "go" ]; then
+              echo "GOTOOLCHAIN=go$to" >> "$GITHUB_ENV"
+            fi
             go run ./internal/tools/cmd/pinbump entry "$tool" "$from" "$from_go" "$to" "$to_go" \
               | ./scripts/changelog.sh add changed
           done
@@ -609,7 +669,8 @@ jobs:
           git config user.name "Wilson Santos"
           git config user.email "wilson@draugr.dev"
           git checkout -b "$branch"
-          git add internal/tools internal/cli/testdata/golden changelog.d
+          git add internal/tools internal/cli/testdata/golden changelog.d internal/scanners/kics.md \
+            contrib/docker/Dockerfile .github/workflows
           git commit -m "Move scanner pins: $TOOLS" -m "$(cat /tmp/bump.txt)"
           git push -u origin "$branch"
           {

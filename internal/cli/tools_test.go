@@ -1424,3 +1424,71 @@ func TestAnExplicitRequestIsUnchanged(t *testing.T) {
 		t.Errorf("it read the directory over an explicit request:\n%s", out.String())
 	}
 }
+
+// The KICS image and the Go that builds Draugr are rows of their own. Neither is something a user
+// installs, so the row says it comes with a release rather than offering an install command, and
+// the KICS row shows enough of each digest to tell them apart while the JSON carries the whole.
+func TestToolsOutdatedReportsTheKICSImageAndTheBuildGo(t *testing.T) {
+	const newDigest = "sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120"
+	client := &http.Client{Transport: roundTripperFunc(func(r *http.Request) (*http.Response, error) {
+		body := `{"message":"not this one"}`
+		switch {
+		case r.URL.Path == "/Checkmarx/kics/releases/latest":
+			return &http.Response{StatusCode: http.StatusFound, Request: r, Body: http.NoBody,
+				Header: http.Header{"Location": {"https://github.com/Checkmarx/kics/releases/tag/v9.9.9"}}}, nil
+		case r.URL.Host == "hub.docker.com":
+			body = `{"name":"v9.9.9","digest":"` + newDigest + `"}`
+		case r.URL.Host == "go.dev":
+			body = `[{"version":"` + tools.BuildGo + `1","stable":true}]`
+		}
+		return &http.Response{StatusCode: http.StatusOK, Header: http.Header{},
+			Body: io.NopCloser(strings.NewReader(body)), Request: r}, nil
+	})}
+	var out bytes.Buffer
+	_ = runToolsOutdated(context.Background(), &out, false, client) // the other upstreams answer nothing usable
+	for _, want := range []string{
+		"9.9.9 · sha256:3a4b37f6dc3e",
+		strings.TrimPrefix(tools.BuildGo, "go") + "1",
+		"comes with a Draugr release",
+	} {
+		if !strings.Contains(out.String(), want) {
+			t.Errorf("the table does not say %q:\n%s", want, out.String())
+		}
+	}
+	if strings.Contains(out.String(), "draugr tools install kics") || strings.Contains(out.String(), "draugr tools install go ") {
+		t.Errorf("the table offers to install a pin nothing installs:\n%s", out.String())
+	}
+
+	out.Reset()
+	_ = runToolsOutdated(context.Background(), &out, true, client)
+	var rows []struct {
+		Tool         string `json:"tool"`
+		Pinned       string `json:"pinned"`
+		Latest       string `json:"latest"`
+		PinnedDigest string `json:"pinnedDigest"`
+		LatestDigest string `json:"latestDigest"`
+		Behind       bool   `json:"behind"`
+	}
+	if err := json.Unmarshal(out.Bytes(), &rows); err != nil {
+		t.Fatal(err)
+	}
+	seen := 0
+	for _, r := range rows {
+		switch r.Tool {
+		case tools.KICSRow:
+			seen++
+			if r.Pinned != tools.KICSVersion || r.Latest != "9.9.9" || r.LatestDigest != newDigest ||
+				!strings.HasSuffix(tools.KICSImage, "@"+r.PinnedDigest) || !r.Behind {
+				t.Errorf("kics row = %+v", r)
+			}
+		case tools.GoRow:
+			seen++
+			if "go"+r.Pinned != tools.BuildGo || "go"+r.Latest != tools.BuildGo+"1" || !r.Behind {
+				t.Errorf("go row = %+v", r)
+			}
+		}
+	}
+	if seen != 2 {
+		t.Errorf("%d of the kics and go rows in the JSON:\n%s", seen, out.String())
+	}
+}

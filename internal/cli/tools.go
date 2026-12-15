@@ -83,15 +83,19 @@ func runToolsOutdated(ctx context.Context, w io.Writer, asJSON bool, client *htt
 			// Go, for the one tool whose build Go decides what it can read.
 			PinnedGo string `json:"pinnedGo,omitempty"`
 			LatestGo string `json:"latestGo,omitempty"`
-			Behind   bool   `json:"behind"`
-			Error    string `json:"error,omitempty"`
+			// PinnedDigest and LatestDigest are the KICS image's digests: the one pinned, and the
+			// one its registry serves for the newest release's tag.
+			PinnedDigest string `json:"pinnedDigest,omitempty"`
+			LatestDigest string `json:"latestDigest,omitempty"`
+			Behind       bool   `json:"behind"`
+			Error        string `json:"error,omitempty"`
 		}
 		out := make([]row, 0, len(drift))
 		var unreachable int
 		for _, d := range drift {
 			r := row{
 				Tool: d.Tool, Pinned: d.Pinned, Latest: d.Latest, PinnedGo: d.PinnedGo, LatestGo: d.LatestGo,
-				Behind: d.Behind(),
+				PinnedDigest: d.PinnedDigest, LatestDigest: d.LatestDigest, Behind: d.Behind(),
 			}
 			if d.Err != nil {
 				r.Error = d.Err.Error()
@@ -118,7 +122,8 @@ func runToolsOutdated(ctx context.Context, w io.Writer, asJSON bool, client *htt
 	table := tui.NewTable(col, "Tool", "Pinned", "Upstream", "")
 	var behind, unknown int
 	for _, d := range drift {
-		pinned, latest := withGo(d.Pinned, d.PinnedGo), withGo(d.Latest, d.LatestGo)
+		pinned, latest := withDigest(withGo(d.Pinned, d.PinnedGo), d.PinnedDigest),
+			withDigest(withGo(d.Latest, d.LatestGo), d.LatestDigest)
 		switch {
 		case d.Err != nil:
 			unknown++
@@ -161,12 +166,28 @@ func withGo(v, goRelease string) string {
 	return v + " · " + goRelease
 }
 
+// withDigest is a version and, for an image, the start of the digest it is pinned by, as
+// "2.2.1 · sha256:49ccc54b6ae7". Enough of it to tell two digests apart, which is what a reader
+// comparing the two cells needs; the JSON carries the whole of each.
+func withDigest(v, digest string) string {
+	if digest == "" {
+		return v
+	}
+	return v + " · " + digest[:min(len(digest), len("sha256:")+12)]
+}
+
 // outdatedInstall is the command that installs what the upstream publishes for a tool that is
 // behind. Without --version the command installs the pin, which is the version the row says is
 // behind. A newer Go minor release is named as GOTOOLCHAIN, which the install builds with, and
 // needs --force when the tool's own version has not moved, because the build in place is current
 // by the pin. A newer Go patch release is not named, because it loads the same modules.
 func outdatedInstall(d tools.Drift) string {
+	// Neither is something a user installs. Draugr runs the KICS image it pins and is built with the
+	// Go it pins, so there is nothing to run: a newer one reaches a user in a Draugr release.
+	switch d.Tool {
+	case tools.KICSRow, tools.GoRow:
+		return "comes with a Draugr release"
+	}
 	cmd := "draugr tools install " + d.Tool
 	if d.Latest != d.Pinned {
 		cmd += " --version " + d.Latest

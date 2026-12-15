@@ -5,6 +5,12 @@
 //	go run ./internal/tools/cmd/pinbump trivy 0.74.0     # to a version you name
 //	go run ./internal/tools/cmd/pinbump govulncheck 1.9.0 go1.27.4   # and the Go that builds it
 //
+// Two pins `tools install` does not fetch move the same way, each with every copy of it a reader
+// reads as current:
+//
+//	go run ./internal/tools/cmd/pinbump kics [2.2.3 [sha256:…]]   # the KICS image, by the digest named or its tag's
+//	go run ./internal/tools/cmd/pinbump go [1.27.6]               # the Go that builds Draugr
+//
 // Two more forms print what the bump workflow writes about a bump, and change nothing:
 //
 //	go run ./internal/tools/cmd/pinbump entry <tool> <from> <fromGo> <to> <toGo>     # its changelog line
@@ -50,6 +56,32 @@ func main() {
 	// where each value ends up, and it turns a confusing failure deep in a rewrite into one
 	// sentence here.
 	tool := os.Args[1]
+	if tool == tools.KICSRow || tool == tools.GoRow {
+		// The workflow passes a third argument for every tool, the Go a Go-built tool is built
+		// with, which for these two is the KICS image's digest or nothing.
+		if len(os.Args) > 4 {
+			fail("usage: pinbump %s [version [digest]]", tool)
+		}
+		named, extra := "", ""
+		if len(os.Args) >= 3 {
+			named = os.Args[2]
+		}
+		if len(os.Args) == 4 {
+			extra = os.Args[3]
+		}
+		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+		defer cancel()
+		root, err := repoRoot()
+		if err != nil {
+			fail("%v", err)
+		}
+		said, err := bumpPin(ctx, root, tool, named, extra, upstreamLatest)
+		if err != nil {
+			fail("%s: %v", tool, err)
+		}
+		fmt.Println(said)
+		return
+	}
 	if !known(tool) {
 		fail("%q is not a tool this build pins; one of %s", tool, strings.Join(tools.Installable(), " "))
 	}
@@ -125,6 +157,69 @@ func main() {
 	fmt.Printf("%s: %s to %s\n", tool, withGo(was, goWas), withGo(version, goNext))
 }
 
+// upstreamLatest is what each of the two pins outside the manifest is published at now, replaced in
+// tests.
+var upstreamLatest = func(ctx context.Context, pin string) (string, error) {
+	if pin == tools.KICSRow {
+		return tools.LatestKICS(ctx, nil)
+	}
+	g, err := tools.LatestGo(ctx, nil)
+	return strings.TrimPrefix(g, "go"), err
+}
+
+// bumpPin moves the KICS image or the build Go to named, or to what its upstream publishes now, and
+// says what it did. For KICS, digest names the image the proof ran; without it, the digest is the
+// one the registry serves for the tag now. The Go takes none.
+func bumpPin(ctx context.Context, root, pin, named, digest string,
+	latest func(context.Context, string) (string, error)) (string, error) {
+	was := tools.KICSVersion
+	if pin == tools.GoRow {
+		was = strings.TrimPrefix(tools.BuildGo, "go")
+	}
+	version := strings.TrimPrefix(strings.TrimPrefix(named, "go"), "v")
+	if named == "" {
+		v, err := latest(ctx, pin)
+		if err != nil {
+			return "", err
+		}
+		version = v
+	}
+	// Held to the shape of a version whether typed or read off the network, because it is written
+	// into files and an image reference.
+	if !versionLike.MatchString(version) {
+		return "", fmt.Errorf("%q is not a version; expected digits and dots, as 1.2.3", version)
+	}
+	if pin == tools.GoRow {
+		if digest != "" {
+			return "", fmt.Errorf("the Go is a release, not an image, so %q cannot be its digest", digest)
+		}
+		if version == was {
+			return fmt.Sprintf("go is already at %s", was), nil
+		}
+		if err := bumpBuildGo(ctx, root, was, version); err != nil {
+			return "", err
+		}
+		return fmt.Sprintf("go: %s to %s", was, version), nil
+	}
+	b := liveKICS
+	if digest != "" {
+		// Named because a tag can be pushed again, and the proof ran one build: the image the pull
+		// request pins is that build, whatever the tag names by the time it is opened.
+		if !digestLike.MatchString(digest) {
+			return "", fmt.Errorf("%q is not an image digest; expected sha256:<64 hex>", digest)
+		}
+		b.digest = func(context.Context, string) (string, error) { return digest, nil }
+	}
+	image, err := bumpKICS(ctx, root, was, version, b)
+	if err != nil {
+		return "", err
+	}
+	if image == tools.KICSImage {
+		return fmt.Sprintf("kics is already at %s", image), nil
+	}
+	return fmt.Sprintf("kics: %s to %s", tools.KICSImage, image), nil
+}
+
 // nextGo is the Go a bump moves a tool to: the one named, which is the one a proof ran, and otherwise
 // the newest stable patch. Empty for a tool Draugr does not build with Go, which cannot be given one. An empty
 // name is no name, because the workflow passes each tool's Go whether it has one or not.
@@ -168,6 +263,13 @@ func describe(args []string) (string, bool) {
 // bump of the Go alone does not read as a version that moved to itself.
 func changelogEntry(tool, from, fromGo, to, toGo string) string {
 	switch {
+	case tool == tools.KICSRow && from == to:
+		return fmt.Sprintf("- **The `kics` scanner runs KICS %s from the image its tag names now**, "+
+			"which Checkmarx published again under the same tag.", to)
+	case tool == tools.KICSRow:
+		return fmt.Sprintf("- **The `kics` scanner runs KICS %s**, which was pinned at %s.", to, from)
+	case tool == tools.GoRow:
+		return fmt.Sprintf("- **Draugr is built with Go %s**, which was built with %s.", to, from)
 	case fromGo == toGo:
 		return fmt.Sprintf("- **`draugr tools install` fetches %s %s**, which was pinned at %s.", tool, to, from)
 	case from == to:
@@ -210,6 +312,9 @@ func bumpGo(path, was, version, goWas, goNext string) error {
 // versionLike is what a pinned version may look like. Every upstream here publishes dotted
 // numbers, and anything else is either a mistake or an attempt to reach somewhere else.
 var versionLike = regexp.MustCompile(`^[0-9]+(\.[0-9]+)*$`)
+
+// digestLike is what a named image digest may look like.
+var digestLike = regexp.MustCompile(`^sha256:[a-f0-9]{64}$`)
 
 // goLike is what a named Go release may look like, as go.dev names one.
 var goLike = regexp.MustCompile(`^go[0-9]+(\.[0-9]+)*$`)
