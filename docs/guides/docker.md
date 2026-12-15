@@ -38,6 +38,12 @@ Each tool is a layer of its own, so `docker history draugr` shows what each one 
 images are named by tag rather than digest, and `docker build --pull` fetches their latest builds,
 security fixes included, where a plain rebuild reuses the copies Docker already holds.
 
+Draugr is cached the same way. With the default `DRAUGR_VERSION=latest`, the step that installs it
+reads the same each time, so a plain rebuild keeps the release it installed the first time, and the
+scanners that release pins. To move to a new release, name it, `--build-arg
+DRAUGR_VERSION=v0.202.3`, which runs that step and the ones after it again, or build with
+`--no-cache`.
+
 ## Scan a checkout
 
 From the root of the repository to scan:
