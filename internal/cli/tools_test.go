@@ -1426,7 +1426,7 @@ func TestAnExplicitRequestIsUnchanged(t *testing.T) {
 }
 
 // The KICS image and the Go that builds Draugr are rows of their own. Neither is something a user
-// installs, so the row says it moves with a release rather than offering an install command, and
+// installs, so the row says it comes with a release rather than offering an install command, and
 // the KICS row shows enough of each digest to tell them apart while the JSON carries the whole.
 func TestToolsOutdatedReportsTheKICSImageAndTheBuildGo(t *testing.T) {
 	const newDigest = "sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120"
@@ -1449,7 +1449,7 @@ func TestToolsOutdatedReportsTheKICSImageAndTheBuildGo(t *testing.T) {
 	for _, want := range []string{
 		"9.9.9 · sha256:3a4b37f6dc3e",
 		strings.TrimPrefix(tools.BuildGo, "go") + "1",
-		"moves with a Draugr release",
+		"comes with a Draugr release",
 	} {
 		if !strings.Contains(out.String(), want) {
 			t.Errorf("the table does not say %q:\n%s", want, out.String())

@@ -183,10 +183,10 @@ func withDigest(v, digest string) string {
 // by the pin. A newer Go patch release is not named, because it loads the same modules.
 func outdatedInstall(d tools.Drift) string {
 	// Neither is something a user installs. Draugr runs the KICS image it pins and is built with the
-	// Go it pins, so a newer one reaches a user in a Draugr release.
+	// Go it pins, so there is nothing to run: a newer one reaches a user in a Draugr release.
 	switch d.Tool {
 	case tools.KICSRow, tools.GoRow:
-		return "moves with a Draugr release"
+		return "comes with a Draugr release"
 	}
 	cmd := "draugr tools install " + d.Tool
 	if d.Latest != d.Pinned {
