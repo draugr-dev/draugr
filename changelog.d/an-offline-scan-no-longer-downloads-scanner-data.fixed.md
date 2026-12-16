@@ -1,1 +1,0 @@
-- **An offline scan no longer downloads scanner data.** The MCP server's scan skipped no warm-up, and retire.js fetched its advisory database when no copy was on disk. It now refuses, naming the folder to copy.

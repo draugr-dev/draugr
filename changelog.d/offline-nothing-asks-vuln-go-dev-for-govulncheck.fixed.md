@@ -1,1 +1,0 @@
-- **Offline, nothing asks vuln.go.dev for govulncheck's version.** `doctor`, `tools list` and the report read it from the govulncheck binary, and a scan that cannot run govulncheck offline no longer contacts vuln.go.dev for it either.
