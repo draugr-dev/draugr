@@ -16,17 +16,17 @@ _Nothing yet._
 
 ### Changed
 
-- **`--offline` no longer delivers reports off this machine or fetches VEX.** Reports bound for an issue, a pull-request comment, a code-scanning upload or a Draugr server are not sent, and each is logged as `not delivered: offline`; the verdict is unchanged. A VEX document at a URL or in a remote repository refuses the run; name a local copy with `path`. `draugr survey` refuses offline too.
+- **`--offline` no longer delivers reports off this machine or fetches VEX.** Reports bound for an issue, a pull-request comment, a code-scanning upload or a Draugr server are not sent, and each is logged as `not delivered: offline`; the verdict is unchanged. A VEX document at a URL or in a remote repository stops the run with an error; point `path` at a local copy. `draugr survey` refuses offline too.
 
 ### Fixed
 
-- **An offline scan no longer downloads scanner data.** The MCP server's scan no longer warms scanner data offline, and retire.js with no local advisory database refuses instead of fetching one, naming the folder to copy.
+- **An offline scan through the MCP server no longer downloads scanner data first.** retire.js with no local advisory database now stops with an error naming the folder to copy one into, instead of fetching it.
 
-- **Offline, nothing asks vuln.go.dev for govulncheck's version.** `doctor`, `tools list` and the report read it from the govulncheck binary, and a scan that cannot run govulncheck offline no longer contacts vuln.go.dev for it either.
+- **Offline, Draugr no longer contacts vuln.go.dev to find govulncheck's version.** `doctor`, `tools list` and the report read it from the govulncheck binary. The lookup sent nothing about the code scanned.
 
 ### Security
 
-- **`--offline` no longer sends Mend your dependency inventory or downloads Go modules.** Both Mend scanners are refused offline, and every tool runs with `GOPROXY=off`, so a Go dependency missing from `vendor/` and the module cache shows as an unread file. This affects 0.56.0 to 0.203.0 (Mend from 0.70.0) on a runner that could still reach the network; [GHSA-rcpr-rxw5-hq5m](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcpr-rxw5-hq5m) says how to check whether you were affected.
+- **`--offline` no longer sends Mend your dependency inventory or downloads Go modules** ([GHSA-rcpr-rxw5-hq5m](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcpr-rxw5-hq5m)). On a runner that could still reach the network, two things left the machine. From 0.70.0 to 0.203.0, a Saga with `mendSca` or `mendLicenses` enabled sent the Mend server the repository's dependency inventory. From 0.56.0 to 0.203.0, gosec and govulncheck reachability fetched a Go module missing from `vendor/` and the module cache from `GOPROXY`, naming its path and version. Offline, both Mend scanners now refuse to run, and every tool runs with `GOPROXY=off`, so a missing module is reported as an unread file: vendor it, or fill the module cache, before scanning offline.
 
 ## [0.203.0] - 2026-12-15
 
