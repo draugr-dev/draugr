@@ -1,1 +1,0 @@
-- **`--offline` no longer sends Mend your dependency inventory or downloads Go modules.** Both Mend scanners are refused offline, and every tool runs with `GOPROXY=off`, so a Go dependency missing from `vendor/` and the module cache shows as an unread file.

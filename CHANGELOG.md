@@ -12,6 +12,22 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.204.0] - 2026-12-16
+
+### Changed
+
+- **`--offline` no longer delivers reports off this machine or fetches VEX.** An issue, a pull-request comment, a code-scanning upload or a Draugr server is logged as `not delivered: offline`, with the verdict unchanged. A VEX document at a URL or in a remote repository refuses the run; name a local copy with `path`. `draugr survey` refuses offline too.
+
+### Fixed
+
+- **An offline scan no longer downloads scanner data.** The MCP server's scan skipped no warm-up, and retire.js fetched its advisory database when no copy was on disk. It now refuses, naming the folder to copy.
+
+- **Offline, nothing asks vuln.go.dev for govulncheck's version.** `doctor`, `tools list` and the report read it from the govulncheck binary, and a scan that cannot run govulncheck offline no longer contacts vuln.go.dev for it either.
+
+### Security
+
+- **`--offline` no longer sends Mend your dependency inventory or downloads Go modules.** Both Mend scanners are refused offline, and every tool runs with `GOPROXY=off`, so a Go dependency missing from `vendor/` and the module cache shows as an unread file.
+
 ## [0.203.0] - 2026-12-15
 
 ### Added
@@ -7949,7 +7965,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.203.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.204.0...HEAD
+[0.204.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.204.0
 [0.203.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.203.0
 [0.202.4]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.4
 [0.202.3]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.3
