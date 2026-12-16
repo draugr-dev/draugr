@@ -20,6 +20,7 @@ import (
 	"time"
 
 	"github.com/draugr-dev/draugr/internal/git"
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/vex"
 )
@@ -83,6 +84,9 @@ func (l *Loader) Load(ctx context.Context, model *saga.Model) (vex.Set, error) {
 }
 
 func (l *Loader) one(ctx context.Context, src saga.VEXSource) (vex.Resolved, error) {
+	if err := offlineRefusal(src); err != nil {
+		return vex.Resolved{}, err
+	}
 	switch {
 	case src.Path != "":
 		return l.fromPath(src.Path)
@@ -94,6 +98,28 @@ func (l *Loader) one(ctx context.Context, src saga.VEXSource) (vex.Resolved, err
 	// Validation refuses this shape, so reaching it means a descriptor was built in code rather
 	// than loaded. Saying so beats returning an empty document that excuses nothing.
 	return vex.Resolved{}, errors.New("names no path, url or repository")
+}
+
+// offlineRefusal is nil online, and for a source on this machine. Offline, a supplier's document
+// at a URL or in a remote repository is refused rather than skipped, as a fragment is: without the
+// supplier's statements the findings they cover read as if nobody had judged them, and a scan that
+// silently drops them reports more than the last one with nothing having changed.
+func offlineRefusal(src saga.VEXSource) error {
+	if !netpolicy.Offline() {
+		return nil
+	}
+	var where string
+	switch {
+	case src.URL != "":
+		where = src.URL
+	case src.Repository != nil && !git.IsLocalPath(src.Repository.URL):
+		where = src.Repository.URL
+	default:
+		return nil
+	}
+	return fmt.Errorf("cannot fetch the VEX document at %s: %s. Download it on a machine with a "+
+		"network and name the copy with `path:` on the entry; without it, the findings it covers "+
+		"read as if nobody had judged them", where, netpolicy.Because())
 }
 
 func (l *Loader) fromPath(path string) (vex.Resolved, error) {

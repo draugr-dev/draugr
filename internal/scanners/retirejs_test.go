@@ -9,6 +9,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
@@ -430,5 +431,21 @@ func TestRetireCacheIsCreatedWithItsParents(t *testing.T) {
 	}
 	if got := retireCache(); got != "" {
 		t.Errorf("retireCache under a file = %q, want none", got)
+	}
+}
+
+// Offline, retire.js runs only against a local copy of its advisory database: without --jsrepo it
+// would download the database itself, so the run is refused before retire.js starts.
+func TestRetireJSRefusesOfflineWithoutALocalCopy(t *testing.T) {
+	offline(t)
+	ran := false
+	run := retireRun(func(context.Context, string, []string) ([]byte, error) { ran = true; return []byte(`{}`), nil })
+	_, err := run(context.Background(), "", []string{"retire", "--path", "."})
+	if err == nil || !strings.HasPrefix(err.Error(), "retire.js cannot run offline") ||
+		!strings.Contains(err.Error(), netpolicy.Because()) || ran {
+		t.Errorf("without a copy: err = %v, ran = %v", err, ran)
+	}
+	if _, err := run(context.Background(), "", []string{"retire", "--path", ".", "--jsrepo", "/copy/jsrepository.json"}); err != nil || !ran {
+		t.Errorf("with a copy: err = %v, ran = %v", err, ran)
 	}
 }

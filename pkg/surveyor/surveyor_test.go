@@ -3,8 +3,10 @@ package surveyor
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/saga"
 )
@@ -178,4 +180,31 @@ func TestMergeFragmentsKeepsTheFirstClusterAndReason(t *testing.T) {
 	if m.SignerReasons["acme-ci"] != "read from ghcr.io/acme/api:1.0" || m.SignerReasons["chainguard"] == "" {
 		t.Errorf("signer reasons = %v", m.SignerReasons)
 	}
+}
+
+// Offline, no surveyor runs: each asks a code host, a cluster or a registry what exists. The
+// refusal names them and says where to run the survey instead.
+func TestRunRefusesOffline(t *testing.T) {
+	netpolicy.SetOffline(true)
+	t.Cleanup(func() { netpolicy.SetOffline(false) })
+	asked := false
+	r := NewRegistry()
+	r.Register(countingSurveyor{name: "github-org-repos", asked: &asked})
+	_, err := r.Run(context.Background(), []Request{{Surveyor: "github-org-repos"}})
+	var refused *netpolicy.RefusedError
+	if !errors.As(err, &refused) || !strings.Contains(err.Error(), "Surveyors asked: github-org-repos.") ||
+		!strings.Contains(err.Error(), "Run `draugr survey` on a machine with a network") || asked {
+		t.Errorf("err = %v, surveyor asked = %v", err, asked)
+	}
+}
+
+type countingSurveyor struct {
+	name  string
+	asked *bool
+}
+
+func (c countingSurveyor) Info() plugin.SurveyorInfo { return plugin.SurveyorInfo{Name: c.name} }
+func (c countingSurveyor) Survey(context.Context, plugin.SurveyScope) (saga.Fragment, error) {
+	*c.asked = true
+	return saga.Fragment{}, nil
 }

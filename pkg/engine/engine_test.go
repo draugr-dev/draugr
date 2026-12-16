@@ -10,6 +10,7 @@ import (
 	"sync"
 	"testing"
 
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/pkg/cache"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/saga"
@@ -636,6 +637,23 @@ func TestWithoutPrewarmSkipsWarmingButStillScans(t *testing.T) {
 	}
 	if online.warms != 1 {
 		t.Errorf("prewarmed %d times without the option, want 1", online.warms)
+	}
+}
+
+// Offline, the engine skips the warm-up itself, so a caller that forgets WithoutPrewarm, such as
+// the MCP server's scan, still fetches nothing.
+func TestOfflineSkipsWarmingWithoutTheOption(t *testing.T) {
+	netpolicy.SetOffline(true)
+	t.Cleanup(func() { netpolicy.SetOffline(false) })
+	reg := NewRegistry()
+	reg.RegisterController(fakeController{name: "images", scope: plugin.ScopeComponent, scanner: "s"})
+	sc := &warmingScanner{fakeScanner: fakeScanner{name: "s"}}
+	reg.RegisterScanner(sc)
+	if _, err := New(reg).Run(context.Background(), model()); err != nil {
+		t.Fatal(err)
+	}
+	if sc.warms != 0 || sc.calls() == 0 {
+		t.Errorf("offline: prewarmed %d times and scanned %d times, want no warm-up and a scan", sc.warms, sc.calls())
 	}
 }
 

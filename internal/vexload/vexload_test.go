@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/pkg/saga"
 )
 
@@ -328,5 +329,48 @@ func TestAMissingFileInsideTheRepositoryNamesThePath(t *testing.T) {
 	})
 	if err == nil || !strings.Contains(err.Error(), "vex/absent.json") {
 		t.Errorf("error = %v, want it to name the path inside the repository", err)
+	}
+}
+
+// Offline, a supplier's document at a URL or in a remote repository is refused, naming where it
+// lives and how to bring a copy, and nothing is fetched or cloned. A path, and a repository on
+// this machine, are read as before.
+func TestOfflineRefusesARemoteSourceAndReadsALocalOne(t *testing.T) {
+	netpolicy.SetOffline(true)
+	t.Cleanup(func() { netpolicy.SetOffline(false) })
+	fetched := false
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		fetched = true
+		_, _ = w.Write([]byte(doc))
+	}))
+	defer srv.Close()
+	local := t.TempDir()
+	write(t, local, "vex.json", doc)
+	cloned := []string{}
+	l := &Loader{Client: srv.Client(), Now: fixedClock(),
+		Checkout: func(_ context.Context, url, _ string) (string, string, func(), error) {
+			cloned = append(cloned, url)
+			return local, "abc123", func() {}, nil
+		}}
+
+	for name, src := range map[string]saga.VEXSource{
+		"url":        {URL: srv.URL},
+		"repository": {Repository: &saga.VEXRepository{URL: "https://github.com/acme/vex.git", Path: "vex.json"}},
+	} {
+		_, err := l.Load(context.Background(), &saga.Model{Config: saga.Config{VEXSources: []saga.VEXSource{src}}})
+		if err == nil || !strings.Contains(err.Error(), netpolicy.Because()) || !strings.Contains(err.Error(), "`path:`") {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if fetched || len(cloned) != 0 {
+		t.Errorf("offline, fetched = %v and cloned %v", fetched, cloned)
+	}
+
+	set, err := l.Load(context.Background(), &saga.Model{Config: saga.Config{VEXSources: []saga.VEXSource{
+		{Path: filepath.Join(local, "vex.json")},
+		{Repository: &saga.VEXRepository{URL: local, Path: "vex.json"}},
+	}}})
+	if err != nil || len(cloned) != 1 {
+		t.Errorf("local sources offline: err = %v, cloned %v, set %+v", err, cloned, set)
 	}
 }

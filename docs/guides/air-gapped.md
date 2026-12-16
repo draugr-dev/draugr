@@ -73,6 +73,7 @@ retire --path /tmp/empty --cachedir ~/.draugr/data/retirejs   # retire.js adviso
 `~/.cache/grype` and `~/.local/nuclei-templates` by default, all relocatable with
 `TRIVY_CACHE_DIR`, `GRYPE_DB_CACHE_DIR` and `NUCLEI_TEMPLATES_DIR`. retire.js is the exception:
 Draugr already points it under `~/.draugr/data`, and passes `--jsrepo` at that copy when offline.
+Without the copy, an offline scan refuses to run retire.js rather than let it download one.
 OSV-Scanner is another: its databases, one per ecosystem, land in `~/.draugr/data/osv-scanner` the
 first time a scan with network reads that ecosystem, so scan each project once on the connected
 machine before copying, and an offline scan of an ecosystem with no database there fails, naming it.
@@ -188,6 +189,22 @@ draugr scan acme.flat.saga.yaml
 The flattened copy contains every component and exclusion the fragments contributed, with each
 remote one recorded at the commit it resolved to, so it is reproducible as well as portable, and the
 provenance survives the crossing as comments.
+
+## VEX documents and where reports go
+
+A supplier's [VEX document](../reference/saga-schema.md#reading-a-suppliers-vex-componentsvex-configvexsources)
+named by `url`, or in a `repository` that is not on this machine, is refused offline for the same
+reason as a fragment: without the supplier's statements, the findings they cover read as if nobody
+had judged them. Download it on the connected machine and name the copy with `path` on the entry.
+
+Reports go only to this machine. Offline, a publisher that delivers elsewhere (an issue, a
+pull-request comment, a code-scanning upload, a Draugr server) is not run, and the scan logs
+`not delivered: offline` naming each one. The `file` publisher still writes, so add one to keep
+the reports, and carry its directory back to attach or upload by hand. The verdict and exit status
+do not change.
+
+`draugr survey` asks a code host, a cluster or a registry what exists, so it refuses offline. Run it
+on the connected machine and carry the descriptor it writes.
 
 ## Keeping it that way
 
