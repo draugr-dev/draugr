@@ -323,3 +323,7 @@ The same copy serves KEV and EPSS, whatever scanner reported the finding. Its `i
 lists each record's aliases, the CVE and GitHub advisory ids of the same vulnerability, and a
 finding named only by a `GO-…` or `GHSA-…` id is matched on the CVEs of the one record naming it.
 The [prioritization concept](../../docs/concepts/prioritization.md#exploitability) has the rule.
+
+Offline, govulncheck runs with `GOPROXY=off`, so a dependency missing from `vendor/` and the module
+cache is reported as an unread file instead of being downloaded. Its version is read from the
+binary, because `govulncheck -version` contacts `vuln.go.dev` unless `-db` names a local copy.

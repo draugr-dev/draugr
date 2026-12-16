@@ -20,11 +20,16 @@ func TestContainerArgs(t *testing.T) {
 		UID:   1000, GID: 1000,
 	}
 	args := strings.Join(c.Args("/w/repo", "draugr", "scan"), " ")
+	// Offline, Draugr turns the module proxy off for every tool it runs. A container that turned it
+	// off as well would hide a tool that fetches modules regardless.
+	if strings.Contains(args, "GOPROXY") {
+		t.Errorf("the container sets GOPROXY, which hides whether Draugr does:\n%s", args)
+	}
 	for _, want := range []string{
 		"run --rm --network none --user 1000:1000 --workdir /w/repo",
 		"--volume /usr:/usr:ro", "--volume /etc:/etc:ro", "--volume /opt:/opt:ro",
 		"--volume /home/u:/home/u:ro", "--volume /elsewhere/go:/elsewhere/go:ro", "--volume /w:/w ",
-		"--env HOME=/w/home", "--env GOPROXY=off", "--env X=1", "--env PATH=/bin:/usr/bin",
+		"--env HOME=/w/home", "--env X=1", "--env PATH=/bin:/usr/bin",
 		Image + " draugr scan",
 	} {
 		if !strings.Contains(args, want) {
@@ -45,6 +50,13 @@ func TestContainerArgs(t *testing.T) {
 	c.Server, c.Served, c.RequestLog = "/w/bin/serve", "/w/served", "/w/requests.log"
 	if args := strings.Join(c.Args("/w", "draugr", "scan"), " "); !strings.HasSuffix(args, Image+" /w/bin/serve /w/served /w/requests.log draugr scan") {
 		t.Errorf("with a server, the command does not run beside it:\n%s", args)
+	}
+	if args := strings.Join(c.Args("/w", "draugr", "scan"), " "); !strings.Contains(args, "--dns 127.0.0.1 --dns-search . --hostname sealed") {
+		t.Errorf("with a server, the container's resolver is not the helper's:\n%s", args)
+	}
+	c.Server = ""
+	if args := strings.Join(c.Args("/w", "draugr", "scan"), " "); strings.Contains(args, "--dns") {
+		t.Errorf("without a server, nothing answers on the resolver the container is given:\n%s", args)
 	}
 }
 

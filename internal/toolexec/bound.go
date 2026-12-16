@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"sync/atomic"
+
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 )
 
 // A tool sizes its own parallelism to the machine. A Go tool runs GOMAXPROCS threads, every core
@@ -170,13 +172,26 @@ func share(ctx context.Context, n int) int {
 
 // environ is the environment a tool runs with under ctx: the caller's, then extra, then, where the
 // run limits tool threads (WithThreadLimit), the job's bound wherever neither of those chose it.
+// Offline, every tool also runs with offlineEnv last, so neither the caller nor a scanner can undo
+// it.
 func environ(ctx context.Context, extra []string) []string {
 	env := append(os.Environ(), extra...)
+	if netpolicy.Offline() {
+		env = append(env, offlineEnv...)
+	}
 	if !LimitsThreads(ctx) {
 		return env
 	}
 	return append(env, boundEnv(env, Bound(ctx))...)
 }
+
+// offlineEnv is what every tool runs with offline. GOPROXY=off stops any `go` command a tool runs,
+// gosec's and govulncheck's package loading among them, from downloading a module missing from the
+// module cache, which sends the module's path and version to the proxy or to its host. The package
+// then fails to load and the tool reports it. The same setting stops a toolchain download, because
+// the go command fetches toolchains through the proxy too, so a toolchain already in the cache still
+// runs.
+var offlineEnv = []string{"GOPROXY=off"}
 
 // boundEnv is what a run whose environment is env adds for the bound n: GOMAXPROCS where env sets
 // none, and GOFLAGS with -p=n after its existing flags where they hold no -p. The values read are

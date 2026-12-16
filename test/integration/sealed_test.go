@@ -204,6 +204,19 @@ func runSealed(t *testing.T, s sealed.Scenario, advs sealed.Advisories, bin, ser
 	for _, p := range sealed.CheckRequests(s.Expected.Requests, s.Expected.NeverRequested, requests) {
 		t.Errorf("%s: %s", s.Name, p)
 	}
+	// Offline, Draugr and every tool it runs reach only the targets the descriptor names, and here
+	// every one is on the container's loopback, so no name has a reason to be looked up. A lookup
+	// is a program reaching for a host it was not given: a feed, a registry, a log or an API. The
+	// container has no network, so the reach fails and the scenario would pass without this.
+	if slices.Contains(opts.ScanFlags(), "--offline") {
+		lookups, err := sealed.ReadLookups(sealed.LookupLog(c.RequestLog))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(lookups) > 0 {
+			t.Errorf("%s: offline, init and the scan looked up %d names, none of them a target:\n%s", s.Name, len(lookups), strings.Join(lookups, "\n"))
+		}
+	}
 
 	replace := sealed.RunReplacements(work, now)
 	// The fetch time a stale database is refused for, which moves with the run.

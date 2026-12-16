@@ -348,3 +348,20 @@ func TestGovulncheckRefreshFetchesOnlyAStaleCopyOnline(t *testing.T) {
 		})
 	}
 }
+
+// Offline with no usable local copy, govulncheck cannot run, and the cache version asks nothing:
+// govulncheck's own -version without -db would ask vuln.go.dev for the database's date.
+func TestGovulncheckCacheVersionAsksNothingWhenItCannotRun(t *testing.T) {
+	offline(t)
+	useGoVulnDB(t, noCopy)
+	orig := sharedGovulncheckVersion
+	t.Cleanup(func() { sharedGovulncheckVersion = orig })
+	asked := false
+	sharedGovulncheckVersion = &toolVersionProbe{
+		argv: []string{"govulncheck", "-version"}, extract: govulncheckVersion,
+		run: func(context.Context, []string) ([]byte, error) { asked = true; return nil, nil },
+	}
+	if got := govulncheckCacheVersion(context.Background()); got != "" || asked {
+		t.Errorf("cache version = %q, probe ran = %v; want none and no probe", got, asked)
+	}
+}

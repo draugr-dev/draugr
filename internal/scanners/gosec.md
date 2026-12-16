@@ -205,4 +205,6 @@ check does not apply to this codebase at all.
 
 ## Data
 
-Nothing. gosec's rules are compiled into its binary.
+Nothing is fetched for gosec itself: its rules are compiled into its binary. It loads packages with
+`go`, which downloads a dependency missing from `vendor/` and the module cache from the Go module
+proxy. Offline, Draugr sets `GOPROXY=off`, so no dependency is downloaded.

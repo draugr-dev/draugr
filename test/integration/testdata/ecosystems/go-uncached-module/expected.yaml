@@ -1,0 +1,24 @@
+# Offline, a Go module whose dependency is in no vendor directory and no module cache, so only the
+# module proxy could supply it, and an offline scan must not ask: gosec and govulncheck load
+# packages with `go`, which would download it. Draugr runs every tool offline with the proxy off,
+# so govulncheck reports the dependency it could not load, report.json carries that line, and the
+# harness's resolver records no lookup. Trivy reads go.mod without loading anything.
+init:
+  controls: [sca, secrets, sast]
+  scanners: [sast.gosec]
+  reachability: [govulncheck]
+  components:
+    - name: go-uncached-module
+      repositories: ["."]
+
+findings:
+  - control: sca
+    tool: trivy
+    rule: CVE-2021-38561
+    location: go.mod:5
+    package: gomod golang.org/x/text v0.3.6
+  - control: sca
+    tool: trivy
+    rule: CVE-2022-32149
+    location: go.mod:5
+    package: gomod golang.org/x/text v0.3.6

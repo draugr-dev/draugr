@@ -146,8 +146,13 @@ func onRuntime(binary string, run func(ctx context.Context, dir string, argv []s
 
 // govulncheckCacheVersion is the scanner and database version a cached result was made with.
 // Against a local copy the probe reads that copy, so refreshing it invalidates the cache.
+// A run that cannot happen, offline with no usable local copy, has no version to key on, and asking
+// govulncheck for one without -db would ask vuln.go.dev for the database's date.
 func govulncheckCacheVersion(ctx context.Context) string {
 	choice := resolveGovulnDB()
+	if choice.err != nil {
+		return ""
+	}
 	if choice.url == "" {
 		return sharedGovulncheckVersion.version(ctx)
 	}

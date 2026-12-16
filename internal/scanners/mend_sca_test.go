@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/draugr-dev/draugr/internal/mendapi"
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
@@ -624,4 +625,38 @@ func monorepo(t *testing.T) string {
 	}
 	repoAt(t, dir)
 	return dir
+}
+
+// Offline, neither Mend scanner uploads anything: Mend has no offline form, so both refuse before
+// the checkout and the agent, and say where the inventory would have gone.
+func TestMendRefusesOffline(t *testing.T) {
+	offline(t)
+	tenant := &fakeMend{projects: map[string][]string{}}
+	web := plugin.RepositoryTarget{URL: monorepo(t), Paths: []string{"services/web"}}
+	cfg := plugin.Config{"productToken": "tok", "deny": []any{"MIT"}}
+	sca := mendSCAScanner{info: NewMendSCA().Info(), run: tenant.run, env: fakeMendEnv,
+		api: func(string, string) mendResults { return tenant }}
+	lic := mendLicensesScanner{info: NewMendLicenses().Info(), run: tenant.run, env: fakeMendEnv,
+		api: func(string, string) mendInventory { return tenant }}
+
+	_, scaErr := sca.Scan(context.Background(), web, cfg)
+	_, licErr := lic.Scan(context.Background(), web, cfg)
+	for name, err := range map[string]error{"sca": scaErr, "licenses": licErr} {
+		if err == nil || !strings.HasPrefix(err.Error(), "mend does not run offline") ||
+			!strings.Contains(err.Error(), "https://saas.mend.io") || !strings.Contains(err.Error(), netpolicy.Because()) {
+			t.Errorf("%s: err = %v", name, err)
+		}
+	}
+	if tenant.uploads != 0 {
+		t.Errorf("uploads = %d offline, want none", tenant.uploads)
+	}
+	noServer := func(k string) string {
+		if k == envMendURL {
+			return ""
+		}
+		return "x"
+	}
+	if err := mendOfflineRefusal(noServer); err == nil || !strings.Contains(err.Error(), "to the Mend server") {
+		t.Errorf("with no server set, err = %v", err)
+	}
 }

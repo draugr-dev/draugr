@@ -1,0 +1,184 @@
+{
+  "actions": [
+    {
+      "clears": 2,
+      "component": "go-uncached-module",
+      "control": "sca",
+      "ecosystem": "gomod",
+      "findings": "<cleared>",
+      "fixedVersions": [
+        "v0.3.7",
+        "v0.3.8"
+      ],
+      "from": "v0.3.6",
+      "id": "f9094c4844a37336",
+      "kind": "bump",
+      "locations": [
+        {
+          "kind": "manifest",
+          "line": 5,
+          "path": "go.mod",
+          "repository": "./go-uncached-module"
+        }
+      ],
+      "package": "golang.org/x/text",
+      "priority": "P1",
+      "ruleIds": [
+        "CVE-2021-38561",
+        "CVE-2022-32149"
+      ],
+      "severity": "high",
+      "target": "v0.3.8",
+      "title": "Upgrade golang.org/x/text v0.3.6",
+      "versioning": "go",
+      "where": [
+        "go.mod:5"
+      ]
+    }
+  ],
+  "componentLabels": {
+    "go-uncached-module": {}
+  },
+  "controls": [
+    {
+      "errors": 0,
+      "highest": "",
+      "name": "sast",
+      "notes": 0,
+      "threshold": "",
+      "total": 0,
+      "verdict": "pass",
+      "warnings": 0
+    },
+    {
+      "errors": 2,
+      "highest": "high",
+      "highestPriority": "P1",
+      "name": "sca",
+      "notes": 0,
+      "threshold": "",
+      "total": 2,
+      "verdict": "fail",
+      "warnings": 0
+    }
+  ],
+  "dependencyFiles": [
+    {
+      "component": "go-uncached-module",
+      "control": "sca",
+      "read": 1,
+      "scanners": [
+        "govulncheck",
+        "trivy-fs"
+      ],
+      "unread": [
+        {
+          "path": "go.mod",
+          "reason": "govulncheck: main.go:9:2: module lookup disabled by GOPROXY=off",
+          "repository": "./go-uncached-module"
+        }
+      ]
+    }
+  ],
+  "descriptor": {
+    "digest": "<cleared>",
+    "effective": "<cleared>",
+    "sources": [
+      {
+        "digest": "sha256:e70e8b9d2d20d42b9e07b2b8f6ed7b68d5f20f22fa8b3677f5a89203ad600d3e",
+        "path": "draugr.saga.yaml",
+        "root": true
+      }
+    ]
+  },
+  "draugr": "<cleared>",
+  "effects": {
+    "allowed": [],
+    "declared": [],
+    "used": []
+  },
+  "gate": {
+    "failOnPriority": "P1"
+  },
+  "priorities": {
+    "p1": 2,
+    "p2": 0,
+    "p3": 0,
+    "p4": 0
+  },
+  "project": "go-uncached-module",
+  "reachability": {
+    "analyzers": [
+      {
+        "analyzer": "govulncheck",
+        "reachable": 0,
+        "unknown": 0,
+        "unreachable": 0
+      }
+    ],
+    "reachable": 0,
+    "unknown": 0,
+    "unreachable": 0
+  },
+  "release": {
+    "version": "1.0"
+  },
+  "repositories": [
+    {
+      "revision": "<cleared>",
+      "url": "./go-uncached-module"
+    }
+  ],
+  "scannerData": [
+    {
+      "data": "vulnerability database",
+      "downloaded": "<cleared>",
+      "published": "<cleared>",
+      "tool": "trivy",
+      "version": "<cleared>"
+    }
+  ],
+  "scanners": [
+    {
+      "name": "gosec",
+      "version": "<cleared>"
+    },
+    {
+      "name": "govulncheck",
+      "version": "<cleared>"
+    },
+    {
+      "name": "semgrep",
+      "version": "<cleared>"
+    },
+    {
+      "name": "trivy-fs",
+      "version": "<cleared>"
+    }
+  ],
+  "stats": {
+    "byControlMs": "<cleared>",
+    "cache": {
+      "enabled": false,
+      "hits": 0
+    },
+    "cacheHits": 0,
+    "concurrency": "<cleared>",
+    "deduped": 0,
+    "durationMs": "<cleared>",
+    "jobs": 4,
+    "peakToolMemoryBytes": "<cleared>",
+    "scans": 4
+  },
+  "targets": [
+    {
+      "components": [
+        "go-uncached-module"
+      ],
+      "kind": "repository",
+      "status": "reached",
+      "target": "./go-uncached-module"
+    }
+  ],
+  "verdict": "fail"
+}

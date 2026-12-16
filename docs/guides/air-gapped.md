@@ -97,6 +97,13 @@ own, which only the log can confirm, is reported as not checked rather than as u
 evaluates the misconfiguration checks built into the pinned release instead of fetching the checks
 bundle.
 
+**Go dependencies have to be on disk.** gosec and govulncheck load your Go packages with `go`,
+which fetches a missing dependency from the Go module proxy and tells the proxy its path and
+version. Offline, Draugr sets `GOPROXY=off`, so nothing is fetched. A dependency in neither
+`vendor/` nor the module cache is reported as an unread file, with
+`module lookup disabled by GOPROXY=off` as the reason. Run `go mod download` in each module before
+the runner goes offline, or vendor the dependencies.
+
 ## What cannot run offline
 
 Semgrep fetches its default rule pack on every invocation, with no cache to prepare.
@@ -109,6 +116,10 @@ Semgrep can be pointed at rules on disk with its own `config` option, which is t
 `sast` without the registry. Under `--offline`, a scan that leaves `config` unset or names a
 registry ruleset does not reach `semgrep.dev`, and the `sast` control reports an error naming
 `config.controls.sast.semgrep.config` instead.
+
+**Mend does not run offline.** Both Mend scanners work by uploading the repository's dependency
+inventory to the Mend server, so `--offline` refuses them with an error before anything is sent.
+For `sca` use Trivy, Grype or OSV-Scanner, and for `licenses` use Trivy.
 
 `draugr doctor` lists every host a scan contacts, and marks which are fetched per scan rather than
 warmed once, so the distinction is visible before a pipeline is written rather than after it fails.
