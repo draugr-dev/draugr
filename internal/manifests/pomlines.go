@@ -11,9 +11,10 @@ import (
 // finding a scanner reports at the top of the file can point at the declaration instead.
 //
 // The line is the one the dependency's own <dependency> element starts on, which is where a reader
-// looks for the version to change. Only dependencies of the project's own <dependencies> count: an
-// entry under <dependencyManagement> sets a default and declares nothing, and an exclusion inside a
-// dependency is not a dependency.
+// looks for the version to change. Only dependencies of the project's own <dependencies> count, the
+// one directly under <project>: an entry under <dependencyManagement> sets a default and declares
+// nothing, an exclusion inside a dependency is not a dependency, and a plugin's or a profile's
+// <dependencies> declares something else, which PomScopes reads as little as this does.
 //
 // A dependency whose coordinates name a property this pom does not define has no key here, the same
 // way PomScopes leaves it unread.
@@ -50,7 +51,10 @@ func PomLines(data []byte) (map[string]int, error) {
 			case "dependencyManagement":
 				inManaged = true
 			case "dependencies":
-				if !inManaged {
+				// The project's own list is the one directly under <project>, which the decoder
+				// reaches at depth 2. A list under a plugin, a profile or a build extension
+				// declares that element's dependencies, not the project's.
+				if !inManaged && depth == 2 {
 					inDeps = true
 				}
 			case "dependency":
@@ -68,7 +72,7 @@ func PomLines(data []byte) (map[string]int, error) {
 			case "dependencyManagement":
 				inManaged = false
 			case "dependencies":
-				if !inManaged {
+				if inDeps && depth == 1 {
 					inDeps = false
 				}
 			case "dependency":
