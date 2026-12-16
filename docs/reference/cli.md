@@ -22,10 +22,23 @@ All commands accept these **global flags**:
 makes. See [precedence](../guides/configuration.md#flags-always-win) for what wins over the file.
 
 **`--offline`** says once that this machine has no network, and every place Draugr would reach out
-honors it. An offline scan reaches only the targets the descriptor names, and no third party.
-Optional fetches are skipped with a line saying so. A command whose whole purpose is to
-download (`feeds update`, `tools install`, `self-update`) refuses and names what it would have
-fetched. A scan runs against whatever each tool already has on disk, and a tool with nothing on disk
+honors it. An offline scan reaches only the targets the descriptor names. Anything else the
+descriptor or a flag names that is off this machine is not reached. Optional fetches are skipped
+with a line saying so. A command whose whole purpose is to download (`feeds update`,
+`tools install`, `self-update`) refuses and names what it would have fetched. `survey` refuses too,
+naming the surveyors it would have asked. Three cases follow from the rule:
+
+- **Delivery.** A publisher that delivers off this machine (an issue, a pull-request comment, a
+  code-scanning upload, a Draugr server) is not run, and the run logs `not delivered: offline` naming
+  each one. The `file` publisher still writes, so add one to keep the reports for later. The verdict and exit status are the same as online.
+- **VEX.** A [VEX source](saga-schema.md#reading-a-suppliers-vex-componentsvex-configvexsources) at a `url`, or in a `repository` that is not on this
+  machine, refuses the run, because without the supplier's statements the findings they cover read
+  as if nobody had judged them. Download the document on a connected machine and name the copy with
+  `path` on the entry.
+- **Fragments.** A fragment in a remote repository refuses the run in the same way; scan the
+  flattened descriptor from `draugr validate <saga> --resolved` instead.
+
+A scan runs against whatever each tool already has on disk, and a tool with nothing on disk
 reports an error rather than a clean result. A descriptor's
 [dependency-health](saga-schema.md#dependency-health-configdependencyhealth) lookup is not made, and
 `SIGNALS` says its two rows were not read. The

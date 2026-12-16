@@ -90,6 +90,9 @@ func uncoveredGaps(model *saga.Model) []report.Gap {
 // A publisher whose destination is decided by the environment (a code-scanning upload, a
 // pull-request comment) is named by kind alone. Guessing at a URL from environment variables that
 // may not be set would state something Draugr has not checked.
+//
+// Offline, a publisher that would deliver off this machine is held, and named as not delivered, so
+// the caller is not told the report reached a place it never went.
 func deliver(ctx context.Context, model *saga.Model, data report.Data) ([]string, error) {
 	if len(model.Config.Publishers) == 0 {
 		return nil, nil
@@ -97,7 +100,12 @@ func deliver(ctx context.Context, model *saga.Model, data report.Data) ([]string
 	if err := publish.Run(ctx, model.Config.Publishers, data); err != nil {
 		return nil, err
 	}
-	return deliveryLines(model), nil
+	kept, held := publish.HeldOffline(model.Config.Publishers)
+	lines := deliveryLines(&saga.Model{Config: saga.Config{Publishers: kept}})
+	for _, where := range held {
+		lines = append(lines, "not delivered: offline ("+where+"); scan online to deliver it")
+	}
+	return lines, nil
 }
 
 // buildCommit is the commit the binary was built from, or "" when the build was not stamped.

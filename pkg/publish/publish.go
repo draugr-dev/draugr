@@ -14,6 +14,7 @@ import (
 	"sort"
 	"strings"
 
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/pkg/report"
 	"github.com/draugr-dev/draugr/pkg/saga"
 )
@@ -169,6 +170,36 @@ var local = map[string]bool{
 // local.
 func Local(kind string) bool { return local[kind] }
 
+// HeldOffline splits publishers into the ones that deliver offline, those whose destination is
+// this machine, and a line naming each of the others. Online it keeps them all. A destination off
+// this machine is not a target the descriptor scans, so offline the report is not sent there,
+// whatever the descriptor asks, and the run's verdict and exit status do not change for it.
+func HeldOffline(publishers []saga.PublisherConfig) (deliver []saga.PublisherConfig, held []string) {
+	if !netpolicy.Offline() {
+		return publishers, nil
+	}
+	for _, cfg := range publishers {
+		if Local(cfg.Kind) {
+			deliver = append(deliver, cfg)
+			continue
+		}
+		held = append(held, Destination(cfg))
+	}
+	return deliver, held
+}
+
+// Destination names where cfg delivers, in the words the descriptor used: its kind, and the
+// directory, repository, server or project it names. A publisher whose destination comes from the
+// environment, a pull request's comment, is named by its kind alone.
+func Destination(cfg saga.PublisherConfig) string {
+	for _, where := range []string{cfg.Dir, cfg.Repo, cfg.URL, strings.Trim(cfg.Org+"/"+cfg.Project, "/")} {
+		if where != "" {
+			return cfg.Kind + ": " + where
+		}
+	}
+	return cfg.Kind
+}
+
 // Kinds lists the available publisher kinds, sorted.
 func Kinds() []string {
 	out := make([]string, 0, len(builders))
@@ -192,6 +223,11 @@ type sender func(ctx context.Context, p Publisher, data report.Data, artifacts [
 // deliverAll is Run with the last step chosen by the caller: rendering is shared, and Judge reads
 // the server's answer where Run needs only whether delivery succeeded.
 func deliverAll(ctx context.Context, publishers []saga.PublisherConfig, data report.Data, send sender) error {
+	publishers, held := HeldOffline(publishers)
+	for _, where := range held {
+		slog.Warn("not delivered: offline", "to", where, "because", netpolicy.Because(),
+			"hint", "scan online to deliver it, or add a file publisher to keep the reports for later")
+	}
 	if len(publishers) == 0 {
 		return nil
 	}

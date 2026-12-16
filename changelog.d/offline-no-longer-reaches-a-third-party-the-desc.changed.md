@@ -1,0 +1,1 @@
+- **`--offline` no longer delivers reports off this machine or fetches VEX.** An issue, a pull-request comment, a code-scanning upload or a Draugr server is logged as `not delivered: offline`, with the verdict unchanged. A VEX document at a URL or in a remote repository refuses the run; name a local copy with `path`. `draugr survey` refuses offline too.

@@ -402,8 +402,10 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		}
 		// A credential the environment does not let the descriptor name, or a server it does not
 		// let the descriptor choose, refuses the publisher. Said now rather than once every scanner
-		// has finished.
-		for _, cfg := range model.Config.Publishers {
+		// has finished. Offline, a publisher that would deliver off this machine is held rather than
+		// run, so its credential is not asked for.
+		deliver, _ := publish.HeldOffline(model.Config.Publishers)
+		for _, cfg := range deliver {
 			if err := publish.CheckCredential(cfg); err != nil {
 				return fmt.Errorf("no scanner ran: %w", err)
 			}

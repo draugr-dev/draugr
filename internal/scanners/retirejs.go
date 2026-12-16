@@ -56,8 +56,21 @@ func NewRetireJS() plugin.Scanner {
 // retire.js reports a failure in the `errors` array of the JSON it prints on stdout, exits 1, and
 // writes nothing to stderr, so the message built from stderr is Go's `exit status 1` alone. A
 // download that failed and a crash read the same, and neither names the URL or the cause.
+//
+// Offline, it runs only against a local copy of the advisory database. retireJSArgs passes
+// --jsrepo when there is one; without it retire.js downloads the database itself.
 func retireRun(run func(ctx context.Context, dir string, argv []string) ([]byte, error)) func(context.Context, string, []string) ([]byte, error) {
 	return func(ctx context.Context, dir string, argv []string) ([]byte, error) {
+		if netpolicy.Offline() && !slices.Contains(argv, "--jsrepo") {
+			cache := retireCache()
+			where, copyIt := "on this machine", "copy its data folder"
+			if cache != "" {
+				where, copyIt = "in "+cache, "copy "+cache
+			}
+			return nil, fmt.Errorf("retire.js cannot run offline: its advisory database is not %s, and it "+
+				"would download one from GitHub (%s). Scan once on a machine with a network, then %s to "+
+				"this one", where, netpolicy.Because(), copyIt)
+		}
 		out, err := run(ctx, dir, argv)
 		if err == nil {
 			return out, nil

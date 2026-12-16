@@ -355,9 +355,10 @@ func WithProgress(fn ProgressFunc) Option {
 
 // WithoutPrewarm skips the pre-run warm-up of shared scanner state.
 //
-// For a run that must make no network calls. The scan still happens against whatever each tool
+// For a run that must not refresh scanner data. The scan still happens against whatever each tool
 // already has on disk, and a tool with nothing on disk reports that itself. Which is a more
-// specific message than the engine could produce on its behalf.
+// specific message than the engine could produce on its behalf. Offline (netpolicy.Offline) the
+// engine skips the warm-up whether or not this is given, so a caller cannot forget it.
 func WithoutPrewarm() Option {
 	return func(e *Engine) { e.skipPrewarm = true }
 }
@@ -1423,7 +1424,7 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	warmed := make(map[string]bool)
 	var refreshed []DataRefresh
 	toWarm := planned
-	if e.skipPrewarm {
+	if e.skipPrewarm || netpolicy.Offline() {
 		// Said once, up front, rather than left for each scanner to hint at later. Whatever is
 		// on disk is what the run gets; a scanner with nothing on disk says so in its own terms,
 		// which is more specific than anything this loop could say for it.
