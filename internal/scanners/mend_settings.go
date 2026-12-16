@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 )
 
@@ -112,4 +113,19 @@ func (s mendSettings2) agentConfig() string {
 		b.WriteString(k + "=" + s.agentSettings[k] + "\n")
 	}
 	return b.String()
+}
+
+// mendOfflineRefusal is nil online, and offline the reason Mend does not run. Mend has no offline
+// form: the agent uploads the repository's dependency inventory to the Mend server and the findings
+// are what that server answers, so a run would send the inventory to a third party.
+func mendOfflineRefusal(env func(string) string) error {
+	if !netpolicy.Offline() {
+		return nil
+	}
+	server := strings.TrimRight(env(envMendURL), "/")
+	if server == "" {
+		server = "the Mend server"
+	}
+	return fmt.Errorf("mend does not run offline: it uploads the repository's dependency inventory to "+
+		"%s. Scan online, or turn mend off for this run; %s", server, netpolicy.Because())
 }

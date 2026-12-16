@@ -64,7 +64,6 @@ func (c Container) Args(dir string, argv ...string) []string {
 		"PATH":        c.Path,
 		"GOCACHE":     filepath.Join(c.Work, "gocache"),
 		"GOPATH":      filepath.Join(c.Work, "gopath"),
-		"GOPROXY":     "off",
 		"GOTOOLCHAIN": "local",
 		"NO_COLOR":    "1",
 		"COLUMNS":     "200",
@@ -79,6 +78,11 @@ func (c Container) Args(dir string, argv ...string) []string {
 	sort.Strings(keys)
 	for _, k := range keys {
 		args = append(args, "--env", k+"="+env[k])
+	}
+	if c.Server != "" {
+		// The helper answers DNS on the loopback, so every name looked up inside is recorded.
+		// No search domain, so a name is recorded as the program asked for it.
+		args = append(args, "--dns", strings.Split(ResolverAddr, ":")[0], "--dns-search", ".", "--hostname", Hostname)
 	}
 	args = append(args, Image)
 	if c.Server != "" {

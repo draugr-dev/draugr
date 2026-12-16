@@ -82,6 +82,9 @@ You can see exactly what would leave your machine before it does, using the tool
 mend ua -c <config> -d <dir> -offline true    # writes the payload instead of sending it
 ```
 
+Under `--offline` (or `DRAUGR_OFFLINE`, or `offline: true`) this scanner is refused before anything
+is uploaded. [Air-gapped](../../docs/guides/air-gapped.md) names the scanners that run offline.
+
 ## Effects
 
 | | |

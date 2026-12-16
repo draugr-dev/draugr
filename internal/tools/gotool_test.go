@@ -10,6 +10,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/standin"
 )
 
@@ -568,5 +569,52 @@ func TestInstallGoToolTakesAnExplicitVersion(t *testing.T) {
 	}
 	if got.Version != "1.6.0" {
 		t.Errorf("version = %q, want the requested 1.6.0", got.Version)
+	}
+}
+
+// Offline, govulncheck's version comes from the binary rather than from `-version`, which asks
+// vuln.go.dev for the database's date. Online the probe runs as before, and a tool whose probe
+// stays on the machine runs it offline too.
+func TestDetectReadsGovulncheckFromTheBinaryOffline(t *testing.T) {
+	orig := readModuleVersion
+	t.Cleanup(func() { readModuleVersion = orig })
+	readModuleVersion = func(string) string { return "1.9.0" }
+	var ran [][]string
+	run := func(_ context.Context, argv []string, _ ...string) ([]byte, error) {
+		ran = append(ran, argv)
+		return []byte("Scanner: govulncheck@v1.8.0\n"), nil
+	}
+	lookPath := func(name string) (string, error) { return "/bin/" + name, nil }
+
+	if st := Detect(t.Context(), Catalog()["govulncheck"], lookPath, run); st.Version != "1.8.0" || len(ran) != 1 {
+		t.Errorf("online: version %q after %d runs, want the probe's 1.8.0 after one", st.Version, len(ran))
+	}
+	netpolicy.SetOffline(true)
+	t.Cleanup(func() { netpolicy.SetOffline(false) })
+	ran = nil
+	if st := Detect(t.Context(), Catalog()["govulncheck"], lookPath, run); st.Version != "1.9.0" || !st.Found || len(ran) != 0 {
+		t.Errorf("offline: version %q, found %v, after %v; want the binary's 1.9.0 and no run", st.Version, st.Found, ran)
+	}
+	if Detect(t.Context(), Catalog()["trivy"], lookPath, run); len(ran) != 1 {
+		t.Errorf("offline: trivy's probe ran %v, want once", ran)
+	}
+}
+
+// The module version is read from a real Go binary: the test's own, built from a checkout, records
+// none, and a file that is not Go records none either.
+func TestReadModuleVersion(t *testing.T) {
+	self, err := os.Executable()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := readModuleVersion(self); got != "" && !semverRE.MatchString(got) {
+		t.Errorf("the test binary = %q", got)
+	}
+	notGo := filepath.Join(t.TempDir(), "x")
+	if err := os.WriteFile(notGo, []byte("#!/bin/sh\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if got := readModuleVersion(notGo); got != "" {
+		t.Errorf("a script = %q, want nothing", got)
 	}
 }

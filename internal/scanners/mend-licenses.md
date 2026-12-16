@@ -88,6 +88,9 @@ inventory, names, versions, ecosystems, checksums, and the absolute paths on the
 where they were found. See that document for Mend's published position on source code, and for
 what their privacy notice does and does not address.
 
+Under `--offline` (or `DRAUGR_OFFLINE`, or `offline: true`) this scanner is refused before anything
+is uploaded. [Air-gapped](../../docs/guides/air-gapped.md) names the scanners that run offline.
+
 ## Data
 
 Nothing fetched ahead of a scan. Mend is an API this scanner calls per target, so the traffic

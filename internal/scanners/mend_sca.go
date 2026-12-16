@@ -98,6 +98,9 @@ func (s mendSCAScanner) Scan(ctx context.Context, target plugin.Target, cfg plug
 	if !ok {
 		return sarif.Report{}, fmt.Errorf("%s scans repositories, not a %s", mendSCAScannerName, target.Kind())
 	}
+	if err := mendOfflineRefusal(s.env); err != nil {
+		return sarif.Report{}, err
+	}
 	settings, err := mendSettings(cfg, s.env)
 	if err != nil {
 		return sarif.Report{}, err

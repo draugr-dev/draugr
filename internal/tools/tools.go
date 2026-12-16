@@ -9,6 +9,7 @@ package tools
 
 import (
 	"context"
+	"debug/buildinfo"
 	"encoding/json"
 	"errors"
 	"io/fs"
@@ -18,6 +19,8 @@ import (
 	"regexp"
 	"sort"
 	"strings"
+
+	"github.com/draugr-dev/draugr/internal/netpolicy"
 )
 
 // Tool describes an external executable a scanner shells out to.
@@ -44,6 +47,11 @@ type Tool struct {
 	// asks on every scan, so the question would reach the network on a machine that has said it
 	// has none. Disabling that returns the same answer.
 	ProbeEnv []string
+	// VersionReachesNetwork says the version probe contacts a host and no setting stops it.
+	// govulncheck's does: `-version` prints the vulnerability database's date, which it reads from
+	// vuln.go.dev unless -db names a local copy. Offline, the version is read from the binary's Go
+	// build information instead, and the probe does not run.
+	VersionReachesNetwork bool
 	// DataArgs probes for data the tool needs beyond its own binary, Nuclei's template set, for
 	// instance. Empty means the binary is all there is.
 	//
@@ -205,6 +213,8 @@ func Catalog() map[string]Tool {
 			Binary:      "govulncheck",
 			VersionArgs: []string{"-version"},
 			VersionFrom: GovulncheckVersion,
+			// Without -db, -version asks vuln.go.dev for the database's date.
+			VersionReachesNetwork: true,
 			InstallHint: "draugr tools install govulncheck, it is distributed as a Go package " +
 				"and needs a Go toolchain to build",
 			Category: CategoryScanner,
@@ -350,6 +360,18 @@ func All() []Tool {
 // that is not a Go binary.
 var readBuildGo = ReadBuildGo
 
+// readModuleVersion reads the version of the module a Go binary was built from, without running
+// it: "1.9.0" for one built by `go install golang.org/x/vuln/cmd/govulncheck@v1.9.0`. Empty for a
+// binary that is not Go, or one built from a checkout, which records "(devel)". A variable so a test
+// can name one for a path.
+var readModuleVersion = func(path string) string {
+	info, err := buildinfo.ReadFile(path)
+	if err != nil {
+		return ""
+	}
+	return semverRE.FindString(info.Main.Version)
+}
+
 // Detect reports whether a tool is on PATH and, if so, its version. lookPath and run are
 // injectable for testing; nil uses the real environment.
 func Detect(ctx context.Context, t Tool, lookPath LookPathFunc, run RunFunc) Status {
@@ -375,6 +397,10 @@ func Detect(ctx context.Context, t Tool, lookPath LookPathFunc, run RunFunc) Sta
 	}
 
 	if len(t.VersionArgs) == 0 {
+		return st
+	}
+	if t.VersionReachesNetwork && netpolicy.Offline() {
+		st.Version = readModuleVersion(path)
 		return st
 	}
 	out, err := run(ctx, append([]string{t.Binary}, t.VersionArgs...), t.ProbeEnv...)

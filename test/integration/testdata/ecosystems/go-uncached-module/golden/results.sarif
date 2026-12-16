@@ -1,0 +1,237 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "automationDetails": {
+        "id": "go-uncached-module/"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": [
+            {
+              "descriptor": {
+                "id": "unread-files"
+              },
+              "level": "warning",
+              "locations": [
+                {
+                  "physicalLocation": {
+                    "artifactLocation": {
+                      "uri": "go.mod",
+                      "uriBaseId": "%SRCROOT%"
+                    }
+                  },
+                  "properties": {
+                    "repository": "./go-uncached-module"
+                  }
+                }
+              ],
+              "message": {
+                "text": "go.mod: govulncheck: main.go:9:2: module lookup disabled by GOPROXY=off"
+              },
+              "properties": {
+                "component": "go-uncached-module",
+                "controls": [
+                  "sca"
+                ],
+                "kind": "unread-files"
+              }
+            }
+          ]
+        }
+      ],
+      "originalUriBaseIds": {
+        "%SRCROOT%": {
+          "description": {
+            "text": "The root of the scanned source tree."
+          }
+        }
+      },
+      "properties": {
+        "draugr/provenance": [
+          {
+            "component": "go-uncached-module",
+            "fields": {
+              "controls": "[\"sast\",\"sca\"]",
+              "criticality": "",
+              "exposure": "",
+              "repositories": "[\"./go-uncached-module\"]",
+              "repositoryScopes": "[{\"url\":\"./go-uncached-module\"}]",
+              "settings": "{\"sast\":{\"gosec\":\"26b3426b2593763c\",\"semgrep\":\"b7dc266d05bfd164\"}}"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "fields": {
+              "controls": "[]",
+              "exclusions": "[]",
+              "files": "[{\"kind\":\"setting\",\"path\":\"${{ DRAUGR_SEALED_SEMGREP_RULES }}\",\"digests\":[\"3c14e98110ed4aff\"]}]"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "fields": {
+              "database": "local copy, fetched <today>"
+            },
+            "tool": "govulncheck",
+            "version": "<cleared>"
+          },
+          {
+            "fields": {
+              "repository": "./go-uncached-module",
+              "revision": "<cleared>"
+            },
+            "tool": "gosec",
+            "version": "<cleared>"
+          },
+          {
+            "fields": {
+              "repository": "./go-uncached-module",
+              "revision": "<cleared>"
+            },
+            "tool": "govulncheck",
+            "version": "<cleared>"
+          },
+          {
+            "fields": {
+              "repository": "./go-uncached-module",
+              "revision": "<cleared>"
+            },
+            "tool": "semgrep",
+            "version": "<cleared>"
+          },
+          {
+            "fields": {
+              "repository": "./go-uncached-module",
+              "revision": "<cleared>"
+            },
+            "tool": "trivy-fs",
+            "version": "<cleared>"
+          }
+        ]
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "golang.org/x/text v0.3.6 → v0.3.7: Fixture: out-of-bounds read in golang.org/x/text/language"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "component": "go-uncached-module",
+            "control": "sca",
+            "fingerprint": "<cleared>",
+            "package": {
+              "ecosystem": "gomod",
+              "fixedVersion": "v0.3.7",
+              "name": "golang.org/x/text",
+              "purl": "pkg:golang/golang.org/x/text@v0.3.6",
+              "version": "v0.3.6"
+            },
+            "priority": "P1",
+            "repository": "./go-uncached-module",
+            "scanner": "trivy-fs",
+            "tool": "trivy"
+          },
+          "ruleId": "CVE-2021-38561"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "golang.org/x/text v0.3.6 → v0.3.8: Fixture: denial of service through a crafted Accept-Language header"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "component": "go-uncached-module",
+            "control": "sca",
+            "fingerprint": "<cleared>",
+            "package": {
+              "ecosystem": "gomod",
+              "fixedVersion": "v0.3.8",
+              "name": "golang.org/x/text",
+              "purl": "pkg:golang/golang.org/x/text@v0.3.6",
+              "version": "v0.3.6"
+            },
+            "priority": "P1",
+            "repository": "./go-uncached-module",
+            "scanner": "trivy-fs",
+            "tool": "trivy"
+          },
+          "ruleId": "CVE-2022-32149"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "Draugr",
+          "rules": [
+            {
+              "fullDescription": {
+                "text": "Fixture advisory for Draugr's sealed tests."
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2021-38561",
+              "id": "CVE-2021-38561",
+              "name": "CVE-2021-38561",
+              "properties": {
+                "tags": [
+                  "scanner:trivy"
+                ]
+              },
+              "shortDescription": {
+                "text": "Fixture: out-of-bounds read in golang.org/x/text/language"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Fixture advisory for Draugr's sealed tests."
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2022-32149",
+              "id": "CVE-2022-32149",
+              "name": "CVE-2022-32149",
+              "properties": {
+                "tags": [
+                  "scanner:trivy"
+                ]
+              },
+              "shortDescription": {
+                "text": "Fixture: denial of service through a crafted Accept-Language header"
+              }
+            }
+          ],
+          "version": "<cleared>"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}
