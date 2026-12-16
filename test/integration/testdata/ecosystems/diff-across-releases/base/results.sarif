@@ -6,7 +6,7 @@
       "tool": {
         "driver": {
           "name": "Draugr",
-          "version": "0.203.0",
+          "version": "0.204.0",
           "rules": [
             {
               "id": "draugr-fixture-os-popen",
