@@ -485,6 +485,7 @@ func (s repoScanner) Scan(ctx context.Context, target plugin.Target, cfg plugin.
 	if s.spreadPoms {
 		spreadPomFindings(&report, dir)
 	}
+	locatePomLines(report.Results, dir)
 	stampLineHashes(report.Results, dir)
 	markPomScopes(report.Results, dir)
 	markOwnPackages(report.Results, dir)
