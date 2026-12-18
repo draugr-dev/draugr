@@ -4,6 +4,7 @@ package integration
 
 import (
 	"encoding/json"
+	"maps"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -29,6 +30,24 @@ const (
 	// cloudLiveRunEnv is the run the fixture was applied for, the suffix of its resources' names.
 	cloudLiveRunEnv = "DRAUGR_CLOUD_LIVE_RUN"
 )
+
+// cloudLiveDisabled is each Prowler service whose API is off in the fixture project, with the reason a
+// scan gives for it. draugr-ops turns on compute, logging, monitoring and storage, and the bootstrap
+// cloudresourcemanager, iam and serviceusage, so turning on one of these there takes its line out here.
+//
+// The list is exact rather than "anything disabled is fine": a Prowler that reworded the line it logs
+// for a disabled API would leave these services out of the report, which then reads as a project
+// holding nothing of that kind.
+var cloudLiveDisabled = map[string]string{
+	"accessapproval":    "accessapproval.googleapis.com disabled",
+	"apikeys":           "apikeys.googleapis.com disabled",
+	"bigquery":          "bigquery.googleapis.com disabled",
+	"cloudsql":          "sqladmin.googleapis.com disabled",
+	"dataproc":          "dataproc.googleapis.com disabled",
+	"dns":               "dns.googleapis.com disabled",
+	"essentialcontacts": "essentialcontacts.googleapis.com disabled",
+	"kms":               "cloudkms.googleapis.com disabled",
+}
 
 func TestLiveCloudAccount(t *testing.T) {
 	project := os.Getenv(cloudLiveProjectEnv)
@@ -118,26 +137,36 @@ func TestLiveCloudAccount(t *testing.T) {
 		}
 	}
 
-	unread := map[string]bool{}
-	for _, u := range doc.UnreadChecks {
-		unread[u.Service] = true
-		if !strings.HasPrefix(u.Reason, "denied ") {
-			t.Errorf("%s's reason names no permission: %q", u.Service, u.Reason)
-		}
-	}
 	switch expect {
 	case "narrow":
 		// It can see the project and read none of its services.
+		unread := map[string]bool{}
+		for _, u := range doc.UnreadChecks {
+			unread[u.Service] = true
+			if !strings.HasPrefix(u.Reason, "denied ") {
+				t.Errorf("%s's reason names no permission: %q", u.Service, u.Reason)
+			}
+		}
 		if !unread["compute"] {
 			t.Errorf("a scan that cannot read compute left it unlisted: %+v", doc.UnreadChecks)
 		}
 	default:
-		// Everything Prowler documents is held, so nothing is unread. This run's firewall rules have no
-		// region and are the whole account's; its subnet is in us-central1 and is the component's that
-		// claims the region.
-		if len(doc.UnreadChecks) > 0 {
-			t.Errorf("a full scan left checks unread: %+v", doc.UnreadChecks)
+		// Everything Prowler documents is held, so nothing is denied, and only the services whose API the
+		// project has off are unread, for both components.
+		unread := map[string]map[string]string{"platform": {}, "network": {}}
+		for _, u := range doc.UnreadChecks {
+			if unread[u.Component] == nil {
+				unread[u.Component] = map[string]string{}
+			}
+			unread[u.Component][u.Service] = u.Reason
 		}
+		for component, got := range unread {
+			if !maps.Equal(got, cloudLiveDisabled) {
+				t.Errorf("%s's unread services are %v, want the ones the project has off, %v", component, got, cloudLiveDisabled)
+			}
+		}
+		// This run's firewall rules have no region and are the whole account's; its subnet is in
+		// us-central1 and is the component's that claims the region.
 		var found []string
 		for _, r := range log.Runs {
 			for _, res := range r.Results {
