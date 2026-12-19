@@ -32,6 +32,10 @@ var awsCheckReads = map[string][]string{
 	"apigateway_restapi_logging_enabled":                                                  {"apigateway"},
 	"apigatewayv2_api_access_logging_enabled":                                             {"apigatewayv2"},
 	"awslambda_function_not_publicly_accessible":                                          {"awslambda"},
+	"bedrock_guardrail_contextual_grounding_filter_enabled":                               {"bedrock"},
+	"bedrock_guardrail_sensitive_information_filter_enabled":                              {"bedrock"},
+	"bedrock_guardrail_sensitive_information_filter_enforced":                             {"bedrock"},
+	"bedrock_model_invocation_logging_enabled":                                            {"bedrock"},
 	"cloudfront_distributions_logging_enabled":                                            {"cloudfront"},
 	"cloudtrail_kms_encryption_enabled":                                                   {"cloudtrail"},
 	"cloudtrail_log_file_validation_enabled":                                              {"cloudtrail"},
@@ -93,6 +97,7 @@ var awsCheckReads = map[string][]string{
 	"macie_is_enabled":                                                                    {"macie", "s3"},
 	"organizations_delegated_administrators":                                              {"organizations"},
 	"rds_cluster_multi_az":                                                                {"rds"},
+	"rds_instance_deletion_protection":                                                    {"rds"},
 	"rds_instance_minor_version_upgrade_enabled":                                          {"rds"},
 	"rds_instance_multi_az":                                                               {"rds"},
 	"rds_instance_no_public_access":                                                       {"ec2", "rds", "vpc"},
@@ -116,9 +121,9 @@ var awsCheckReads = map[string][]string{
 //
 // An action IAM does not know simulates as denied, so a wrong name would set aside a service's
 // checks for everybody. A service whose calls no such source names is left out, and its denials
-// come from the log alone: apigateway, apigatewayv2, awslambda, cloudfront, config, glacier,
-// organizations, rds, securityhub, sqs and vpc. So is a call made only in some accounts, such as
-// macie2:GetAutomatedDiscoveryConfiguration, made only where Macie is on.
+// come from the log alone: apigateway, apigatewayv2, awslambda, bedrock, cloudfront, config,
+// glacier, organizations, rds, securityhub, sqs and vpc. So is a call made only in some accounts,
+// such as macie2:GetAutomatedDiscoveryConfiguration, made only where Macie is on.
 var awsServiceActions = map[string][]string{
 	"accessanalyzer": {"access-analyzer:ListAnalyzers"},
 	"account":        {"account:GetContactInformation"},

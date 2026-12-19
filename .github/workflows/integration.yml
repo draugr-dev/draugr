@@ -669,7 +669,7 @@ jobs:
       - name: Build draugr
         run: make build
 
-      # Prowler 5.53.0, tools.ProwlerTablesVersion, so the live run checks the release the read
+      # Prowler 5.55.0, tools.ProwlerTablesVersion, so the live run checks the release the read
       # tables come from. From its image, pinned by digest, rather than from PyPI with its two hundred
       # dependencies resolved at install time, on a job holding credentials. As root in the
       # container: the image's own user cannot write into the directory the scanner makes, which
@@ -683,7 +683,7 @@ jobs:
           exec docker run --rm --network host --user 0:0 -e HOME=/tmp \
             -v /tmp:/tmp -v "$GITHUB_WORKSPACE:$GITHUB_WORKSPACE" \
             -e GOOGLE_APPLICATION_CREDENTIALS -e HTTPS_PROXY -e https_proxy -e NO_PROXY -e no_proxy \
-            prowlercloud/prowler@sha256:33c2e70cd610aa02d74df35f1db22f9e1f92d2a457599f01423e7ecd965a16dc "$@"
+            prowlercloud/prowler@sha256:04538c3d4e52f7ec31317ed4f6e3869ab497a0ab8145ec76c480b25a0ab4f86f "$@"
           SH
           chmod +x "$RUNNER_TEMP/bin/prowler"
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
