@@ -155,8 +155,16 @@ func TestAnAWSLogLevelHidingWarningsIsSaid(t *testing.T) {
 	}
 }
 
-// recordedAWSScan is the recorded run as the fake Prowler replays it: every CIS 7.0 check listed,
-// the recorded findings and the recorded log.
+// addedSinceTheRecording are the checks Prowler put in cis_7.0_aws after the release the recorded run
+// was made with, which that release neither lists nor runs.
+var addedSinceTheRecording = []string{
+	"bedrock_guardrail_contextual_grounding_filter_enabled", "bedrock_guardrail_sensitive_information_filter_enabled",
+	"bedrock_guardrail_sensitive_information_filter_enforced", "bedrock_model_invocation_logging_enabled",
+	"rds_instance_deletion_protection",
+}
+
+// recordedAWSScan is the recorded run as the fake Prowler replays it: every CIS 7.0 check its release
+// lists, the recorded findings and the recorded log.
 func recordedAWSScan(t *testing.T) *fakeProwler {
 	t.Helper()
 	data, err := os.ReadFile(filepath.Join(awsFixtures, "scan.ocsf.json"))
@@ -171,7 +179,10 @@ func recordedAWSScan(t *testing.T) *fakeProwler {
 	if err != nil {
 		t.Fatal(err)
 	}
-	return &fakeProwler{checks: slices.Sorted(maps.Keys(awsCheckReads)), findings: findings, log: string(log)}
+	checks := slices.DeleteFunc(slices.Sorted(maps.Keys(awsCheckReads)), func(c string) bool {
+		return slices.Contains(addedSinceTheRecording, c)
+	})
+	return &fakeProwler{checks: checks, findings: findings, log: string(log)}
 }
 
 // partly returns the checks a report marks partly read and those it marks unread.
@@ -247,6 +258,54 @@ func TestProwlerReadsTheRecordedAWSDenialsPerCheck(t *testing.T) {
 		if !strings.Contains(got, part) {
 			t.Errorf("provenance = %q, want %q in it", got, part)
 		}
+	}
+}
+
+// The preflight asks about no Bedrock action, so a refused call is known from the log alone: the check
+// it left with no result is unread, the one that still failed keeps its finding and is partly read, and
+// a Region Bedrock is not in, which answers with a ValidationException, is no refusal. The log lines
+// follow bedrock_service.py in Prowler 5.55.0.
+func TestProwlerReadsABedrockDenialFromTheLog(t *testing.T) {
+	const guardrails, logging = "bedrock_guardrail_sensitive_information_filter_enabled", "bedrock_model_invocation_logging_enabled"
+	line := func(text string) string {
+		return `{"timestamp": "2026-12-19 00:00:00,000", "filename": "bedrock_service.py:175", "level": "ERROR", ` +
+			`"module": "bedrock_service", "message": "us-east-1 -- ` + text + `"}` + "\n"
+	}
+	for _, tc := range []struct {
+		name, log      string
+		partly, unread []string
+		wantReason     string
+		wantLogDecided bool
+	}{
+		{"a refused call", line("ClientError[157]: An error occurred (AccessDeniedException) when calling the ListGuardrails operation: " +
+			"User: arn:aws:sts::123456789012:assumed-role/reader/scan is not authorized to perform: bedrock:ListGuardrails"),
+			[]string{logging}, []string{guardrails}, "denied bedrock:ListGuardrails", false},
+		{"a Region without Bedrock", line("ClientError[157]: An error occurred (ValidationException) when calling the ListGuardrails operation: " +
+			"Unknown Operation"), nil, nil, "", true},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := &fakeProwler{checks: []string{guardrails, logging}, log: tc.log,
+				findings: []map[string]any{ocsf(logging, "FAIL", "medium", "us-east-1", "arn:aws:bedrock:us-east-1:123456789012:model-invocation-logging")}}
+			report, err := newTestProwler(f, &grantAll{}).Scan(context.Background(), webProd, nil)
+			if err != nil {
+				t.Fatal(err)
+			}
+			partly, unread := partlyAndUnread(report)
+			if !slices.Equal(partly, tc.partly) || !slices.Equal(unread, tc.unread) {
+				t.Errorf("partly read = %v, unread = %v; want %v and %v", partly, unread, tc.partly, tc.unread)
+			}
+			for _, u := range report.Unchecked {
+				if u.Group != "bedrock" || u.Reason != tc.wantReason {
+					t.Errorf("row = %+v, want bedrock and %q", u, tc.wantReason)
+				}
+			}
+			if len(report.Results) != 1 {
+				t.Errorf("findings = %+v, want the one Prowler failed", report.Results)
+			}
+			if got := slices.ContainsFunc(report.Decided, func(d sarif.Taxon) bool { return d.ID == logging }); got != tc.wantLogDecided {
+				t.Errorf("%s decided = %v, want %v", logging, got, tc.wantLogDecided)
+			}
+		})
 	}
 }
 
@@ -357,8 +416,8 @@ func TestAWSActionsBelongToServicesTheChecksRead(t *testing.T) {
 
 // Every check of the default framework has its reads listed, so none falls back to its name.
 func TestEveryCISAWSCheckHasItsReads(t *testing.T) {
-	if len(awsCheckReads) != 82 {
-		t.Errorf("%d checks, want cis_7.0_aws's 82", len(awsCheckReads))
+	if len(awsCheckReads) != 87 {
+		t.Errorf("%d checks, want cis_7.0_aws's 87", len(awsCheckReads))
 	}
 	aws := prowlerClouds["aws"]
 	if got := aws.checkReads("cloudwatch_changes_to_vpcs_alarm_configured"); !slices.Equal(got, []string{"cloudtrail", "cloudwatch"}) {

@@ -1,0 +1,1 @@
+- **Prowler 5.55.0 is the release the cloud checks are read against.** The AWS checks then follow CIS 7.1.0, which Prowler still names `cis_7.0_aws`, with four Amazon Bedrock checks and RDS deletion protection added. `draugr doctor` suggests `pip install prowler==5.55.0` when another release is on PATH, and earlier ones still run.
