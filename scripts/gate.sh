@@ -159,7 +159,16 @@ fi
 
 echo "▶ govulncheck"
 if vulncheck="$(tool govulncheck)"; then
-	"$vulncheck" ./...
+	if ! "$vulncheck" ./...; then
+		# govulncheck reads the standard library of the Go that runs it. On another patch release than
+		# CI's, it reports advisories CI does not, which read like a defect in the change being gated.
+		have="$(go env GOVERSION)"
+		pin="go$(sed -n 's/^  GO_VERSION: "\(.*\)"$/\1/p' .github/workflows/ci.yml)"
+		if [ "$have" != "$pin" ]; then
+			echo "  this ran on $have and CI builds with $pin: install $pin and run the gate again" >&2
+		fi
+		exit 1
+	fi
 else
 	echo "  govulncheck not installed, skipping (CI still enforces it)"
 	skipped+=(govulncheck)
