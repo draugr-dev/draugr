@@ -1118,13 +1118,13 @@ that decided, `config.controls.secrets.detectSecretsBaselines` or a component's 
 
 `nonShippingPaths` decides whether a finding in a file under a directory of documentation, examples
 or tests, or in a Go test file, counts. `sast`, `iac` and `sca` each take it under the control, and
-each reads its own. `secrets` does not take it. Its findings are labeled and listed after the
-shipped code's, but always counted, because a credential committed in a test fixture is as live as
-one committed beside the code if it is real. Their fix reads `rotate the credential if it is real`.
+each reads its own. `secrets` does not take it. Its findings are always labeled, listed and counted
+as under `report`, because a credential committed in a test fixture is as live as one committed
+beside the code if it is real. Their fix reads `rotate the credential if it is real`.
 
 | Value | Each finding in a file under one of these directories |
 |---|---|
-| `report`, the default | Is counted, labeled with the kind of directory beside its location, and listed after every finding in shipped code |
+| `report`, the default | Is counted, labeled with the kind of directory beside its location, and listed after the findings in shipped code, except that the console lists any finding that fails the gate first |
 | `suppress` | Stays in the report and in `report.json`, suppressed with the reason `in docs, examples or tests`, and out of the counts and the gate |
 
 ```yaml
