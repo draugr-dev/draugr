@@ -16,11 +16,11 @@ _Nothing yet._
 
 ### Changed
 
-- **`draugr tools install` builds govulncheck 1.11.0 with go1.27.5**, which was pinned at 1.10.0 and built with go1.27.4.
+- **`draugr tools install` builds govulncheck 1.11.0 with go1.27.5**, up from 1.10.0 with go1.27.4. Run it again to replace a copy you already installed.
 
-- **`draugr tools install` fetches semgrep 1.189.0**, which was pinned at 1.188.0.
+- **`draugr tools install` fetches semgrep 1.189.0**, up from 1.188.0. Run it again to replace a copy you already installed.
 
-- **Prowler 5.55.0 is the release the cloud checks are read against.** The AWS checks then follow CIS 7.1.0, which Prowler still names `cis_7.0_aws`, with four Amazon Bedrock checks and RDS deletion protection added. `draugr doctor` suggests `pip install prowler==5.55.0` when another release is on PATH, and earlier ones still run.
+- **The `cloud` control now expects Prowler 5.55.0**, up from 5.53.0. With that release installed, the AWS checks follow CIS 7.1.0, which adds four Amazon Bedrock checks and RDS deletion protection; Prowler still names it `cis_7.0_aws`. `draugr doctor` gives the `pip install` command when the Prowler on PATH is older or newer, and other releases still run.
 
 ### Fixed
 
