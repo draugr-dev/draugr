@@ -6,7 +6,7 @@
       "tool": {
         "driver": {
           "name": "Draugr",
-          "version": "0.204.0",
+          "version": "0.205.0",
           "rules": [
             {
               "id": "draugr-fixture-os-popen",
@@ -132,7 +132,7 @@
         "draugr/provenance": [
           {
             "tool": "semgrep",
-            "version": "1.188.0",
+            "version": "1.189.0",
             "fields": {
               "repository": "./diff-across-releases",
               "revision": "<commit:0>"
