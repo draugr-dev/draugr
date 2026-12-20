@@ -15,6 +15,8 @@ vulnerable shop, in four steps:
 3. open one finding in the HTML report;
 4. see how a pull request is gated, and run the same gate on your machine.
 
+Video: [Draugr: from a first scan to a pull-request gate](https://youtu.be/TamJZNOjIag) (3:50).
+
 Every block of output comes from Draugr 0.196.0 on demo commit `bb729745`, run on 2026-11-29. A
 newer release or commit prints different counts, and so can a later day, because the scanners read
 advisory databases that change over time. A line reading `…` stands for lines cut from the output.

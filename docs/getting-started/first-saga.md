@@ -12,6 +12,8 @@ security surface and the controls that must pass. This page walks you from a one
 classified, multi-control descriptor. For the exhaustive field list, see the [Saga
 schema](../reference/saga-schema.md).
 
+Video: [Your first Saga: draugr init, validate and doctor](https://youtu.be/NAwZpL8KhoI) (1:30).
+
 > **Shortcut:** `draugr init` scaffolds this file from what your tree holds: dependency files,
 > copied JavaScript, infrastructure code, Dockerfiles and OpenAPI documents. And if you just want a scan now, `draugr scan .` needs no Saga at all.
 

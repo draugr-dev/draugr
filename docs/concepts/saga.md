@@ -10,6 +10,8 @@ order: 10
 Draugr turns a description of your app into trustworthy, audit-ready security evidence. The
 starting point is the **Saga**.
 
+Video: [The Saga: declare what a scanner can't see](https://youtu.be/YUCarpn57l8) (1:43).
+
 `draugr.saga.yaml` is the source of truth, a *security bill of materials for a running application*.
 It lists your **components** (repositories, images, hosts, Kubernetes clusters, cloud accounts) and which **controls**
 must pass. You write what you know; Draugr works out the rest.
@@ -106,6 +108,8 @@ It doesn't count toward the verdict, and it doesn't disappear.
 This is deliberate. A finding that vanishes is indistinguishable from one that was never made, and
 the question an auditor asks is never "did the scanner run". It's "who decided this was acceptable,
 and when". See [`config.exclude`](../reference/saga-schema.md#configexclude).
+
+Video: [Saga exclusions: accepting a finding without deleting it](https://youtu.be/oxnSi4GXZlg) (1:22).
 
 The same holds for acceptances Draugr did not make. A **supplier's VEX claim** and a **comment in
 the code**, a Semgrep `nosem`, a linter pragma, both set a finding aside, and both are reported

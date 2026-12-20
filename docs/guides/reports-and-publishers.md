@@ -25,6 +25,8 @@ config:
       reports: [{format: sarif}]
 ```
 
+Video: [Saga publishers: where a scan's results go, and what each destination gets](https://youtu.be/sa2oFhQOJlE) (1:32).
+
 **A destination that can deliver only one thing renders it for itself.** `kind: github` and
 `kind: draugr-api` are complete instructions: the format is not a choice anybody makes, and a
 descriptor that had to name it would be one that fails when somebody forgets. `reports` is for

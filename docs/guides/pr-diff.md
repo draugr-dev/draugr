@@ -12,6 +12,8 @@ order: 30
 branch. This lets you gate a PR only on the findings it *introduces*, not the pre-existing backlog,
 so the gate stays adoptable where a whole-backlog gate would block every PR.
 
+Video: [Saga gate on new findings: judge a pull request on what it adds](https://youtu.be/oFM0fuN0egw) (1:37).
+
 ## How it works
 
 **Draugr stores nothing.** There is no baseline kept on a server, no history of previous runs, no

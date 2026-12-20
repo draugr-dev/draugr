@@ -17,6 +17,8 @@ A repository's GitHub code-scanning and Dependabot alerts can be read from GitHu
 file at all ([Import GitHub's alerts](#import-githubs-alerts)), and so can a SonarQube project's
 security issues ([Import SonarQube](#import-sonarqube)).
 
+Video: [Import scan results from your own scanners: Saga imports](https://youtu.be/iF3x8lgDLVU) (1:21).
+
 The steps below use Bandit, which writes no commit into its SARIF, so they include binding the file
 to the commit it scanned. Another tool's file follows the same steps, with its own export command and
 quirks ([Import each tool's file](importing-each-tool.md)) and the limits

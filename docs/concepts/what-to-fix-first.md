@@ -11,6 +11,8 @@ A scan of a real project produces hundreds of findings. Ranking them by severity
 correctly ordered list that is still no use, because the top of it is usually work nobody reading
 it can do.
 
+Video: [Where to focus first: from 1,275 findings to 50 changes](https://youtu.be/UCbs6I-Bb3o) (1:59).
+
 Draugr's fix list answers a different question: **what should I do, and what will it clear?**
 
 ```
@@ -222,6 +224,8 @@ in **Wait for a release** only when none has. Its findings read `update <image>`
 `--view compact` and `fix update <image>` in the default view. The row names no target version: the
 fixes Draugr knows are versions of packages inside the image, not of the image. Its licenses become a second action, a review of what
 the image carries, because a newer image carries the same licenses.
+
+Video: [Saga: container images, and who can fix them](https://youtu.be/nWGr5qYSLw8) (1:30).
 
 On `self` (the default), a package inside the image is yours, and the rows say to upgrade it.
 
