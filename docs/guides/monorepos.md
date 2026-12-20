@@ -141,6 +141,8 @@ COMPONENTS
 
 Every control still runs; what narrowed is which components they ran against.
 
+Video: [Saga labels: scan only your team's part of a shared repository](https://youtu.be/sUsuQxobwMA) (1:26).
+
 The team's pipeline is about the team's code, so its pull-request comment is too. Use a label rather
 than `--components`: a team knows the label it files under, and a list of component names in a
 pipeline file goes stale the first time somebody adds a component.

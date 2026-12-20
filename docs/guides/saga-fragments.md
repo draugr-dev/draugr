@@ -36,6 +36,8 @@ config:
         find. The material is fake and was never valid anywhere.
 ```
 
+Video: [Saga fragments: one descriptor in several files, and what they may not change](https://youtu.be/yL1tfss2h6M) (1:37).
+
 Who accepted a finding is whoever approved the change that wrote its exclusion, recorded in that
 change's review where the branch requires one. A scan's `report.json` names each exclusion's file
 and line and the last commit to change that line, whose author wrote the line, and `draugr scan

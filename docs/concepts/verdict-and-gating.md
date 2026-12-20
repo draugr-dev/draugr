@@ -12,6 +12,8 @@ pass/fail verdict plus audit-ready evidence. This page covers how the run flows 
 verdict gates a pipeline; for the stage-by-stage internals see the
 [pipeline deep-dive](../contributing/pipeline.md).
 
+Video: [Saga gate: what fails the build, and why a scan that never ran fails too](https://youtu.be/OWhZ_1Riqa0) (1:24).
+
 ## The pipeline
 
 ```

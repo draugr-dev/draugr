@@ -16,6 +16,7 @@ order: 10
 - **License / terms:** native Draugr code (Apache-2.0). [OWASP Secure Headers
   Project](https://owasp.org/www-project-secure-headers/) is a **reference only**, no code or
   data is bundled.
+- **Video:** [Saga: security headers, read for what they allow](https://youtu.be/-ifG8jhG38s) (1:35)
 
 ## What it does
 

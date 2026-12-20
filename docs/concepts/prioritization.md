@@ -18,6 +18,8 @@ finding's **severity**. Severity starts as the scanner's rating, and **signals**
 code move it before the band is read: KEV, EPSS and dependency health raise it, reachability lowers
 it. The **context floor** moves the tier for a leaked credential.
 
+Video: [Why Draugr ranks by priority, not severity alone](https://youtu.be/_1WxVVTGrck) (1:38).
+
 This page follows one finding through each step, and so does
 [Reducing the noise](reducing-the-noise.md). The **ledger CVE** is a CVSS 7.5 flaw in a Go module
 that the `ledger` component depends on; `ledger` declares `exposure: internal` and
@@ -119,6 +121,8 @@ itself on the finding it moved with a **mark**. On the ledger CVE, every raise r
 P1, and the lowering leaves P2 in place.
 
 ![The ledger CVE under each signal: four raise it to critical and P1, unreachable lowers it to medium with P2 held](../assets/prio-signals.svg)
+
+Video: [The signals that move a finding up or down](https://youtu.be/Yh-AiEk5H8A) (1:49).
 
 | mark | means | moves severity | turned on by | applied |
 |---|---|---|---|---|

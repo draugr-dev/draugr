@@ -44,6 +44,8 @@ with `${{ VAR_NAME }}`. The variable must be one of:
   `BUILD_SOURCEVERSION`, `BUILD_SOURCEBRANCHNAME`, `BUILD_BUILDID`, `BUILD_REPOSITORY_NAME`,
   `RELEASE_VERSION`, `IMAGE_TAG`, `GIT_SHA` and `KUBE_CONTEXT`.
 
+Video: [Saga substitution: one descriptor for every pipeline, and no secrets in it](https://youtu.be/S-jX_kYYXI4) (1:42).
+
 Any other name fails the load before anything runs, naming the variable, and the error is the same
 whether or not the job holds it. A listed name that is unset also fails the load, rather than
 leaving an empty value, except in an import's [`commit`](#componentsimports), where it leaves the
@@ -114,6 +116,8 @@ Each Kubernetes cluster the components run on, declared once by a name their `ku
 refer to. The facts that belong to the cluster itself are here rather than on each component, so
 every component on a cluster agrees about it.
 
+Video: [Saga: Kubernetes clusters, one cluster shared by many teams](https://youtu.be/C72htxa8ysg) (1:11).
+
 ```yaml
 clusters:
   prod-us:                      # the name components use
@@ -163,6 +167,8 @@ Each cloud account the components run in, declared once by a name their `cloud:`
 and checked by the [`cloud`](../../internal/controllers/cloud.md) control. An account is the unit a
 provider bills and grants permissions on: a Google Cloud project, an AWS account or an Azure
 subscription.
+
+Video: [Saga: cloud accounts, and the grant nobody reviews](https://youtu.be/DDoSajikbYQ) (1:13).
 
 ```yaml
 accounts:
@@ -731,6 +737,8 @@ links, so a page reached only through a link or a script is not tested unless a 
 A host can point it at an OpenAPI document instead, and it then tests the operations the service
 declares.
 
+Video: [Saga DAST: test a running API from its OpenAPI document](https://youtu.be/qdfgzAm6O-8) (1:49).
+
 ```yaml
 hosts:
   - url: https://staging.example.com
@@ -763,6 +771,8 @@ Paths resolve relative to where Draugr runs, like every other path in a descript
 `dast` probes an endpoint anonymously unless a host says otherwise. Against an application that
 requires a login that means it tests the login page, finds little, and passes, a verdict about the
 least interesting part of the system.
+
+Video: [Saga: a signed-in scan, and no quiet pass on the login page](https://youtu.be/oS1JNyk2tBI) (1:11).
 
 ```yaml
 hosts:
@@ -818,6 +828,8 @@ config:
         enabled: true             # opt-in: a second feed is a second party told about your hosts
         requestsPerMinute: 1000   # only if your key is a paid one; defaults to the free tier's 4
 ```
+
+Video: [Saga: scanner settings, refused when they do nothing](https://youtu.be/yDPWhyUtyIM) (1:09).
 
 **Every scanner declares the options it accepts**, and anything else under its block is rejected
 before the scan runs, naming the key it could not honor. That includes the scanners that accept
@@ -934,6 +946,8 @@ platform it is deployed into supplies the copy that runs.
 | `suppress`, the default | Stays in the report and in `report.json`, suppressed with the reason `provided by the runtime`, and out of the counts and the gate |
 | `report` | Is counted, with `provided` beside its package |
 
+Video: [Saga: provided dependencies, the server's libraries are not yours to ship](https://youtu.be/cXEF7r7ROzU) (1:31).
+
 ```yaml
 config:
   controls:
@@ -966,6 +980,8 @@ package's name and version and matches it against advisories for the product of 
 named like a product then takes that product's advisories, whatever it is. A project's own Dart
 package named `ffmpeg` gets every FFmpeg advisory, and the `Flutter` pod a Flutter app holds at
 version `1.0.0` gets the Flutter SDK's.
+
+Video: [Saga CPE matches: a package named like a product gets its advisories](https://youtu.be/v8CRZxMkGRw) (1:57).
 
 Grype's `apk` matcher also looks in the NVD by CPE, for a flaw Alpine's own data does not list. Such
 a match on an Alpine package is either a wrong match or a real flaw Alpine has not assessed, and
@@ -1020,6 +1036,8 @@ the crates.io crate `telemetry`.
 |---|---|
 | `suppress`, the default | Stays in the report and in `report.json`, suppressed with the reason `the project's own package`, and out of the counts and the gate |
 | `report` | Is counted, with `own` beside its package |
+
+Video: [Saga: findings that aren't yours, set aside by default](https://youtu.be/8URkw_rzoLg) (1:41).
 
 ```yaml
 config:
@@ -1235,6 +1253,8 @@ symbol. **Go only**, a reachability claim without its language is an overclaim.
 A CVE in a package whose publisher has walked away is a different problem from the same CVE in one
 that ships a fix next week, and no scanner reports the difference because it is not in the code.
 
+Video: [Saga dependency health: deprecated and malicious packages, and what is sent to check](https://youtu.be/LwRIfm4V1Gc) (1:14).
+
 ```yaml
 config:
   dependencyHealth:
@@ -1348,6 +1368,8 @@ P2  medium  4.3  CVE-2026-27205  sca  trivy  app/requirements.txt
 Where the scanners disagree about how bad it is, the **stronger reading is the one counted** and
 the row says what the other said. Where they agree, the rating is not repeated. Every scanner's own
 rule id, severity and score are in `report.json` and the SARIF either way.
+
+Video: [Saga: two scanners on one control, counted once](https://youtu.be/gQW5SR4wwDs) (0:59).
 
 Findings are matched on **repository, package and vulnerability id**, not on the rule id, because
 scanners spell an advisory differently. Grype reports `CVE-2020-14343-pyyaml` where Trivy reports
@@ -1811,6 +1833,8 @@ components:
 
 Reports dependency licenses that carry an obligation. Requires Trivy.
 
+Video: [Saga policies: which licenses you ship, and who may sign what you run](https://youtu.be/7LmQaezchZw) (1:55).
+
 > **Not legal advice.** License interpretation depends on facts Draugr can't know, whether you
 > distribute, how you link, which jurisdiction applies. Findings are a starting point for a
 > conversation, not a determination. See
@@ -1949,6 +1973,8 @@ an effect; the kinds that require consent (`mutate`, `privilege`) will not run u
 | `privilege` | needs access beyond what reading the target requires. **needs consent** |
 | `network` | sends traffic to the target rather than reading an artifact |
 | `disclosure` | sends information about the target to a third party |
+
+Video: [Saga allowEffects: what a scan may do to your systems, and who agreed to it](https://youtu.be/YNRySe3P_lw) (1:04).
 
 `network` and `disclosure` are recorded but not gated. The controls that do them exist to do
 them, and a prompt for the thing the control is *for* becomes a keystroke people learn to skip.
@@ -2111,6 +2137,8 @@ its size and the setting it goes past, `config.fixes.upgrade` or the component's
       component api · control sca · 4 findings · app/static/js/jquery.min.js vendored · CVE-2020-11023 +3
 ```
 
+Video: [Saga fix upgrades: the largest version step Draugr asks you to take](https://youtu.be/NV7lVcpFriU) (1:33).
+
 A package's two actions are listed together, ranked by the worse band of the two.
 
 | Value | The largest step proposed |
@@ -2177,6 +2205,8 @@ else can check out and reproduce, and "whatever was on one machine at one moment
 ```
 Scanned: https://github.com/acme/web at 3f9a1c2b (3 uncommitted files not included)
 ```
+
+Video: [Draugr scans your commit, not your working tree, and --working-tree for the fix loop](https://youtu.be/vFF6Tz59mFg) (1:06).
 
 **A repository is named by the repository, not by how you reached it.** Three details follow, and
 all three exist so that one repository reads as one thing however it was scanned.
@@ -2265,6 +2295,8 @@ CI does and does not disturb your branch.
 
 A monorepo holds more than one component, and a component is rarely the whole tree. `paths` and
 `ignore` narrow what a scan looks at.
+
+Video: [Saga scoping: one repository, a verdict for each part](https://youtu.be/JOUIfSlNWmU) (1:03).
 
 ```yaml
 repositories:
@@ -2699,6 +2731,8 @@ ACCEPTED
 Raises a finding's severity by real-world exploitability before it is ranked, so priority reflects
 what is being exploited rather than only what could be.
 
+Video: [Saga exploitability: rank by what is being exploited, and what your code can reach](https://youtu.be/_E9XATFS2ts) (1:38).
+
 ```yaml
 config:
   exploitability:
@@ -2979,6 +3013,8 @@ and each target whose inventory failed, with the reason.
 | `component` (default) | one document per distinct repository and image |
 | `project` | one document covering the whole release |
 | `both` | the per-target documents **and** the assembled one |
+
+Video: [Saga: one SBOM for the whole product, not one per repository](https://youtu.be/JnlBZep7yjo) (1:36).
 
 **Why this exists.** An SBOM is asked for per *product*. A customer questionnaire, EO 14028 and the
 CRA all want the bill of materials of the thing you shipped. Draugr scans per repository and image,

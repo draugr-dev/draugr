@@ -12,6 +12,7 @@ order: 30
 - **Target:** host (`hosts:` entries with an `https://` URL)
 - **Effects:** `network` (opens TLS connections to the endpoint, one handshake per protocol version tested, one per weak cipher-suite family (RC4, 3DES, RSA key exchange, CBC), plus one offering insecure cipher suites if the endpoint refuses the current ones)
 - **Status:** ✅ implemented
+- **Video:** [Saga: TLS and certificates, what your server really offers](https://youtu.be/eghj5cwXg9Q) (1:38)
 
 ## What it does
 

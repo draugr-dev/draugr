@@ -18,6 +18,8 @@ applies without a human reading it.
 draugr scan draugr.saga.yaml -o out/ --report vex     # out/openvex.json
 ```
 
+Video: [Saga: writing your own VEX, and keeping a supplier's claim theirs](https://youtu.be/Bu2rFd5gC7Q) (1:28).
+
 ## What comes out
 
 ```json
@@ -173,6 +175,8 @@ identifier cannot serve superseded claims.
 
 The other direction. A supplier ships a component and a document saying which of its CVEs do not
 affect it; point at the document and their analysis is applied to your findings.
+
+Video: [Saga VEX: apply a supplier's analysis, and keep it theirs](https://youtu.be/dUt3dp3Wpj0) (1:40).
 
 The value is not that findings disappear. `config.exclude` already does that, but that the analysis
 stays **theirs**. Retyping a supplier's `not_affected` into your own descriptor makes it

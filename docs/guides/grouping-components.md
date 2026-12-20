@@ -14,6 +14,8 @@ admin pages behind a staff sign-in. A component lists the repositories, images, 
 namespaces and cloud accounts it is built from and runs on, and every finding in them is ranked with
 its `exposure` and `criticality`.
 
+Video: [Saga components: who reaches each part, and one flaw ranked twice](https://youtu.be/95mlelvHkJk) (1:37).
+
 A repository has no answer to either question. It is where the code of one or more components lives,
 and the same holds for a directory, a cluster and a cloud account that runs several services.
 
