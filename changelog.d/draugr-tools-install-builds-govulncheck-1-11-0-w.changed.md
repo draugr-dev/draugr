@@ -1,1 +1,0 @@
-- **`draugr tools install` builds govulncheck 1.11.0 with go1.27.5**, which was pinned at 1.10.0 and built with go1.27.4.

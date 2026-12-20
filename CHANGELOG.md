@@ -12,6 +12,20 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.205.0] - 2026-12-20
+
+### Changed
+
+- **`draugr tools install` builds govulncheck 1.11.0 with go1.27.5**, which was pinned at 1.10.0 and built with go1.27.4.
+
+- **`draugr tools install` fetches semgrep 1.189.0**, which was pinned at 1.188.0.
+
+- **Prowler 5.55.0 is the release the cloud checks are read against.** The AWS checks then follow CIS 7.1.0, which Prowler still names `cis_7.0_aws`, with four Amazon Bedrock checks and RDS deletion protection added. `draugr doctor` suggests `pip install prowler==5.55.0` when another release is on PATH, and earlier ones still run.
+
+### Fixed
+
+- **Grype findings in a pom.xml cite the line that declares the dependency.** A finding about a dependency declared in a pom now cites its `<dependency>` instead of line 1, and one whose dependency comes from a parent POM or a BOM loses the line rather than pointing at the top of the file.
+
 ## [0.204.0] - 2026-12-16
 
 ### Changed
@@ -7965,7 +7979,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.204.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.205.0...HEAD
+[0.205.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.205.0
 [0.204.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.204.0
 [0.203.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.203.0
 [0.202.4]: https://github.com/draugr-dev/draugr/releases/tag/v0.202.4
