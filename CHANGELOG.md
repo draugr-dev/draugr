@@ -16,11 +16,11 @@ _Nothing yet._
 
 ### Fixed
 
-- **A Go module that could not load because a dependency is missing from the module cache now says to run `go mod download`**, naming the first import missing. Offline, or where the module proxy could not be reached, the reason told you to generate code instead (https://github.com/draugr-dev/draugr/issues/2766).
+- **A `go.mod` that could not load because a dependency is missing from the module cache now says to run `go mod download`**. Its reason under Caveats names the first missing import and counts the rest. Before, it said to generate code, which was wrong offline or when the module proxy could not be reached (https://github.com/draugr-dev/draugr/issues/2766).
 
 ### Security
 
-- **`--offline` now stops `draugr survey`** ([GHSA-35vr-3xmq-wmcj](https://github.com/draugr-dev/draugr/security/advisories/GHSA-35vr-3xmq-wmcj)). From 0.81.0 to 0.205.0, `--offline` and `offline: true` in `draugr.config.yaml` did not reach `draugr survey`, which asked the code host, cluster, registry or Sigstore it reads online. `DRAUGR_OFFLINE` was honored. Offline, every survey now refuses before asking anything.
+- **`--offline` now stops `draugr survey`** ([GHSA-35vr-3xmq-wmcj](https://github.com/draugr-dev/draugr/security/advisories/GHSA-35vr-3xmq-wmcj)). From 0.81.0 to 0.205.0, `--offline` and `offline: true` did not stop `survey` asking the code host, cluster, registry or Sigstore it reads, with credentials sent only to their own host. `DRAUGR_OFFLINE=1` did, and `scan` was unaffected. If you ran `survey` offline on those versions, check your egress logs for those hosts.
 
 ## [0.205.0] - 2026-12-20
 
