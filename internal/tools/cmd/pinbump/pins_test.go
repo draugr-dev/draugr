@@ -32,8 +32,9 @@ func repoCopy(t *testing.T, paths ...string) string {
 	return root
 }
 
-// newDigest stands for the digest a registry names for a new KICS tag.
-const newDigest = "sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120"
+// newDigest stands for the digest a registry names for a new KICS tag. It is made up, so it never
+// equals a digest the manifest pins.
+const newDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 func fakeKICS(digest string, queries int, counted *int) kicsBump {
 	return kicsBump{
@@ -67,7 +68,7 @@ func TestBumpKICSMovesThePinAndItsCopies(t *testing.T) {
 	}
 	doc := readFile(t, filepath.Join(root, "internal/scanners/kics.md"))
 	for _, w := range []string{
-		"**KICS** 9.9.9,", "`" + want + "`", "at the v9.9.9 tag", "checkmarx/kics:v9.9.9@sha256:3a4b… ",
+		"**KICS** 9.9.9,", "`" + want + "`", "at the v9.9.9 tag", "checkmarx/kics:v9.9.9@sha256:0123… ",
 		"of which the v9.9.9 image holds 1,902. It reads", "published for v9.9.9,", "$ docker pull " + want,
 	} {
 		if !strings.Contains(doc, w) {

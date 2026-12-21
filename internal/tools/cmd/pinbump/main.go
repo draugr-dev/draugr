@@ -29,6 +29,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -43,66 +44,74 @@ import (
 )
 
 func main() {
-	if text, ok := describe(os.Args[1:]); ok {
-		fmt.Println(text)
-		return
+	if err := run(os.Args[1:], os.Stdout); err != nil {
+		fmt.Fprintf(os.Stderr, "pinbump: %v\n", err)
+		os.Exit(1)
 	}
-	if len(os.Args) < 2 || len(os.Args) > 4 {
-		fail("usage: pinbump <tool> [version [go]]")
+}
+
+// run is the command, with its arguments after the program's name.
+func run(args []string, out io.Writer) error {
+	if text, ok := describe(args); ok {
+		_, err := fmt.Fprintln(out, text)
+		return err
+	}
+	if len(args) < 1 || len(args) > 3 {
+		return errors.New("usage: pinbump <tool> [version [go]]")
 	}
 	// Both arguments reach a file path, a URL and a subprocess, so both are checked against what
 	// they are allowed to be before anything uses them. A tool has to be one this build pins,
 	// which is a closed set, and a version has to look like one. Cheaper than reasoning about
 	// where each value ends up, and it turns a confusing failure deep in a rewrite into one
 	// sentence here.
-	tool := os.Args[1]
+	tool := args[0]
 	if tool == tools.KICSRow || tool == tools.GoRow {
 		// The workflow passes a third argument for every tool, the Go a Go-built tool is built
 		// with, which for these two is the KICS image's digest or nothing.
-		if len(os.Args) > 4 {
-			fail("usage: pinbump %s [version [digest]]", tool)
+		if len(args) > 3 {
+			return fmt.Errorf("usage: pinbump %s [version [digest]]", tool)
 		}
 		named, extra := "", ""
-		if len(os.Args) >= 3 {
-			named = os.Args[2]
+		if len(args) >= 2 {
+			named = args[1]
 		}
-		if len(os.Args) == 4 {
-			extra = os.Args[3]
+		if len(args) == 3 {
+			extra = args[2]
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 		defer cancel()
 		root, err := repoRoot()
 		if err != nil {
-			fail("%v", err)
+			return err
 		}
 		said, err := bumpPin(ctx, root, tool, named, extra, upstreamLatest)
 		if err != nil {
-			fail("%s: %v", tool, err)
+			return fmt.Errorf("%s: %w", tool, err)
 		}
-		fmt.Println(said)
-		return
+		_, err = fmt.Fprintln(out, said)
+		return err
 	}
 	if !known(tool) {
-		fail("%q is not a tool this build pins; one of %s", tool, strings.Join(tools.Installable(), " "))
+		return fmt.Errorf("%q is not a tool this build pins; one of %s", tool, strings.Join(tools.Installable(), " "))
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 
 	version := ""
-	if len(os.Args) >= 3 {
-		version = strings.TrimPrefix(os.Args[2], "v")
+	if len(args) >= 2 {
+		version = strings.TrimPrefix(args[1], "v")
 		if !versionLike.MatchString(version) {
-			fail("%q is not a version; expected digits and dots, as 1.2.3", version)
+			return fmt.Errorf("%q is not a version; expected digits and dots, as 1.2.3", version)
 		}
 	} else {
-		latest, err := tools.Latest(ctx, nil, tool)
+		latest, err := latestOf(ctx, nil, tool)
 		if err != nil {
-			fail("%s: %v", tool, err)
+			return fmt.Errorf("%s: %w", tool, err)
 		}
 		// Held to the same shape as one typed by hand. It arrived over the network from a service
 		// naming its own tags, and a tag is a string somebody upstream chose.
 		if !versionLike.MatchString(latest) {
-			fail("%s publishes %q as its newest version, which is not a shape this writes into a "+
+			return fmt.Errorf("%s publishes %q as its newest version, which is not a shape this writes into a "+
 				"manifest", tool, latest)
 		}
 		version = latest
@@ -110,7 +119,7 @@ func main() {
 
 	was := tools.PinnedVersion(tool)
 	if was == "" {
-		fail("%s: not a tool this build pins", tool)
+		return fmt.Errorf("%s: not a tool this build pins", tool)
 	}
 	// A Go-built tool has a second pin, the Go it is built with. A new Go minor release is a bump
 	// whether or not the tool's own release has moved, because it decides which modules the tool can
@@ -118,25 +127,25 @@ func main() {
 	// the reason for a bump, the Go moves with it. The test for whether there is a bump is the one
 	// `tools outdated` applies, so the two agree.
 	namedGo := ""
-	if len(os.Args) == 4 {
-		namedGo = os.Args[3]
+	if len(args) == 3 {
+		namedGo = args[2]
 	}
 	goWas := ""
 	if isGo(tool) {
 		goWas = tools.GoToolchain(tool)
 	}
-	goNext, err := nextGo(ctx, isGo(tool), namedGo, tools.LatestGo)
+	goNext, err := nextGo(ctx, isGo(tool), namedGo, latestGo)
 	if err != nil {
-		fail("%s: %v", tool, err)
+		return fmt.Errorf("%s: %w", tool, err)
 	}
 	if !(tools.Drift{Pinned: was, Latest: version, PinnedGo: goWas, LatestGo: goNext}).Behind() {
-		fmt.Printf("%s is already at %s\n", tool, withGo(was, goWas))
-		return
+		_, err := fmt.Fprintf(out, "%s is already at %s\n", tool, withGo(was, goWas))
+		return err
 	}
 
 	root, err := repoRoot()
 	if err != nil {
-		fail("%v", err)
+		return err
 	}
 
 	switch {
@@ -152,9 +161,10 @@ func main() {
 		err = fmt.Errorf("%s: nothing here knows how it is packaged", tool)
 	}
 	if err != nil {
-		fail("%v", err)
+		return err
 	}
-	fmt.Printf("%s: %s to %s\n", tool, withGo(was, goWas), withGo(version, goNext))
+	_, err = fmt.Fprintf(out, "%s: %s to %s\n", tool, withGo(was, goWas), withGo(version, goNext))
+	return err
 }
 
 // upstreamLatest is what each of the two pins outside the manifest is published at now, replaced in
@@ -163,7 +173,7 @@ var upstreamLatest = func(ctx context.Context, pin string) (string, error) {
 	if pin == tools.KICSRow {
 		return tools.LatestKICS(ctx, nil)
 	}
-	g, err := tools.LatestGo(ctx, nil)
+	g, err := latestGo(ctx, nil)
 	return strings.TrimPrefix(g, "go"), err
 }
 
@@ -334,14 +344,18 @@ func isGo(name string) bool     { _, ok := tools.GoTool(name); return ok }
 func isPython(name string) bool { _, ok := tools.PythonTool(name); return ok }
 func isNode(name string) bool   { _, ok := tools.NodeTool(name); return ok }
 
-func fail(format string, args ...any) {
-	fmt.Fprintf(os.Stderr, "pinbump: "+format+"\n", args...)
-	os.Exit(1)
-}
+// command and commandContext start the tools pinbump runs, replaced in tests. latestOf and latestGo
+// ask the upstreams, as `tools outdated` does.
+var (
+	command        = exec.Command
+	commandContext = exec.CommandContext
+	latestOf       = tools.Latest
+	latestGo       = tools.LatestGo
+)
 
 // repoRoot is the checkout this is running inside.
 func repoRoot() (string, error) {
-	out, err := exec.Command("git", "rev-parse", "--show-toplevel").Output()
+	out, err := command("git", "rev-parse", "--show-toplevel").Output()
 	if err != nil {
 		return "", fmt.Errorf("finding the repository root: %w", err)
 	}
@@ -355,8 +369,9 @@ var (
 	templateAt = regexp.MustCompile(`URLTemplate:(\s+)"([^"]+)"`)
 	// digestAt finds a recorded hash.
 	digestAt = regexp.MustCompile(`SHA256:(\s+)"([a-f0-9]{64})"`)
-	// versionAt finds the pinned version.
-	versionAt = regexp.MustCompile(`Version: "([^"]+)"`)
+	// versionAt finds the pinned version. gofmt aligns the key under a longer one beside it, so the
+	// spacing after the colon varies from block to block, and the rewrite keeps whatever it found.
+	versionAt = regexp.MustCompile(`(?m)^(\t\tVersion:\s+)"([^"]+)"`)
 )
 
 // bumpBinary rewrites one tool's block in the manifest.
@@ -396,7 +411,7 @@ func bumpBinary(ctx context.Context, root, tool, was, version string) error {
 		fmt.Printf("  %s %s\n", name, sum)
 	}
 
-	body = versionAt.ReplaceAllString(body, `Version: "`+version+`"`)
+	body = versionAt.ReplaceAllString(body, `${1}"`+version+`"`)
 	// URLs are rebuilt from the template rather than string-replaced on the old version, which
 	// would also rewrite a version that happens to appear inside a path.
 	for _, m := range templateAt.FindAllStringSubmatch(body, -1) {
@@ -543,7 +558,7 @@ func bumpPython(root, tool, was, version string) error {
 		return err
 	}
 	gen := filepath.Join(root, "internal/tools/pythonpins/generate.py")
-	cmd := exec.Command("python3", gen, tool, version) // #nosec G204 G702 -- the generator is this checkout's, and both arguments are validated above
+	cmd := command("python3", gen, tool, version) // #nosec G204 G702 -- the generator is this checkout's, and both arguments are validated above
 	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("regenerating the %s pins: %w", tool, err)
@@ -582,7 +597,7 @@ func bumpNode(root, tool, was, version string) error {
 	if err := os.WriteFile(filepath.Join(dir, "package.json"), []byte(next), 0o600); err != nil {
 		return err
 	}
-	cmd := exec.Command("npm", "install", "--package-lock-only", "--ignore-scripts")
+	cmd := command("npm", "install", "--package-lock-only", "--ignore-scripts")
 	cmd.Dir, cmd.Stdout, cmd.Stderr = dir, os.Stdout, os.Stderr
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("resolving %s@%s: %w", tool, version, err)

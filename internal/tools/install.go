@@ -44,7 +44,7 @@ import (
 // Bumping it means regenerating the pins:
 //
 //	python3 internal/tools/pythonpins/generate.py semgrep <version>
-const semgrepVersion = "1.189.0"
+const semgrepVersion = "1.190.0"
 
 // Download/extract size caps guard against a malicious or corrupt server (decompression
 // bombs, endless bodies). Scanner archives are tens of MB; 512 MiB is comfortably above that.
@@ -158,30 +158,30 @@ var installable = map[string]InstallSpec{
 	},
 	"cosign": {
 		Binary:  "cosign",
-		Version: "3.1.6",
+		Version: "3.1.7",
 		// cosign ships bare release binaries (no archive), so BinaryInArchive is empty. It is the tool
 		// Draugr uses to verify other tools, so it is pinned by SHA-256 (the mandatory floor), using
 		// cosign to verify itself would be circular.
 		Assets: map[string]Asset{
 			"linux/amd64": {
-				URL:         "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-amd64",
+				URL:         "https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-amd64",
 				URLTemplate: "https://github.com/sigstore/cosign/releases/download/v{version}/cosign-linux-amd64",
-				SHA256:      "318a99ade4156a0c4113aa983b46c0a0830fa7896a096c63121ee47b610a94c6",
+				SHA256:      "51c91de4d1a42872db0067b48518175e8cb08f6c1d53c21bdc8cb1c552f53afe",
 			},
 			"linux/arm64": {
-				URL:         "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-linux-arm64",
+				URL:         "https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-linux-arm64",
 				URLTemplate: "https://github.com/sigstore/cosign/releases/download/v{version}/cosign-linux-arm64",
-				SHA256:      "bbb2ebc765f483cf9fac42da8763dddc2b55b350ee12ea0c44a520a6d6d52334",
+				SHA256:      "c84ae4e7cf6e53144927a255cc74f160d737d916332d2e78eec681ec33b90977",
 			},
 			"darwin/amd64": {
-				URL:         "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-darwin-amd64",
+				URL:         "https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-darwin-amd64",
 				URLTemplate: "https://github.com/sigstore/cosign/releases/download/v{version}/cosign-darwin-amd64",
-				SHA256:      "a91eebd5824c1d40a2f3fb730a65f470ec0acf99e5c63dc7b79c322eeb9b5549",
+				SHA256:      "95e7b4de8ede9874d7e3550e80ba792341490fa6ad33b8dd704dec9fa86943b6",
 			},
 			"darwin/arm64": {
-				URL:         "https://github.com/sigstore/cosign/releases/download/v3.1.6/cosign-darwin-arm64",
+				URL:         "https://github.com/sigstore/cosign/releases/download/v3.1.7/cosign-darwin-arm64",
 				URLTemplate: "https://github.com/sigstore/cosign/releases/download/v{version}/cosign-darwin-arm64",
-				SHA256:      "0ce6045c42e9f21427b3a8b70d54b130ca35cdd88a38358cc303fc6fec7366ba",
+				SHA256:      "b631fe3891235e5359c0564b789b958862b36cb16ef476954caac7e57c150522",
 			},
 		},
 	},
@@ -314,7 +314,7 @@ var installable = map[string]InstallSpec{
 	},
 	"syft": {
 		Binary:  "syft",
-		Version: "1.57.2",
+		Version: "1.58.0",
 		// SHA-256 only, though Syft does sign. It publishes the older cosign cert+signature pair
 		// (checksums.txt.pem / .sig) rather than a Sigstore bundle, and CosignSpec models the bundle
 		// format, so install-time verification cannot be expressed here yet.
@@ -324,27 +324,27 @@ var installable = map[string]InstallSpec{
 		// these hashes come from a file provably signed by Syft's release workflow.
 		Assets: map[string]Asset{
 			"linux/amd64": {
-				URL:             "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_amd64.tar.gz",
+				URL:             "https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_amd64.tar.gz",
 				URLTemplate:     "https://github.com/anchore/syft/releases/download/v{version}/syft_{version}_linux_amd64.tar.gz",
-				SHA256:          "ad92bd3ec1b94a3df01d4d0aec199afa9c42b72e86da436ff5f837914d32706b",
+				SHA256:          "8bf6b1b9f1cd0b9eaca595f8f4b45f5d2815850a5b0f78d31fac0023772d24e8",
 				BinaryInArchive: "syft",
 			},
 			"linux/arm64": {
-				URL:             "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_linux_arm64.tar.gz",
+				URL:             "https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_linux_arm64.tar.gz",
 				URLTemplate:     "https://github.com/anchore/syft/releases/download/v{version}/syft_{version}_linux_arm64.tar.gz",
-				SHA256:          "8efe605309c98798e1ee0cffdcf8c05ca26819b4cd44c0b03650f1e963e9bdb6",
+				SHA256:          "3d9c44f7ce58599d3bd81461dfec1db79d0df5590485376831b079896448b1e2",
 				BinaryInArchive: "syft",
 			},
 			"darwin/amd64": {
-				URL:             "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_darwin_amd64.tar.gz",
+				URL:             "https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_darwin_amd64.tar.gz",
 				URLTemplate:     "https://github.com/anchore/syft/releases/download/v{version}/syft_{version}_darwin_amd64.tar.gz",
-				SHA256:          "73c6100bc43fbcc1c99aed3428d859c6289c4076be7e296dde7e427324c15908",
+				SHA256:          "2c9a9b71cc4437e3cf32a4f1ff05867cb4afc8a8f7fa93ee1dc4dcd6de632cc4",
 				BinaryInArchive: "syft",
 			},
 			"darwin/arm64": {
-				URL:             "https://github.com/anchore/syft/releases/download/v1.57.2/syft_1.57.2_darwin_arm64.tar.gz",
+				URL:             "https://github.com/anchore/syft/releases/download/v1.58.0/syft_1.58.0_darwin_arm64.tar.gz",
 				URLTemplate:     "https://github.com/anchore/syft/releases/download/v{version}/syft_{version}_darwin_arm64.tar.gz",
-				SHA256:          "38afbcc03a9d9afac2d7572432fd2c435e051e03930582ea90f4710ffb515224",
+				SHA256:          "24818be31c9473ad791e80802412e0942da8a2747facb53432b0c3053a699053",
 				BinaryInArchive: "syft",
 			},
 		},

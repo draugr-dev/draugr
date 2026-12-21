@@ -1,1 +1,0 @@
-- **A Go module that could not load because a dependency is missing from the module cache now says to run `go mod download`**, naming the first import missing. Offline, or where the module proxy could not be reached, the reason told you to generate code instead (https://github.com/draugr-dev/draugr/issues/2766).

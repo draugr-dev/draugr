@@ -12,6 +12,16 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.205.1] - 2026-12-21
+
+### Fixed
+
+- **A `go.mod` that could not load because a dependency is missing from the module cache now says to run `go mod download`**. Its reason under Caveats names the first missing import and counts the rest. Before, it said to generate code, which was wrong offline or when the module proxy could not be reached (https://github.com/draugr-dev/draugr/issues/2766).
+
+### Security
+
+- **`--offline` now stops `draugr survey`** ([GHSA-35vr-3xmq-wmcj](https://github.com/draugr-dev/draugr/security/advisories/GHSA-35vr-3xmq-wmcj)). From 0.81.0 to 0.205.0, `--offline` and `offline: true` did not stop `survey` asking the code host, cluster, registry or Sigstore it reads, with credentials sent only to their own host. `DRAUGR_OFFLINE=1` did, and `scan` was unaffected. If you ran `survey` offline on those versions, check your egress logs for those hosts.
+
 ## [0.205.0] - 2026-12-20
 
 ### Changed
@@ -7979,7 +7989,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.205.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.205.1...HEAD
+[0.205.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.205.1
 [0.205.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.205.0
 [0.204.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.204.0
 [0.203.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.203.0
