@@ -1,0 +1,1 @@
+- **`draugr tools install` fetches semgrep 1.190.0**, which was pinned at 1.189.0.
