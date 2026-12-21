@@ -28,7 +28,7 @@
                 }
               ],
               "message": {
-                "text": "go.mod: govulncheck: main.go:9:2: module lookup disabled by GOPROXY=off"
+                "text": "go.mod: govulncheck: run go mod download: module lookup disabled by GOPROXY=off for golang.org/x/text/language, imported at main.go:9"
               },
               "properties": {
                 "component": "go-uncached-module",

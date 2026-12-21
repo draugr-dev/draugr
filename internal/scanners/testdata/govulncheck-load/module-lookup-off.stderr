@@ -1,0 +1,41 @@
+govulncheck: loading packages: 
+There are errors with the provided package patterns:
+
+binding/default_validator.go:13:2: module lookup disabled by GOPROXY=off
+binding/yaml.go:12:2: module lookup disabled by GOPROXY=off
+binding/toml.go:12:2: module lookup disabled by GOPROXY=off
+binding/msgpack.go:14:2: module lookup disabled by GOPROXY=off
+binding/bson.go:11:2: module lookup disabled by GOPROXY=off
+binding/protobuf.go:12:2: module lookup disabled by GOPROXY=off
+{{module}}/binding/bson.go:11:2: could not import go.mongodb.org/mongo-driver/v2/bson (invalid package name: "")
+{{module}}/binding/default_validator.go:13:2: could not import github.com/go-playground/validator/v10 (invalid package name: "")
+{{module}}/binding/msgpack.go:14:2: could not import github.com/ugorji/go/codec (invalid package name: "")
+{{module}}/binding/protobuf.go:12:2: could not import google.golang.org/protobuf/proto (invalid package name: "")
+{{module}}/binding/toml.go:12:2: could not import github.com/pelletier/go-toml/v2 (invalid package name: "")
+{{module}}/binding/yaml.go:12:2: could not import github.com/goccy/go-yaml (invalid package name: "")
+{{module}}/binding/default_validator.go:18:12: undefined: validator
+{{module}}/binding/default_validator.go:95:16: undefined: validator
+{{module}}/binding/toml.go:30:13: undefined: toml
+{{module}}/binding/yaml.go:30:13: undefined: yaml
+{{module}}/render/bson.go:10:2: could not import go.mongodb.org/mongo-driver/v2/bson (invalid package name: "")
+{{module}}/render/msgpack.go:12:2: could not import github.com/ugorji/go/codec (invalid package name: "")
+{{module}}/render/protobuf.go:10:2: could not import google.golang.org/protobuf/proto (invalid package name: "")
+{{module}}/render/toml.go:10:2: could not import github.com/pelletier/go-toml/v2 (invalid package name: "")
+{{module}}/render/yaml.go:10:2: could not import github.com/goccy/go-yaml (invalid package name: "")
+{{module}}/render/yaml.go:24:16: undefined: yaml
+{{module}}/render/toml.go:24:16: undefined: toml
+context.go:25:2: module lookup disabled by GOPROXY=off
+logger.go:14:2: module lookup disabled by GOPROXY=off
+gin.go:21:2: module lookup disabled by GOPROXY=off
+gin.go:22:2: module lookup disabled by GOPROXY=off
+gin.go:23:2: module lookup disabled by GOPROXY=off
+{{module}}/context.go:25:2: could not import github.com/gin-contrib/sse (invalid package name: "")
+{{module}}/gin.go:21:2: could not import github.com/quic-go/quic-go/http3 (invalid package name: "")
+{{module}}/gin.go:22:2: could not import golang.org/x/net/http2 (invalid package name: "")
+{{module}}/gin.go:23:2: could not import golang.org/x/net/http2/h2c (invalid package name: "")
+{{module}}/logger.go:14:2: could not import github.com/mattn/go-isatty (invalid package name: "")
+{{module}}/logger.go:261:5: undefined: isatty
+{{module}}/logger.go:261:35: undefined: isatty
+
+For details on package patterns, see https://pkg.go.dev/cmd/go#hdr-Package_lists_and_patterns.
+

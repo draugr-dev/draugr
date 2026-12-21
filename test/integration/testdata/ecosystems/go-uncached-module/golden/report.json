@@ -74,7 +74,7 @@
       "unread": [
         {
           "path": "go.mod",
-          "reason": "govulncheck: main.go:9:2: module lookup disabled by GOPROXY=off",
+          "reason": "govulncheck: run go mod download: module lookup disabled by GOPROXY=off for golang.org/x/text/language, imported at main.go:9",
           "repository": "./go-uncached-module"
         }
       ]

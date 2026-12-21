@@ -101,9 +101,9 @@ bundle.
 **Go dependencies have to be on disk.** gosec and govulncheck load your Go packages with `go`,
 which fetches a missing dependency from the Go module proxy and tells the proxy its path and
 version. Offline, Draugr sets `GOPROXY=off`, so nothing is fetched. A dependency in neither
-`vendor/` nor the module cache is reported as an unread file, with
-`module lookup disabled by GOPROXY=off` as the reason. Run `go mod download` in each module before
-the runner goes offline, or vendor the dependencies.
+`vendor/` nor the module cache is reported as an unread file, with a reason that starts
+`run go mod download: module lookup disabled by GOPROXY=off` and names the first import missing.
+Run `go mod download` in each module before the runner goes offline, or vendor the dependencies.
 
 ## What cannot run offline
 
