@@ -138,6 +138,35 @@ func TestForeignSARIFReadsAdvisoryIdentifiersFromTagsAndDeprecatedIDs(t *testing
 	}
 }
 
+// Snyk Open Source states an advisory's CVEs only in its rule's full description, in the shape its
+// CLI writes. Several are read, a description with none gives none, and the same text from another
+// tool, or one that only mentions a CVE, is not read.
+func TestForeignSARIFReadsSnykCVEsFromTheRulesFullDescription(t *testing.T) {
+	run := func(tool string) string {
+		return `{"version":"2.1.0","runs":[{
+		"tool":{"driver":{"name":"` + tool + `","rules":[
+			{"id":"SNYK-JS-LODASH-567746","fullDescription":{"text":"(CVE-2020-8203,CVE-2021-23337) lodash@4.17.15"}},
+			{"id":"SNYK-JS-ANSIREGEX-1583908","fullDescription":{"text":"ansi-regex@3.0.0"}},
+			{"id":"SNYK-JS-X-1","fullDescription":{"text":"(see CVE-2020-8203) x@1.0.0"}},
+			{"id":"SNYK-JS-Y-1","fullDescription":{"text":"(CVE-2020-8203, CVE-2021-23337) y@1.0.0"}},
+			{"id":"SNYK-JS-Z-1","fullDescription":{"text":"(CVE-2020-8203) z@1.0.0 and more"}},
+			{"id":"SNYK-JS-W-1","fullDescription":{"text":"(CVE-2020-8203,lodash) w@1.0.0"}}]}},
+		"results":[{"ruleId":"SNYK-JS-LODASH-567746"},{"ruleId":"SNYK-JS-ANSIREGEX-1583908"},
+			{"ruleId":"SNYK-JS-X-1"},{"ruleId":"SNYK-JS-Y-1"},{"ruleId":"SNYK-JS-Z-1"},{"ruleId":"SNYK-JS-W-1"}]}]}`
+	}
+	rep, _ := readForeign(t, run("Snyk Open Source"))
+	want := [][]string{{"CVE-2020-8203", "CVE-2021-23337"}, nil, nil, nil, nil, {"CVE-2020-8203"}}
+	for i, w := range want {
+		if got := rep.Results[i].Aliases; !slices.Equal(got, w) {
+			t.Errorf("%s: aliases = %q, want %q", rep.Results[i].RuleID, got, w)
+		}
+	}
+	rep, _ = readForeign(t, run("Snyk Code"))
+	if got := rep.Results[0].Aliases; len(got) != 0 {
+		t.Errorf("another tool's description gave aliases %q", got)
+	}
+}
+
 func TestParsePURL(t *testing.T) {
 	for _, c := range []struct {
 		purl, name, version, typ string
