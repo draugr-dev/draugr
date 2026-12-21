@@ -308,6 +308,12 @@ func TestUnloadedReasonNamesTheAction(t *testing.T) {
 			want: "run go mod tidy: go: updates to go.mod needed"},
 		{name: "a go.sum missing an entry", fixture: "go-sum-missing.stderr",
 			want: "run go mod download golang.org/x/text: go: golang.org/x/text@v0.1.0: missing go.sum entry for go.mod file"},
+		{name: "a module not in the cache, offline", fixture: "module-lookup-off.stderr",
+			want: "run go mod download: module lookup disabled by GOPROXY=off for github.com/go-playground/validator/v10, " +
+				"imported at binding/default_validator.go:13, and 10 more imports"},
+		{name: "a module not in the cache that could not be fetched", fixture: "module-fetch-failed.stderr",
+			want: "run go mod download: github.com/go-playground/validator/v10@v10.30.3, imported at binding/default_validator.go:13, " +
+				"could not be fetched: dial tcp 127.0.0.1:9: connect: connection refused, and 9 more modules"},
 		{name: "a cause with no action", fixture: "toolchain-mismatch.stderr",
 			want: "golang.org/toolchain@v0.0.1-go1.27.1.linux-amd64/src/internal/poll/splice_linux.go:237:21: " +
 				"unknown field rfd in struct literal of type splicePipe"},
@@ -441,5 +447,22 @@ func TestParseGovulncheckWithNothingToBuild(t *testing.T) {
 	}
 	if len(report.Provenance) != 1 || report.Provenance[0].Fields[0].Value != "no Go package builds here under the default build tags" {
 		t.Errorf("provenance = %+v, want the tree reported as holding nothing to build", report.Provenance)
+	}
+}
+
+// A module lookup with no import the type checker names at the same place is still named by its
+// place, and a second one is counted rather than listed.
+func TestModuleCacheActionWithoutTheImportNamed(t *testing.T) {
+	stderr := "govulncheck: loading packages:\nThere are errors with the provided package patterns:\n\n" +
+		"a.go:3:2: module lookup disabled by GOPROXY=off\n" +
+		"b.go:4:2: module lookup disabled by GOPROXY=off\n"
+	root := t.TempDir()
+	got, ok := moduleCacheAction(root, root, stderr)
+	want := "run go mod download: module lookup disabled by GOPROXY=off for the import at a.go:3, and 1 more import"
+	if !ok || got != want {
+		t.Errorf("got %q, %v\nwant %q", got, ok, want)
+	}
+	if _, ok := moduleCacheAction(root, root, "main.go:3:2: undefined: x\n"); ok {
+		t.Error("an undefined identifier alone was read as a module missing from the cache")
 	}
 }

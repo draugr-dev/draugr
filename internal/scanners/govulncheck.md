@@ -78,6 +78,7 @@ to load. Its `go.mod` is listed under **Caveats** as `unread-files`, and the rea
 
 | Cause | Reason |
 |---|---|
+| a dependency is not in the module cache, and the go command may not look it up (offline, `GOPROXY=off`) or could not fetch it | `run go mod download: module lookup disabled by GOPROXY=off for github.com/go-playground/validator/v10, imported at binding/default_validator.go:13, and 10 more imports`, naming the first import and counting the rest |
 | a cgo package's C header is not installed | `install the package that provides fuse.h, which github.com/winfsp/cgofuse/fuse includes` |
 | a cgo package's pkg-config library is not installed | `install the package that provides <library>, which <package> needs`, naming two and counting the rest |
 | a file of the package declares the identifier behind a build tag | `set GOFLAGS=-tags=noassets, under which cmd/infra/strelaypoolsrv/auto/noassets.go declares auto.Assets` |

@@ -19,6 +19,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/toolexec"
 )
 
@@ -99,10 +100,17 @@ func govulncheckLoadFailure(err error) (string, bool) {
 //   - A module the go command will not load as it stands and names the command for, a go.mod that
 //     needs `go mod tidy` or a go.sum missing an entry. The command is run in the module.
 //
+// A dependency missing from the module cache comes first of all: the go command could not look it up
+// (GOPROXY=off, as Draugr sets offline) or fetch it, and every type error after that line follows from
+// the package it could not import. Reading those errors as code to generate gives the wrong fix.
+//
 // Any other cause is reported as the diagnostic alone: a line that names no action is better than
 // one that names the wrong one.
 func unloadedReason(root, mod, stderr string) string {
 	const lead = "govulncheck: "
+	if action, ok := moduleCacheAction(root, mod, stderr); ok {
+		return lead + action
+	}
 	if action, ok := cgoAction(stderr); ok {
 		return lead + action
 	}
@@ -140,6 +148,60 @@ func goCommandAction(stderr string) (string, bool) {
 		return "run " + cmd + ": go: " + msg, true
 	}
 	return "", false
+}
+
+// lookupDisabled is the go command's report of an import whose module is not in the module cache and
+// that it may not look up, with GOPROXY=off: `binding/yaml.go:12:2: module lookup disabled by GOPROXY=off`.
+var lookupDisabled = regexp.MustCompile(`(?m)^\s*(\S+\.go):(\d+):\d+: (module lookup disabled by GOPROXY=\S+)\s*$`)
+
+// fetchFailed is the go command's report of an import whose module is not in the module cache and
+// could not be fetched: `binding/yaml.go:12:2: github.com/goccy/go-yaml@v1.19.2: Get "…": dial tcp …`.
+var fetchFailed = regexp.MustCompile(`(?m)^\s*(\S+\.go):(\d+):\d+: (\S+@v[^\s:]+): (?:Get "[^"]*": )?(.+?)\s*$`)
+
+// couldNotImport is the type checker's report of a package it could not import, by position.
+var couldNotImport = regexp.MustCompile(`(?m)^\s*(\S+\.go):(\d+):\d+: could not import (\S+)`)
+
+// moduleCacheAction is the fix for imports whose modules are not in the module cache: fill it, with
+// `go mod download` in the module, naming the first import and how many more there are. False where
+// stderr reports none.
+func moduleCacheAction(root, mod, stderr string) (string, bool) {
+	at := func(file, line string) string {
+		if !filepath.IsAbs(file) {
+			file = filepath.Join(mod, file)
+		}
+		return trimLoadPaths(root, file) + ":" + line
+	}
+	if ms := lookupDisabled.FindAllStringSubmatch(stderr, -1); ms != nil {
+		first, why := at(ms[0][1], ms[0][2]), ms[0][3]
+		what := "the import at " + first
+		for _, m := range couldNotImport.FindAllStringSubmatch(stderr, -1) {
+			if at(m[1], m[2]) == first {
+				what = m[3] + ", imported at " + first
+				break
+			}
+		}
+		return "run go mod download: " + why + " for " + what + more(len(ms)-1, "import"), true
+	}
+	ms := fetchFailed.FindAllStringSubmatch(stderr, -1)
+	if ms == nil {
+		return "", false
+	}
+	var modules []string
+	for _, m := range ms {
+		if !slices.Contains(modules, m[3]) {
+			modules = append(modules, m[3])
+		}
+	}
+	return "run go mod download: " + ms[0][3] + ", imported at " + at(ms[0][1], ms[0][2]) +
+		", could not be fetched: " + ms[0][4] + more(len(modules)-1, "module"), true
+}
+
+// more is ", and 3 more imports" for n of noun beyond the one named, and "" for none.
+func more(n int, noun string) string {
+	if n == 0 {
+		return ""
+	}
+	return fmt.Sprintf(", and %d more %s", n, english.Noun(n, noun))
 }
 
 // goCommandMessage is a message of the go command's own, at the start of a line or quoted after a
