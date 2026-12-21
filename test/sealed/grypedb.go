@@ -30,7 +30,7 @@ import (
 const (
 	GrypeSchemaModel    = 6
 	grypeSchemaRevision = 1
-	grypeSchemaAddition = 10
+	grypeSchemaAddition = 11
 )
 
 // grypeEcosystems maps an advisory ecosystem to the package type Grype stores it under and the

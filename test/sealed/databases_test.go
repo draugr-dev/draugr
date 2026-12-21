@@ -4,6 +4,7 @@ import (
 	"archive/zip"
 	"database/sql"
 	"encoding/json"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -349,8 +350,8 @@ func TestWriteGrypeDB(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if imported.Digest != "xxh64:"+digest || imported.ClientVersion != "v6.1.10" {
-		t.Errorf("import.json = %s, want the database's digest xxh64:%s and v6.1.10", raw, digest)
+	if imported.Digest != "xxh64:"+digest || imported.ClientVersion != grypeClientVersion() {
+		t.Errorf("import.json = %s, want the database's digest xxh64:%s and %s", raw, digest, grypeClientVersion())
 	}
 	if err := GrypeDBRewritten(home); err != nil {
 		t.Errorf("GrypeDBRewritten on the database as written: %v", err)
@@ -374,12 +375,14 @@ func TestGrypeDBRewritten(t *testing.T) {
 		t.Fatal(err)
 	}
 	record := filepath.Join(home, ".cache", "grype", "db", "6", "import.json")
-	if err := writeJSON(record, map[string]string{"digest": "xxh64:0", "client_version": "v6.1.11"}); err != nil {
+	// A later addition than the pinned one, which is what a newer Grype records after rehydrating.
+	later := fmt.Sprintf("v%d.%d.%d", GrypeSchemaModel, grypeSchemaRevision, grypeSchemaAddition+1)
+	if err := writeJSON(record, map[string]string{"digest": "xxh64:0", "client_version": later}); err != nil {
 		t.Fatal(err)
 	}
 	err := GrypeDBRewritten(home)
-	if err == nil || !strings.Contains(err.Error(), "v6.1.11") || !strings.Contains(err.Error(), "test/sealed/grypedb.go") {
-		t.Errorf("rewritten for v6.1.11: err = %v, want it to name the schema and the file to change", err)
+	if err == nil || !strings.Contains(err.Error(), later) || !strings.Contains(err.Error(), "test/sealed/grypedb.go") {
+		t.Errorf("rewritten for %s: err = %v, want it to name the schema and the file to change", later, err)
 	}
 
 	if err := os.WriteFile(record, []byte("{"), 0o600); err != nil {
