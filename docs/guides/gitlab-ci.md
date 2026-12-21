@@ -246,7 +246,7 @@ draugr:
   image: alpine:3.22
   script:
     - apk add --no-cache bash curl git ca-certificates
-    - curl -fsSL https://draugr.dev/install.sh | sh
+    - curl -fsSL 'https://draugr.dev/install.sh?ci' | sh
     - export PATH="$HOME/.local/bin:$HOME/.draugr/bin:$PATH"
     - draugr scan draugr.saga.yaml -o draugr-out --report gitlab-codequality
   artifacts:
