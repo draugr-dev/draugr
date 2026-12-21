@@ -9,12 +9,12 @@ order: 175
 
 - **Control:** [`iac`](../controllers/iac.md), opt-in. [`trivy-config`](trivy-config.md) stays the
   default and runs alone unless a descriptor turns this on.
-- **Tool:** Checkmarx **KICS** 2.2.1, https://kics.io, run from its container image
-  `checkmarx/kics:v2.2.1@sha256:49ccc54b6ae7f5d5fc95e96f8f95c18c57f3bba047ab611a03d80792bdff6757`
+- **Tool:** Checkmarx **KICS** 2.2.3, https://kics.io, run from its container image
+  `checkmarx/kics:v2.2.3@sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120`
 - **Status:** ✅ implemented
 - **Target:** source repository (`RepositoryTarget`), checked out at the scanned revision
 - **License / terms:** **Apache-2.0**, the `LICENSE` at the root of
-  [Checkmarx/kics](https://github.com/Checkmarx/kics) at the v2.2.1 tag, which covers the binary
+  [Checkmarx/kics](https://github.com/Checkmarx/kics) at the v2.2.3 tag, which covers the binary
   and its queries. Run via **exec**, as a container Draugr starts and does not distribute. KICS is a
   tool you run, not a service: there is no account, key or usage tier. The image comes from Docker
   Hub, whose terms govern the pull, which you make yourself.
@@ -22,7 +22,7 @@ order: 175
 ## What it does
 
 KICS checks Terraform, Kubernetes manifests, Helm charts, CloudFormation, ARM templates, Ansible,
-Dockerfiles and more against its own queries, of which the v2.2.1 image holds 1,813. It reads
+Dockerfiles and more against its own queries, of which the v2.2.3 image holds 1,813. It reads
 mostly the same files as Trivy and reports a different set of settings. Over 153 public
 repositories holding IaC (https://github.com/draugr-dev/draugr/issues/2165), KICS v2.2.0 reported
 25,519 findings Trivy 0.76.1 did not, most of them Kubernetes workload settings such as service
@@ -49,7 +49,7 @@ docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new
   --user <uid>:<gid> \
   --mount type=bind,source=<checkout>,target=/src,readonly \
   --mount type=bind,source=<report dir>,target=/report \
-  checkmarx/kics:v2.2.1@sha256:49cc… \
+  checkmarx/kics:v2.2.3@sha256:3a4b… \
   scan --path /src --output-path /report --output-name results --report-formats json \
   --disable-secrets --exclude-paths /src/.git --exclude-gitignore --no-progress --ci --no-color
 ```
@@ -61,7 +61,7 @@ docker run --rm --pull never --network none --cap-drop ALL --security-opt no-new
   never downloads one. `draugr doctor` says whether it is there.
 - **The digest.** A tag can be pushed again. The digest names one build of KICS and its queries,
   so a result, and a cached result, stands for exactly that build. It is the digest of the
-  multi-platform index Checkmarx published for v2.2.1, so the one pin serves amd64 and arm64.
+  multi-platform index Checkmarx published for v2.2.3, so the one pin serves amd64 and arm64.
 - **`--user`.** KICS writes its report as you, so Draugr can read it and remove it.
 - **`--disable-secrets`.** KICS's secret search is a regex pass over every file it reads. That is
   the [`secrets`](../controllers/secrets.md) control's job, and left on it adds findings `iac` does
@@ -262,7 +262,7 @@ exposed: each drops findings inside the tool, where Draugr never sees them. Use 
 KICS needs Docker and the pinned image:
 
 ```console
-$ docker pull checkmarx/kics:v2.2.1@sha256:49ccc54b6ae7f5d5fc95e96f8f95c18c57f3bba047ab611a03d80792bdff6757
+$ docker pull checkmarx/kics:v2.2.3@sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120
 ```
 
 `draugr tools install` does not pull it, and says so with this command when asked for `kics`.
