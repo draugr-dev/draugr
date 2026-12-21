@@ -14,7 +14,7 @@ kube-bench   ✓ found  0.17.0   /somewhere/kube-bench
 kubectl      ✓ found  1.31.0   /somewhere/kubectl
 notation     ✓ found  1.3.2    /somewhere/notation
 nuclei       ✓ found  3.11.1   /somewhere/nuclei
-osv-scanner  ✓ found  2.7.1    /somewhere/osv-scanner
+osv-scanner  ✓ found  2.8.0    /somewhere/osv-scanner
 prowler      ✓ found  5.55.0   /somewhere/prowler
 retire       ✓ found  6.1.3    /somewhere/retire
 semgrep      ✓ found  1.190.0  /somewhere/semgrep
