@@ -84,6 +84,10 @@ components:
         file: reports/semgrep.json
         format: semgrep-json
         commit: 0123abc
+      - control: sca
+        file: reports/snyk.json
+        format: snyk-json
+        commit: 0123abc
       - control: sast
         source: github-code-scanning
         tokenEnv: CI_GITHUB_TOKEN

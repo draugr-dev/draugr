@@ -146,6 +146,7 @@ var importReaders = map[string]importReader{
 	saga.ImportFormatTwistcliJSON:             readTwistcliImport,
 	saga.ImportFormatAquaJSON:                 readAquaImport,
 	saga.ImportFormatSemgrepJSON:              readSemgrepImport,
+	saga.ImportFormatSnykJSON:                 readSnykImport,
 	saga.ImportFormatConverter:                readConverterImport,
 }
 
@@ -212,7 +213,7 @@ func (s sarifImport) Scan(ctx context.Context, target plugin.Target, _ plugin.Co
 		undetermineAbsence(rep.Results)
 	}
 	placeImported(rep.Results, meta, ft.Repositories)
-	toolsSuppressions(rep.Results, ft)
+	lapsed := toolsSuppressions(rep.Results, ft, importNow())
 	missing := missingFromCheckout(rep.Results, ft.Repositories)
 	keep, scoped := scopeImported(rep.Results, slices.Concat(read.outside, missing), ft.Repositories)
 	rep.Results, rated = keepOnly(rep.Results, keep), keepOnly(rated, keep)
@@ -246,6 +247,9 @@ func (s sarifImport) Scan(ctx context.Context, target plugin.Target, _ plugin.Co
 		sarif.Field{Key: "severity", Value: severitySource(rep, rated, read.scored)},
 		sarif.Field{Key: "commit", Value: revision},
 	)
+	if lapsed > 0 {
+		fields = append(fields, sarif.Field{Key: "lapsed", Value: lapsedNote(lapsed)})
+	}
 	if ft.Component != "" {
 		fields = append(fields, sarif.Field{Key: "component", Value: ft.Component})
 	}
@@ -303,17 +307,42 @@ func missingFromCheckout(results []sarif.Result, repos []plugin.RepositoryTarget
 	return missing
 }
 
+// importNow is the day an import's tool suppressions are judged on, the wall clock but for a test.
+var importNow = time.Now
+
+// lapsedNote is the import's provenance statement of how many of the tool's suppressions had passed
+// their expiry and count again.
+func lapsedNote(n int) string {
+	if n == 1 {
+		return "1 suppression the tool recorded is past its expiry, so its finding counts"
+	}
+	return english.Count(n, "suppression") + " the tool recorded are past their expiry, so their findings count"
+}
+
 // toolsSuppressions settles what a finding the file's tool suppressed does here, as the import's
-// suppressions setting says.
+// suppressions setting says, and returns how many of the tool's suppressions had lapsed by now.
 //
 // Honored, the default, it is set aside and names the file it was read from, so report.json says
 // where the tool recorded the suppression as well as which tool. Counted, it counts, and its detail
 // keeps what the tool recorded: the tool, where and why. Either way nothing the file said about the
 // finding is lost, and the gate judges the findings the setting leaves counting.
-func toolsSuppressions(results []sarif.Result, ft plugin.FileTarget) {
+//
+// A suppression the tool recorded with an expiry stops on the day after it, as a config.exclude rule
+// does (sarif.LapsedOn), whatever the setting: an acceptance written to end does not outlive its date
+// because the file was written before it. The finding counts, and its detail says what lapsed.
+func toolsSuppressions(results []sarif.Result, ft plugin.FileTarget, now time.Time) (lapsed int) {
 	for i := range results {
 		r := &results[i]
 		if r.Suppression == nil {
+			continue
+		}
+		if sarif.LapsedOn(r.Suppression.Expires, now) {
+			said := fmt.Sprintf("%s suppressed it %s until %s · %s · counted, since that day has passed",
+				cmp.Or(r.Tool, "the tool"), sarif.SuppressedIn(r.Suppression.Kind), r.Suppression.Expires,
+				sarif.GivenReason(r.Suppression.Justification))
+			r.Suppression = nil
+			r.Detail = strings.TrimPrefix(r.Detail+" · "+said, " · ")
+			lapsed++
 			continue
 		}
 		if !ft.CountSuppressed {
@@ -330,6 +359,7 @@ func toolsSuppressions(results []sarif.Result, ft plugin.FileTarget) {
 		r.Suppression = nil
 		r.Detail = strings.TrimPrefix(r.Detail+" · "+said, " · ")
 	}
+	return lapsed
 }
 
 // outsideCheckout is why a finding's path in an imported file could not be placed in the component.

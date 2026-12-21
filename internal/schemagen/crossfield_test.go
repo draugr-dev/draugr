@@ -128,6 +128,11 @@ func TestTheEditorAndDraugrHoldImportKeysToFormatAndKind(t *testing.T) {
 		{"semgrep-json into secrets in a fragment", file(map[string]any{"format": saga.ImportFormatSemgrepJSON, "control": "secrets"}), true, false},
 		{"severity on semgrep-json", file(map[string]any{"format": saga.ImportFormatSemgrepJSON, "control": "sast", "severity": severity}), false, false},
 		{"suppressions on semgrep-json", file(map[string]any{"format": saga.ImportFormatSemgrepJSON, "control": "sca", "suppressions": "count"}), false, false},
+		{"snyk-json into sca", file(map[string]any{"format": saga.ImportFormatSnykJSON, "control": "sca"}), false, true},
+		{"snyk-json into sast", file(map[string]any{"format": saga.ImportFormatSnykJSON, "control": "sast"}), false, false},
+		{"snyk-json into sast in a fragment", file(map[string]any{"format": saga.ImportFormatSnykJSON, "control": "sast"}), true, false},
+		{"severity on snyk-json", file(map[string]any{"format": saga.ImportFormatSnykJSON, "control": "sca", "severity": severity}), false, false},
+		{"suppressions on snyk-json", file(map[string]any{"format": saga.ImportFormatSnykJSON, "control": "sca", "suppressions": "count"}), false, true},
 
 		{"draugr-converter with its converter", file(map[string]any{"format": saga.ImportFormatConverter, "converter": conv}), false, true},
 		{"draugr-converter with no converter", file(map[string]any{"format": saga.ImportFormatConverter}), false, false},

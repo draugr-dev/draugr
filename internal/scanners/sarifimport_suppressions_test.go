@@ -4,6 +4,7 @@ import (
 	"context"
 	"strings"
 	"testing"
+	"time"
 
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -106,7 +107,7 @@ func TestAnHonoredSuppressionKeepsTheFileTheToolNamed(t *testing.T) {
 		{RuleID: "CVE-1", Suppression: &sarif.Suppression{Kind: "external", Origin: sarif.OriginScanner, Source: ".trivyignore"}},
 		{RuleID: "CVE-2", Suppression: &sarif.Suppression{Kind: "external", Origin: sarif.OriginScanner}},
 	}
-	toolsSuppressions(results, plugin.FileTarget{Path: "trivy.json"})
+	toolsSuppressions(results, plugin.FileTarget{Path: "trivy.json"}, time.Now())
 	if got := results[0].Suppression.Source; got != ".trivyignore" {
 		t.Errorf("CVE-1 source = %q, want the ignore file Trivy named", got)
 	}

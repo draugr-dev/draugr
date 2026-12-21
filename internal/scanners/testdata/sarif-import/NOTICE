@@ -279,3 +279,19 @@ snyk-demo-checkout.sarif
   that introduce it and loses everything from its Overview on. Every id,
   package, version, fix, path, location, score and tag is as Snyk wrote it.
   The reader uses only the fields kept.
+
+snyk-demo-all-projects.json
+snyk-demo-worker-ignored.json
+
+  The JSON Snyk's CLI 1.1310.0 wrote with snyk test --json-file-output of
+  https://github.com/draugr-dev/draugr-demo at commit bf512bb, on 2026-12-21:
+  with --all-projects at the repository's root, a list of the checkout, web
+  and worker projects, and in worker/ with a .snyk policy that ignores
+  SNYK-JS-LODASH-1018905. Snyk's advisory text is removed: each
+  vulnerability's title and description are replaced by a marker, and its
+  credit, references, vulnerable functions and vulnerable commit hashes are
+  emptied. The directory the scan ran in is written as /src/draugr-demo and
+  the Snyk organization as example-org. Every id, identifier, package,
+  version, fix, dependency path, upgrade path, severity, score and time, and
+  the ignore Snyk recorded, are as Snyk wrote them. The reader uses only the
+  fields kept.

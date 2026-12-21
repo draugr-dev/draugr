@@ -1,0 +1,1752 @@
+[
+  {
+    "dependencyCount": 10,
+    "displayTargetFile": "checkout/go.mod",
+    "filesystemPolicy": false,
+    "filtered": {
+      "ignore": [],
+      "patch": []
+    },
+    "hasUnknownVersions": false,
+    "ignoreSettings": {
+      "adminOnly": false,
+      "autoApproveIgnores": false,
+      "disregardFilesystemIgnores": false,
+      "reasonRequired": false
+    },
+    "isPrivate": true,
+    "licensesPolicy": {
+      "orgLicenseRules": null,
+      "severities": null
+    },
+    "ok": false,
+    "org": "example-org",
+    "packageManager": "gomodules",
+    "path": "/src/draugr-demo",
+    "policy": "",
+    "projectName": "github.com/draugr-dev/draugr-demo/checkout",
+    "summary": "1 vulnerable dependency path",
+    "targetFile": "checkout/go.mod",
+    "uniqueCount": 1,
+    "vulnerabilities": [
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+        "alternativeIds": [],
+        "creationTime": "2022-10-14T10:18:52.947709Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 7.5,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+            "modificationTime": "2024-03-11T09:51:59.530717Z",
+            "severity": "high"
+          },
+          {
+            "assigner": "Red Hat",
+            "cvssV3BaseScore": 7.5,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+            "modificationTime": "2024-03-11T09:53:58.624586Z",
+            "severity": "high"
+          },
+          {
+            "assigner": "SUSE",
+            "cvssV3BaseScore": 7.5,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+            "modificationTime": "2024-03-11T09:48:32.106904Z",
+            "severity": "high"
+          }
+        ],
+        "cvssScore": 5.3,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 5.3,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-11T02:00:36.181092Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 7.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:51:59.530717Z",
+            "severity": "high",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 7.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:53:58.624586Z",
+            "severity": "high",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          },
+          {
+            "assigner": "SUSE",
+            "baseScore": 7.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:48:32.106904Z",
+            "severity": "high",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2022-10-11T00:00:00.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.81137",
+          "probability": "0.01964"
+        },
+        "exploit": "Not Defined",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Not Defined",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Not Defined",
+              "type": "primary"
+            }
+          ],
+          "sources": []
+        },
+        "fixedIn": [
+          "0.3.8"
+        ],
+        "from": [
+          "github.com/draugr-dev/draugr-demo/checkout@0.0.0",
+          "golang.org/x/text/language@0.3.0"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-GOLANG-GOLANGORGXTEXTLANGUAGE-3043869",
+        "identifiers": {
+          "CVE": [
+            "CVE-2022-32149"
+          ],
+          "CWE": [
+            "CWE-20"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": false,
+        "language": "golang",
+        "malicious": false,
+        "modificationTime": "2026-12-11T02:00:36.181092Z",
+        "moduleName": "golang.org/x/text/language",
+        "name": "golang.org/x/text/language",
+        "packageManager": "golang",
+        "packageName": "golang.org/x/text/language",
+        "patches": [],
+        "proprietary": false,
+        "publicationTime": "2022-10-14T10:18:53.122240Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            "<0.3.8"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [],
+        "version": "0.3.0"
+      }
+    ]
+  },
+  {
+    "dependencyCount": 1,
+    "displayTargetFile": "web/package-lock.json",
+    "filesystemPolicy": false,
+    "filtered": {
+      "ignore": [],
+      "patch": []
+    },
+    "hasUnknownVersions": false,
+    "ignoreSettings": {
+      "adminOnly": false,
+      "autoApproveIgnores": false,
+      "disregardFilesystemIgnores": false,
+      "reasonRequired": false
+    },
+    "isPrivate": true,
+    "licensesPolicy": {
+      "orgLicenseRules": null,
+      "severities": null
+    },
+    "ok": false,
+    "org": "example-org",
+    "packageManager": "npm",
+    "path": "/src/draugr-demo",
+    "policy": "",
+    "projectName": "storefront",
+    "remediation": {
+      "ignore": null,
+      "pin": {},
+      "unresolved": [],
+      "upgrade": {
+        "jquery@1.8.3": {
+          "upgradeTo": "jquery@3.5.0",
+          "upgrades": [
+            "jquery@1.8.3",
+            "jquery@1.8.3",
+            "jquery@1.8.3",
+            "jquery@1.8.3",
+            "jquery@1.8.3",
+            "jquery@1.8.3"
+          ],
+          "vulns": [
+            "SNYK-JS-JQUERY-174006",
+            "SNYK-JS-JQUERY-565129",
+            "SNYK-JS-JQUERY-567880",
+            "SNYK-JS-JQUERY-569619",
+            "npm:jquery:20120206",
+            "npm:jquery:20150627"
+          ]
+        }
+      }
+    },
+    "summary": "6 vulnerable dependency paths",
+    "targetFile": "",
+    "uniqueCount": 6,
+    "vulnerabilities": [
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N/E:P",
+        "alternativeIds": [
+          "SNYK-JS-JQUERY-10186"
+        ],
+        "creationTime": "2016-11-06T15:12:44.538000Z",
+        "credit": [],
+        "cvssDetails": [],
+        "cvssScore": 5.4,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 5.4,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-16T02:01:34.446944Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N/E:P"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 6.1,
+            "cvssVersion": "3.0",
+            "modificationTime": "2024-03-11T09:46:37.451311Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          {
+            "assigner": "SUSE",
+            "baseScore": 6.1,
+            "cvssVersion": "3.0",
+            "modificationTime": "2024-03-11T09:49:24.612616Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 6.1,
+            "cvssVersion": "3.0",
+            "modificationTime": "2024-03-11T09:53:57.098123Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2015-06-26T21:00:00.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.98269",
+          "probability": "0.29726"
+        },
+        "exploit": "Proof of Concept",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Proof of Concept",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Proof of Concept",
+              "type": "primary"
+            }
+          ],
+          "sources": [
+            "Snyk"
+          ]
+        },
+        "fixedIn": [
+          "1.12.0",
+          "3.0.0-beta1"
+        ],
+        "from": [
+          "storefront@1.0.0",
+          "jquery@1.8.3"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "npm:jquery:20150627",
+        "identifiers": {
+          "CVE": [
+            "CVE-2015-9251"
+          ],
+          "CWE": [
+            "CWE-79"
+          ],
+          "GHSA": [
+            "GHSA-rmxg-73gg-4p98"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-16T02:01:34.446944Z",
+        "moduleName": "jquery",
+        "name": "jquery",
+        "packageManager": "npm",
+        "packageName": "jquery",
+        "patches": [],
+        "proprietary": false,
+        "publicationTime": "2016-11-27T00:00:00.000000Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            "<1.12.0",
+            ">=1.12.3 <3.0.0-beta1"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "jquery@3.5.0"
+        ],
+        "version": "1.8.3"
+      },
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L/E:F",
+        "alternativeIds": [],
+        "creationTime": "2019-03-27T08:43:07.568451Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 6.1,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+            "modificationTime": "2024-03-11T09:47:28.913980Z",
+            "severity": "medium"
+          }
+        ],
+        "cvssScore": 5.6,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 5.6,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-15T14:06:59.538590Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L/E:F"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 6.1,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:47:28.913980Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 5.6,
+            "cvssVersion": "3.0",
+            "modificationTime": "2024-03-11T09:53:58.699115Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:U/C:L/I:L/A:L"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2019-03-26T08:40:15.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.99747",
+          "probability": "0.86820"
+        },
+        "exploit": "Proof of Concept",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Functional",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Proof of Concept",
+              "type": "primary"
+            }
+          ],
+          "sources": [
+            "ExploitDB",
+            "PoC in GitHub",
+            "Snyk"
+          ]
+        },
+        "fixedIn": [
+          "3.4.0"
+        ],
+        "from": [
+          "storefront@1.0.0",
+          "jquery@1.8.3"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-JS-JQUERY-174006",
+        "identifiers": {
+          "CVE": [
+            "CVE-2019-11358"
+          ],
+          "CWE": [
+            "CWE-1321"
+          ],
+          "GHSA": [
+            "GHSA-wv67-q8rr-grjp"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-15T14:06:59.538590Z",
+        "moduleName": "jquery",
+        "name": "jquery",
+        "packageManager": "npm",
+        "packageName": "jquery",
+        "patches": [],
+        "proprietary": false,
+        "publicationTime": "2019-03-27T08:40:08.000000Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            "<3.4.0"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "jquery@3.5.0"
+        ],
+        "version": "1.8.3"
+      },
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:L/E:H/RL:O/RC:C",
+        "alternativeIds": [],
+        "creationTime": "2020-04-13T07:16:49.518552Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 6.1,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+            "modificationTime": "2024-03-11T09:44:28.141025Z",
+            "severity": "medium"
+          },
+          {
+            "assigner": "Red Hat",
+            "cvssV3BaseScore": 6.1,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+            "modificationTime": "2024-03-11T09:53:58.970683Z",
+            "severity": "medium"
+          }
+        ],
+        "cvssScore": 6.3,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 6.3,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-15T14:07:34.973747Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:L/E:H/RL:O/RC:C"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 6.1,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:44:28.141025Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 6.1,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:53:58.970683Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2020-04-10T00:00:00.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.99715",
+          "probability": "0.84887"
+        },
+        "exploit": "Attacked",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "High",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Attacked",
+              "type": "primary"
+            }
+          ],
+          "sources": [
+            "CISA",
+            "ExploitDB",
+            "Snyk"
+          ]
+        },
+        "fixedIn": [
+          "3.5.0"
+        ],
+        "from": [
+          "storefront@1.0.0",
+          "jquery@1.8.3"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-JS-JQUERY-565129",
+        "identifiers": {
+          "CVE": [
+            "CVE-2020-11023"
+          ],
+          "CWE": [
+            "CWE-79"
+          ],
+          "GHSA": [
+            "GHSA-jpcq-cgw6-v4j6"
+          ]
+        },
+        "insights": {
+          "triageAdvice": "This vulnerability is only applicable on applications that allow users to write any HTML or dynamically append HTML (even sanitized) with jQuery."
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-15T14:07:34.973747Z",
+        "moduleName": "jquery",
+        "name": "jquery",
+        "packageManager": "npm",
+        "packageName": "jquery",
+        "patches": [],
+        "proprietary": false,
+        "publicationTime": "2020-04-13T15:33:49.000000Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            ">=1.5.1 <3.5.0"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "jquery@3.5.0"
+        ],
+        "version": "1.8.3"
+      },
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N/E:F/RL:O/RC:R",
+        "alternativeIds": [],
+        "creationTime": "2020-04-30T12:29:39.885866Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "Red Hat",
+            "cvssV3BaseScore": 6.1,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+            "modificationTime": "2026-11-27T09:01:16.138230Z",
+            "severity": "medium"
+          },
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 6.1,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+            "modificationTime": "2024-03-11T09:48:14.383890Z",
+            "severity": "medium"
+          }
+        ],
+        "cvssScore": 6.5,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 6.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-16T02:01:34.487469Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:H/I:N/A:N/E:F/RL:O/RC:R"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 6.1,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-11-27T09:01:16.138230Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 6.1,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:48:14.383890Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2020-04-29T23:02:09.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.99936",
+          "probability": "0.99215"
+        },
+        "exploit": "Proof of Concept",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Functional",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Proof of Concept",
+              "type": "primary"
+            }
+          ],
+          "sources": [
+            "ExploitDB",
+            "PoC in GitHub",
+            "Snyk"
+          ]
+        },
+        "fixedIn": [
+          "3.5.0"
+        ],
+        "from": [
+          "storefront@1.0.0",
+          "jquery@1.8.3"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-JS-JQUERY-567880",
+        "identifiers": {
+          "CVE": [
+            "CVE-2020-11022"
+          ],
+          "CWE": [
+            "CWE-79"
+          ],
+          "GHSA": [
+            "GHSA-gxr4-xjj5-5px2",
+            "GHSA-v73w-r9xg-7cr9"
+          ]
+        },
+        "insights": {
+          "triageAdvice": "This vulnerability is only applicable on applications that allow users to write any HTML or dynamically append HTML (even sanitized) with jQuery."
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-16T02:01:34.487469Z",
+        "moduleName": "jquery",
+        "name": "jquery",
+        "packageManager": "npm",
+        "packageName": "jquery",
+        "patches": [],
+        "proprietary": false,
+        "publicationTime": "2020-04-29T23:02:09.000000Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            ">=1.5.1 <3.5.0"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "jquery@3.5.0"
+        ],
+        "version": "1.8.3"
+      },
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N/E:F",
+        "alternativeIds": [],
+        "creationTime": "2020-05-19T11:29:29.873826Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 6.1,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N",
+            "modificationTime": "2024-03-11T09:51:09.901678Z",
+            "severity": "medium"
+          },
+          {
+            "assigner": "Red Hat",
+            "cvssV3BaseScore": 5.4,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N",
+            "modificationTime": "2024-03-11T09:53:51.555443Z",
+            "severity": "medium"
+          }
+        ],
+        "cvssScore": 5.4,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 5.4,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-15T14:09:51.714633Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N/E:F"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 6.1,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:51:09.901678Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 5.4,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:53:51.555443Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2020-05-19T11:26:48.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.94103",
+          "probability": "0.06581"
+        },
+        "exploit": "Proof of Concept",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Functional",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Proof of Concept",
+              "type": "primary"
+            }
+          ],
+          "sources": [
+            "ExploitDB",
+            "Snyk"
+          ]
+        },
+        "fixedIn": [
+          "1.9.1"
+        ],
+        "from": [
+          "storefront@1.0.0",
+          "jquery@1.8.3"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-JS-JQUERY-569619",
+        "identifiers": {
+          "CVE": [
+            "CVE-2020-7656"
+          ],
+          "CWE": [
+            "CWE-79"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-15T14:09:51.714633Z",
+        "moduleName": "jquery",
+        "name": "jquery",
+        "packageManager": "npm",
+        "packageName": "jquery",
+        "patches": [],
+        "proprietary": true,
+        "publicationTime": "2020-05-19T13:16:51.000000Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            "<1.9.1"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "jquery@3.5.0"
+        ],
+        "version": "1.8.3"
+      },
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N/E:F",
+        "alternativeIds": [
+          "SNYK-JS-JQUERY-10184"
+        ],
+        "creationTime": "2016-11-06T13:53:57.686000Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "SUSE",
+            "cvssV3BaseScore": 6.8,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:N/I:H/A:N",
+            "modificationTime": "2024-03-11T09:49:29.219328Z",
+            "severity": "medium"
+          }
+        ],
+        "cvssScore": 5.4,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 5.4,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-16T02:01:34.438057Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:R/S:U/C:L/I:L/A:N/E:F"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 6.1,
+            "cvssVersion": "3.0",
+            "modificationTime": "2024-03-11T09:46:18.957069Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.0/AV:N/AC:L/PR:N/UI:R/S:C/C:L/I:L/A:N"
+          },
+          {
+            "assigner": "SUSE",
+            "baseScore": 6.8,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:49:29.219328Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:C/C:N/I:H/A:N"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 6.8,
+            "cvssVersion": "3.0",
+            "modificationTime": "2024-03-11T09:53:53.979326Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.0/AV:N/AC:H/PR:N/UI:N/S:C/C:N/I:H/A:N"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2012-06-19T21:00:00.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.95313",
+          "probability": "0.08632"
+        },
+        "exploit": "Proof of Concept",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Functional",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Proof of Concept",
+              "type": "primary"
+            }
+          ],
+          "sources": [
+            "ExploitDB",
+            "Snyk"
+          ]
+        },
+        "fixedIn": [
+          "1.9.1"
+        ],
+        "from": [
+          "storefront@1.0.0",
+          "jquery@1.8.3"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "npm:jquery:20120206",
+        "identifiers": {
+          "CVE": [
+            "CVE-2012-6708"
+          ],
+          "CWE": [
+            "CWE-79"
+          ],
+          "GHSA": [
+            "GHSA-2pqj-h3vj-pqgw"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-16T02:01:34.438057Z",
+        "moduleName": "jquery",
+        "name": "jquery",
+        "packageManager": "npm",
+        "packageName": "jquery",
+        "patches": [],
+        "proprietary": false,
+        "publicationTime": "2016-10-20T14:16:53.000000Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            "<1.9.1"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "jquery@3.5.0"
+        ],
+        "version": "1.8.3"
+      }
+    ]
+  },
+  {
+    "dependencyCount": 16,
+    "displayTargetFile": "worker/package-lock.json",
+    "filesystemPolicy": false,
+    "filtered": {
+      "ignore": [],
+      "patch": []
+    },
+    "hasUnknownVersions": false,
+    "ignoreSettings": {
+      "adminOnly": false,
+      "autoApproveIgnores": false,
+      "disregardFilesystemIgnores": false,
+      "reasonRequired": false
+    },
+    "isPrivate": true,
+    "licensesPolicy": {
+      "orgLicenseRules": null,
+      "severities": null
+    },
+    "ok": false,
+    "org": "example-org",
+    "packageManager": "npm",
+    "path": "/src/draugr-demo",
+    "policy": "",
+    "projectName": "settlement-worker",
+    "remediation": {
+      "ignore": null,
+      "pin": {},
+      "unresolved": [],
+      "upgrade": {
+        "lodash@4.17.20": {
+          "upgradeTo": "lodash@4.18.1",
+          "upgrades": [
+            "lodash@4.17.20",
+            "lodash@4.17.20",
+            "lodash@4.17.20",
+            "lodash@4.17.20",
+            "lodash@4.17.20"
+          ],
+          "vulns": [
+            "SNYK-JS-LODASH-1018905",
+            "SNYK-JS-LODASH-1040724",
+            "SNYK-JS-LODASH-15053838",
+            "SNYK-JS-LODASH-15869619",
+            "SNYK-JS-LODASH-15869625"
+          ]
+        }
+      }
+    },
+    "summary": "5 vulnerable dependency paths",
+    "targetFile": "",
+    "uniqueCount": 5,
+    "vulnerabilities": [
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H/E:P/RL:U/RC:C",
+        "alternativeIds": [],
+        "creationTime": "2020-11-17T14:07:17.048472Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 7.2,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+            "modificationTime": "2024-03-11T09:51:35.923412Z",
+            "severity": "high"
+          },
+          {
+            "assigner": "Red Hat",
+            "cvssV3BaseScore": 7.2,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+            "modificationTime": "2024-03-11T09:53:48.047427Z",
+            "severity": "high"
+          }
+        ],
+        "cvssScore": 7.2,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 7.2,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-15T14:07:51.774096Z",
+            "severity": "high",
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H/E:P/RL:U/RC:C"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 7.2,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:51:35.923412Z",
+            "severity": "high",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 7.2,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:53:48.047427Z",
+            "severity": "high",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2020-11-17T13:02:10.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.97623",
+          "probability": "0.20608"
+        },
+        "exploit": "Proof of Concept",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Proof of Concept",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Proof of Concept",
+              "type": "primary"
+            }
+          ],
+          "sources": [
+            "Nuclei Templates",
+            "Snyk"
+          ]
+        },
+        "fixedIn": [
+          "4.17.21"
+        ],
+        "from": [
+          "settlement-worker@1.0.0",
+          "lodash@4.17.20"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-JS-LODASH-1040724",
+        "identifiers": {
+          "CVE": [
+            "CVE-2021-23337"
+          ],
+          "CWE": [
+            "CWE-94"
+          ],
+          "GHSA": [
+            "GHSA-35jh-r3h4-6jhm"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-15T14:07:51.774096Z",
+        "moduleName": "lodash",
+        "name": "lodash",
+        "packageManager": "npm",
+        "packageName": "lodash",
+        "patches": [],
+        "proprietary": true,
+        "publicationTime": "2021-02-15T11:50:50.000000Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            "<4.17.21"
+          ]
+        },
+        "severity": "high",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "high",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "lodash@4.17.21"
+        ],
+        "version": "4.17.20"
+      },
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L",
+        "alternativeIds": [],
+        "creationTime": "2026-01-22T07:06:24.683701Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 5.3,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+            "modificationTime": "2026-02-18T01:16:59.766406Z",
+            "severity": "medium"
+          },
+          {
+            "assigner": "Red Hat",
+            "cvssV3BaseScore": 8.2,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H",
+            "modificationTime": "2026-12-21T07:25:41.093170Z",
+            "severity": "high"
+          },
+          {
+            "assigner": "SUSE",
+            "cvssV3BaseScore": 8.2,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H",
+            "modificationTime": "2026-02-12T11:04:11.049925Z",
+            "severity": "high"
+          }
+        ],
+        "cvssScore": 6.9,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 6.9,
+            "cvssVersion": "4.0",
+            "modificationTime": "2026-12-21T07:25:42.189528Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N"
+          },
+          {
+            "assigner": "Snyk",
+            "baseScore": 6.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-21T07:25:42.189528Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 5.3,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-02-18T01:16:59.766406Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 8.2,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-21T07:25:41.093170Z",
+            "severity": "high",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H"
+          },
+          {
+            "assigner": "SUSE",
+            "baseScore": 8.2,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-02-12T11:04:11.049925Z",
+            "severity": "high",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:H"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2026-01-21T23:01:22.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.79820",
+          "probability": "0.01823"
+        },
+        "exploit": "Not Defined",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Not Defined",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Not Defined",
+              "type": "primary"
+            }
+          ],
+          "sources": []
+        },
+        "fixedIn": [
+          "4.17.23"
+        ],
+        "from": [
+          "settlement-worker@1.0.0",
+          "lodash@4.17.20"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-JS-LODASH-15053838",
+        "identifiers": {
+          "CVE": [
+            "CVE-2025-13465"
+          ],
+          "CWE": [
+            "CWE-1321"
+          ],
+          "GHSA": [
+            "GHSA-xxjr-mmjv-4gpg"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-21T07:25:42.189528Z",
+        "moduleName": "lodash",
+        "name": "lodash",
+        "packageManager": "npm",
+        "packageName": "lodash",
+        "patches": [],
+        "proprietary": false,
+        "publicationTime": "2026-01-22T07:08:27.179012Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            ">=4.0.0 <4.17.23"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "lodash@4.17.23"
+        ],
+        "version": "4.17.20"
+      },
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L",
+        "alternativeIds": [],
+        "creationTime": "2026-04-01T10:06:10.556451Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 5.3,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N",
+            "modificationTime": "2026-04-08T01:29:56.805269Z",
+            "severity": "medium"
+          },
+          {
+            "assigner": "Red Hat",
+            "cvssV3BaseScore": 6.5,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H",
+            "modificationTime": "2026-04-16T21:15:38.039103Z",
+            "severity": "medium"
+          }
+        ],
+        "cvssScore": 6.9,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 6.9,
+            "cvssVersion": "4.0",
+            "modificationTime": "2026-12-15T14:14:30.755518Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:N/UI:N/VC:N/VI:L/VA:L/SC:N/SI:N/SA:N"
+          },
+          {
+            "assigner": "Snyk",
+            "baseScore": 6.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-15T14:14:30.755518Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:L"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 5.3,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-04-08T01:29:56.805269Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:L/A:N"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 6.5,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-04-16T21:15:38.039103Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:L/UI:N/S:U/C:N/I:N/A:H"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2026-03-31T23:02:29.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.34745",
+          "probability": "0.00386"
+        },
+        "exploit": "Not Defined",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Not Defined",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Not Defined",
+              "type": "primary"
+            }
+          ],
+          "sources": []
+        },
+        "fixedIn": [
+          "4.18.1"
+        ],
+        "from": [
+          "settlement-worker@1.0.0",
+          "lodash@4.17.20"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-JS-LODASH-15869619",
+        "identifiers": {
+          "CVE": [
+            "CVE-2026-2950"
+          ],
+          "CWE": [
+            "CWE-1321"
+          ],
+          "GHSA": [
+            "GHSA-f23m-r3pf-42rh"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-15T14:14:30.755518Z",
+        "moduleName": "lodash",
+        "name": "lodash",
+        "packageManager": "npm",
+        "packageName": "lodash",
+        "patches": [],
+        "proprietary": false,
+        "publicationTime": "2026-04-01T10:06:10.804459Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            ">=4.0.0 <4.18.1"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "lodash@4.18.1"
+        ],
+        "version": "4.17.20"
+      },
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H",
+        "alternativeIds": [],
+        "creationTime": "2026-04-01T10:31:59.814940Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 9.8,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "modificationTime": "2026-04-08T01:29:41.364043Z",
+            "severity": "critical"
+          },
+          {
+            "assigner": "Red Hat",
+            "cvssV3BaseScore": 8.1,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H",
+            "modificationTime": "2026-12-03T07:28:00.459601Z",
+            "severity": "high"
+          }
+        ],
+        "cvssScore": 8.6,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 8.6,
+            "cvssVersion": "4.0",
+            "modificationTime": "2026-12-15T14:08:23.938506Z",
+            "severity": "high",
+            "type": "primary",
+            "vector": "CVSS:4.0/AV:N/AC:L/AT:N/PR:H/UI:N/VC:H/VI:H/VA:H/SC:N/SI:N/SA:N"
+          },
+          {
+            "assigner": "Snyk",
+            "baseScore": 7.2,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-15T14:08:23.938506Z",
+            "severity": "high",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:H/UI:N/S:U/C:H/I:H/A:H"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 9.8,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-04-08T01:29:41.364043Z",
+            "severity": "critical",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 8.1,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-03T07:28:00.459601Z",
+            "severity": "high",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:H/PR:N/UI:N/S:U/C:H/I:H/A:H"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2026-03-31T23:02:03.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.88244",
+          "probability": "0.03067"
+        },
+        "exploit": "Not Defined",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Not Defined",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Not Defined",
+              "type": "primary"
+            }
+          ],
+          "sources": []
+        },
+        "fixedIn": [
+          "4.18.1"
+        ],
+        "from": [
+          "settlement-worker@1.0.0",
+          "lodash@4.17.20"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-JS-LODASH-15869625",
+        "identifiers": {
+          "CVE": [
+            "CVE-2026-4800"
+          ],
+          "CWE": [
+            "CWE-94"
+          ],
+          "GHSA": [
+            "GHSA-r5fr-rjxr-66jc"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-15T14:08:23.938506Z",
+        "moduleName": "lodash",
+        "name": "lodash",
+        "packageManager": "npm",
+        "packageName": "lodash",
+        "patches": [],
+        "proprietary": false,
+        "publicationTime": "2026-04-01T10:32:00.027414Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            "<4.18.1"
+          ]
+        },
+        "severity": "high",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "high",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "lodash@4.18.1"
+        ],
+        "version": "4.17.20"
+      },
+      {
+        "CVSSv3": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L/E:P",
+        "alternativeIds": [],
+        "creationTime": "2020-10-16T16:48:40.985673Z",
+        "credit": [],
+        "cvssDetails": [
+          {
+            "assigner": "NVD",
+            "cvssV3BaseScore": 5.3,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+            "modificationTime": "2024-03-11T09:51:35.916317Z",
+            "severity": "medium"
+          },
+          {
+            "assigner": "Red Hat",
+            "cvssV3BaseScore": 5.3,
+            "cvssV3Vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L",
+            "modificationTime": "2024-03-11T09:53:48.045177Z",
+            "severity": "medium"
+          }
+        ],
+        "cvssScore": 5.3,
+        "cvssSources": [
+          {
+            "assigner": "Snyk",
+            "baseScore": 5.3,
+            "cvssVersion": "3.1",
+            "modificationTime": "2026-12-15T14:11:51.871938Z",
+            "severity": "medium",
+            "type": "primary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L/E:P"
+          },
+          {
+            "assigner": "NVD",
+            "baseScore": 5.3,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:51:35.916317Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+          },
+          {
+            "assigner": "Red Hat",
+            "baseScore": 5.3,
+            "cvssVersion": "3.1",
+            "modificationTime": "2024-03-11T09:53:48.045177Z",
+            "severity": "medium",
+            "type": "secondary",
+            "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:L"
+          }
+        ],
+        "description": "[advisory text removed]",
+        "disclosureTime": "2020-10-16T16:47:34.000000Z",
+        "epssDetails": {
+          "modelVersion": "v2026.06.15",
+          "percentile": "0.94680",
+          "probability": "0.07424"
+        },
+        "exploit": "Proof of Concept",
+        "exploitDetails": {
+          "maturityLevels": [
+            {
+              "format": "CVSSv3",
+              "level": "Proof of Concept",
+              "type": "secondary"
+            },
+            {
+              "format": "CVSSv4",
+              "level": "Proof of Concept",
+              "type": "primary"
+            }
+          ],
+          "sources": [
+            "Snyk"
+          ]
+        },
+        "fixedIn": [
+          "4.17.21"
+        ],
+        "from": [
+          "settlement-worker@1.0.0",
+          "lodash@4.17.20"
+        ],
+        "functions": [],
+        "functions_new": [],
+        "id": "SNYK-JS-LODASH-1018905",
+        "identifiers": {
+          "CVE": [
+            "CVE-2020-28500"
+          ],
+          "CWE": [
+            "CWE-400"
+          ]
+        },
+        "insights": {
+          "triageAdvice": null
+        },
+        "isDisputed": false,
+        "isPatchable": false,
+        "isUpgradable": true,
+        "language": "js",
+        "malicious": false,
+        "modificationTime": "2026-12-15T14:11:51.871938Z",
+        "moduleName": "lodash",
+        "name": "lodash",
+        "packageManager": "npm",
+        "packageName": "lodash",
+        "patches": [],
+        "proprietary": true,
+        "publicationTime": "2021-02-15T11:50:49.000000Z",
+        "references": [],
+        "semver": {
+          "vulnerable": [
+            "<4.17.21"
+          ]
+        },
+        "severity": "medium",
+        "severityBasedOn": "CVSS",
+        "severityWithCritical": "medium",
+        "socialTrendAlert": false,
+        "title": "[advisory title removed]",
+        "upgradePath": [
+          false,
+          "lodash@4.17.21"
+        ],
+        "version": "4.17.20"
+      }
+    ]
+  }
+]

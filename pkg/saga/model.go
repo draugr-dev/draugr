@@ -419,25 +419,14 @@ type ExcludeRule struct {
 	History *LineHistory `yaml:"-"`
 }
 
-// expiresLayout is the date format Expires uses: a plain calendar date, because an exclusion
-// lapses on a day rather than at an instant, and a timezone here would be a decision nobody
-// wants to make about a governance record.
-const expiresLayout = "2006-01-02"
+// expiresLayout is the date format Expires uses, the one every acceptance's expiry is written in.
+const expiresLayout = sarif.ExpiresLayout
 
-// ExpiredOn reports whether this exclusion has lapsed as of the given day.
-//
-// Compared by date rather than by instant: an exclusion set to expire on the 14th applies
-// throughout the 14th and stops on the 15th, which is what a reader of the descriptor expects
-// from a date with no time on it.
+// ExpiredOn reports whether this exclusion has lapsed as of the given day, by the rule every
+// acceptance's expiry is read by (sarif.LapsedOn): it applies throughout the day it names and stops
+// the day after. Validate rejects an unparseable date, which never silently drops the suppression.
 func (e ExcludeRule) ExpiredOn(now time.Time) bool {
-	if e.Expires == "" {
-		return false
-	}
-	d, err := time.Parse(expiresLayout, e.Expires)
-	if err != nil {
-		return false // Validate rejects an unparseable date; never silently drop the suppression
-	}
-	return now.Truncate(24 * time.Hour).After(d)
+	return sarif.LapsedOn(e.Expires, now)
 }
 
 // Matches reports whether a finding at uri with rule id ruleID falls under this exclusion.
@@ -1188,6 +1177,10 @@ const (
 	// of it reads the results of its own control, so the file is imported once into each of sast and sca
 	// (ImportFormatControls).
 	ImportFormatSemgrepJSON = "semgrep-json"
+	// ImportFormatSnykJSON is the JSON Snyk's CLI writes of an open-source dependency test with snyk test
+	// --json-file-output=<file>: one project's vulnerable packages, or a list of projects' with
+	// --all-projects.
+	ImportFormatSnykJSON = "snyk-json"
 	// ImportFormatConverter is the file a declared converter writes, in the versioned contract
 	// pkg/converter reads.
 	ImportFormatConverter = "draugr-converter"
@@ -1197,7 +1190,8 @@ const (
 var ImportFormats = []string{ImportFormatSARIF, ImportFormatTrivyJSON, ImportFormatGovulncheckJSON, ImportFormatGrypeJSON,
 	ImportFormatOSVScannerJSON, ImportFormatVeracodePipelineJSON, ImportFormatGitLabSAST,
 	ImportFormatGitLabDependencyScanning, ImportFormatJFrogSimpleJSON, ImportFormatCheckmarxOneJSON, ImportFormatMendJSON,
-	ImportFormatTwistcliJSON, ImportFormatAquaJSON, ImportFormatSemgrepJSON, ImportFormatConverter}
+	ImportFormatTwistcliJSON, ImportFormatAquaJSON, ImportFormatSemgrepJSON, ImportFormatSnykJSON,
+	ImportFormatConverter}
 
 // ImportFormatControls are the controls an import of a format may name, by format, for a format that
 // holds several tools' results or only one control's. A format absent here is read whole into
@@ -1210,6 +1204,8 @@ var ImportFormatControls = map[string][]string{
 	// Mend's dependency scan holds vulnerable libraries only, so an import into any other control
 	// would read packages as that control's findings.
 	ImportFormatMendJSON: {"sca"},
+	// Snyk's open-source test holds vulnerable packages only; its license issues are not read.
+	ImportFormatSnykJSON: {"sca"},
 	// twistcli's file is an image scan: its vulnerabilities are the image's packages, and its
 	// compliance results, which are not read, describe how the image is built.
 	ImportFormatTwistcliJSON: {"images"},

@@ -541,6 +541,7 @@ var importFormatNames = map[string]string{
 	saga.ImportFormatTwistcliJSON:             "twistcli JSON",
 	saga.ImportFormatAquaJSON:                 "Aqua scanner JSON",
 	saga.ImportFormatSemgrepJSON:              "Semgrep JSON",
+	saga.ImportFormatSnykJSON:                 "Snyk Open Source JSON",
 	saga.ImportFormatConverter:                "converter file",
 }
 

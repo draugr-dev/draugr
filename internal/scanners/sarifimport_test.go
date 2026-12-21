@@ -34,7 +34,7 @@ func field(t *testing.T, rep sarif.Report, key string) string {
 func writeFile(t *testing.T, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "in.sarif")
-	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil { // #nosec G703 -- a fixed name in the test's temp dir
 		t.Fatal(err)
 	}
 	return p

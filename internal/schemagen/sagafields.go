@@ -574,12 +574,15 @@ func sagaFields() map[string]map[string]any {
 					"scan's code and Supply Chain results. Import it once into each of sast and sca; sast reads the code " +
 					"results with the CWE, rated as Draugr's Semgrep run rates them, and sca the vulnerable dependencies with " +
 					"the package, installed and fixed versions, CVE and the advisory's severity."},
+				valueDoc{"snyk-json", "The JSON snyk test --json-file-output writes, of one project or, with --all-projects, " +
+					"a list of them, for sca, with each vulnerable package's name, installed version, the versions that fix it, " +
+					"the dependency that brought it in, CVE, CWE, and CVSS score or Snyk's severity. License issues are not read."},
 				valueDoc{"draugr-converter", "The file a converter writes in Draugr's versioned contract, for a tool Draugr has " +
 					"no reader for. Needs converter."},
 			),
 			"description": "What the file is. A tool's own JSON keeps what its SARIF leaves out, such as the package " +
 				"and the fixed version, or govulncheck's call paths, and is rated as Draugr's run of the tool rates it, " +
-				"or for OSV-Scanner, Veracode, GitLab's formats, JFrog's, Checkmarx One's, Mend's, twistcli's and Aqua's by the rating the file states.",
+				"or for OSV-Scanner, Veracode, GitLab's formats, JFrog's, Checkmarx One's, Mend's, twistcli's, Aqua's and Snyk's by the rating the file states.",
 		},
 		"import.commit": {
 			"description": "The commit the file describes, such as ${{ GITHUB_SHA }}, for a tool that writes none into " +
@@ -593,7 +596,8 @@ func sagaFields() map[string]map[string]any {
 				valueDoc{"count", "Every finding counts, so only the descriptor's own exclusions set one aside. The tool's suppression is kept in the finding's detail."},
 			),
 			"description": "What a finding the file's tool suppressed does here, in a comment in the code or in the tool's own " +
-				"settings, an alert a person dismissed in GitHub, or a result triaged Not Exploitable or Ignored in Checkmarx One. A suppression the file marks rejected or underReview, " +
+				"settings, an alert a person dismissed in GitHub, a result triaged Not Exploitable or Ignored in Checkmarx One, or a " +
+				"vulnerability Snyk's policy ignores. One the tool recorded with an expiry counts again from the day after it. A suppression the file marks rejected or underReview, " +
 				"an alert a bot dismissed, and one Dependabot dismissed by its own rule never set a finding aside. " +
 				"Refused beside format osv-scanner-json, whose file leaves out what OSV-Scanner's configuration ignores, " +
 				"and veracode-pipeline-json, gitlab-sast, gitlab-dependency-scanning, jfrog-simple-json, mend-json, twistcli-json and aqua-json, " +

@@ -16,7 +16,7 @@ release.
 | Tool | Control | Import |
 |---|---|---|
 | [CodeQL](#codeql) | `sast` | SARIF |
-| [Snyk](#snyk) | `sast`, `sca` | SARIF |
+| [Snyk](#snyk) | `sast`, `sca` | SARIF, or [`snyk-json`](importing-sarif.md#import-snyk-open-source) for Open Source |
 | [Checkmarx One](#checkmarx-one) | `sast`, `sca`, `iac` | `checkmarx-one-json` |
 | [Fortify](#fortify) | `sast` | SARIF |
 | [Veracode Pipeline Scan](importing-sarif.md#import-veracode-pipeline-scan) | `sast` | `veracode-pipeline-json` |
@@ -74,10 +74,11 @@ snyk test --sarif-file-output=reports/snyk.sarif || [ $? -eq 1 ]
 - **Exit code:** 1 when Snyk finds something. Snyk documents no option that keeps it at 0.
 - **Rating:** [Snyk](../../internal/scanners/sarif-import.md#snyk).
 - **Snyk Open Source names the package as `name@version` in `logicalLocations`**, which Draugr
-  reads ([Dependency findings](../../internal/scanners/sarif-import.md#dependency-findings)). Its
-  CVE is only in the rule's description text, so KEV and EPSS do not reach its findings. Reading a
-  real Snyk Open Source file end to end is tracked in
-  https://github.com/draugr-dev/draugr/issues/2177.
+  reads ([Dependency findings](../../internal/scanners/sarif-import.md#dependency-findings)), and its
+  CVE in the rule's description text, which Draugr reads too.
+- **Snyk Open Source's JSON keeps more**: the versions that fix each advisory, the dependency that
+  brings the package in, and what the `.snyk` policy ignores, with its expiry. Import it as
+  `snyk-json` ([Import Snyk Open Source](importing-sarif.md#import-snyk-open-source)).
 
 ## Checkmarx One
 

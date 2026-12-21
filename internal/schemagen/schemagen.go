@@ -697,6 +697,7 @@ var importFormatControlDocs = map[string]string{
 	saga.ImportFormatAquaJSON + " images":              "The vulnerable packages Aqua's image scan found in the image.",
 	saga.ImportFormatSemgrepJSON + " sast":             "The file's code results, Semgrep Code's matches in the source.",
 	saga.ImportFormatSemgrepJSON + " sca":              "The file's Supply Chain results, the vulnerable dependencies Semgrep found in lockfiles.",
+	saga.ImportFormatSnykJSON + " sca":                 "The vulnerable packages Snyk's open-source test found in each project's manifest.",
 	saga.ImportFormatTrivyJSON + " sca":                "A filesystem scan's vulnerable dependencies, from trivy fs --format json.",
 	saga.ImportFormatTrivyJSON + " images":             "An image scan's vulnerable packages, from trivy image --format json.",
 	saga.ImportFormatGovulncheckJSON + " sca":          "The file's vulnerable Go modules, the only results govulncheck writes.",

@@ -450,6 +450,7 @@ func TestAnImportRefusesAFileThatIsNotItsFormat(t *testing.T) {
 		{"SARIF as OSV-Scanner JSON", saga.ImportFormatOSVScannerJSON, sarifLog, "not OSV-Scanner JSON. Write it with osv-scanner scan --format json"},
 		{"SARIF as Aqua's scanner JSON", saga.ImportFormatAquaJSON, sarifLog, "not Aqua's scanner JSON. Write it with scannercli scan --jsonfile"},
 		{"SARIF as Semgrep's JSON", saga.ImportFormatSemgrepJSON, sarifLog, "not Semgrep's JSON. Write it with semgrep ci --json-output"},
+		{"SARIF as Snyk's JSON", saga.ImportFormatSnykJSON, sarifLog, "not Snyk Open Source's JSON. Write it with snyk test --json-file-output"},
 		{"an unknown format", "sarif-2.0", sarifLog, "format sarif-2.0 is not one Draugr reads. draugr validate lists them"},
 		{"no converter declared", saga.ImportFormatConverter, sarifLog, "declares no converter. Add converter to the import"},
 	} {
