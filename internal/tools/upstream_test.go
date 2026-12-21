@@ -292,8 +292,10 @@ func TestOutdatedReportsEveryToolInNameOrder(t *testing.T) {
 	}
 }
 
-// kicsDigest is the digest Docker Hub serves for a KICS tag in these tests.
-const kicsDigest = "sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120"
+// kicsDigest is the digest Docker Hub serves for a KICS tag in these tests. It is made up, so it
+// never equals the pinned one: a real image's digest becomes the pin the day the bump moves to it,
+// and the case that serves another digest for the pinned tag would then serve the pin itself.
+const kicsDigest = "sha256:" + "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 
 // The KICS image is read from Checkmarx's latest release and from the digest Docker Hub serves for
 // that release's tag. It is behind when the release has moved, and when the pinned release's tag

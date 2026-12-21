@@ -1429,7 +1429,7 @@ func TestAnExplicitRequestIsUnchanged(t *testing.T) {
 // installs, so the row says it comes with a release rather than offering an install command, and
 // the KICS row shows enough of each digest to tell them apart while the JSON carries the whole.
 func TestToolsOutdatedReportsTheKICSImageAndTheBuildGo(t *testing.T) {
-	const newDigest = "sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120"
+	const newDigest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
 	client := &http.Client{Transport: roundTripperFunc(func(r *http.Request) (*http.Response, error) {
 		body := `{"message":"not this one"}`
 		switch {
@@ -1447,7 +1447,7 @@ func TestToolsOutdatedReportsTheKICSImageAndTheBuildGo(t *testing.T) {
 	var out bytes.Buffer
 	_ = runToolsOutdated(context.Background(), &out, false, client) // the other upstreams answer nothing usable
 	for _, want := range []string{
-		"9.9.9 · sha256:3a4b37f6dc3e",
+		"9.9.9 · sha256:0123456789ab",
 		strings.TrimPrefix(tools.BuildGo, "go") + "1",
 		"comes with a Draugr release",
 	} {
