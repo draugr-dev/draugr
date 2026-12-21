@@ -75,9 +75,9 @@ draugr:
     - |
       set -euo pipefail
       if [ -n "${DRAUGR_VERSION:-}" ]; then
-        curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION="$DRAUGR_VERSION" sh
+        curl -fsSL 'https://draugr.dev/install.sh?ci' | DRAUGR_VERSION="$DRAUGR_VERSION" sh
       else
-        curl -fsSL https://draugr.dev/install.sh | sh
+        curl -fsSL 'https://draugr.dev/install.sh?ci' | sh
       fi
       # Two directories: install.sh writes Draugr to the first, and Draugr writes the scanners it
       # provisions to the second. Neither is on a runner's PATH.
