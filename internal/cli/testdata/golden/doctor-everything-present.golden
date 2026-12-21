@@ -9,7 +9,7 @@ gitleaks     ✓ found  8.30.1   /somewhere/gitleaks
 gosec        ✓ found  2.30.0   /somewhere/gosec
 govulncheck  ✓ found  1.11.0   /somewhere/govulncheck
 grype        ✓ found  0.124.0  /somewhere/grype
-kics         ✓ found  2.2.1    /somewhere/kics
+kics         ✓ found  2.2.3    /somewhere/kics
 kube-bench   ✓ found  0.17.0   /somewhere/kube-bench
 kubectl      ✓ found  1.31.0   /somewhere/kubectl
 notation     ✓ found  1.3.2    /somewhere/notation

@@ -96,8 +96,8 @@ var RuntimeDocker = Runtime{Binary: "docker", Name: "Docker"}
 // Quoted literals on lines of their own, so a bump is a two-line change a reviewer can check against
 // `docker buildx imagetools inspect checkmarx/kics:<version>`.
 const (
-	KICSVersion = "2.2.1"
-	KICSImage   = "checkmarx/kics:v2.2.1@sha256:49ccc54b6ae7f5d5fc95e96f8f95c18c57f3bba047ab611a03d80792bdff6757"
+	KICSVersion = "2.2.3"
+	KICSImage   = "checkmarx/kics:v2.2.3@sha256:3a4b37f6dc3e76b0169130e670f439f6d58e3a297734ff9ce1ceac5430634120"
 )
 
 // PullCommand is the command that puts an image tool's image on this machine.
