@@ -719,6 +719,58 @@ of your own.
 - **The import takes no `severity` mapping and no `suppressions`**: it is rated as described above,
   and the file records no suppression.
 
+## Import Snyk Open Source
+
+Snyk Open Source's SARIF carries the fix only in prose, and has no dependency path or policy
+ignore. Its JSON keeps all three, so import that into `sca`:
+
+```bash
+snyk test --all-projects --json-file-output=reports/snyk.json || [ $? -eq 1 ]
+```
+
+```yaml
+imports:
+  - control: sca
+    file: reports/snyk.json
+    format: snyk-json
+    commit: ${{ GITHUB_SHA }}
+```
+
+`snyk test` exits 1 when it finds vulnerabilities, and the file is written either way. Without
+`--all-projects` it tests one manifest, and the file holds that project alone; both forms are read.
+
+- **Each vulnerability of a package is a finding** at the version installed, in the manifest Snyk
+  tested. Its rule is its CVE, else Snyk's id, such as `SNYK-JS-LODASH-1018905`, and its other ids,
+  Snyk's and GitHub's, are aliases. Snyk lists a vulnerability once for each path that brings the
+  package in, and those are one finding.
+- **The detail names how a transitive package arrives**, as `Brought in by <dependency>@<version>.`,
+  or `Declared directly and brought in by …` when the manifest also lists it, followed by Snyk's
+  upgrade of that dependency where it names one.
+- **The fixed version is read from Snyk's `fixedIn`**: the versions above the installed one, joined
+  with commas.
+- **An npm package carries its package URL**, and so merges with `trivy-fs`'s copy of the advisory.
+  A Go finding names the package Snyk names, such as `golang.org/x/text/language`, where Trivy and
+  govulncheck name its module, `golang.org/x/text`, so a component that runs either beside the import
+  counts that advisory twice (https://github.com/draugr-dev/draugr/issues/2784).
+- **Rated by the CVSS score Snyk gives the advisory**, the one its SARIF writes as
+  `security-severity`, else by Snyk's severity: `critical`, `high`, `medium` and `low` as their bands.
+  The file states its own rating, so the import takes no `severity` mapping.
+- **License issues are not read.** `snyk test` can list them beside vulnerabilities, marked
+  `"type": "license"`.
+- **A vulnerability Snyk's policy ignores is the tool's suppression.** Under `suppressions: honor`,
+  the default, it is set aside with Snyk's reason and the last day the ignore holds; `count` counts
+  it. Snyk writes the instant an ignore ends (`2027-06-30T00:00:00Z`), which reads as holding through
+  2027-06-29. A file written before that day and imported after it still records the ignore: from
+  the next day the finding counts under either value, and its detail names the tool, the date and
+  the reason. An expiry Draugr cannot read is shown in the reason, and the ignore stays in force.
+- **The file names no commit**, so `commit` is the only way to bind it.
+- **Each of these is refused, and the error says which:**
+  - the file is not what `snyk test` writes;
+  - Snyk could not test a project, with Snyk's own error;
+  - a project has no `displayTargetFile`, or a vulnerability no `id` or `packageName`;
+  - a severity is not `critical`, `high`, `medium` or `low`;
+  - the import's control is not `sca`.
+
 ## Import GitHub's alerts
 
 Where a repository's code scanning or Dependabot already runs on GitHub, Draugr can read its alerts

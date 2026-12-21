@@ -1,0 +1,1 @@
+- **Import Snyk Open Source's JSON with `format: snyk-json`.** Each finding gets the versions that fix it, the dependency that brings it in, and its CVE, so KEV and EPSS reach it. Snyk's policy ignores are honored as the tool's suppressions, and any imported tool's suppression counts again once its expiry has passed.

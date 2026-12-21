@@ -434,7 +434,7 @@ components:
 | `converter` | `file` only, required for `draugr-converter`, refused for any other format: the converter that wrote the file. `name` is the name the file has to state, `contract` the contract version it writes (`1`), and `sets`, optional, which of `package`, `cwe`, `labels`, `reachable` and `raise` it may set. A property outside `sets`, or one [no converter may set](converter-contract.md#what-no-converter-may-set), is refused. A fragment may not declare one: declare it in the descriptor itself ([Write a converter](../guides/writing-a-converter.md)) |
 | `commit` | optional, `file` only: the commit the file describes, such as `${{ GITHUB_SHA }}`, as 7 to 64 hexadecimal characters. Binds the file as its own `runs[].versionControlProvenance` does, for a tool that writes none. The only binding for a tool's JSON, which names no commit |
 | `severity` | optional, SARIF only: the result property the tool states its rating in, and the severity each of its values means |
-| `suppressions` | optional: `honor` (the default) sets aside findings the tool suppressed, alerts a person dismissed in GitHub, or results triaged Not Exploitable or Ignored in Checkmarx One; `count` counts them. Any other value is refused, and so is the setting on an `osv-scanner-json` import (its file leaves out what OSV-Scanner's configuration ignores), and on a `veracode-pipeline-json`, `gitlab-sast`, `gitlab-dependency-scanning`, `jfrog-simple-json`, `mend-json`, `twistcli-json`, `aqua-json` or `draugr-converter` import (none of those files records one). Also refused on a `semgrep-json` import, whose file leaves out what a `nosemgrep` comment suppressed. |
+| `suppressions` | optional: `honor` (the default) sets aside findings the tool suppressed, alerts a person dismissed in GitHub, results triaged Not Exploitable or Ignored in Checkmarx One, or vulnerabilities Snyk's policy ignores; `count` counts them. Any other value is refused, and so is the setting on an `osv-scanner-json` import (its file leaves out what OSV-Scanner's configuration ignores), and on a `veracode-pipeline-json`, `gitlab-sast`, `gitlab-dependency-scanning`, `jfrog-simple-json`, `mend-json`, `twistcli-json`, `aqua-json` or `draugr-converter` import (none of those files records one). Also refused on a `semgrep-json` import, whose file leaves out what a `nosemgrep` comment suppressed. |
 
 #### Import formats
 
@@ -481,6 +481,12 @@ components:
   line, rule and CWE, rated as Draugr's Semgrep run rates them, and `sca` the Supply Chain results with
   their package, installed version, fixed version, CVE and the advisory's severity
   ([Import Semgrep](../guides/importing-sarif.md#import-semgrep)).
+- **`snyk-json`**: what `snyk test --json-file-output=<file>` writes, of one project or, with
+  `--all-projects`, a list of them, for `sca` only. Each vulnerable package is read with its name,
+  installed version, the versions that fix it, the dependency that brings it in, CVE, CWE, and CVSS
+  score or Snyk's severity, and each vulnerability the `.snyk` policy ignores as the tool's
+  suppression, with its expiry. License issues are not read
+  ([Import Snyk Open Source](../guides/importing-sarif.md#import-snyk-open-source)).
 - **`draugr-converter`**: a converter's file in the [converter contract](converter-contract.md),
   with `converter` declaring the converter.
 
@@ -578,6 +584,10 @@ imports:
   finding the tool suppressed says so in its detail:
   `bandit suppressed it in a comment in the code · no reason given · counted, as the import says suppressions: count`.
 - **A `rejected` or `underReview` suppression** leaves its finding counting under either value.
+- **A suppression the tool recorded with an expiry**, such as an ignore in Snyk's policy, lapses the
+  day after it, as a [`config.exclude`](#configexclude) rule does. Under either value its finding then
+  counts, and the detail says what lapsed: `Snyk Open Source suppressed it in the tool's own settings
+  until 2027-06-29 · reason: ignored in Snyk's policy (…) · counted, since that day has passed`.
 
 A file that states no commit is read and listed under **Caveats** as `unbound-imports`,
 which [`config.gate.failOnCaveats`](#configgate) can make fail the run. A missing, unreadable or
@@ -2700,8 +2710,8 @@ A finding the tool of an [imported](#componentsimports) SARIF file suppressed is
 counted on an `ACCEPTED` row of its own, named for the tool, rather than under `scanner exclusions`:
 Draugr never ran that tool, and the tool is where a reader goes to see or undo the suppression. The
 row ends `--evidence lists why`, and with `--evidence` the reasons are under it: where the tool
-recorded each suppression, why, or `no reason given`, and that SARIF records nobody as having made
-it.
+recorded each suppression, with the last day it holds where the tool recorded one, why, or
+`no reason given`, and that SARIF records nobody as having made it.
 
 ```console
 ACCEPTED

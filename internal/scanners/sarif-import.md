@@ -147,7 +147,8 @@ dependency scan writes no SARIF, so its JSON is read into dependency findings to
 `twistcli` writes no SARIF either, so its image-scan JSON is read into image findings. Aqua's
 `scannercli` writes JSON of an image scan, read into image findings too. Semgrep's JSON holds its
 code and Supply Chain results, and each import of it reads those of the control it names, the
-Supply Chain results into dependency findings.
+Supply Chain results into dependency findings. Snyk Open Source's JSON keeps the fix, the
+dependency path and the policy ignores its SARIF lacks, and is read into dependency findings.
 
 | `format` | The file | Read as | Each finding carries |
 |---|---|---|---|
@@ -165,6 +166,7 @@ Supply Chain results into dependency findings.
 | `twistcli-json` | `twistcli images scan --output-file <file>` | this page describes | the advisory under its CVE, the image the file names (else its ID) as its image and location, the package (an operating-system package by its source package, with the image's operating system), its installed and fixed versions, and the CVSS score or `twistcli`'s severity as the rating, whichever is more severe. Compliance results are not read ([Import Prisma Cloud](../../docs/guides/importing-sarif.md#import-prisma-cloud)) |
 | `aqua-json` | `scannercli scan --jsonfile <file>` | this page describes | the advisory under its CVE, the image the file names (else the reference it was pulled by, else its digest) as its image and location, the package (an operating-system package with the image's operating system and the distribution's ecosystem), its installed and fixed versions, and Aqua's CVSS score or severity as the rating, whichever is more severe. Sensitive data, malware and assurance results are not read ([Import Aqua](../../docs/guides/importing-sarif.md#import-aqua)) |
 | `semgrep-json` | `semgrep ci --json-output=<file>`, or `semgrep scan --json-output=<file>` | this page describes | the results of the import's control: for `sast` the rule's match at its file and line, its CWE, and the rating Draugr's [`semgrep`](semgrep.md) run gives it from the rule's impact and likelihood, else the rule's severity; for `sca` the advisory under its CVE, else its GHSA id, else Semgrep's rule id, its other ids as aliases, the package, its installed version, the versions the rule's `sca-fix-versions` names for it above the installed one as the fix, its package URL and ecosystem, the lockfile and line, the advisory's `sca-severity` as the rating, and each place a reachability rule found the vulnerable code used. Secrets results are not read ([Import Semgrep](../../docs/guides/importing-sarif.md#import-semgrep)) |
+| `snyk-json` | `snyk test --json-file-output=<file>`, with or without `--all-projects` | this page describes | the advisory under its CVE, else Snyk's own id, its other ids as aliases, the package, its installed version, the versions `fixedIn` names above it as the fix, for npm its package URL, its ecosystem, the manifest Snyk tested, the CWE, the dependency that brings it in with Snyk's upgrade of it in the detail, Snyk's CVSS score as the rating, else its severity, and an ignore in Snyk's policy as the tool's suppression, with the last day it holds. License issues are not read ([Import Snyk Open Source](../../docs/guides/importing-sarif.md#import-snyk-open-source)) |
 | `draugr-converter` | what a converter the descriptor declares writes | the [converter contract](../../docs/reference/converter-contract.md) | the finding as the tool reported it, and the properties the converter may set ([A converter's file](#a-converters-file)) |
 
 - **Severity is the native run's.** A Trivy finding is rated by the highest CVSS score Trivy lists
@@ -351,12 +353,13 @@ Draugr did not run the tool, so the report states what it knows about the file i
 | `format` | the import's `format`, where it is a tool's own JSON. Absent for SARIF |
 | `file` | the path the descriptor gave |
 | `written` | when the file says its run ended (`invocations[].endTimeUtc`, `CreatedAt` in Trivy's JSON, or `descriptor.timestamp` in Grype's), or else the file's modification time |
-| `severity` | where severities came from: `security-severity`, the tool's own rating as its table below names it, such as `gosec's severity tag`, the import's mapping, as `acme-severity, mapped by the descriptor`, `SARIF level`, or a count of each, as `security-severity for 2, problem.severity for 5`. For a tool's own JSON, `CVSS score`, `Trivy's severity` and `Trivy's UNKNOWN, not scored yet, read as high`, `CVSS score, else Grype's severity`, `govulncheck states none, read as medium`, or for OSV-Scanner `CVSS score`, `the advisory's severity` and `OSV-Scanner states none, not scored yet, read as high` |
+| `severity` | where severities came from: `security-severity`, the tool's own rating as its table below names it, such as `gosec's severity tag`, the import's mapping, as `acme-severity, mapped by the descriptor`, `SARIF level`, or a count of each, as `security-severity for 2, problem.severity for 5`. For a tool's own JSON, `CVSS score`, `Trivy's severity` and `Trivy's UNKNOWN, not scored yet, read as high`, `CVSS score, else Grype's severity`, `govulncheck states none, read as medium`, or for OSV-Scanner `CVSS score`, `the advisory's severity` and `OSV-Scanner states none, not scored yet, read as high`, or for Snyk's `CVSS score` and `Snyk's severity` |
 | `commit` | the commit the file was checked against, or `not stated`. Where the import's `commit` could not bind the file, why, as `not stated, ${{ GITHUB_SHA }} is not set` or `not stated, the file does not say which repository 0123456789ab is in` |
 | `component` | the component that imports it |
 | `left out` | how many findings were dropped from this component because the repository's `paths:` or `ignore:` excludes their file, as `3 findings outside paths, 1 matched by ignore, not counted`. They are not in the findings, the priorities or the gate. Absent where none was left out |
 | `not scoped` | how many findings were kept without applying `paths:` and `ignore:`, because the file names none of the component's repositories, or more than one. Add `runs[].versionControlProvenance` naming the repository the tool scanned, as [In a component with several repositories](../../docs/guides/importing-sarif.md#in-a-component-with-several-repositories) shows, and they are scoped on the next run. Absent where none was, and where the component's repositories declare no scope |
 | `folded` | how many results repeated another of the file's exactly, with the same rule, place, message and package, and were counted once, as `1 finding repeating another of the file's exactly, counted once`. Absent where none did |
+| `lapsed` | how many suppressions the tool recorded had passed their expiry, as `1 suppression the tool recorded is past its expiry, so its finding counts`. Absent where none had |
 | `sha256` | the file's content, so a run can be checked against the file it read |
 
 ## The tool's own suppressions
@@ -379,6 +382,12 @@ with a finding whose every suppression is `accepted` or has no `status`:
     `source`.
 - **`count`** counts it, and the gate judges it. Its detail says what the tool recorded:
   `bandit suppressed it in a comment in the code · no reason given · counted, as the import says suppressions: count`.
+
+A suppression the tool recorded with an expiry, such as an ignore in Snyk's policy, lapses the day
+after the date, as a `config.exclude` rule does, under either value: its finding counts, its detail
+says what lapsed, as `Snyk Open Source suppressed it in the tool's own settings until 2027-06-29 ·
+reason: ignored in Snyk's policy (…) · counted, since that day has passed`, and the file's `lapsed`
+field under **Measured against** says how many.
 
 A suppression the file marks `rejected` or `underReview` leaves its finding counting under either
 value, and [`config.exclude`](../../docs/reference/saga-schema.md#configexclude) sets aside any
@@ -715,6 +724,14 @@ that found nothing:
   ERROR or WARNING. Import the file Semgrep wrote, unedited`, for a severity outside Semgrep's list,
   and `result 1 (ssc): sca-severity "URGENT"; Semgrep rates an advisory CRITICAL, HIGH, MODERATE or
   LOW. Import the file Semgrep wrote, unedited`, for an advisory severity outside it;
+- `not Snyk Open Source's JSON. Write it with snyk test --json-file-output=<file>`, for a file that is
+  not a project, or a list of them, with `vulnerabilities`;
+- `snyk test failed on <path>: <Snyk's error>. Fix it and run snyk test again`, for a project the
+  file records Snyk failing on;
+- `project /w/app has no displayTargetFile, which snyk test writes for every one. Import the file snyk
+  test wrote, unedited`, and the same for a vulnerability with no `id` or `packageName`;
+- `severity "severe" of SNYK-JS-X-1 in x; Snyk rates a vulnerability critical, high, medium or low.
+  Import the file snyk test wrote, unedited`, for a severity outside Snyk's list;
 - `not a converter file. A converter writes contract draugr-converter`, for a file read as a
   converter's that is not one. The [converter
   contract](../../docs/reference/converter-contract.md#errors) lists the rest, each naming the key
@@ -726,8 +743,7 @@ commit. A file that passes shows how many results it holds and its commit, as
 `SARIF 2.1.0, 3 results, commit 0123456789ab`. A file with no commit shows `commit not stated`, the
 reason, and that the scan lists it under `unbound-imports`. Each row names its component, since two
 components can hold one file to different repositories, and a `checkmarx-one-json` row names its
-control too, since each import of that file reads its own control's results. A `mend-json` row names
-`sca`. Under `--offline`, a revision only the
+control too, since each import of that file reads its own control's results. Under `--offline`, a revision only the
 network can resolve, such as a branch of a remote repository, is not checked, and the row says
 `not checked`. Doctor does not compare paths with the component's checkout: the scan lists a path it
 cannot place under `unread-files`.

@@ -109,6 +109,8 @@ var notOurs = map[string]string{
 	"--scan-id":           "Checkmarx One's cx",
 	"--threshold":         "Checkmarx One's cx",
 	"--export-results":    "Mend's mend dep",
+	"--json-file-output":  "Snyk's snyk test",
+	"--all-projects":      "Snyk's snyk test",
 	"--address":           "Prisma Cloud's twistcli",
 	"--user":              "Prisma Cloud's twistcli and Aqua's scannercli",
 	"--password":          "Prisma Cloud's twistcli and Aqua's scannercli",

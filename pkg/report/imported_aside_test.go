@@ -245,3 +245,24 @@ func TestASetAsideRowNamesTheServiceItWasSetAsideIn(t *testing.T) {
 		t.Errorf("SonarQube's row says GitHub:\n%s", out)
 	}
 }
+
+// A suppression the tool recorded with an expiry, as Snyk's policy records an ignore, says under
+// --evidence the last day it holds beside where it was recorded, in the console and in Markdown, so
+// an acceptance written to end is read with its end; one with no expiry says none.
+func TestAnImportedSuppressionShowsTheDayItHoldsTo(t *testing.T) {
+	d := importedAsideData()
+	d.Run.Controls["sast"].Report.Results[1].Suppression.Expires = "2027-06-29"
+	d.Evidence = true
+	out := renderWith(t, consoleReporter{}, d)
+	for _, want := range []string{
+		"in the tool's own settings until 2027-06-29 · reason: cache keys, not passwords · 1 finding · B303",
+		"in a comment in the code · no reason given · 1 finding · B105",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("missing %q:\n%s", want, out)
+		}
+	}
+	if md := renderWith(t, markdownReporter{}, d); !strings.Contains(md, "| in the tool's own settings until 2027-06-29 |") {
+		t.Errorf("Markdown lacks the expiry:\n%s", md)
+	}
+}

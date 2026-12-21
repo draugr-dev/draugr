@@ -1944,7 +1944,13 @@ func toolAsides(d Data) []toolAside {
 				order = append(order, row)
 			}
 			row.n++
-			k := at{recordedWhere(res.Suppression), strings.TrimSpace(res.Suppression.Justification), dismissedBy(res.Suppression)}
+			// Where, with the last day it holds where the tool recorded one, so an acceptance written to end
+			// says when beside where it was written.
+			where := recordedWhere(res.Suppression)
+			if res.Suppression.Expires != "" {
+				where += " until " + res.Suppression.Expires
+			}
+			k := at{where, strings.TrimSpace(res.Suppression.Justification), dismissedBy(res.Suppression)}
 			r := reasons[who][k]
 			if r == nil {
 				r = &toolReason{in: k.in, why: k.why, who: k.who}

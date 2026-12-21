@@ -935,10 +935,11 @@ func validateImportFormat(imp Import, at string) []error {
 	if imp.Severity != nil && (imp.ReadFormat() == ImportFormatGitLabSAST ||
 		imp.ReadFormat() == ImportFormatGitLabDependencyScanning || imp.ReadFormat() == ImportFormatJFrogSimpleJSON ||
 		imp.ReadFormat() == ImportFormatCheckmarxOneJSON || imp.ReadFormat() == ImportFormatMendJSON ||
-		imp.ReadFormat() == ImportFormatTwistcliJSON || imp.ReadFormat() == ImportFormatAquaJSON) {
+		imp.ReadFormat() == ImportFormatTwistcliJSON || imp.ReadFormat() == ImportFormatAquaJSON ||
+		imp.ReadFormat() == ImportFormatSnykJSON) {
 		// The tools that write GitLab's format are many, and Draugr runs few of them, and none of
-		// JFrog's, Checkmarx's, Mend's, Prisma Cloud's or Aqua's, so the file is rated by the severity
-		// it states for each one.
+		// JFrog's, Checkmarx's, Mend's, Prisma Cloud's, Aqua's or Snyk's, so the file is rated by the
+		// severity it states for each one.
 		return []error{fmt.Errorf("%s.severity maps a SARIF property, and %s %s file is rated by the severity "+
 			"it states. Remove severity", at, article(imp.Format), imp.Format)}
 	}
