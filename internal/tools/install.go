@@ -351,7 +351,7 @@ var installable = map[string]InstallSpec{
 	},
 	"grype": {
 		Binary:  "grype",
-		Version: "0.122.1",
+		Version: "0.124.0",
 		// SHA-256 only, for the same reason as Syft above: Anchore publishes the older cosign
 		// cert+signature pair (checksums.txt.pem / .sig) rather than a Sigstore bundle, and
 		// CosignSpec models the bundle format.
@@ -366,27 +366,27 @@ var installable = map[string]InstallSpec{
 		// being updated. Do not lower it.
 		Assets: map[string]Asset{
 			"linux/amd64": {
-				URL:             "https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_linux_amd64.tar.gz",
+				URL:             "https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_amd64.tar.gz",
 				URLTemplate:     "https://github.com/anchore/grype/releases/download/v{version}/grype_{version}_linux_amd64.tar.gz",
-				SHA256:          "f1ba7e2917ee1395618de20a98da0aa7c0fb1788927797651047c50502a37538",
+				SHA256:          "eac3d7bfde660dcf286c32da3e470e1dd957fe5fe31bf4b32967587b35fb28fe",
 				BinaryInArchive: "grype",
 			},
 			"linux/arm64": {
-				URL:             "https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_linux_arm64.tar.gz",
+				URL:             "https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_linux_arm64.tar.gz",
 				URLTemplate:     "https://github.com/anchore/grype/releases/download/v{version}/grype_{version}_linux_arm64.tar.gz",
-				SHA256:          "819e5be3d9516432fedb7b6b56df7306c3a16607606dfc05826eefbb00e471da",
+				SHA256:          "aa47fcf12b17facbb55c7d620ce2eb819e2bc4a2fd3f1b5a67c416532cb5f145",
 				BinaryInArchive: "grype",
 			},
 			"darwin/amd64": {
-				URL:             "https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_darwin_amd64.tar.gz",
+				URL:             "https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_darwin_amd64.tar.gz",
 				URLTemplate:     "https://github.com/anchore/grype/releases/download/v{version}/grype_{version}_darwin_amd64.tar.gz",
-				SHA256:          "8063aef11b52e6da342068aa6980e92f40b28849eff990c8375a0a8e6b6dfbc5",
+				SHA256:          "99d9e657523dd7299c7ec382ce1ee42749bbd8a1dce9f04dc4fcd4d35b83422e",
 				BinaryInArchive: "grype",
 			},
 			"darwin/arm64": {
-				URL:             "https://github.com/anchore/grype/releases/download/v0.122.1/grype_0.122.1_darwin_arm64.tar.gz",
+				URL:             "https://github.com/anchore/grype/releases/download/v0.124.0/grype_0.124.0_darwin_arm64.tar.gz",
 				URLTemplate:     "https://github.com/anchore/grype/releases/download/v{version}/grype_{version}_darwin_arm64.tar.gz",
-				SHA256:          "8bbb3c01695d1e954875cf9f7403c5d3cdb652caf763867955fad520e3cd6c00",
+				SHA256:          "0b7a3ebc5060c8b5d45c3f888c8d51c7d07b722326618c4bd3b1cfcffc5ed2e8",
 				BinaryInArchive: "grype",
 			},
 		},
@@ -397,28 +397,28 @@ var installable = map[string]InstallSpec{
 	// same release. The checksums file is what checks a version other than the pinned one.
 	"osv-scanner": {
 		Binary:               "osv-scanner",
-		Version:              "2.7.1",
+		Version:              "2.8.0",
 		ChecksumsURLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_SHA256SUMS",
 		Assets: map[string]Asset{
 			"linux/amd64": {
-				URL:         "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64",
+				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64",
 				URLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_linux_amd64",
-				SHA256:      "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8",
+				SHA256:      "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494",
 			},
 			"linux/arm64": {
-				URL:         "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_arm64",
+				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_arm64",
 				URLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_linux_arm64",
-				SHA256:      "983d22fbad9724514e3fcc6acc83b5fa64c5ffa6b0d9f510028f22c1b223ff81",
+				SHA256:      "ec0fa80a543d7d932b9dbc2e8dab5ccf683a10ca236dde51070509bb04a43f63",
 			},
 			"darwin/amd64": {
-				URL:         "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_amd64",
+				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_darwin_amd64",
 				URLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_darwin_amd64",
-				SHA256:      "b8420d5485ba792626315f1bf9a5a2046e971d38eea75bf9090c38852dbc3b1b",
+				SHA256:      "50661472be93586c427e9bcb285663570e1498f1fa6524e3de539cf6fe23b784",
 			},
 			"darwin/arm64": {
-				URL:         "https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_darwin_arm64",
+				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_darwin_arm64",
 				URLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_darwin_arm64",
-				SHA256:      "b22c02877a811c8f78956e8643efa554932b7378f590d13f8e97d4e9448a29f3",
+				SHA256:      "43dae2cfd45e3ccddeef50218a098a89b35e6f72aad500b94095cea58fad3ee8",
 			},
 		},
 	},

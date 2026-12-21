@@ -1,0 +1,1 @@
+- **Snyk Open Source findings imported from SARIF are checked against KEV and EPSS.** Draugr reads the CVEs Snyk states in each rule's description, so a Snyk finding whose CVE is on the KEV catalog is escalated to critical, and the import no longer reports every Snyk finding as naming no CVE.

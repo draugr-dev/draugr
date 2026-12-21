@@ -403,15 +403,27 @@ func ecosystemOfFile(uri string) string {
 	return ""
 }
 
+// snykOpenSource is the driver name Snyk's CLI writes into the SARIF of `snyk test`.
+const snykOpenSource = "Snyk Open Source"
+
+// snykCVEs is a Snyk Open Source rule's full description where the advisory has CVEs, capturing
+// them as written: `(CVE-2021-23337) lodash@4.17.20`, or `(CVE-2020-8203,CVE-2021-23337) lodash@4.17.15`.
+// Each is still held to the whole shape of an identifier below.
+var snykCVEs = regexp.MustCompile(`^\(([^()\s]+)\) \S+@\S+$`)
+
 // statedAliases are the advisory identifiers the file states for a result beside the one its rule
 // id carries: in the result's `tags`, its rule's `tags`, and its rule's `deprecatedIds`, which SARIF
 // defines as the ids the same rule was known by. A tag is an identifier only where the whole tag is
 // one, so `CVE-2021-44228` is read and a sentence mentioning one is not.
 //
-// They are what lets KEV and EPSS, which are keyed on CVEs, reach a finding named by a GitHub or Go
-// advisory, and what lets correlation count the finding once with another scanner's copy of it.
+// Snyk Open Source states its CVEs in none of those, only in each rule's full description, which its
+// CLI writes as `(CVE-2021-23337) lodash@4.17.20`, the CVEs joined by commas, or as the package alone
+// where the advisory has none. That shape is read for Snyk Open Source alone.
+//
+// They are what lets KEV and EPSS, which are keyed on CVEs, reach a finding named by a GitHub, Go or
+// Snyk advisory, and what lets correlation count the finding once with another scanner's copy of it.
 // Nothing is looked up: an identifier the file does not state stays unknown.
-func statedAliases(sr foreignResult, rule *foreignRule, ruleID string) []string {
+func statedAliases(sr foreignResult, rule *foreignRule, ruleID, tool string) []string {
 	var lists []looseStrings
 	if sr.Properties != nil {
 		lists = append(lists, sr.Properties.Tags)
@@ -421,6 +433,11 @@ func statedAliases(sr foreignResult, rule *foreignRule, ruleID string) []string 
 			lists = append(lists, rule.Properties.Tags)
 		}
 		lists = append(lists, rule.DeprecatedIDs)
+		if tool == snykOpenSource && rule.FullDescription != nil {
+			if m := snykCVEs.FindStringSubmatch(rule.FullDescription.Text); m != nil {
+				lists = append(lists, strings.Split(m[1], ","))
+			}
+		}
 	}
 	own := vulnerabilityID.FindString(ruleID)
 	var ids []string

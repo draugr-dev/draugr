@@ -265,3 +265,17 @@ aqua-photon.json
     Copyright 2019-2021 Aqua Security Software Ltd.
 
     This product includes software developed by Aqua Security (https://aquasec.com).
+
+snyk-demo-web.sarif
+snyk-demo-worker.sarif
+snyk-demo-checkout.sarif
+
+  The SARIF Snyk's CLI 1.1310.0 wrote with snyk test --sarif-file-output in the
+  web, worker and checkout directories of
+  https://github.com/draugr-dev/draugr-demo at commit bf512bb, on 2026-12-21.
+  Snyk's advisory text is removed: each rule's summary keeps its opening rating
+  (such as "Medium severity - ") and loses the advisory's title, and each
+  rule's help keeps the package manager, the vulnerable module and the paths
+  that introduce it and loses everything from its Overview on. Every id,
+  package, version, fix, path, location, score and tag is as Snyk wrote it.
+  The reader uses only the fields kept.
