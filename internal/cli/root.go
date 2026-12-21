@@ -46,6 +46,12 @@ var closeLogFile = func() error { return nil }
 // constructor would let one path forget.
 var rootConfigPath string
 
+// Every command's own persistent hook runs after the root's, not instead of it. Without this,
+// Cobra runs only the nearest such hook, so a subcommand that sets one of its own (survey does, to
+// check its shared flags) skips the root's, and with it --offline, the configuration's offline
+// setting, the log options and the palette. TestEveryCommandRunsTheRootHook holds every command to it.
+func init() { cobra.EnableTraverseRunHooks = true }
+
 func newRootCommand() *cobra.Command {
 	opts := &globalOptions{}
 
