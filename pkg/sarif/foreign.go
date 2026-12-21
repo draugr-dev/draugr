@@ -333,7 +333,7 @@ func (fr foreignRunReader) result(sr foreignResult) (Result, string, error) {
 	}
 	rule := fr.rules[ruleID]
 	res.Package = fr.packageOf(sr, rule, res.Location.URI)
-	res.Aliases = statedAliases(sr, rule, ruleID)
+	res.Aliases = statedAliases(sr, rule, ruleID, fr.run.Tool.Driver.Name)
 	if score, ok := sr.Properties.score(); ok {
 		res.Score, res.HasScore = score, true
 	} else if score, ok := fr.ruleScore[ruleID]; ok {

@@ -1,0 +1,72 @@
+{
+  "$schema": "https://docs.oasis-open.org/sarif/sarif/v2.1.0/errata01/os/schemas/sarif-schema-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "Snyk Open Source",
+          "semanticVersion": "1.1310.0",
+          "version": "1.1310.0",
+          "informationUri": "https://docs.snyk.io/",
+          "rules": [
+            {
+              "id": "SNYK-GOLANG-GOLANGORGXTEXTLANGUAGE-3043869",
+              "fullDescription": {
+                "text": "(CVE-2022-32149) golang.org/x/text/language@0.3.0"
+              },
+              "shortDescription": {
+                "text": "Medium severity - [advisory title removed]"
+              },
+              "help": {
+                "text": "",
+                "markdown": "* Package Manager: golang\n* Vulnerable module: golang.org/x/text/language\n* Introduced through: github.com/draugr-dev/draugr-demo/checkout@0.0.0 and golang.org/x/text/language@0.3.0\n### Detailed paths\n* _Introduced through_: github.com/draugr-dev/draugr-demo/checkout@0.0.0 › golang.org/x/text/language@0.3.0\n[advisory text removed]\n"
+              },
+              "properties": {
+                "tags": [
+                  "security",
+                  "CWE-20",
+                  "golang"
+                ],
+                "cvssv3_baseScore": 5.3,
+                "security-severity": "5.3"
+              }
+            }
+          ],
+          "properties": {
+            "artifactsScanned": 10
+          }
+        }
+      },
+      "results": [
+        {
+          "ruleId": "SNYK-GOLANG-GOLANGORGXTEXTLANGUAGE-3043869",
+          "level": "warning",
+          "message": {
+            "text": "This file introduces a vulnerable golang.org/x/text/language package with a medium severity vulnerability."
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "go.mod"
+                },
+                "region": {
+                  "startLine": 1
+                }
+              },
+              "logicalLocations": [
+                {
+                  "fullyQualifiedName": "golang.org/x/text/language@0.3.0"
+                }
+              ]
+            }
+          ]
+        }
+      ],
+      "automationDetails": {
+        "id": "Snyk/Open Source/github.com/draugr-dev/draugr-demo/checkout/2026-12-21T17:33:33Z"
+      }
+    }
+  ]
+}

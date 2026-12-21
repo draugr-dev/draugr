@@ -93,11 +93,15 @@ the first that names the finding's package winning:
 | Draugr's own `package` property, an object | `name`, `version` | `fixedVersion` | Draugr |
 | The result's message, on `Package:` and `Installed Version:` lines | those lines | its `Fixed Version:` line | Trivy |
 | The result's message, opening `Package 'name@version' is vulnerable to` | the quoted name and version | rows naming the package in a `Package Name` and `Fixed Version` table in the rule's `help` | OSV-Scanner |
-| One `logicalLocations` entry written as `name@version` | the entry | a `fixes` replacement inserting the same package at another version | no tool checked |
+| One `logicalLocations` entry written as `name@version` | the entry | a `fixes` replacement inserting the same package at another version | Snyk Open Source |
 | One package URL in the `purls` property of the result, its artifact, or its rule | the package URL | the `Fix Version:` line of the rule's `help` text, where its `Package:` line names the package | Grype, on the rule |
 
-The tools are the versions checked against a file each wrote: Trivy 0.76.1, Grype 0.121.0 and
-OSV-Scanner 2.7.1.
+The tools are the versions checked against a file each wrote: Trivy 0.76.1, Grype 0.121.0,
+OSV-Scanner 2.7.1 and Snyk's CLI 1.1310.0.
+
+In the Snyk file checked for a Go module, the finding has no `fixes` entry, so it has no fixed
+version. Its package is the one Snyk reports, `golang.org/x/text/language`, not the module `go.mod` requires,
+`golang.org/x/text`.
 
 - **Nothing is worked out from a rule id.** A finding whose file states no package keeps none, its
   fix reads `no package reported`, and it becomes a "Fix <rule>" action.
@@ -114,6 +118,10 @@ OSV-Scanner 2.7.1.
 **Other identifiers.** A finding named by a GitHub or Go advisory reaches KEV and EPSS through a CVE
 the file lists for it in the result's or the rule's `tags`, where the whole tag is the identifier,
 or in the rule's `deprecatedIds`, which OSV-Scanner fills with the advisory's other identifiers.
+Snyk Open Source writes an advisory's CVEs only in its rule's `fullDescription`, as
+`(CVE-2021-23337) lodash@4.17.20`, several joined by commas. An advisory with no CVE has the package
+alone. Draugr reads CVEs from this shape for Snyk Open Source only, which lets its findings reach KEV
+and EPSS.
 Nothing is looked up, so Grype's SARIF, which names its findings by GHSA and Go ids and lists no
 CVE, reaches neither; Grype's JSON, imported as `grype-json`, lists the CVE, and so does
 OSV-Scanner's, imported as `osv-scanner-json` (see [A tool's own JSON](#a-tools-own-json)). A note under the KEV row of **Signals** counts each imported finding that
@@ -316,7 +324,8 @@ cannot be applied, the finding stays:
 - **A path that names no file in the checkout.** A relative path names no file in the checkout of the
   repository its finding is placed in. This happens when a tool writes paths relative to something
   other than the repository's root: gosec writes them relative to the Go module it analyzed, so a
-  module in `checkout/` gives `main.go` for `checkout/main.go`. The finding is kept, and the path is
+  module in `checkout/` gives `main.go` for `checkout/main.go`, and `snyk test` run in `worker/`
+  gives `package-lock.json` for `worker/package-lock.json`. The finding is kept, and the path is
   listed under `unread-files`, as `names no file in the checkout, so paths: and ignore: do not apply
   to it`. No other path is guessed for it. A repository named by a remote address has no checkout
   to look in, so its paths are taken as written.
