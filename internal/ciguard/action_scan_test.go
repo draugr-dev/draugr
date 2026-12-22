@@ -5,6 +5,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -78,8 +79,15 @@ func runActionScan(t *testing.T, env ...string) scanRun {
 	// #nosec G204 -- the Action's own checked-in script, run as GitHub runs it
 	cmd := exec.Command("bash", "-c", actionStep(t, "scan"))
 	cmd.Dir = root
+	runnerTemp, tmpdir := filepath.Join(root, "runner-temp"), filepath.Join(root, "tmp")
+	for _, d := range []string{runnerTemp, tmpdir} {
+		if err := os.MkdirAll(d, 0o750); err != nil {
+			t.Fatal(err)
+		}
+	}
 	cmd.Env = append(os.Environ(),
 		"PATH="+bin+string(os.PathListSeparator)+os.Getenv("PATH"),
+		"RUNNER_TEMP="+runnerTemp, "TMPDIR="+tmpdir,
 		"STUB_SCAN_ARGS="+args, "GITHUB_OUTPUT="+outputs, "GITHUB_TOKEN=t",
 		"INPUT_SAGA=draugr.saga.yaml", "INPUT_OUTPUT=draugr-out", "OUTPUT_PATH=app/draugr-out",
 		"INPUT_FAIL_ON=", "INPUT_FAIL_ON_PRIORITY=", "INPUT_MIN_PRIORITY=",
@@ -97,7 +105,34 @@ func runActionScan(t *testing.T, env ...string) scanRun {
 	a, _ := os.ReadFile(args)    // #nosec G304 -- written by the stub under t.TempDir()
 	o, _ := os.ReadFile(outputs) // #nosec G304 -- written by the step under t.TempDir()
 	run.args, run.outputs = string(a), string(o)
+	// Whatever the step writes outside the job's own RUNNER_TEMP, a self-hosted runner keeps.
+	if left, _ := os.ReadDir(tmpdir); len(left) > 0 {
+		t.Errorf("the scan step left %d entries in TMPDIR, which the runner never empties; write under RUNNER_TEMP", len(left))
+	}
 	return run
+}
+
+// Every file or folder the Action makes is under RUNNER_TEMP, which the runner empties at the start
+// and end of each job. One under /tmp stays on a self-hosted runner after the job, and the release a
+// run downloads is about 94 MB, so a busy runner's /tmp fills until its jobs fail.
+func TestTheActionMakesItsTemporaryFilesUnderRunnerTemp(t *testing.T) {
+	raw, err := os.ReadFile("../../action.yml")
+	if err != nil {
+		t.Fatal(err)
+	}
+	var made int
+	for n, line := range strings.Split(string(raw), "\n") {
+		code, _, _ := strings.Cut(line, "#")
+		for _, at := range regexp.MustCompile(`mktemp\b[^)]*`).FindAllString(code, -1) {
+			made++
+			if !strings.Contains(at, `-p "${RUNNER_TEMP`) {
+				t.Errorf("action.yml:%d: %q is not under RUNNER_TEMP", n+1, at)
+			}
+		}
+	}
+	if made == 0 {
+		t.Fatal("action.yml makes no temporary file, so this test reads nothing")
+	}
 }
 
 const refused = `publisher "github": github code scanning could not process the upload: unrecognized SARIF location URI scheme "python"`

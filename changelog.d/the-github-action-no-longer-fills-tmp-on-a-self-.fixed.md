@@ -1,0 +1,1 @@
+- **The GitHub Action no longer fills `/tmp` on a self-hosted runner.** It downloaded each Draugr release, about 94 MB, into `/tmp` and left it there after the job. It now uses the job's `RUNNER_TEMP`, which the runner empties itself.
