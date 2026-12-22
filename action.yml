@@ -262,7 +262,10 @@ runs:
         VERIFY: ${{ inputs.verify }}
       run: |
         set -euo pipefail
-        workdir=$(mktemp -d)
+        # Under RUNNER_TEMP, which the runner empties at the start and end of each job, because the
+        # binary has to outlive this step and nothing removes it after. Under /tmp, a self-hosted
+        # runner keeps every release it ever downloaded.
+        workdir=$(mktemp -d -p "${RUNNER_TEMP:-${TMPDIR:-/tmp}}")
         cd "$workdir"
 
         # Download the archive and the signed checksums (new Sigstore bundle) from the release,
@@ -391,7 +394,7 @@ runs:
         # The scan's stderr is read as well as shown, so a publisher that failed is named as an error
         # annotation on the run. A step a workflow lets continue on error shows a green job, and the
         # line saying code scanning refused the upload is then somewhere in a log nobody opens.
-        stderr_log=$(mktemp)
+        stderr_log=$(mktemp -p "${RUNNER_TEMP:-${TMPDIR:-/tmp}}")
         status=0
         { draugr scan "${scan_args[@]}" 2>&1 1>&3 3>&- | tee "$stderr_log" >&2; } 3>&1 || status=$?
         if [ "$status" -ne 0 ]; then
