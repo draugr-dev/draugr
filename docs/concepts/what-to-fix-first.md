@@ -113,9 +113,17 @@ show them.
 
 ## In the findings list, what you can act on comes first
 
-This is the order of `--view findings`. Priority decides it. Where two
-findings share a band, the one somebody can act on is listed first, a package with a fix, then a release that can be moved, then one with no published fix, and
-last the ones that belong to a provider.
+This is the order of `--view findings`. Priority decides it. Where two findings share a band, the
+one somebody can act on is listed first:
+
+1. A package with a fixed version, or a finding in your own code, configuration or credentials,
+   which an edit clears.
+2. A release that can be moved.
+3. A package with no published fix.
+4. A finding that belongs to a provider.
+
+Findings in the same step are ordered by [exploitation](prioritization.md#exploitability), a flaw
+on KEV and then one EPSS raised, then by reachability, then by severity and its score.
 
 A Dockerfile finding whose
 [entrypoint already drops root](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root)

@@ -3,6 +3,33 @@
     {
       "clears": 1,
       "component": "js-npm",
+      "control": "secrets",
+      "findings": "<cleared>",
+      "id": "8a6b62c38ce5b2e9",
+      "kind": "credential",
+      "locations": [
+        {
+          "kind": "file",
+          "line": 1,
+          "path": "deploy/aws.env",
+          "repository": "./js-npm"
+        }
+      ],
+      "priority": "P1",
+      "ruleIds": [
+        "aws-access-token"
+      ],
+      "severity": "high",
+      "severityFrom": "medium",
+      "summary": "Identified a pattern that may indicate AWS credentials, risking unauthorized cloud resource access and data breaches on AWS platforms",
+      "title": "Remove and rotate the AWS access key if it is real",
+      "where": [
+        "deploy/aws.env:1"
+      ]
+    },
+    {
+      "clears": 1,
+      "component": "js-npm",
       "control": "sca",
       "ecosystem": "npm",
       "findings": "<cleared>",
@@ -31,33 +58,6 @@
       "versioning": "npm",
       "where": [
         "package-lock.json:15"
-      ]
-    },
-    {
-      "clears": 1,
-      "component": "js-npm",
-      "control": "secrets",
-      "findings": "<cleared>",
-      "id": "8a6b62c38ce5b2e9",
-      "kind": "credential",
-      "locations": [
-        {
-          "kind": "file",
-          "line": 1,
-          "path": "deploy/aws.env",
-          "repository": "./js-npm"
-        }
-      ],
-      "priority": "P1",
-      "ruleIds": [
-        "aws-access-token"
-      ],
-      "severity": "high",
-      "severityFrom": "medium",
-      "summary": "Identified a pattern that may indicate AWS credentials, risking unauthorized cloud resource access and data breaches on AWS platforms",
-      "title": "Remove and rotate the AWS access key if it is real",
-      "where": [
-        "deploy/aws.env:1"
       ]
     },
     {

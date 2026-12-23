@@ -35,6 +35,31 @@
     },
     {
       "clears": 1,
+      "component": "legacy",
+      "control": "sast",
+      "findings": "<cleared>",
+      "id": "b3f938242f29835d",
+      "kind": "code",
+      "locations": [
+        {
+          "kind": "file",
+          "line": 7,
+          "path": "services/legacy/app.py",
+          "repository": "./monorepo-python"
+        }
+      ],
+      "priority": "P1",
+      "ruleIds": [
+        "draugr-fixture-os-popen"
+      ],
+      "severity": "high",
+      "title": "Fix “os.popen runs its argument through a shell”",
+      "where": [
+        "services/legacy/app.py:7"
+      ]
+    },
+    {
+      "clears": 1,
       "component": "tools",
       "control": "sca",
       "ecosystem": "pip",
@@ -64,31 +89,6 @@
       "versioning": "pypi",
       "where": [
         "services/tools/requirements.txt:2"
-      ]
-    },
-    {
-      "clears": 1,
-      "component": "legacy",
-      "control": "sast",
-      "findings": "<cleared>",
-      "id": "b3f938242f29835d",
-      "kind": "code",
-      "locations": [
-        {
-          "kind": "file",
-          "line": 7,
-          "path": "services/legacy/app.py",
-          "repository": "./monorepo-python"
-        }
-      ],
-      "priority": "P1",
-      "ruleIds": [
-        "draugr-fixture-os-popen"
-      ],
-      "severity": "high",
-      "title": "Fix “os.popen runs its argument through a shell”",
-      "where": [
-        "services/legacy/app.py:7"
       ]
     }
   ],

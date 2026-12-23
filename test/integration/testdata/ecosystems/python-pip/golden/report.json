@@ -3,39 +3,6 @@
     {
       "clears": 1,
       "component": "python-pip",
-      "control": "sca",
-      "ecosystem": "pip",
-      "findings": "<cleared>",
-      "fixedVersions": [
-        "0.12.3"
-      ],
-      "from": "0.12.2",
-      "id": "f19ceab78aaaf5a5",
-      "kind": "bump",
-      "locations": [
-        {
-          "kind": "manifest",
-          "line": 2,
-          "path": "requirements.txt",
-          "repository": "./python-pip"
-        }
-      ],
-      "package": "Flask",
-      "priority": "P1",
-      "ruleIds": [
-        "CVE-2018-1000656"
-      ],
-      "severity": "high",
-      "target": "0.12.3",
-      "title": "Upgrade Flask 0.12.2",
-      "versioning": "pypi",
-      "where": [
-        "requirements.txt:2"
-      ]
-    },
-    {
-      "clears": 1,
-      "component": "python-pip",
       "control": "sast",
       "findings": "<cleared>",
       "id": "d7f464e5a58c45c9",
@@ -83,6 +50,39 @@
       "title": "Remove and rotate the AWS access key if it is real",
       "where": [
         "deploy/aws.env:1"
+      ]
+    },
+    {
+      "clears": 1,
+      "component": "python-pip",
+      "control": "sca",
+      "ecosystem": "pip",
+      "findings": "<cleared>",
+      "fixedVersions": [
+        "0.12.3"
+      ],
+      "from": "0.12.2",
+      "id": "f19ceab78aaaf5a5",
+      "kind": "bump",
+      "locations": [
+        {
+          "kind": "manifest",
+          "line": 2,
+          "path": "requirements.txt",
+          "repository": "./python-pip"
+        }
+      ],
+      "package": "Flask",
+      "priority": "P1",
+      "ruleIds": [
+        "CVE-2018-1000656"
+      ],
+      "severity": "high",
+      "target": "0.12.3",
+      "title": "Upgrade Flask 0.12.2",
+      "versioning": "pypi",
+      "where": [
+        "requirements.txt:2"
       ]
     }
   ],

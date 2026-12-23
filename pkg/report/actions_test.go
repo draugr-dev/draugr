@@ -402,9 +402,11 @@ func TestActionsForReadsEachResultsControl(t *testing.T) {
 		}
 		return out
 	}
+	// The key and the image are both P1 and both somewhere to start, an edit and an upgrade, so
+	// nothing after priority sets them apart and where they are decides.
 	want := []string{
-		"Update python:3.8-slim|images|image|1",
 		"Remove and rotate the AWS access key if it is real|secrets|credential|1",
+		"Update python:3.8-slim|images|image|1",
 		"Review the licenses in python:3.8-slim|licenses|decide|1",
 	}
 	if got := titles(fromRun); !reflect.DeepEqual(got, want) {

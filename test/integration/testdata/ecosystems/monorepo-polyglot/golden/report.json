@@ -36,6 +36,31 @@
     {
       "clears": 1,
       "component": "api",
+      "control": "sast",
+      "findings": "<cleared>",
+      "id": "95c0d24f57fad06a",
+      "kind": "code",
+      "locations": [
+        {
+          "kind": "file",
+          "line": 7,
+          "path": "services/api/app.py",
+          "repository": "./monorepo-polyglot"
+        }
+      ],
+      "priority": "P1",
+      "ruleIds": [
+        "draugr-fixture-os-popen"
+      ],
+      "severity": "high",
+      "title": "Fix “os.popen runs its argument through a shell”",
+      "where": [
+        "services/api/app.py:7"
+      ]
+    },
+    {
+      "clears": 1,
+      "component": "api",
       "control": "sca",
       "ecosystem": "pip",
       "findings": "<cleared>",
@@ -97,31 +122,6 @@
       "versioning": "npm",
       "where": [
         "services/web/package-lock.json:15"
-      ]
-    },
-    {
-      "clears": 1,
-      "component": "api",
-      "control": "sast",
-      "findings": "<cleared>",
-      "id": "95c0d24f57fad06a",
-      "kind": "code",
-      "locations": [
-        {
-          "kind": "file",
-          "line": 7,
-          "path": "services/api/app.py",
-          "repository": "./monorepo-polyglot"
-        }
-      ],
-      "priority": "P1",
-      "ruleIds": [
-        "draugr-fixture-os-popen"
-      ],
-      "severity": "high",
-      "title": "Fix “os.popen runs its argument through a shell”",
-      "where": [
-        "services/api/app.py:7"
       ]
     },
     {

@@ -2369,6 +2369,12 @@ func withoutRepositoryFields(fields []sarif.Field) []sarif.Field {
 // Three steps rather than a boolean, because "upgrade this" and "move the release underneath you"
 // are both actions and the first is smaller. Nothing here changes what a finding is worth, only
 // which of two equally urgent ones is worth reading first.
+//
+// A finding about no package, in the reader's own code, configuration, Dockerfile or a committed
+// secret, ranks with an upgrade (editFixed). sarif.Result.Remediation gives it RemediationNone, because no
+// package version clears it, but an edit the reader makes does, and that is as much somewhere to
+// start as an upgrade is. Ranked with a package nobody has fixed, every advisory with a fixed
+// version would come before it in its band, whatever exploitation, reachability and severity say.
 func actionableRank(f finding) int {
 	switch f.remediation {
 	case sarif.RemediationUpgrade:
@@ -2376,6 +2382,9 @@ func actionableRank(f finding) int {
 	case sarif.RemediationUpstream:
 		return 2
 	case sarif.RemediationNone:
+		if editFixed(f) {
+			return 3
+		}
 		return 1
 	case sarif.RemediationExternal:
 		// Still reported, still counted, still failing the gate if policy says so, last within its band
@@ -2384,6 +2393,23 @@ func actionableRank(f finding) int {
 	default:
 		return 1
 	}
+}
+
+// editFixed reports whether a finding is cleared by an edit the reader makes rather than by a
+// package version: one about no package, from a control that reads the reader's own code,
+// configuration or credentials. Like the fix column, it goes by the control rather than by whether a
+// package came with it: a dependency or image scanner that reported no package metadata has still
+// reported a dependency, and a license is a decision about one. Something somebody else builds is not
+// the reader's to edit.
+func editFixed(f finding) bool {
+	if f.pkg != nil && f.pkg.Name != "" || f.builtUpstream {
+		return false
+	}
+	switch f.control {
+	case "sca", "images", "licenses":
+		return false
+	}
+	return true
 }
 
 // GateSettings is the policy a verdict was produced under, as the report states it.
