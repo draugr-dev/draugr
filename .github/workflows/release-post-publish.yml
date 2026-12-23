@@ -208,9 +208,10 @@ jobs:
           fi
 
   # The sample report at draugr.dev/demo/cli/report/: a real scan of the demo sandbox by the binary
-  # this release published, attached to the release as draugr-demo-report.html. The site fetches
-  # it from the newest release at build time, as it does the docs, so no repository holds a copy
-  # that can go stale or be edited by hand.
+  # this release published, attached to the release as draugr-demo-report.html, with the same
+  # run's draugr-demo-report.md and draugr-demo-results.sarif, which the site's fix-first page
+  # reads. The site fetches them from the newest release at build time, as it does the docs, so no
+  # repository holds a copy that can go stale or be edited by hand.
   #
   # When it fails there is no report on this tag, and the site goes on serving the previous
   # release's until this job succeeds or the next release renders one.
@@ -264,13 +265,16 @@ jobs:
       - name: Render the report
         env:
           DEMO_DIR: ${{ github.workspace }}/demo
-        run: DRAUGR="$(command -v draugr)" ./scripts/demo-report.sh "$RUNNER_TEMP/draugr-demo-report.html"
+        run: |
+          DRAUGR="$(command -v draugr)" ./scripts/demo-report.sh "$RUNNER_TEMP/draugr-demo-report.html" \
+            "$RUNNER_TEMP/draugr-demo-report.md" "$RUNNER_TEMP/draugr-demo-results.sarif"
 
       - name: Attach it to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release upload "$TAG" "$RUNNER_TEMP/draugr-demo-report.html" \
+            "$RUNNER_TEMP/draugr-demo-report.md" "$RUNNER_TEMP/draugr-demo-results.sarif" \
             --repo "$GITHUB_REPOSITORY" --clobber
 
       - name: Rebuild the site to serve it

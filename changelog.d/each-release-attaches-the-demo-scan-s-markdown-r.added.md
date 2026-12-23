@@ -1,0 +1,1 @@
+- **Each release attaches the demo scan's Markdown report and SARIF**, as `draugr-demo-report.md` and `draugr-demo-results.sarif`, beside `draugr-demo-report.html`. All three come from one scan by the release's own binary.
