@@ -5,8 +5,9 @@ type kicsSameCheck struct{ trivy, title string }
 
 // kicsSameChecks names, for each KICS query that tests the setting one of Trivy's checks tests, that
 // check. A KICS query's rule carries it as a sarif.SameCheckAs taxon, and the engine counts KICS's
-// finding and Trivy's once where they are in one file and KICS's line falls inside the region Trivy
-// reported (sameCheckGroups in pkg/engine). A check of a Dockerfile as a whole, such as no
+// finding and Trivy's once where they are in one file, KICS's line falls inside the region Trivy
+// reported, and the two name no different resources (sameCheckGroups in pkg/engine; the names come
+// from kicsResourceName, kicsContainer and trivyResource). A check of a Dockerfile as a whole, such as no
 // HEALTHCHECK, has the whole file as its region (see withWholeFileRegions), so KICS's copy at the
 // FROM line meets it wherever that line is.
 //

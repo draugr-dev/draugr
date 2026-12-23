@@ -78,9 +78,15 @@ type entry struct {
 	// kept for the reason Uses is: a cached import of a tool's JSON would otherwise name its copy of
 	// a flaw as though it came from the tool's SARIF.
 	ImportFormats map[int]string `json:"importFormats,omitempty"`
+	// Resources is each result's Result.Resource, by index, for the results that name one, kept for
+	// the reason Uses is: a cached report would otherwise lose the names that keep two tools' copies
+	// of a check on two resources apart, and count a finding under another resource's copy where
+	// the same run uncached does not.
+	Resources map[int]sarif.Resource `json:"resources,omitempty"`
 }
 
-// newEntry records which of a report's results carry a score, and each `uses:` reference.
+// newEntry records which of a report's results carry a score, each `uses:` reference, and the
+// other fields a result's JSON leaves out.
 func newEntry(report sarif.Report, at time.Time) entry {
 	e := entry{Report: report, StoredAt: at}
 	for i, r := range report.Results {
@@ -105,12 +111,19 @@ func newEntry(report sarif.Report, at time.Time) entry {
 			}
 			e.ImportFormats[i] = r.ImportFormat
 		}
+		if r.Resource != (sarif.Resource{}) {
+			if e.Resources == nil {
+				e.Resources = map[int]sarif.Resource{}
+			}
+			e.Resources[i] = r.Resource
+		}
 	}
 	return e
 }
 
-// restoreUses puts back each result's `uses:` reference, and the repository an imported result is
-// about and the format it was read from. An index past the results is ignored.
+// restoreUses puts back each result's `uses:` reference, the repository an imported result is
+// about and the format it was read from, and the resource it names. An index past the results is
+// ignored.
 func (e *entry) restoreUses() {
 	for i, uses := range e.Uses {
 		if i >= 0 && i < len(e.Report.Results) {
@@ -125,6 +138,11 @@ func (e *entry) restoreUses() {
 	for i, format := range e.ImportFormats {
 		if i >= 0 && i < len(e.Report.Results) {
 			e.Report.Results[i].ImportFormat = format
+		}
+	}
+	for i, resource := range e.Resources {
+		if i >= 0 && i < len(e.Report.Results) {
+			e.Report.Results[i].Resource = resource
 		}
 	}
 }

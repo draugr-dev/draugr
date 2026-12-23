@@ -56,6 +56,16 @@ type Location struct {
 	EndLine int `json:"endLine,omitempty"`
 }
 
+// Resource names what a finding is about, as the scanner wrote the names. Either may be empty.
+//
+// The JSON names are for the cache, which stores it beside a report (see Result.Resource).
+type Resource struct {
+	// Name is the resource's own name, such as a Kubernetes workload's metadata.name.
+	Name string `json:"name,omitempty"`
+	// Container is the container inside it, for a setting of one container.
+	Container string `json:"container,omitempty"`
+}
+
 // Result is a single finding.
 type Result struct {
 	// Tool is the scanner that produced the finding, as the tool names itself: the SARIF driver name,
@@ -138,6 +148,15 @@ type Result struct {
 	// Held for the run and never written. The engine reads it to find the native finding of that tool
 	// at the same line, whose suppression in the code at this commit then applies to the alert.
 	ImportedTool string `json:"-"`
+	// Resource is the resource the scanner says the finding is about, by name: the workload, and the
+	// container inside it for a setting of one container. Empty where the scanner names none, or names
+	// it in a form Draugr does not read.
+	//
+	// Held for the run and never written, as Uses is. Correlation reads it to keep two tools' copies of
+	// one check apart when they are about two resources: a scanner can report a line inside a
+	// neighboring resource while naming the right one, and the line alone would count the finding
+	// under the other resource's copy.
+	Resource Resource `json:"-"`
 	// Platforms are the platforms, as GOOS/GOARCH, whose build alone holds the code a finding lies
 	// in, where a Go analyzer found it in a run for a platform beside the machine's own: a gosec
 	// finding in a file behind `//go:build windows`, read on Linux by a run for windows/amd64. Empty

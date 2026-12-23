@@ -1,0 +1,15 @@
+Third-party files in this directory
+
+etcd.yml
+
+  etcd's example of a three-member cluster on Kubernetes, copied unchanged from
+  https://github.com/etcd-io/etcd, file hack/kubernetes-deploy/etcd.yml (git
+  blob 13c24a2b274adf1097d523c9bda52cca2d00f96d, last changed in commit
+  b0b922cd71cc1437a003e524fdbe965445c4e0c6). It is used under the Apache
+  License, Version 2.0, that repository's license (its LICENSE file), which is
+  also this repository's and is in LICENSE at its root. Copyright The etcd
+  Authors. That repository has no NOTICE file.
+
+  The reports beside this directory, etcd.json, etcd-trivy.json and
+  etcd-trivy.sarif, are what KICS and Trivy wrote about it; kics_resource_test.go
+  says how each was recorded.

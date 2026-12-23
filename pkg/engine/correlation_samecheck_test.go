@@ -125,6 +125,60 @@ func TestSameCheckGroupsPairOnlyOneCopyOnOneResource(t *testing.T) {
 	}
 }
 
+// named is a finding that names the resource it is about.
+func named(r sarif.Result, name, container string) sarif.Result {
+	r.Resource = sarif.Resource{Name: name, Container: container}
+	return r
+}
+
+// A copy whose line falls inside the other tool's region pairs with it only where neither names a
+// different resource. A copy that names nothing is placed by its line alone.
+func TestSameCheckGroupsKeepCopiesThatNameTwoResourcesApart(t *testing.T) {
+	t.Parallel()
+	rules := sameCheckRules()
+	trivy := func(repo string, start, end int, pod, container string) sarif.Result {
+		return named(setting("Trivy", "KSV-0017", repo, start, end), pod, container)
+	}
+	kics := func(repo string, line int, pod, container string) sarif.Result {
+		return named(setting("KICS", kicsPrivileged, repo, line, 0), pod, container)
+	}
+	for _, c := range []struct {
+		name    string
+		results []sarif.Result
+		want    string
+	}{
+		{"the names agree", []sarif.Result{trivy("api", 17, 22, "web", "app"), kics("api", 18, "web", "app")}, "[[0 1]]"},
+		{"the resources differ", []sarif.Result{trivy("api", 17, 22, "web", "app"), kics("api", 18, "db", "app")}, "[]"},
+		{"the containers differ", []sarif.Result{trivy("api", 17, 22, "web", "app"), kics("api", 18, "web", "sidecar")}, "[]"},
+		{"one side names no container", []sarif.Result{trivy("api", 17, 22, "web", ""), kics("api", 18, "web", "app")}, "[[0 1]]"},
+		{"Trivy names nothing", []sarif.Result{trivy("api", 17, 22, "", ""), kics("api", 18, "db", "app")}, "[[0 1]]"},
+		{"KICS names nothing", []sarif.Result{trivy("api", 17, 22, "web", "app"), kics("api", 18, "", "")}, "[[0 1]]"},
+		{"names that agree outside the region", []sarif.Result{trivy("api", 17, 22, "web", "app"), kics("api", 30, "web", "app")}, "[]"},
+		// Two Pods in one file, each copy at a line inside the other Pod: neither pairs, and neither
+		// claim stops the Pod whose copy names it from pairing with it.
+		{"two Pods, each copy placed in the other", []sarif.Result{
+			trivy("api", 10, 20, "etcd0", "etcd0"), trivy("api", 30, 40, "etcd1", "etcd1"),
+			kics("api", 35, "etcd0", "etcd0"), kics("api", 15, "etcd1", "etcd1"),
+		}, "[]"},
+		{"two Pods, one copy placed in the other's region beside that Pod's own", []sarif.Result{
+			trivy("api", 10, 20, "etcd0", "etcd0"), trivy("api", 30, 40, "etcd1", "etcd1"),
+			kics("api", 35, "etcd0", "etcd0"), kics("api", 36, "etcd1", "etcd1"),
+		}, "[[1 3]]"},
+		{"two repositories, each pair named in its own", []sarif.Result{
+			trivy("api", 17, 22, "web", "app"), trivy("web", 17, 22, "web", "app"),
+			kics("web", 18, "web", "app"), kics("api", 18, "web", "app"),
+		}, "[[0 3] [1 2]]"},
+		{"two repositories, one copy naming another resource", []sarif.Result{
+			trivy("api", 17, 22, "web", "app"), trivy("web", 17, 22, "web", "app"),
+			kics("web", 18, "db", "app"), kics("api", 18, "web", "app"),
+		}, "[[0 3]]"},
+	} {
+		if got := sameCheckPairs(rules, c.results...); got != c.want {
+			t.Errorf("%s: pairs %s, want %s", c.name, got, c.want)
+		}
+	}
+}
+
 func TestSameCheckGroupsIgnoreAStatementAboutTheToolsOwnRules(t *testing.T) {
 	t.Parallel()
 	rules := map[string]sarif.Rule{

@@ -33,8 +33,15 @@ import (
 // the recorded SARIF.
 func trivyRecorded(t *testing.T) func(context.Context, string, []string) ([]byte, []byte, error) {
 	t.Helper()
-	report := readFixture(t, "dockerfile-trivy.json")
-	converted := readFixture(t, "dockerfile-trivy.sarif")
+	return trivyRecordedAs(t, "dockerfile-trivy.json", "dockerfile-trivy.sarif")
+}
+
+// trivyRecordedAs answers trivy-config's scan with the JSON report in testdata/kics named jsonName and
+// its conversion with the SARIF named sarifName.
+func trivyRecordedAs(t *testing.T, jsonName, sarifName string) func(context.Context, string, []string) ([]byte, []byte, error) {
+	t.Helper()
+	report := readFixture(t, jsonName)
+	converted := readFixture(t, sarifName)
 	return func(_ context.Context, _ string, argv []string) ([]byte, []byte, error) {
 		switch argv[1] {
 		case "fs":

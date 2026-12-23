@@ -215,6 +215,7 @@ type kicsFile struct {
 	Line         int    `json:"line"`
 	ResourceType string `json:"resource_type"`
 	ResourceName string `json:"resource_name"`
+	SearchKey    string `json:"search_key"`
 }
 
 // parseKICSReport turns KICS's JSON report into findings, one per file KICS lists under a query.
@@ -252,6 +253,7 @@ func parseKICSReport(out []byte, dir string, _ plugin.Config) (sarif.Report, err
 				Detail:   kicsResource(f),
 				Location: sarif.Location{URI: kicsPath(f.FileName), StartLine: max(f.Line, 0)},
 				Rating:   &copied,
+				Resource: sarif.Resource{Name: kicsResourceName(f), Container: kicsContainer(f.SearchKey)},
 			}
 			rep.Results = append(rep.Results, res)
 		}
@@ -372,10 +374,7 @@ func kicsPath(name string) string {
 // kicsResource names the resource a finding is about, as `Deployment "web"`, which tells two
 // resources in one file apart. Empty where KICS names none.
 func kicsResource(f kicsFile) string {
-	name := f.ResourceName
-	if name == "n/a" {
-		name = ""
-	}
+	name := kicsResourceName(f)
 	switch {
 	case f.ResourceType != "" && name != "":
 		return fmt.Sprintf("%s %q", f.ResourceType, name)
@@ -383,4 +382,27 @@ func kicsResource(f kicsFile) string {
 		return strconv.Quote(name)
 	}
 	return ""
+}
+
+// kicsResourceName is the resource_name KICS gives a finding, and empty for its "n/a", which names
+// none.
+func kicsResourceName(f kicsFile) string {
+	if f.ResourceName == "n/a" {
+		return ""
+	}
+	return f.ResourceName
+}
+
+// kicsContainerKey is the step of a KICS search key that names a Kubernetes container, as in
+// `metadata.name={{web}}.spec.template.spec.containers.name={{web}}.image`. KICS writes the name in
+// double braces or bare (`containers.name=web`), and a container's name, a DNS label, holds no dot.
+var kicsContainerKey = regexp.MustCompile(`(?:^|\.)(?:initContainers|containers)\.name=(?:\{\{([^{}]+)\}\}|([^.{}]+))`)
+
+// kicsContainer is the container a KICS search key names, and empty where it names none.
+func kicsContainer(searchKey string) string {
+	m := kicsContainerKey.FindStringSubmatch(searchKey)
+	if m == nil {
+		return ""
+	}
+	return m[1] + m[2]
 }

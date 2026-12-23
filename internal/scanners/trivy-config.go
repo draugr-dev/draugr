@@ -57,6 +57,7 @@ func NewTrivyConfig() plugin.Scanner {
 	s.dataState = sharedTrivyData.checks
 	s.runLogged = trivyConfigRun(trivyConfigExec)
 	s.settingFiles = trivyConfigSettingFiles
+	s.parse = parseTrivyConfigSARIF
 	return s
 }
 
