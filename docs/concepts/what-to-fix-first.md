@@ -142,27 +142,35 @@ is worth.
 
 To order two rows in one list, compare them key by key from the top. The first key where they differ decides.
 
-1. **Priority.** The highest band among the findings the action clears. An action clearing one P1
+1. **Where its findings sit.** An action clearing any finding in shipped code comes first. Next
+   comes one whose findings are all in generated code, developer tools or pinned actions, which
+   still run in a build or in CI. Last comes one whose findings are all under docs, examples or
+   tests, whatever their bands. A band reads the component's exposure and criticality, which
+   describe what it ships, so a P1 in a test fixture is ranked for a place it does not run.
+2. **Priority.** The highest band among the findings the action clears. An action clearing one P1
    outranks one clearing forty P4s, and an action with no band comes after every action with one.
-2. **Root already dropped.** An action whose every finding is a Dockerfile whose
+3. **Root already dropped.** An action whose every finding is a Dockerfile whose
    [entrypoint starts the application as another user](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root)
    comes after the rest of its band. Its band and its count are unchanged.
-3. **Exploitation.** An action clearing a finding on CISA's Known Exploited Vulnerabilities (KEV)
+4. **Exploitation.** An action clearing a finding on CISA's Known Exploited Vulnerabilities (KEV)
    catalog comes first in its band, whether or not KEV raised that finding. Next comes an action
    clearing a finding that EPSS raised past its threshold. EPSS is a daily estimate of how likely a
    flaw is to be exploited in the next 30 days. Both apply only where
    [`config.exploitability`](prioritization.md#exploitability) turns them on.
-4. **Severity.** The highest severity among its findings, after adjustment:
+5. **Reachability.** An action clearing a finding whose vulnerable code a call path reaches comes
+   first. Next comes one with no reachability answer, then one whose every finding a verdict says
+   nothing reaches. A not-built mark moves nothing, so it counts as no answer.
+6. **Severity.** The highest severity among its findings, after adjustment:
    - the severity KEV or EPSS raised it to, where one did;
    - else the severity reachability analysis lowered it to, where the vulnerable code is never
      called;
    - else the scanner's own rating.
-5. **Count.** How many findings it clears.
-6. **The step within the policy.** Of the two steps of one package's upgrade, the one within the
+7. **Count.** How many findings it clears.
+8. **The step within the policy.** Of the two steps of one package's upgrade, the one within the
    component's [`fixes.upgrade`](../reference/saga-schema.md#configfixes) comes first, because the
    other presumes it. Both steps rank together, by what either clears, so they sit side by side.
 
-Where two rows match on all six, the one whose most urgent finding comes first in
+Where two rows match on every key, the one whose most urgent finding comes first in
 `--view findings` comes first, and that list ends on component, repository, location and rule. The
 same findings therefore produce the same list on every run.
 
