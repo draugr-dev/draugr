@@ -101,3 +101,7 @@ components:
           # The KICS and Trivy pairing test's input: a Dockerfile with no USER or HEALTHCHECK on
           # purpose, copied with the reports both tools wrote for it. Nothing builds it.
           - internal/scanners/testdata/kics/dockerfile
+          # The KICS and Trivy resource-pairing test's input: etcd's example cluster manifest,
+          # three root Pods on an unpinned image, copied with the reports both tools wrote for it.
+          # Nothing deploys it.
+          - internal/scanners/testdata/kics/etcd

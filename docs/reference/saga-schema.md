@@ -1397,10 +1397,13 @@ matched on its type, name and version: Grype's `rust-crate` and Trivy's `cargo` 
 
 An infrastructure setting has no package or advisory to match on, and KICS and Trivy name their
 checks in ids that share nothing. Turned on with `iac: { kics: { enabled: true } }`, KICS runs
-beside `trivy-config`, and a KICS finding is matched to Trivy's where three things hold: KICS's
+beside `trivy-config`, and a KICS finding is matched to Trivy's where four things hold: KICS's
 query is one Draugr lists as testing the same setting as that Trivy check, both are in the same
-file of the same repository, and KICS's line falls inside the lines Trivy reported, such as one
-container's, or anywhere in a Dockerfile for a check about the whole file. A finding either side could match twice is left unmatched and counted.
+file of the same repository, KICS's line falls inside the lines Trivy reported, such as one
+container's, or anywhere in a Dockerfile for a check about the whole file, and the two do not name
+different resources. Where both name the Kubernetes resource, or both name the container, the names
+must be the same. Where either side names nothing, the line decides alone. A finding either side
+could match twice is left unmatched and counted.
 [`kics`](../../internal/scanners/kics.md#counted-once) lists the pairs.
 
 **An exclusion covers every scanner's copy.** Excusing `CVE-2020-14343` excuses it whichever tool

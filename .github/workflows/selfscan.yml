@@ -190,6 +190,8 @@ jobs:
         with:
           saga: .draugr/self.saga.yaml
           output: draugr-out
+          # Adds the etcd fixture of the KICS and Trivy pairing test to the ignore list; remove once merged.
+          trust-descriptor-change: 8f491f105fc10613
           # Restored and saved by the steps above. Relative to working-directory, and under
           # .draugr/ with everything else a run reads or writes.
           cache-dir: .draugr/cache

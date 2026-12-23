@@ -187,14 +187,20 @@ in Draugr. It names, for each KICS query that
 tests the setting a Trivy check tests, that check, and Draugr counts the two findings once when:
 
 - the KICS query and the Trivy check are a pair in the table,
-- both are in the same file of the same repository and component, and
+- both are in the same file of the same repository and component,
 - KICS's line falls inside the lines Trivy reported. Trivy reports a Kubernetes container's checks
   at the container's lines and KICS reports the setting at one line inside it, which is what tells
   two containers in one file apart. A Dockerfile check about the file as a whole, such as no
   `HEALTHCHECK` or no `USER`, covers every line of the file, so it meets KICS's copy at the `FROM`
   line wherever that is. A check Trivy reports at one instruction keeps that instruction's line.
   This needs a Trivy recent enough to list what `.trivyignore` excluded (0.53.0 or later), whose
-  report says which checks are about the whole file.
+  report says which checks are about the whole file, and
+- the two do not name different resources. KICS names the resource in `resource_name` and, where
+  its search key says `containers.name=` or `initContainers.name=`, the container; Trivy names both
+  in its message, as in `Container 'web' of Deployment 'web'`. Where both name the resource, or both
+  name the container, the names must be the same, so a KICS finding reported at a line inside a
+  neighboring Pod is not counted under that Pod's Trivy finding. Where either side names nothing, or
+  names it in a form Draugr does not read, the line decides alone.
 
 Semgrep's missing-user rules are matched with `DS-0002` the same way, across the sast and iac
 controls ([`semgrep`](semgrep.md#counted-once)), so a Dockerfile with no `USER` that KICS, Trivy and

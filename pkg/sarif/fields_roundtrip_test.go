@@ -17,6 +17,8 @@ var notInResultsSARIF = map[string]string{
 	"ImportedRepository":                  "held for the run: correlation joins an imported finding to the native copy by it",
 	"ImportedTool":                        "held for the run: the engine finds the native finding an uploaded alert came from by it",
 	"Location.EndLine":                    "read from a scanner's region to recognize one setting reported at two lines, and not part of a finding's identity",
+	"Resource.Container":                  "held for the run: correlation keeps two tools' copies of a check on two containers apart by it",
+	"Resource.Name":                       "held for the run: correlation keeps two tools' copies of a check on two resources apart by it",
 	"Uses":                                "held for the run: a row standing for several mutable-tag findings is chosen by it",
 }
 

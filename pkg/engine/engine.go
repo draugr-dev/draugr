@@ -3657,6 +3657,12 @@ type sameCheckKey struct {
 // A finding with no end line is a region of one line. A check of a file as a whole arrives with
 // the whole file as its region, as trivy-config gives Trivy's no-HEALTHCHECK check of a Dockerfile.
 //
+// The line places a finding, and the names confirm it: where both findings name the resource they
+// are about (sarif.Result.Resource), and the names or the containers differ, they are two
+// resources and no pair, whatever the lines say. A scanner can report a finding at a line inside a
+// neighboring resource while naming the right one. A finding that names nothing is placed by its
+// line alone, as a Dockerfile's findings are.
+//
 // A pair is made only where each side has exactly one match. Two containers in one region, two
 // statements on one rule, or a tool reporting a rule twice at one place cannot be paired copy to copy,
 // and those findings stay counted apart, which is what they were before: a duplicate counted twice is
@@ -3738,7 +3744,8 @@ func sameCheckGroupsOf(copies []checkCopy) [][]int {
 			}
 			var within []int
 			for _, j := range targets[key] {
-				if regionCovers(copies[j].res.Location, res.Location.StartLine) {
+				if regionCovers(copies[j].res.Location, res.Location.StartLine) &&
+					!namesTwoResources(copies[j].res.Resource, res.Resource) {
 					within = append(within, j)
 				}
 			}
@@ -3793,6 +3800,15 @@ func regionCovers(loc sarif.Location, line int) bool {
 		return false
 	}
 	return line >= loc.StartLine && line <= max(loc.EndLine, loc.StartLine)
+}
+
+// namesTwoResources reports whether two findings name different resources: both name the resource
+// and the names differ, or both name the container and those differ. A finding that names neither,
+// or names it in a form its scanner's parser does not read, contradicts nothing, so the line alone
+// decides as it does for every finding without names.
+func namesTwoResources(a, b sarif.Resource) bool {
+	differ := func(x, y string) bool { return x != "" && y != "" && x != y }
+	return differ(a.Name, b.Name) || differ(a.Container, b.Container)
 }
 
 // sameCheckRuleID is a rule id as a statement of the same check compares it: upper case, without

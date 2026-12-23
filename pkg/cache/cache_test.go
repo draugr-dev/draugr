@@ -435,6 +435,35 @@ func TestLocalKeepsEachImportedResultsFormat(t *testing.T) {
 	}
 }
 
+// The resource a finding names survives the disk, so a cached report keeps two tools' copies of a
+// check on two resources apart as the run that stored it did.
+func TestLocalKeepsEachResultsResource(t *testing.T) {
+	c := NewLocal(t.TempDir(), 0)
+	report := sarif.Report{Tool: "KICS", Results: []sarif.Result{
+		{RuleID: "a", Resource: sarif.Resource{Name: "etcd0", Container: "etcd0"}},
+		{RuleID: "b"},
+		{RuleID: "c", Resource: sarif.Resource{Name: "web"}},
+	}}
+	if err := c.Put("k", report); err != nil {
+		t.Fatal(err)
+	}
+	got, ok := c.Get("k")
+	if !ok {
+		t.Fatal("miss")
+	}
+	for i, want := range []sarif.Resource{{Name: "etcd0", Container: "etcd0"}, {}, {Name: "web"}} {
+		if got.Results[i].Resource != want {
+			t.Errorf("result %d: Resource = %+v, want %+v", i, got.Results[i].Resource, want)
+		}
+	}
+	bad := entry{Report: sarif.Report{Results: []sarif.Result{{RuleID: "a"}}},
+		Resources: map[int]sarif.Resource{3: {Name: "x"}, -1: {Name: "x"}}}
+	bad.restoreUses()
+	if bad.Report.Results[0].Resource != (sarif.Resource{}) {
+		t.Error("an index past the results marked a result")
+	}
+}
+
 // An entry written before scores were recorded takes a non-zero score as present.
 func TestLocalReadsAnEntryWrittenBeforeScoresWereRecorded(t *testing.T) {
 	e := entry{Report: sarif.Report{Results: []sarif.Result{

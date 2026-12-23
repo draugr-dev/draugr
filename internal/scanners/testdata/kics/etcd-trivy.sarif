@@ -1,0 +1,2483 @@
+{
+  "version": "2.1.0",
+  "$schema": "https://raw.githubusercontent.com/oasis-tcs/sarif-spec/main/sarif-2.1/schema/sarif-schema-2.1.0.json",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "fullName": "Trivy Vulnerability Scanner",
+          "informationUri": "https://github.com/aquasecurity/trivy",
+          "name": "Trivy",
+          "rules": [
+            {
+              "id": "KCV-0042",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Ensure that the --cert-file and --key-file arguments are set as appropriate"
+              },
+              "fullDescription": {
+                "text": "Configure TLS encryption for the etcd service."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/kcv-0042",
+              "help": {
+                "text": "Misconfiguration KCV-0042\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Ensure that the --cert-file and --key-file arguments are set as appropriate\nMessage: Ensure that the --cert-file and --key-file arguments are set as appropriate\nLink: [KCV-0042](https://avd.aquasec.com/misconfig/kcv-0042)\nConfigure TLS encryption for the etcd service.",
+                "markdown": "**Misconfiguration KCV-0042**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Ensure that the --cert-file and --key-file arguments are set as appropriate|Ensure that the --cert-file and --key-file arguments are set as appropriate|[KCV-0042](https://avd.aquasec.com/misconfig/kcv-0042)|\n\nConfigure TLS encryption for the etcd service."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KCV-0043",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Ensure that the --client-cert-auth argument is set to true"
+              },
+              "fullDescription": {
+                "text": "Enable client authentication on etcd service."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/kcv-0043",
+              "help": {
+                "text": "Misconfiguration KCV-0043\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Ensure that the --client-cert-auth argument is set to true\nMessage: Ensure that the --client-cert-auth argument is set to true\nLink: [KCV-0043](https://avd.aquasec.com/misconfig/kcv-0043)\nEnable client authentication on etcd service.",
+                "markdown": "**Misconfiguration KCV-0043**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Ensure that the --client-cert-auth argument is set to true|Ensure that the --client-cert-auth argument is set to true|[KCV-0043](https://avd.aquasec.com/misconfig/kcv-0043)|\n\nEnable client authentication on etcd service."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KCV-0045",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Ensure that the --peer-cert-file and --peer-key-file arguments are set as appropriate"
+              },
+              "fullDescription": {
+                "text": "etcd should be configured to make use of TLS encryption for peer connections."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/kcv-0045",
+              "help": {
+                "text": "Misconfiguration KCV-0045\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Ensure that the --peer-cert-file and --peer-key-file arguments are set as appropriate\nMessage: Ensure that the --peer-cert-file and --peer-key-file arguments are set as appropriate\nLink: [KCV-0045](https://avd.aquasec.com/misconfig/kcv-0045)\netcd should be configured to make use of TLS encryption for peer connections.",
+                "markdown": "**Misconfiguration KCV-0045**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Ensure that the --peer-cert-file and --peer-key-file arguments are set as appropriate|Ensure that the --peer-cert-file and --peer-key-file arguments are set as appropriate|[KCV-0045](https://avd.aquasec.com/misconfig/kcv-0045)|\n\netcd should be configured to make use of TLS encryption for peer connections."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KCV-0046",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Ensure that the --peer-client-cert-auth argument is set to true"
+              },
+              "fullDescription": {
+                "text": "etcd should be configured for peer authentication."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/kcv-0046",
+              "help": {
+                "text": "Misconfiguration KCV-0046\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Ensure that the --peer-client-cert-auth argument is set to true\nMessage: Ensure that the --peer-client-cert-auth argument is set to true\nLink: [KCV-0046](https://avd.aquasec.com/misconfig/kcv-0046)\netcd should be configured for peer authentication.",
+                "markdown": "**Misconfiguration KCV-0046**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Ensure that the --peer-client-cert-auth argument is set to true|Ensure that the --peer-client-cert-auth argument is set to true|[KCV-0046](https://avd.aquasec.com/misconfig/kcv-0046)|\n\netcd should be configured for peer authentication."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0001",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Can elevate its own privileges"
+              },
+              "fullDescription": {
+                "text": "A program inside the container can elevate its own privileges and run as root, which might give the program control over the container and node."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0001",
+              "help": {
+                "text": "Misconfiguration KSV-0001\nType: Kubernetes Security Check\nSeverity: MEDIUM\nCheck: Can elevate its own privileges\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.allowPrivilegeEscalation' to false\nLink: [KSV-0001](https://avd.aquasec.com/misconfig/ksv-0001)\nA program inside the container can elevate its own privileges and run as root, which might give the program control over the container and node.",
+                "markdown": "**Misconfiguration KSV-0001**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|MEDIUM|Can elevate its own privileges|Container 'etcd2' of Pod 'etcd2' should set 'securityContext.allowPrivilegeEscalation' to false|[KSV-0001](https://avd.aquasec.com/misconfig/ksv-0001)|\n\nA program inside the container can elevate its own privileges and run as root, which might give the program control over the container and node."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "5.5",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0003",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Default capabilities: some containers do not drop all"
+              },
+              "fullDescription": {
+                "text": "The container should drop all default capabilities and add only those that are needed for its execution."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0003",
+              "help": {
+                "text": "Misconfiguration KSV-0003\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Default capabilities: some containers do not drop all\nMessage: Container 'etcd2' of Pod 'etcd2' should add 'ALL' to 'securityContext.capabilities.drop'\nLink: [KSV-0003](https://avd.aquasec.com/misconfig/ksv-0003)\nThe container should drop all default capabilities and add only those that are needed for its execution.",
+                "markdown": "**Misconfiguration KSV-0003**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Default capabilities: some containers do not drop all|Container 'etcd2' of Pod 'etcd2' should add 'ALL' to 'securityContext.capabilities.drop'|[KSV-0003](https://avd.aquasec.com/misconfig/ksv-0003)|\n\nThe container should drop all default capabilities and add only those that are needed for its execution."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0004",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Default capabilities: some containers do not drop any"
+              },
+              "fullDescription": {
+                "text": "Security best practices require containers to run with minimal required capabilities."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0004",
+              "help": {
+                "text": "Misconfiguration KSV-0004\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Default capabilities: some containers do not drop any\nMessage: Container 'etcd2' of 'pod' 'etcd2' in 'default' namespace should set securityContext.capabilities.drop\nLink: [KSV-0004](https://avd.aquasec.com/misconfig/ksv-0004)\nSecurity best practices require containers to run with minimal required capabilities.",
+                "markdown": "**Misconfiguration KSV-0004**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Default capabilities: some containers do not drop any|Container 'etcd2' of 'pod' 'etcd2' in 'default' namespace should set securityContext.capabilities.drop|[KSV-0004](https://avd.aquasec.com/misconfig/ksv-0004)|\n\nSecurity best practices require containers to run with minimal required capabilities."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0011",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "CPU not limited"
+              },
+              "fullDescription": {
+                "text": "Enforcing CPU limits prevents DoS via resource exhaustion."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0011",
+              "help": {
+                "text": "Misconfiguration KSV-0011\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: CPU not limited\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'resources.limits.cpu'\nLink: [KSV-0011](https://avd.aquasec.com/misconfig/ksv-0011)\nEnforcing CPU limits prevents DoS via resource exhaustion.",
+                "markdown": "**Misconfiguration KSV-0011**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|CPU not limited|Container 'etcd2' of Pod 'etcd2' should set 'resources.limits.cpu'|[KSV-0011](https://avd.aquasec.com/misconfig/ksv-0011)|\n\nEnforcing CPU limits prevents DoS via resource exhaustion."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0012",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Runs as root user"
+              },
+              "fullDescription": {
+                "text": "Force the running image to run as a non-root user to ensure least privileges."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0012",
+              "help": {
+                "text": "Misconfiguration KSV-0012\nType: Kubernetes Security Check\nSeverity: MEDIUM\nCheck: Runs as root user\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.runAsNonRoot' to true\nLink: [KSV-0012](https://avd.aquasec.com/misconfig/ksv-0012)\nForce the running image to run as a non-root user to ensure least privileges.",
+                "markdown": "**Misconfiguration KSV-0012**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|MEDIUM|Runs as root user|Container 'etcd2' of Pod 'etcd2' should set 'securityContext.runAsNonRoot' to true|[KSV-0012](https://avd.aquasec.com/misconfig/ksv-0012)|\n\nForce the running image to run as a non-root user to ensure least privileges."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "5.5",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0013",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Image tag \":latest\" used"
+              },
+              "fullDescription": {
+                "text": "It is best to avoid using the ':latest' image tag when deploying containers in production. Doing so makes it hard to track which version of the image is running, and hard to roll back the version."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0013",
+              "help": {
+                "text": "Misconfiguration KSV-0013\nType: Kubernetes Security Check\nSeverity: MEDIUM\nCheck: Image tag \":latest\" used\nMessage: Container 'etcd2' of Pod 'etcd2' should specify an image tag\nLink: [KSV-0013](https://avd.aquasec.com/misconfig/ksv-0013)\nIt is best to avoid using the ':latest' image tag when deploying containers in production. Doing so makes it hard to track which version of the image is running, and hard to roll back the version.",
+                "markdown": "**Misconfiguration KSV-0013**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|MEDIUM|Image tag \":latest\" used|Container 'etcd2' of Pod 'etcd2' should specify an image tag|[KSV-0013](https://avd.aquasec.com/misconfig/ksv-0013)|\n\nIt is best to avoid using the ':latest' image tag when deploying containers in production. Doing so makes it hard to track which version of the image is running, and hard to roll back the version."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "5.5",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0014",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Root file system is not read-only"
+              },
+              "fullDescription": {
+                "text": "An immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0014",
+              "help": {
+                "text": "Misconfiguration KSV-0014\nType: Kubernetes Security Check\nSeverity: HIGH\nCheck: Root file system is not read-only\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.readOnlyRootFilesystem' to true\nLink: [KSV-0014](https://avd.aquasec.com/misconfig/ksv-0014)\nAn immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk.",
+                "markdown": "**Misconfiguration KSV-0014**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|HIGH|Root file system is not read-only|Container 'etcd2' of Pod 'etcd2' should set 'securityContext.readOnlyRootFilesystem' to true|[KSV-0014](https://avd.aquasec.com/misconfig/ksv-0014)|\n\nAn immutable root file system prevents applications from writing to their local disk. This can limit intrusions, as attackers will not be able to tamper with the file system or write foreign executables to disk."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "8.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "HIGH"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0015",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "CPU requests not specified"
+              },
+              "fullDescription": {
+                "text": "When containers have resource requests specified, the scheduler can make better decisions about which nodes to place pods on, and how to deal with resource contention."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0015",
+              "help": {
+                "text": "Misconfiguration KSV-0015\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: CPU requests not specified\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'resources.requests.cpu'\nLink: [KSV-0015](https://avd.aquasec.com/misconfig/ksv-0015)\nWhen containers have resource requests specified, the scheduler can make better decisions about which nodes to place pods on, and how to deal with resource contention.",
+                "markdown": "**Misconfiguration KSV-0015**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|CPU requests not specified|Container 'etcd2' of Pod 'etcd2' should set 'resources.requests.cpu'|[KSV-0015](https://avd.aquasec.com/misconfig/ksv-0015)|\n\nWhen containers have resource requests specified, the scheduler can make better decisions about which nodes to place pods on, and how to deal with resource contention."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0016",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Memory requests not specified"
+              },
+              "fullDescription": {
+                "text": "When containers have memory requests specified, the scheduler can make better decisions about which nodes to place pods on, and how to deal with resource contention."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0016",
+              "help": {
+                "text": "Misconfiguration KSV-0016\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Memory requests not specified\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'resources.requests.memory'\nLink: [KSV-0016](https://avd.aquasec.com/misconfig/ksv-0016)\nWhen containers have memory requests specified, the scheduler can make better decisions about which nodes to place pods on, and how to deal with resource contention.",
+                "markdown": "**Misconfiguration KSV-0016**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Memory requests not specified|Container 'etcd2' of Pod 'etcd2' should set 'resources.requests.memory'|[KSV-0016](https://avd.aquasec.com/misconfig/ksv-0016)|\n\nWhen containers have memory requests specified, the scheduler can make better decisions about which nodes to place pods on, and how to deal with resource contention."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0018",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Memory not limited"
+              },
+              "fullDescription": {
+                "text": "Enforcing memory limits prevents DoS via resource exhaustion."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0018",
+              "help": {
+                "text": "Misconfiguration KSV-0018\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Memory not limited\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'resources.limits.memory'\nLink: [KSV-0018](https://avd.aquasec.com/misconfig/ksv-0018)\nEnforcing memory limits prevents DoS via resource exhaustion.",
+                "markdown": "**Misconfiguration KSV-0018**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Memory not limited|Container 'etcd2' of Pod 'etcd2' should set 'resources.limits.memory'|[KSV-0018](https://avd.aquasec.com/misconfig/ksv-0018)|\n\nEnforcing memory limits prevents DoS via resource exhaustion."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0020",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Runs with UID \u003c= 10000"
+              },
+              "fullDescription": {
+                "text": "Force the container to run with user ID \u003e 10000 to avoid conflicts with the host’s user table."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0020",
+              "help": {
+                "text": "Misconfiguration KSV-0020\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Runs with UID \u003c= 10000\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.runAsUser' \u003e 10000\nLink: [KSV-0020](https://avd.aquasec.com/misconfig/ksv-0020)\nForce the container to run with user ID \u003e 10000 to avoid conflicts with the host’s user table.",
+                "markdown": "**Misconfiguration KSV-0020**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Runs with UID \u003c= 10000|Container 'etcd2' of Pod 'etcd2' should set 'securityContext.runAsUser' \u003e 10000|[KSV-0020](https://avd.aquasec.com/misconfig/ksv-0020)|\n\nForce the container to run with user ID \u003e 10000 to avoid conflicts with the host’s user table."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0021",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Runs with GID \u003c= 10000"
+              },
+              "fullDescription": {
+                "text": "Force the container to run with group ID \u003e 10000 to avoid conflicts with the host’s user table."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0021",
+              "help": {
+                "text": "Misconfiguration KSV-0021\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Runs with GID \u003c= 10000\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.runAsGroup' \u003e 10000\nLink: [KSV-0021](https://avd.aquasec.com/misconfig/ksv-0021)\nForce the container to run with group ID \u003e 10000 to avoid conflicts with the host’s user table.",
+                "markdown": "**Misconfiguration KSV-0021**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Runs with GID \u003c= 10000|Container 'etcd2' of Pod 'etcd2' should set 'securityContext.runAsGroup' \u003e 10000|[KSV-0021](https://avd.aquasec.com/misconfig/ksv-0021)|\n\nForce the container to run with group ID \u003e 10000 to avoid conflicts with the host’s user table."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0030",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Runtime/Default Seccomp profile not set"
+              },
+              "fullDescription": {
+                "text": "According to pod security standard 'Seccomp', the RuntimeDefault seccomp profile must be required, or allow specific additional profiles."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0030",
+              "help": {
+                "text": "Misconfiguration KSV-0030\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Runtime/Default Seccomp profile not set\nMessage: Either Pod or Container should set 'securityContext.seccompProfile.type' to 'RuntimeDefault'\nLink: [KSV-0030](https://avd.aquasec.com/misconfig/ksv-0030)\nAccording to pod security standard 'Seccomp', the RuntimeDefault seccomp profile must be required, or allow specific additional profiles.",
+                "markdown": "**Misconfiguration KSV-0030**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Runtime/Default Seccomp profile not set|Either Pod or Container should set 'securityContext.seccompProfile.type' to 'RuntimeDefault'|[KSV-0030](https://avd.aquasec.com/misconfig/ksv-0030)|\n\nAccording to pod security standard 'Seccomp', the RuntimeDefault seccomp profile must be required, or allow specific additional profiles."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0104",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Seccomp policies disabled"
+              },
+              "fullDescription": {
+                "text": "A program inside the container can bypass Seccomp protection policies."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0104",
+              "help": {
+                "text": "Misconfiguration KSV-0104\nType: Kubernetes Security Check\nSeverity: MEDIUM\nCheck: Seccomp policies disabled\nMessage: container \"etcd2\" of pod \"etcd2\" in \"default\" namespace should specify a seccomp profile\nLink: [KSV-0104](https://avd.aquasec.com/misconfig/ksv-0104)\nA program inside the container can bypass Seccomp protection policies.",
+                "markdown": "**Misconfiguration KSV-0104**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|MEDIUM|Seccomp policies disabled|container \"etcd2\" of pod \"etcd2\" in \"default\" namespace should specify a seccomp profile|[KSV-0104](https://avd.aquasec.com/misconfig/ksv-0104)|\n\nA program inside the container can bypass Seccomp protection policies."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "5.5",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0106",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Container capabilities must only include NET_BIND_SERVICE"
+              },
+              "fullDescription": {
+                "text": "Containers must drop ALL capabilities, and are only permitted to add back the NET_BIND_SERVICE capability."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0106",
+              "help": {
+                "text": "Misconfiguration KSV-0106\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Container capabilities must only include NET_BIND_SERVICE\nMessage: container should drop all\nLink: [KSV-0106](https://avd.aquasec.com/misconfig/ksv-0106)\nContainers must drop ALL capabilities, and are only permitted to add back the NET_BIND_SERVICE capability.",
+                "markdown": "**Misconfiguration KSV-0106**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Container capabilities must only include NET_BIND_SERVICE|container should drop all|[KSV-0106](https://avd.aquasec.com/misconfig/ksv-0106)|\n\nContainers must drop ALL capabilities, and are only permitted to add back the NET_BIND_SERVICE capability."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0110",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Workloads in the default namespace"
+              },
+              "fullDescription": {
+                "text": "Checks whether a workload is running in the default namespace."
+              },
+              "defaultConfiguration": {
+                "level": "note"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0110",
+              "help": {
+                "text": "Misconfiguration KSV-0110\nType: Kubernetes Security Check\nSeverity: LOW\nCheck: Workloads in the default namespace\nMessage: pod etcd2 in default namespace should set metadata.namespace to a non-default namespace\nLink: [KSV-0110](https://avd.aquasec.com/misconfig/ksv-0110)\nChecks whether a workload is running in the default namespace.",
+                "markdown": "**Misconfiguration KSV-0110**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|LOW|Workloads in the default namespace|pod etcd2 in default namespace should set metadata.namespace to a non-default namespace|[KSV-0110](https://avd.aquasec.com/misconfig/ksv-0110)|\n\nChecks whether a workload is running in the default namespace."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "2.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "LOW"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0118",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Default security context configured"
+              },
+              "fullDescription": {
+                "text": "Security context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access."
+              },
+              "defaultConfiguration": {
+                "level": "error"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0118",
+              "help": {
+                "text": "Misconfiguration KSV-0118\nType: Kubernetes Security Check\nSeverity: HIGH\nCheck: Default security context configured\nMessage: pod etcd2 in default namespace is using the default security context, which allows root privileges\nLink: [KSV-0118](https://avd.aquasec.com/misconfig/ksv-0118)\nSecurity context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access.",
+                "markdown": "**Misconfiguration KSV-0118**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|HIGH|Default security context configured|pod etcd2 in default namespace is using the default security context, which allows root privileges|[KSV-0118](https://avd.aquasec.com/misconfig/ksv-0118)|\n\nSecurity context controls the allocation of security parameters for the pod/container/volume, ensuring the appropriate level of protection. Relying on default security context may expose vulnerabilities to potential attacks that rely on privileged access."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "8.0",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "HIGH"
+                ]
+              }
+            },
+            {
+              "id": "KSV-0125",
+              "name": "Misconfiguration",
+              "shortDescription": {
+                "text": "Restrict container images to trusted registries"
+              },
+              "fullDescription": {
+                "text": "Ensure that all containers use images only from trusted registry domains."
+              },
+              "defaultConfiguration": {
+                "level": "warning"
+              },
+              "helpUri": "https://avd.aquasec.com/misconfig/ksv-0125",
+              "help": {
+                "text": "Misconfiguration KSV-0125\nType: Kubernetes Security Check\nSeverity: MEDIUM\nCheck: Restrict container images to trusted registries\nMessage: Container etcd2 in pod etcd2 (namespace: default) uses an image from an untrusted registry.\nLink: [KSV-0125](https://avd.aquasec.com/misconfig/ksv-0125)\nEnsure that all containers use images only from trusted registry domains.",
+                "markdown": "**Misconfiguration KSV-0125**\n| Type | Severity | Check | Message | Link |\n| --- | --- | --- | --- | --- |\n|Kubernetes Security Check|MEDIUM|Restrict container images to trusted registries|Container etcd2 in pod etcd2 (namespace: default) uses an image from an untrusted registry.|[KSV-0125](https://avd.aquasec.com/misconfig/ksv-0125)|\n\nEnsure that all containers use images only from trusted registry domains."
+              },
+              "properties": {
+                "precision": "very-high",
+                "security-severity": "5.5",
+                "tags": [
+                  "misconfiguration",
+                  "security",
+                  "MEDIUM"
+                ]
+              }
+            }
+          ],
+          "version": "0.76.1"
+        }
+      },
+      "results": [
+        {
+          "ruleId": "KCV-0042",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0042\nSeverity: LOW\nMessage: Ensure that the --cert-file and --key-file arguments are set as appropriate\nLink: [KCV-0042](https://avd.aquasec.com/misconfig/kcv-0042)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0042",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0042\nSeverity: LOW\nMessage: Ensure that the --cert-file and --key-file arguments are set as appropriate\nLink: [KCV-0042](https://avd.aquasec.com/misconfig/kcv-0042)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0042",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0042\nSeverity: LOW\nMessage: Ensure that the --cert-file and --key-file arguments are set as appropriate\nLink: [KCV-0042](https://avd.aquasec.com/misconfig/kcv-0042)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0043",
+          "ruleIndex": 1,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0043\nSeverity: LOW\nMessage: Ensure that the --client-cert-auth argument is set to true\nLink: [KCV-0043](https://avd.aquasec.com/misconfig/kcv-0043)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0043",
+          "ruleIndex": 1,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0043\nSeverity: LOW\nMessage: Ensure that the --client-cert-auth argument is set to true\nLink: [KCV-0043](https://avd.aquasec.com/misconfig/kcv-0043)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0043",
+          "ruleIndex": 1,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0043\nSeverity: LOW\nMessage: Ensure that the --client-cert-auth argument is set to true\nLink: [KCV-0043](https://avd.aquasec.com/misconfig/kcv-0043)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0045",
+          "ruleIndex": 2,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0045\nSeverity: LOW\nMessage: Ensure that the --peer-cert-file and --peer-key-file arguments are set as appropriate\nLink: [KCV-0045](https://avd.aquasec.com/misconfig/kcv-0045)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0045",
+          "ruleIndex": 2,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0045\nSeverity: LOW\nMessage: Ensure that the --peer-cert-file and --peer-key-file arguments are set as appropriate\nLink: [KCV-0045](https://avd.aquasec.com/misconfig/kcv-0045)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0045",
+          "ruleIndex": 2,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0045\nSeverity: LOW\nMessage: Ensure that the --peer-cert-file and --peer-key-file arguments are set as appropriate\nLink: [KCV-0045](https://avd.aquasec.com/misconfig/kcv-0045)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0046",
+          "ruleIndex": 3,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0046\nSeverity: LOW\nMessage: Ensure that the --peer-client-cert-auth argument is set to true\nLink: [KCV-0046](https://avd.aquasec.com/misconfig/kcv-0046)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0046",
+          "ruleIndex": 3,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0046\nSeverity: LOW\nMessage: Ensure that the --peer-client-cert-auth argument is set to true\nLink: [KCV-0046](https://avd.aquasec.com/misconfig/kcv-0046)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KCV-0046",
+          "ruleIndex": 3,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KCV-0046\nSeverity: LOW\nMessage: Ensure that the --peer-client-cert-auth argument is set to true\nLink: [KCV-0046](https://avd.aquasec.com/misconfig/kcv-0046)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0001",
+          "ruleIndex": 4,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0001\nSeverity: MEDIUM\nMessage: Container 'etcd0' of Pod 'etcd0' should set 'securityContext.allowPrivilegeEscalation' to false\nLink: [KSV-0001](https://avd.aquasec.com/misconfig/ksv-0001)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0001",
+          "ruleIndex": 4,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0001\nSeverity: MEDIUM\nMessage: Container 'etcd1' of Pod 'etcd1' should set 'securityContext.allowPrivilegeEscalation' to false\nLink: [KSV-0001](https://avd.aquasec.com/misconfig/ksv-0001)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0001",
+          "ruleIndex": 4,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0001\nSeverity: MEDIUM\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.allowPrivilegeEscalation' to false\nLink: [KSV-0001](https://avd.aquasec.com/misconfig/ksv-0001)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0003",
+          "ruleIndex": 5,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0003\nSeverity: LOW\nMessage: Container 'etcd0' of Pod 'etcd0' should add 'ALL' to 'securityContext.capabilities.drop'\nLink: [KSV-0003](https://avd.aquasec.com/misconfig/ksv-0003)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0003",
+          "ruleIndex": 5,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0003\nSeverity: LOW\nMessage: Container 'etcd1' of Pod 'etcd1' should add 'ALL' to 'securityContext.capabilities.drop'\nLink: [KSV-0003](https://avd.aquasec.com/misconfig/ksv-0003)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0003",
+          "ruleIndex": 5,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0003\nSeverity: LOW\nMessage: Container 'etcd2' of Pod 'etcd2' should add 'ALL' to 'securityContext.capabilities.drop'\nLink: [KSV-0003](https://avd.aquasec.com/misconfig/ksv-0003)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0004",
+          "ruleIndex": 6,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0004\nSeverity: LOW\nMessage: Container 'etcd0' of 'pod' 'etcd0' in 'default' namespace should set securityContext.capabilities.drop\nLink: [KSV-0004](https://avd.aquasec.com/misconfig/ksv-0004)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0004",
+          "ruleIndex": 6,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0004\nSeverity: LOW\nMessage: Container 'etcd1' of 'pod' 'etcd1' in 'default' namespace should set securityContext.capabilities.drop\nLink: [KSV-0004](https://avd.aquasec.com/misconfig/ksv-0004)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0004",
+          "ruleIndex": 6,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0004\nSeverity: LOW\nMessage: Container 'etcd2' of 'pod' 'etcd2' in 'default' namespace should set securityContext.capabilities.drop\nLink: [KSV-0004](https://avd.aquasec.com/misconfig/ksv-0004)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0011",
+          "ruleIndex": 7,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0011\nSeverity: LOW\nMessage: Container 'etcd0' of Pod 'etcd0' should set 'resources.limits.cpu'\nLink: [KSV-0011](https://avd.aquasec.com/misconfig/ksv-0011)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0011",
+          "ruleIndex": 7,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0011\nSeverity: LOW\nMessage: Container 'etcd1' of Pod 'etcd1' should set 'resources.limits.cpu'\nLink: [KSV-0011](https://avd.aquasec.com/misconfig/ksv-0011)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0011",
+          "ruleIndex": 7,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0011\nSeverity: LOW\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'resources.limits.cpu'\nLink: [KSV-0011](https://avd.aquasec.com/misconfig/ksv-0011)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0012",
+          "ruleIndex": 8,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0012\nSeverity: MEDIUM\nMessage: Container 'etcd0' of Pod 'etcd0' should set 'securityContext.runAsNonRoot' to true\nLink: [KSV-0012](https://avd.aquasec.com/misconfig/ksv-0012)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0012",
+          "ruleIndex": 8,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0012\nSeverity: MEDIUM\nMessage: Container 'etcd1' of Pod 'etcd1' should set 'securityContext.runAsNonRoot' to true\nLink: [KSV-0012](https://avd.aquasec.com/misconfig/ksv-0012)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0012",
+          "ruleIndex": 8,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0012\nSeverity: MEDIUM\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.runAsNonRoot' to true\nLink: [KSV-0012](https://avd.aquasec.com/misconfig/ksv-0012)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0013",
+          "ruleIndex": 9,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0013\nSeverity: MEDIUM\nMessage: Container 'etcd0' of Pod 'etcd0' should specify an image tag\nLink: [KSV-0013](https://avd.aquasec.com/misconfig/ksv-0013)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0013",
+          "ruleIndex": 9,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0013\nSeverity: MEDIUM\nMessage: Container 'etcd1' of Pod 'etcd1' should specify an image tag\nLink: [KSV-0013](https://avd.aquasec.com/misconfig/ksv-0013)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0013",
+          "ruleIndex": 9,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0013\nSeverity: MEDIUM\nMessage: Container 'etcd2' of Pod 'etcd2' should specify an image tag\nLink: [KSV-0013](https://avd.aquasec.com/misconfig/ksv-0013)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0014",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0014\nSeverity: HIGH\nMessage: Container 'etcd0' of Pod 'etcd0' should set 'securityContext.readOnlyRootFilesystem' to true\nLink: [KSV-0014](https://avd.aquasec.com/misconfig/ksv-0014)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0014",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0014\nSeverity: HIGH\nMessage: Container 'etcd1' of Pod 'etcd1' should set 'securityContext.readOnlyRootFilesystem' to true\nLink: [KSV-0014](https://avd.aquasec.com/misconfig/ksv-0014)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0014",
+          "ruleIndex": 10,
+          "level": "error",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0014\nSeverity: HIGH\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.readOnlyRootFilesystem' to true\nLink: [KSV-0014](https://avd.aquasec.com/misconfig/ksv-0014)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0015",
+          "ruleIndex": 11,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0015\nSeverity: LOW\nMessage: Container 'etcd0' of Pod 'etcd0' should set 'resources.requests.cpu'\nLink: [KSV-0015](https://avd.aquasec.com/misconfig/ksv-0015)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0015",
+          "ruleIndex": 11,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0015\nSeverity: LOW\nMessage: Container 'etcd1' of Pod 'etcd1' should set 'resources.requests.cpu'\nLink: [KSV-0015](https://avd.aquasec.com/misconfig/ksv-0015)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0015",
+          "ruleIndex": 11,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0015\nSeverity: LOW\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'resources.requests.cpu'\nLink: [KSV-0015](https://avd.aquasec.com/misconfig/ksv-0015)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0016",
+          "ruleIndex": 12,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0016\nSeverity: LOW\nMessage: Container 'etcd0' of Pod 'etcd0' should set 'resources.requests.memory'\nLink: [KSV-0016](https://avd.aquasec.com/misconfig/ksv-0016)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0016",
+          "ruleIndex": 12,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0016\nSeverity: LOW\nMessage: Container 'etcd1' of Pod 'etcd1' should set 'resources.requests.memory'\nLink: [KSV-0016](https://avd.aquasec.com/misconfig/ksv-0016)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0016",
+          "ruleIndex": 12,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0016\nSeverity: LOW\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'resources.requests.memory'\nLink: [KSV-0016](https://avd.aquasec.com/misconfig/ksv-0016)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0018",
+          "ruleIndex": 13,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0018\nSeverity: LOW\nMessage: Container 'etcd0' of Pod 'etcd0' should set 'resources.limits.memory'\nLink: [KSV-0018](https://avd.aquasec.com/misconfig/ksv-0018)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0018",
+          "ruleIndex": 13,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0018\nSeverity: LOW\nMessage: Container 'etcd1' of Pod 'etcd1' should set 'resources.limits.memory'\nLink: [KSV-0018](https://avd.aquasec.com/misconfig/ksv-0018)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0018",
+          "ruleIndex": 13,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0018\nSeverity: LOW\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'resources.limits.memory'\nLink: [KSV-0018](https://avd.aquasec.com/misconfig/ksv-0018)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0020",
+          "ruleIndex": 14,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0020\nSeverity: LOW\nMessage: Container 'etcd0' of Pod 'etcd0' should set 'securityContext.runAsUser' \u003e 10000\nLink: [KSV-0020](https://avd.aquasec.com/misconfig/ksv-0020)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0020",
+          "ruleIndex": 14,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0020\nSeverity: LOW\nMessage: Container 'etcd1' of Pod 'etcd1' should set 'securityContext.runAsUser' \u003e 10000\nLink: [KSV-0020](https://avd.aquasec.com/misconfig/ksv-0020)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0020",
+          "ruleIndex": 14,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0020\nSeverity: LOW\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.runAsUser' \u003e 10000\nLink: [KSV-0020](https://avd.aquasec.com/misconfig/ksv-0020)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0021",
+          "ruleIndex": 15,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0021\nSeverity: LOW\nMessage: Container 'etcd0' of Pod 'etcd0' should set 'securityContext.runAsGroup' \u003e 10000\nLink: [KSV-0021](https://avd.aquasec.com/misconfig/ksv-0021)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0021",
+          "ruleIndex": 15,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0021\nSeverity: LOW\nMessage: Container 'etcd1' of Pod 'etcd1' should set 'securityContext.runAsGroup' \u003e 10000\nLink: [KSV-0021](https://avd.aquasec.com/misconfig/ksv-0021)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0021",
+          "ruleIndex": 15,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0021\nSeverity: LOW\nMessage: Container 'etcd2' of Pod 'etcd2' should set 'securityContext.runAsGroup' \u003e 10000\nLink: [KSV-0021](https://avd.aquasec.com/misconfig/ksv-0021)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0030",
+          "ruleIndex": 16,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0030\nSeverity: LOW\nMessage: Either Pod or Container should set 'securityContext.seccompProfile.type' to 'RuntimeDefault'\nLink: [KSV-0030](https://avd.aquasec.com/misconfig/ksv-0030)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0030",
+          "ruleIndex": 16,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0030\nSeverity: LOW\nMessage: Either Pod or Container should set 'securityContext.seccompProfile.type' to 'RuntimeDefault'\nLink: [KSV-0030](https://avd.aquasec.com/misconfig/ksv-0030)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0030",
+          "ruleIndex": 16,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0030\nSeverity: LOW\nMessage: Either Pod or Container should set 'securityContext.seccompProfile.type' to 'RuntimeDefault'\nLink: [KSV-0030](https://avd.aquasec.com/misconfig/ksv-0030)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0104",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0104\nSeverity: MEDIUM\nMessage: container \"etcd0\" of pod \"etcd0\" in \"default\" namespace should specify a seccomp profile\nLink: [KSV-0104](https://avd.aquasec.com/misconfig/ksv-0104)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0104",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0104\nSeverity: MEDIUM\nMessage: container \"etcd1\" of pod \"etcd1\" in \"default\" namespace should specify a seccomp profile\nLink: [KSV-0104](https://avd.aquasec.com/misconfig/ksv-0104)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0104",
+          "ruleIndex": 17,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0104\nSeverity: MEDIUM\nMessage: container \"etcd2\" of pod \"etcd2\" in \"default\" namespace should specify a seccomp profile\nLink: [KSV-0104](https://avd.aquasec.com/misconfig/ksv-0104)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0106",
+          "ruleIndex": 18,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0106\nSeverity: LOW\nMessage: container should drop all\nLink: [KSV-0106](https://avd.aquasec.com/misconfig/ksv-0106)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0106",
+          "ruleIndex": 18,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0106\nSeverity: LOW\nMessage: container should drop all\nLink: [KSV-0106](https://avd.aquasec.com/misconfig/ksv-0106)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0106",
+          "ruleIndex": 18,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0106\nSeverity: LOW\nMessage: container should drop all\nLink: [KSV-0106](https://avd.aquasec.com/misconfig/ksv-0106)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0110",
+          "ruleIndex": 19,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0110\nSeverity: LOW\nMessage: pod etcd0 in default namespace should set metadata.namespace to a non-default namespace\nLink: [KSV-0110](https://avd.aquasec.com/misconfig/ksv-0110)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 17,
+                  "startColumn": 1,
+                  "endLine": 21,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0110",
+          "ruleIndex": 19,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0110\nSeverity: LOW\nMessage: pod etcd1 in default namespace should set metadata.namespace to a non-default namespace\nLink: [KSV-0110](https://avd.aquasec.com/misconfig/ksv-0110)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 72,
+                  "startColumn": 1,
+                  "endLine": 76,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0110",
+          "ruleIndex": 19,
+          "level": "note",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0110\nSeverity: LOW\nMessage: pod etcd2 in default namespace should set metadata.namespace to a non-default namespace\nLink: [KSV-0110](https://avd.aquasec.com/misconfig/ksv-0110)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 127,
+                  "startColumn": 1,
+                  "endLine": 131,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0118",
+          "ruleIndex": 20,
+          "level": "error",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0118\nSeverity: HIGH\nMessage: container etcd0 in default namespace is using the default security context\nLink: [KSV-0118](https://avd.aquasec.com/misconfig/ksv-0118)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0118",
+          "ruleIndex": 20,
+          "level": "error",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0118\nSeverity: HIGH\nMessage: container etcd1 in default namespace is using the default security context\nLink: [KSV-0118](https://avd.aquasec.com/misconfig/ksv-0118)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0118",
+          "ruleIndex": 20,
+          "level": "error",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0118\nSeverity: HIGH\nMessage: container etcd2 in default namespace is using the default security context\nLink: [KSV-0118](https://avd.aquasec.com/misconfig/ksv-0118)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0118",
+          "ruleIndex": 20,
+          "level": "error",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0118\nSeverity: HIGH\nMessage: pod etcd0 in default namespace is using the default security context, which allows root privileges\nLink: [KSV-0118](https://avd.aquasec.com/misconfig/ksv-0118)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 22,
+                  "startColumn": 1,
+                  "endLine": 49,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0118",
+          "ruleIndex": 20,
+          "level": "error",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0118\nSeverity: HIGH\nMessage: pod etcd1 in default namespace is using the default security context, which allows root privileges\nLink: [KSV-0118](https://avd.aquasec.com/misconfig/ksv-0118)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 77,
+                  "startColumn": 1,
+                  "endLine": 104,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0118",
+          "ruleIndex": 20,
+          "level": "error",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0118\nSeverity: HIGH\nMessage: pod etcd2 in default namespace is using the default security context, which allows root privileges\nLink: [KSV-0118](https://avd.aquasec.com/misconfig/ksv-0118)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 132,
+                  "startColumn": 1,
+                  "endLine": 159,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0125",
+          "ruleIndex": 21,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0125\nSeverity: MEDIUM\nMessage: Container etcd0 in pod etcd0 (namespace: default) uses an image from an untrusted registry.\nLink: [KSV-0125](https://avd.aquasec.com/misconfig/ksv-0125)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 24,
+                  "startColumn": 1,
+                  "endLine": 48,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0125",
+          "ruleIndex": 21,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0125\nSeverity: MEDIUM\nMessage: Container etcd1 in pod etcd1 (namespace: default) uses an image from an untrusted registry.\nLink: [KSV-0125](https://avd.aquasec.com/misconfig/ksv-0125)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 79,
+                  "startColumn": 1,
+                  "endLine": 103,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        },
+        {
+          "ruleId": "KSV-0125",
+          "ruleIndex": 21,
+          "level": "warning",
+          "message": {
+            "text": "Artifact: etcd.yml\nType: kubernetes\nVulnerability KSV-0125\nSeverity: MEDIUM\nMessage: Container etcd2 in pod etcd2 (namespace: default) uses an image from an untrusted registry.\nLink: [KSV-0125](https://avd.aquasec.com/misconfig/ksv-0125)"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "etcd.yml",
+                  "uriBaseId": "ROOTPATH"
+                },
+                "region": {
+                  "startLine": 134,
+                  "startColumn": 1,
+                  "endLine": 158,
+                  "endColumn": 1
+                }
+              },
+              "message": {
+                "text": "etcd.yml"
+              }
+            }
+          ]
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "originalUriBaseIds": {
+        "ROOTPATH": {
+          "uri": "file:///tmp/draugr-trivy-config-etcd.json/"
+        }
+      }
+    }
+  ]
+}
