@@ -316,9 +316,9 @@ The packages are the ones Grype's own rules for kernel headers name, `linux-libc
 built from `kernel`. A match on the headers package's own name, rather than through the kernel
 source, keeps its band.
 
-- **Trivy** looks up a Debian or Ubuntu package's advisories by its source package, so on those
-  distributions it matches these packages through the kernel. It looks up a Red Hat package by its
-  own name, so an RPM `kernel-headers` finding from Trivy keeps its band.
+- **Trivy** names the source package each installed package is built from, and a finding on a
+  headers package built from the kernel's source is marked, on Debian, Ubuntu and Red Hat images
+  alike.
 - **Grype** ignores a match through the kernel by default and lists it as ignored in its JSON report.
   Draugr reports it counted, with the mark, as it reports Trivy's copy.
 

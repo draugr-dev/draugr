@@ -32,11 +32,12 @@ A scan narrowed to libraries with `pkgTypes: [library]` asked for no OS packages
 [`trivy-fs`](trivy-fs.md) finding does. An OS package finding keeps none: Trivy lists the
 distribution's errata there (`DSA-…`, `RHSA-…`), and one erratum fixes several flaws.
 
-**A kernel advisory on a kernel headers package is held at P4.** On Debian and Ubuntu, Trivy looks
-up a package's advisories by the source package it is built from, which matches a headers package
-such as `linux-libc-dev` to every advisory against the kernel source `linux`. Such a finding is
-marked `↓ kernel headers` and names the source under its row, as Grype's copy of the same match is.
-On Red Hat, Trivy looks a package up by its own name, and a `kernel-headers` finding keeps its band.
+**A kernel advisory on a kernel headers package is held at P4.** A headers package such as
+`linux-libc-dev` or Red Hat's `kernel-headers` is built from the kernel's source package and holds
+none of the kernel's code. Where the
+`SrcName` Trivy reads for the package is the kernel's source, the finding is marked
+`↓ kernel headers` and names the source under its row, as Grype's copy of the same match is. A
+headers package built from a source of its own name keeps its band.
 [Kernel headers](../../docs/concepts/prioritization.md#kernel-headers) says why.
 
 **Every Go binary in the image is listed**, with the module its build information names and the

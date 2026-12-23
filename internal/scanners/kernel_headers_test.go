@@ -109,10 +109,9 @@ func TestAKernelAdvisoryOnKernelHeadersRanksTheSameFromEitherScanner(t *testing.
 	}
 }
 
-// Trivy's Debian and Ubuntu detectors look an advisory up by the package's source, so a kernel
-// headers package there was matched through its kernel. Its Red Hat detector looks one up by the
-// package's own name, so an RPM kernel-headers finding stands as Trivy reported it, and so does a
-// package built from a source of its own name, or one that is not a kernel headers package.
+// A kernel headers package built from the kernel's source is marked, on a Debian-family or a Red
+// Hat-family image alike. One built from a source of its own name, one that is not a kernel headers
+// package, and a language package are not.
 func TestTrivyKernelSources(t *testing.T) {
 	pkg := func(uid, purl, name, src string) trivyPackage {
 		p := trivyPackage{Name: name, SrcName: src}
@@ -126,14 +125,17 @@ func TestTrivyKernelSources(t *testing.T) {
 		pkg("own", "pkg:deb/ubuntu/linux@6.8.0", "linux", "linux"),
 		pkg("", "pkg:deb/ubuntu/linux-kbuild-6.8@6.8.0", "linux-kbuild-6.8", "linux"),
 	}
-	rpm := []trivyPackage{pkg("rpm", "pkg:rpm/redhat/kernel-headers@5.14.0", "kernel-headers", "kernel")}
+	rpm := []trivyPackage{
+		pkg("rpm", "pkg:rpm/redhat/kernel-headers@5.14.0", "kernel-headers", "kernel"),
+		pkg("own-rpm", "pkg:rpm/redhat/kernel-headers@6.11.0", "kernel-headers", "kernel-headers"),
+	}
 	for name, c := range map[string]struct {
 		res  trivyVulnResult
 		want map[string]string
 	}{
 		"ubuntu": {trivyVulnResult{Class: trivyClassOSPkgs, Type: "ubuntu", Packages: packages},
 			map[string]string{"libc": "linux", "headers": "linux"}},
-		"redhat":    {trivyVulnResult{Class: trivyClassOSPkgs, Type: "redhat", Packages: rpm}, nil},
+		"redhat":    {trivyVulnResult{Class: trivyClassOSPkgs, Type: "redhat", Packages: rpm}, map[string]string{"rpm": "kernel"}},
 		"lang-pkgs": {trivyVulnResult{Class: trivyClassLangPkgs, Type: "debian", Packages: packages}, nil},
 	} {
 		got := c.res.kernelSources()

@@ -202,18 +202,18 @@ func (r trivyVulnResult) ownPackages() map[string]bool {
 	return out
 }
 
-// trivyBySource are the result types whose advisories Trivy looks up by an installed package's
-// source package rather than by its own name: `PkgName: pkg.SrcName` in its Debian and Ubuntu
-// detectors (pkg/detector/ospkg/debian/debian.go and ubuntu/ubuntu.go on Trivy's main branch, read
-// 2026-12-23). Its Red Hat detector looks a package up by its own name, `pkg.Name`, so an RPM
-// kernel-headers finding is a match on that name and stands as Trivy reported it.
-var trivyBySource = []string{"debian", "ubuntu"}
-
 // kernelSources maps the UID of each kernel headers package in this result to the kernel source
-// package Trivy matched its advisories through, for a result whose advisories Trivy looks up by
-// source package.
+// package it is built from.
+//
+// Trivy's Debian and Ubuntu detectors look an advisory up by the package's source,
+// `PkgName: pkg.SrcName`, and its Red Hat detector by the package's own name, `pkg.Name`
+// (pkg/detector/ospkg on Trivy's main branch, read 2026-12-23). The rule keys on the package, not
+// on how Trivy found the advisory: a headers package built from the kernel's source holds none of
+// the kernel's code whatever the advisory was listed against, as Grype's own rules for these
+// packages say. SrcName names that source on every distribution, so a headers package built from
+// the kernel is marked and one built from a source of its own name is not.
 func (r trivyVulnResult) kernelSources() map[string]string {
-	if r.Class != trivyClassOSPkgs || !slices.Contains(trivyBySource, r.Type) {
+	if r.Class != trivyClassOSPkgs {
 		return nil
 	}
 	out := map[string]string{}
