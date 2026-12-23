@@ -1402,7 +1402,7 @@ query is one Draugr lists as testing the same setting as that Trivy check, both 
 file of the same repository, KICS's line falls inside the lines Trivy reported, such as one
 container's, or anywhere in a Dockerfile for a check about the whole file, and the two do not name
 different resources. Where both name the Kubernetes resource, or both name the container, the names
-must be the same; a finding that names neither is matched by its line alone. A finding either side
+must be the same. Where either side names nothing, the line decides alone. A finding either side
 could match twice is left unmatched and counted.
 [`kics`](../../internal/scanners/kics.md#counted-once) lists the pairs.
 

@@ -1,0 +1,1 @@
+- **A KICS finding is no longer counted under Trivy's finding about another container.** Where KICS reports a setting at a line inside a neighboring Pod, Draugr pairs the two only when both name the same Pod and container, so "also found by KICS" is about that row's own container. A finding that names neither is still matched by its line.
