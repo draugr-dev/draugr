@@ -38,20 +38,15 @@ FIX FIRST  6 of 10 findings, by priority
       component payments · scanner trivy · jinja2 2.10 → 2.10.1
       app/requirements.txt:5
 
-  P1  critical  CVE-2019-20477
-      PyYAML: command execution through python/object/apply constructor in FullLoader
-      component payments · scanner trivy · fix no package reported
-      app/requirements.txt:4
-
   P1  high      DS-0002
       Image user should not be 'root'
       component payments · scanner trivy · fix change the infrastructure
       app/Dockerfile:1
 
-  P2  high      CVE-2018-1000656
-      python-flask: Denial of Service via crafted JSON file
-      component internal-tool · scanner trivy · fix no package reported
-      app/requirements.txt:2
+  P1  critical  CVE-2019-20477
+      PyYAML: command execution through python/object/apply constructor in FullLoader
+      component payments · scanner trivy · fix no package reported
+      app/requirements.txt:4
 
   P2  high      python.flask.security.injection.tainted-sql-string.tainted-sql-string
       Detected user input flowing into a raw SQL string
@@ -62,6 +57,11 @@ FIX FIRST  6 of 10 findings, by priority
       private-key has detected secret for file app/config.pem.
       component payments · scanner gitleaks · fix rotate the credential
       app/config.pem:1
+
+  P2  high      CVE-2018-1000656
+      python-flask: Denial of Service via crafted JSON file
+      component internal-tool · scanner trivy · fix no package reported
+      app/requirements.txt:2
 
 … and 4 more findings, not listed.
 

@@ -3,6 +3,31 @@
     {
       "clears": 1,
       "component": "diff-across-releases",
+      "control": "sast",
+      "findings": "<cleared>",
+      "id": "dd57bd2375ce5f9e",
+      "kind": "code",
+      "locations": [
+        {
+          "kind": "file",
+          "line": 7,
+          "path": "app.py",
+          "repository": "./diff-across-releases"
+        }
+      ],
+      "priority": "P1",
+      "ruleIds": [
+        "draugr-fixture-os-popen"
+      ],
+      "severity": "high",
+      "title": "Fix “os.popen runs its argument through a shell”",
+      "where": [
+        "app.py:7"
+      ]
+    },
+    {
+      "clears": 1,
+      "component": "diff-across-releases",
       "control": "sca",
       "ecosystem": "pip",
       "findings": "<cleared>",
@@ -31,31 +56,6 @@
       "versioning": "pypi",
       "where": [
         "requirements.txt:2"
-      ]
-    },
-    {
-      "clears": 1,
-      "component": "diff-across-releases",
-      "control": "sast",
-      "findings": "<cleared>",
-      "id": "dd57bd2375ce5f9e",
-      "kind": "code",
-      "locations": [
-        {
-          "kind": "file",
-          "line": 7,
-          "path": "app.py",
-          "repository": "./diff-across-releases"
-        }
-      ],
-      "priority": "P1",
-      "ruleIds": [
-        "draugr-fixture-os-popen"
-      ],
-      "severity": "high",
-      "title": "Fix “os.popen runs its argument through a shell”",
-      "where": [
-        "app.py:7"
       ]
     }
   ],

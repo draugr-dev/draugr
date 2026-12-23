@@ -474,8 +474,10 @@ const (
 	// still counted, never presented as something to go and fix, because telling a reader to change a
 	// file on a control plane they cannot reach is worse than saying nothing.
 	RemediationExternal Remediation = "external"
-	// RemediationNone: no fix is published anywhere, and the thing it is in is the reader's.
-	// Mitigation or acceptance, rather than an upgrade.
+	// RemediationNone: no package version clears it, and the thing it is in is the reader's. For a
+	// package, no fix is published anywhere: mitigation or acceptance, rather than an upgrade. A
+	// finding about no package, in the reader's own code, configuration or a committed secret, has it
+	// too, and is cleared by an edit the reader makes.
 	RemediationNone Remediation = "none"
 )
 

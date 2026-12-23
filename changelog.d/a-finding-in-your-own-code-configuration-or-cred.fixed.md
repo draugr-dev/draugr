@@ -1,0 +1,1 @@
+- **A finding in your own code, configuration or credentials now ranks with a dependency upgrade in its priority band.** An edit fixes it as an upgrade fixes a package. Exploitation, reachability and severity then decide which comes first, so a Dockerfile running as root can lead an advisory of lower severity.
