@@ -125,8 +125,14 @@ that ignored it. A run that writes no JSON report is an error.
 
 The source names `.grype.yaml` or `.grype/config.yaml` in the directory Draugr runs in, whichever
 holds the rule. Grype also reads the file in the home directory, and a rule from there is reported
-with no source. The rules Grype applies to kernel headers with no configuration at all are its
-matching policy, and are not reported.
+with no source.
+
+The rules Grype applies to kernel headers with no configuration at all ignore a kernel advisory
+matched to a package such as `linux-libc-dev` through the kernel source it is built from. They are
+Grype's matching policy rather than anybody's decision, so such a match is reported counted, not
+suppressed, and marked `↓ kernel headers`, which holds it at P4, as Trivy's copy of the same match
+is. [Kernel headers](../../docs/concepts/prioritization.md#kernel-headers) says why. A match a rule
+of your own configuration also ignored is that rule's suppression, with the same mark.
 
 ## The database
 

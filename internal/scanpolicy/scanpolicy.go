@@ -27,6 +27,10 @@ func DefaultPrioritizer(expl *exploit.Source) engine.Prioritizer {
 // PinnedCap is the reason a pinned action's finding is held at P3, as the report prints it.
 const PinnedCap = "pinned to a commit by .github/workflows/actions.lock"
 
+// KernelHeadersCap is the reason a kernel advisory matched to a kernel headers package is held at P4,
+// as the report prints it.
+const KernelHeadersCap = "kernel headers, which hold no kernel code"
+
 // PrioritizerWith is DefaultPrioritizer plus the dependency-health signal, which is off unless a
 // descriptor asked for it.
 //
@@ -173,6 +177,13 @@ func bandOf(matrices prioritization.Matrices, control string, exposure saga.Expo
 	// moving no longer changes what runs. Still counted and listed, below the gate's default.
 	if res.Aside == sarif.AsidePinned && band.Rank() > prioritization.P3.Rank() {
 		band, capped = prioritization.P3, PinnedCap
+	}
+	// A kernel advisory a scanner matched to a kernel headers package through the kernel source it
+	// is built from is held at P4, whatever the advisory's severity or exploitation: the package holds
+	// the kernel's headers and none of its code, and a container runs on its host's kernel. Still
+	// counted and listed, so the reader sees it was judged and why.
+	if res.Aside == sarif.AsideKernelHeaders && band.Rank() > prioritization.P4.Rank() {
+		band, capped = prioritization.P4, KernelHeadersCap
 	}
 	// A declared converter's raise, last, so it is a floor under everything above: it moves a band
 	// up to the one it names and never down. The engine keeps a stamp only on a finding read from

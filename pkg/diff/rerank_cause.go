@@ -3,6 +3,7 @@ package diff
 import (
 	"strings"
 
+	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/prioritization"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -84,9 +85,18 @@ func causes(was, now sarif.Result, withClass bool) []Cause {
 	add(markCause(causeFloor, floorOf(was), floorOf(now), "↑", asRecorded))
 	add(markCause(causeReachability, unreachableOf(was), unreachableOf(now), "↓", asRecorded))
 	add(markCause(causeShipped, notShippedOf(was), notShippedOf(now), "↓", asRecorded))
-	// The cap records why the lockfile pins the reference, and the mark is the same whatever it says.
-	add(markCause(causeCap, was.PriorityCap, now.PriorityCap, "↓", func(string) string { return "pinned" }))
+	// The cap records why the band was held, and the mark names the kind of cap, whatever the words.
+	add(markCause(causeCap, was.PriorityCap, now.PriorityCap, "↓", capLabel))
 	return out
+}
+
+// capLabel is the mark a recorded cap reason prints under: `kernel headers` for a kernel advisory
+// on a kernel headers package, held at P4, and `pinned` for every other, an action the lockfile pins.
+func capLabel(reason string) string {
+	if reason == scanpolicy.KernelHeadersCap {
+		return "kernel headers"
+	}
+	return "pinned"
 }
 
 // addClass adds the changes to the component's classification between was and now.
@@ -167,9 +177,11 @@ func markCause(input, was, now, glyph string, label func(string) string) (Cause,
 func asRecorded(v string) string { return v }
 
 // escalationOf names the signal that raised the finding's severity, as `draugr scan` marks it, or
-// "" where none did or an unreachable verdict lowered it again.
+// "" where none did, an unreachable verdict lowered it again, or the kernel headers cap held the band
+// whatever the severity.
 func escalationOf(r sarif.Result) string {
-	if r.Escalation == nil || r.Escalation.To == "" || unreachableOf(r) != "" || notShippedOf(r) != "" {
+	if r.Escalation == nil || r.Escalation.To == "" || unreachableOf(r) != "" || notShippedOf(r) != "" ||
+		r.PriorityCap == scanpolicy.KernelHeadersCap {
 		return ""
 	}
 	switch s := r.Escalation.Signal; s {

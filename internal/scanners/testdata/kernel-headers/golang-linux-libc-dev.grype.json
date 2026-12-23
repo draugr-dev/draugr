@@ -1,0 +1,1199 @@
+{
+ "matches": [
+  {
+   "vulnerability": {
+    "id": "CVE-2025-69720",
+    "dataSource": "https://security-tracker.debian.org/tracker/CVE-2025-69720",
+    "namespace": "debian:distro:debian:13",
+    "severity": "High",
+    "urls": [],
+    "description": "The infocmp command-line tool in ncurses before 6.5-20251213 has a stack-based buffer overflow in analyze_string in progs/infocmp.c.",
+    "cvss": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "metrics": {
+       "baseScore": 7.8,
+       "exploitabilityScore": 1.9,
+       "impactScore": 5.9
+      },
+      "vendorMetadata": {}
+     }
+    ],
+    "epss": [
+     {
+      "cve": "CVE-2025-69720",
+      "epss": 0.00513,
+      "percentile": 0.45256,
+      "date": "2026-12-21"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2025-69720",
+      "cwe": "CWE-121",
+      "source": "cve@mitre.org",
+      "type": "Secondary"
+     },
+     {
+      "cve": "CVE-2025-69720",
+      "cwe": "CWE-120",
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary"
+     }
+    ],
+    "fix": {
+     "versions": [],
+     "state": "wont-fix"
+    },
+    "advisories": [],
+    "risk": 0.39244500000000004
+   },
+   "relatedVulnerabilities": [
+    {
+     "id": "CVE-2025-69720",
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2025-69720",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://github.com/Cao-Wuhui/CVE-2025-69720",
+      "https://invisible-island.net/archives/ncurses/6.5/",
+      "https://invisible-island.net/ncurses/",
+      "https://marc.info/?l=ncurses-bug&m=176539968328570&w=2",
+      "https://marc.info/?l=ncurses-bug&m=176540731801330&w=2",
+      "https://marc.info/?l=ncurses-bug&m=176545557728083&w=2",
+      "https://cert-portal.siemens.com/productcert/html/ssa-253495.html"
+     ],
+     "description": "The infocmp command-line tool in ncurses before 6.5-20251213 has a stack-based buffer overflow in analyze_string in progs/infocmp.c.",
+     "cvss": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "version": "3.1",
+       "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+       "metrics": {
+        "baseScore": 7.8,
+        "exploitabilityScore": 1.9,
+        "impactScore": 5.9
+       },
+       "vendorMetadata": {}
+      },
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "version": "3.1",
+       "vector": "CVSS:3.1/AV:N/AC:L/PR:N/UI:N/S:U/C:H/I:H/A:H",
+       "metrics": {
+        "baseScore": 9.8,
+        "exploitabilityScore": 3.9,
+        "impactScore": 5.9
+       },
+       "vendorMetadata": {}
+      },
+      {
+       "source": "cve@mitre.org",
+       "type": "Secondary",
+       "version": "3.1",
+       "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:L",
+       "metrics": {
+        "baseScore": 7.3,
+        "exploitabilityScore": 1.9,
+        "impactScore": 5.5
+       },
+       "vendorMetadata": {}
+      }
+     ],
+     "epss": [
+      {
+       "cve": "CVE-2025-69720",
+       "epss": 0.00513,
+       "percentile": 0.45256,
+       "date": "2026-12-21"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2025-69720",
+       "cwe": "CWE-121",
+       "source": "cve@mitre.org",
+       "type": "Secondary"
+      },
+      {
+       "cve": "CVE-2025-69720",
+       "cwe": "CWE-120",
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary"
+      }
+     ]
+    }
+   ],
+   "matchDetails": [
+    {
+     "type": "exact-indirect-match",
+     "matcher": "dpkg-matcher",
+     "searchedBy": {
+      "distro": {
+       "type": "debian",
+       "version": "13.8"
+      },
+      "package": {
+       "name": "ncurses",
+       "version": "6.5+20250216-2"
+      },
+      "namespace": "debian:distro:debian:13"
+     },
+     "found": {
+      "vulnerabilityID": "CVE-2025-69720",
+      "versionConstraint": "none (unknown)"
+     }
+    }
+   ],
+   "artifact": {
+    "id": "212a71fa16031fdf",
+    "name": "libncursesw6",
+    "version": "6.5+20250216-2",
+    "type": "deb",
+    "locations": [
+     {
+      "path": "/var/lib/dpkg/status",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/status",
+      "annotations": {
+       "evidence": "primary"
+      }
+     },
+     {
+      "path": "/var/lib/dpkg/info/libncursesw6:amd64.md5sums",
+      "layerID": "sha256:7524630667d0cf70ebf13875766dd059b43c1b02e2f9c5623c6698559f5bd645",
+      "accessPath": "/var/lib/dpkg/info/libncursesw6:amd64.md5sums",
+      "annotations": {
+       "evidence": "supporting"
+      }
+     },
+     {
+      "path": "/usr/share/doc/libtinfo6/copyright",
+      "layerID": "sha256:bef60947315b401350e36cb1ee916c0cb8c611b9a897f1dd6fe5a89837400c52",
+      "accessPath": "/usr/share/doc/libncursesw6/copyright",
+      "annotations": {
+       "evidence": "supporting"
+      }
+     }
+    ],
+    "language": "",
+    "licenses": [
+     "BSD-3-clause",
+     "MIT/X11",
+     "X11"
+    ],
+    "cpes": [
+     "cpe:2.3:a:libncursesw6:libncursesw6:6.5\\+20250216-2:*:*:*:*:*:*:*"
+    ],
+    "purl": "pkg:deb/debian/libncursesw6@6.5%2B20250216-2?arch=amd64&distro=debian-13.8&upstream=ncurses",
+    "upstreams": [
+     {
+      "name": "ncurses"
+     }
+    ]
+   }
+  }
+ ],
+ "ignoredMatches": [
+  {
+   "vulnerability": {
+    "id": "CVE-2013-7445",
+    "dataSource": "https://security-tracker.debian.org/tracker/CVE-2013-7445",
+    "namespace": "debian:distro:debian:13",
+    "severity": "High",
+    "urls": [],
+    "description": "The Direct Rendering Manager (DRM) subsystem in the Linux kernel through 4.x mishandles requests for Graphics Execution Manager (GEM) objects, which allows context-dependent attackers to cause a denial of service (memory consumption) via an application that processes graphics data, as demonstrated by JavaScript code that creates many CANVAS elements for rendering by Chrome or Firefox.",
+    "cvss": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "version": "2.0",
+      "vector": "AV:N/AC:L/Au:N/C:N/I:N/A:C",
+      "metrics": {
+       "baseScore": 7.8,
+       "exploitabilityScore": 10,
+       "impactScore": 6.9
+      },
+      "vendorMetadata": {}
+     }
+    ],
+    "epss": [
+     {
+      "cve": "CVE-2013-7445",
+      "epss": 0.02786,
+      "percentile": 0.87169,
+      "date": "2026-12-21"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2013-7445",
+      "cwe": "CWE-399",
+      "source": "nvd@nist.gov",
+      "type": "Primary"
+     }
+    ],
+    "fix": {
+     "versions": [],
+     "state": "not-fixed"
+    },
+    "advisories": [],
+    "risk": 2.13129
+   },
+   "relatedVulnerabilities": [
+    {
+     "id": "CVE-2013-7445",
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2013-7445",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://bugzilla.kernel.org/show_bug.cgi?id=60533"
+     ],
+     "description": "The Direct Rendering Manager (DRM) subsystem in the Linux kernel through 4.x mishandles requests for Graphics Execution Manager (GEM) objects, which allows context-dependent attackers to cause a denial of service (memory consumption) via an application that processes graphics data, as demonstrated by JavaScript code that creates many CANVAS elements for rendering by Chrome or Firefox.",
+     "cvss": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "version": "2.0",
+       "vector": "AV:N/AC:L/Au:N/C:N/I:N/A:C",
+       "metrics": {
+        "baseScore": 7.8,
+        "exploitabilityScore": 10,
+        "impactScore": 6.9
+       },
+       "vendorMetadata": {}
+      }
+     ],
+     "epss": [
+      {
+       "cve": "CVE-2013-7445",
+       "epss": 0.02786,
+       "percentile": 0.87169,
+       "date": "2026-12-21"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2013-7445",
+       "cwe": "CWE-399",
+       "source": "nvd@nist.gov",
+       "type": "Primary"
+      }
+     ]
+    }
+   ],
+   "matchDetails": [
+    {
+     "type": "exact-indirect-match",
+     "matcher": "dpkg-matcher",
+     "searchedBy": {
+      "distro": {
+       "type": "debian",
+       "version": "13.8"
+      },
+      "package": {
+       "name": "linux",
+       "version": "6.12.122-1"
+      },
+      "namespace": "debian:distro:debian:13"
+     },
+     "found": {
+      "vulnerabilityID": "CVE-2013-7445",
+      "versionConstraint": "none (unknown)"
+     }
+    }
+   ],
+   "artifact": {
+    "id": "cde23d26debf05ea",
+    "name": "linux-libc-dev",
+    "version": "6.12.122-1",
+    "type": "deb",
+    "locations": [
+     {
+      "path": "/var/lib/dpkg/status",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/status",
+      "annotations": {
+       "evidence": "primary"
+      }
+     },
+     {
+      "path": "/usr/share/doc/linux-libc-dev/copyright",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/usr/share/doc/linux-libc-dev/copyright",
+      "annotations": {
+       "evidence": "supporting"
+      }
+     },
+     {
+      "path": "/var/lib/dpkg/info/linux-libc-dev.md5sums",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/info/linux-libc-dev.md5sums",
+      "annotations": {
+       "evidence": "supporting"
+      }
+     },
+     {
+      "path": "/var/lib/dpkg/info/linux-libc-dev.list",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/info/linux-libc-dev.list"
+     }
+    ],
+    "language": "",
+    "licenses": [
+     "BSD-2-clause",
+     "GPL-2",
+     "GPL-2+-or-X11",
+     "LGPL-2.1",
+     "Unicode-data",
+     "Xen-interface"
+    ],
+    "cpes": [
+     "cpe:2.3:a:linux-libc-dev:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux-libc-dev:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc_dev:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc_dev:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux-libc:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux-libc:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*"
+    ],
+    "purl": "pkg:deb/debian/linux-libc-dev@6.12.122-1?arch=all&distro=debian-13.8&upstream=linux",
+    "upstreams": [
+     {
+      "name": "linux"
+     }
+    ]
+   },
+   "appliedIgnoreRules": [
+    {
+     "namespace": "",
+     "package": {
+      "name": "linux-libc-dev",
+      "language": "",
+      "type": "deb",
+      "upstream-name": "linux"
+     },
+     "match-type": "exact-indirect-match"
+    }
+   ]
+  },
+  {
+   "vulnerability": {
+    "id": "CVE-2019-19449",
+    "dataSource": "https://security-tracker.debian.org/tracker/CVE-2019-19449",
+    "namespace": "debian:distro:debian:13",
+    "severity": "High",
+    "urls": [],
+    "description": "In the Linux kernel 5.0.21, mounting a crafted f2fs filesystem image can lead to slab-out-of-bounds read access in f2fs_build_segment_manager in fs/f2fs/segment.c, related to init_min_max_mtime in fs/f2fs/segment.c (because the second argument to get_seg_entry is not validated).",
+    "cvss": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+      "metrics": {
+       "baseScore": 7.8,
+       "exploitabilityScore": 1.9,
+       "impactScore": 5.9
+      },
+      "vendorMetadata": {}
+     }
+    ],
+    "epss": [
+     {
+      "cve": "CVE-2019-19449",
+      "epss": 0.02087,
+      "percentile": 0.82623,
+      "date": "2026-12-21"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2019-19449",
+      "cwe": "CWE-125",
+      "source": "nvd@nist.gov",
+      "type": "Primary"
+     }
+    ],
+    "fix": {
+     "versions": [],
+     "state": "not-fixed"
+    },
+    "advisories": [],
+    "risk": 1.596555
+   },
+   "relatedVulnerabilities": [
+    {
+     "id": "CVE-2019-19449",
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2019-19449",
+     "namespace": "nvd:cpe",
+     "severity": "High",
+     "urls": [
+      "https://github.com/bobfuzzer/CVE/tree/master/CVE-2019-19449",
+      "https://security.netapp.com/advisory/ntap-20200103-0001/"
+     ],
+     "description": "In the Linux kernel 5.0.21, mounting a crafted f2fs filesystem image can lead to slab-out-of-bounds read access in f2fs_build_segment_manager in fs/f2fs/segment.c, related to init_min_max_mtime in fs/f2fs/segment.c (because the second argument to get_seg_entry is not validated).",
+     "cvss": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "version": "3.1",
+       "vector": "CVSS:3.1/AV:L/AC:L/PR:N/UI:R/S:U/C:H/I:H/A:H",
+       "metrics": {
+        "baseScore": 7.8,
+        "exploitabilityScore": 1.9,
+        "impactScore": 5.9
+       },
+       "vendorMetadata": {}
+      },
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "version": "2.0",
+       "vector": "AV:N/AC:M/Au:N/C:P/I:P/A:P",
+       "metrics": {
+        "baseScore": 6.8,
+        "exploitabilityScore": 8.6,
+        "impactScore": 6.5
+       },
+       "vendorMetadata": {}
+      }
+     ],
+     "epss": [
+      {
+       "cve": "CVE-2019-19449",
+       "epss": 0.02087,
+       "percentile": 0.82623,
+       "date": "2026-12-21"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2019-19449",
+       "cwe": "CWE-125",
+       "source": "nvd@nist.gov",
+       "type": "Primary"
+      }
+     ]
+    }
+   ],
+   "matchDetails": [
+    {
+     "type": "exact-indirect-match",
+     "matcher": "dpkg-matcher",
+     "searchedBy": {
+      "distro": {
+       "type": "debian",
+       "version": "13.8"
+      },
+      "package": {
+       "name": "linux",
+       "version": "6.12.122-1"
+      },
+      "namespace": "debian:distro:debian:13"
+     },
+     "found": {
+      "vulnerabilityID": "CVE-2019-19449",
+      "versionConstraint": "none (unknown)"
+     }
+    }
+   ],
+   "artifact": {
+    "id": "cde23d26debf05ea",
+    "name": "linux-libc-dev",
+    "version": "6.12.122-1",
+    "type": "deb",
+    "locations": [
+     {
+      "path": "/var/lib/dpkg/status",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/status",
+      "annotations": {
+       "evidence": "primary"
+      }
+     },
+     {
+      "path": "/usr/share/doc/linux-libc-dev/copyright",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/usr/share/doc/linux-libc-dev/copyright",
+      "annotations": {
+       "evidence": "supporting"
+      }
+     },
+     {
+      "path": "/var/lib/dpkg/info/linux-libc-dev.md5sums",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/info/linux-libc-dev.md5sums",
+      "annotations": {
+       "evidence": "supporting"
+      }
+     },
+     {
+      "path": "/var/lib/dpkg/info/linux-libc-dev.list",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/info/linux-libc-dev.list"
+     }
+    ],
+    "language": "",
+    "licenses": [
+     "BSD-2-clause",
+     "GPL-2",
+     "GPL-2+-or-X11",
+     "LGPL-2.1",
+     "Unicode-data",
+     "Xen-interface"
+    ],
+    "cpes": [
+     "cpe:2.3:a:linux-libc-dev:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux-libc-dev:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc_dev:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc_dev:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux-libc:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux-libc:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*"
+    ],
+    "purl": "pkg:deb/debian/linux-libc-dev@6.12.122-1?arch=all&distro=debian-13.8&upstream=linux",
+    "upstreams": [
+     {
+      "name": "linux"
+     }
+    ]
+   },
+   "appliedIgnoreRules": [
+    {
+     "namespace": "",
+     "package": {
+      "name": "linux-libc-dev",
+      "language": "",
+      "type": "deb",
+      "upstream-name": "linux"
+     },
+     "match-type": "exact-indirect-match"
+    }
+   ]
+  },
+  {
+   "vulnerability": {
+    "id": "CVE-2019-15213",
+    "dataSource": "https://security-tracker.debian.org/tracker/CVE-2019-15213",
+    "namespace": "debian:distro:debian:13",
+    "severity": "Medium",
+    "urls": [],
+    "description": "An issue was discovered in the Linux kernel before 5.2.3. There is a use-after-free caused by a malicious USB device in the drivers/media/usb/dvb-usb/dvb-usb-init.c driver.",
+    "cvss": [
+     {
+      "source": "nvd@nist.gov",
+      "type": "Primary",
+      "version": "3.1",
+      "vector": "CVSS:3.1/AV:P/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+      "metrics": {
+       "baseScore": 4.6,
+       "exploitabilityScore": 1,
+       "impactScore": 3.6
+      },
+      "vendorMetadata": {}
+     }
+    ],
+    "epss": [
+     {
+      "cve": "CVE-2019-15213",
+      "epss": 0.0065,
+      "percentile": 0.52817,
+      "date": "2026-12-21"
+     }
+    ],
+    "cwes": [
+     {
+      "cve": "CVE-2019-15213",
+      "cwe": "CWE-416",
+      "source": "nvd@nist.gov",
+      "type": "Primary"
+     },
+     {
+      "cve": "CVE-2019-15213",
+      "cwe": "CWE-416",
+      "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+      "type": "Secondary"
+     }
+    ],
+    "fix": {
+     "versions": [],
+     "state": "not-fixed"
+    },
+    "advisories": [],
+    "risk": 0.312
+   },
+   "relatedVulnerabilities": [
+    {
+     "id": "CVE-2019-15213",
+     "dataSource": "https://nvd.nist.gov/vuln/detail/CVE-2019-15213",
+     "namespace": "nvd:cpe",
+     "severity": "Medium",
+     "urls": [
+      "http://lists.opensuse.org/opensuse-security-announce/2019-12/msg00029.html",
+      "http://www.openwall.com/lists/oss-security/2019/08/20/2",
+      "https://cdn.kernel.org/pub/linux/kernel/v5.x/ChangeLog-5.2.3",
+      "https://git.kernel.org/pub/scm/linux/kernel/git/torvalds/linux.git/commit/?id=6cf97230cd5f36b7665099083272595c55d72be7",
+      "https://security.netapp.com/advisory/ntap-20190905-0002/",
+      "https://syzkaller.appspot.com/bug?id=a53c9c9dd2981bfdbfbcbc1ddbd35595eda8bced"
+     ],
+     "description": "An issue was discovered in the Linux kernel before 5.2.3. There is a use-after-free caused by a malicious USB device in the drivers/media/usb/dvb-usb/dvb-usb-init.c driver.",
+     "cvss": [
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "version": "3.1",
+       "vector": "CVSS:3.1/AV:P/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+       "metrics": {
+        "baseScore": 4.6,
+        "exploitabilityScore": 1,
+        "impactScore": 3.6
+       },
+       "vendorMetadata": {}
+      },
+      {
+       "source": "nvd@nist.gov",
+       "type": "Primary",
+       "version": "2.0",
+       "vector": "AV:L/AC:L/Au:N/C:N/I:N/A:C",
+       "metrics": {
+        "baseScore": 4.9,
+        "exploitabilityScore": 4,
+        "impactScore": 6.9
+       },
+       "vendorMetadata": {}
+      },
+      {
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary",
+       "version": "3.1",
+       "vector": "CVSS:3.1/AV:P/AC:L/PR:N/UI:N/S:U/C:N/I:N/A:H",
+       "metrics": {
+        "baseScore": 4.6,
+        "exploitabilityScore": 1,
+        "impactScore": 3.6
+       },
+       "vendorMetadata": {}
+      }
+     ],
+     "epss": [
+      {
+       "cve": "CVE-2019-15213",
+       "epss": 0.0065,
+       "percentile": 0.52817,
+       "date": "2026-12-21"
+      }
+     ],
+     "cwes": [
+      {
+       "cve": "CVE-2019-15213",
+       "cwe": "CWE-416",
+       "source": "nvd@nist.gov",
+       "type": "Primary"
+      },
+      {
+       "cve": "CVE-2019-15213",
+       "cwe": "CWE-416",
+       "source": "134c704f-9b21-4f2e-91b3-4a467353bcc0",
+       "type": "Secondary"
+      }
+     ]
+    }
+   ],
+   "matchDetails": [
+    {
+     "type": "exact-indirect-match",
+     "matcher": "dpkg-matcher",
+     "searchedBy": {
+      "distro": {
+       "type": "debian",
+       "version": "13.8"
+      },
+      "package": {
+       "name": "linux",
+       "version": "6.12.122-1"
+      },
+      "namespace": "debian:distro:debian:13"
+     },
+     "found": {
+      "vulnerabilityID": "CVE-2019-15213",
+      "versionConstraint": "none (unknown)"
+     }
+    }
+   ],
+   "artifact": {
+    "id": "cde23d26debf05ea",
+    "name": "linux-libc-dev",
+    "version": "6.12.122-1",
+    "type": "deb",
+    "locations": [
+     {
+      "path": "/var/lib/dpkg/status",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/status",
+      "annotations": {
+       "evidence": "primary"
+      }
+     },
+     {
+      "path": "/usr/share/doc/linux-libc-dev/copyright",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/usr/share/doc/linux-libc-dev/copyright",
+      "annotations": {
+       "evidence": "supporting"
+      }
+     },
+     {
+      "path": "/var/lib/dpkg/info/linux-libc-dev.md5sums",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/info/linux-libc-dev.md5sums",
+      "annotations": {
+       "evidence": "supporting"
+      }
+     },
+     {
+      "path": "/var/lib/dpkg/info/linux-libc-dev.list",
+      "layerID": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+      "accessPath": "/var/lib/dpkg/info/linux-libc-dev.list"
+     }
+    ],
+    "language": "",
+    "licenses": [
+     "BSD-2-clause",
+     "GPL-2",
+     "GPL-2+-or-X11",
+     "LGPL-2.1",
+     "Unicode-data",
+     "Xen-interface"
+    ],
+    "cpes": [
+     "cpe:2.3:a:linux-libc-dev:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux-libc-dev:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc_dev:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc_dev:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux-libc:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux-libc:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux_libc:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux:linux-libc-dev:6.12.122-1:*:*:*:*:*:*:*",
+     "cpe:2.3:a:linux:linux_libc_dev:6.12.122-1:*:*:*:*:*:*:*"
+    ],
+    "purl": "pkg:deb/debian/linux-libc-dev@6.12.122-1?arch=all&distro=debian-13.8&upstream=linux",
+    "upstreams": [
+     {
+      "name": "linux"
+     }
+    ]
+   },
+   "appliedIgnoreRules": [
+    {
+     "namespace": "",
+     "package": {
+      "name": "linux-libc-dev",
+      "language": "",
+      "type": "deb",
+      "upstream-name": "linux"
+     },
+     "match-type": "exact-indirect-match"
+    }
+   ]
+  }
+ ],
+ "source": {
+  "type": "image",
+  "target": {
+   "userInput": "mirror.gcr.io/library/golang@sha256:187ee4553ae5186379f8d809ee20c9d2936de4d3054a5deedc189ec6128be5f2",
+   "imageID": "sha256:78748f114251b305afbb014c6977d5b411f88cdc53431f43f2aca29c6aaa093a",
+   "manifestDigest": "sha256:187ee4553ae5186379f8d809ee20c9d2936de4d3054a5deedc189ec6128be5f2",
+   "mediaType": "application/vnd.oci.image.manifest.v1+json",
+   "tags": [],
+   "imageSize": 887275357,
+   "layers": [
+    {
+     "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+     "digest": "sha256:bef60947315b401350e36cb1ee916c0cb8c611b9a897f1dd6fe5a89837400c52",
+     "size": 120411905
+    },
+    {
+     "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+     "digest": "sha256:7524630667d0cf70ebf13875766dd059b43c1b02e2f9c5623c6698559f5bd645",
+     "size": 60057511
+    },
+    {
+     "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+     "digest": "sha256:8dffe722b35667f9b142ec64814db650befc3d93650e7dbbc62edef1884f1177",
+     "size": 185726337
+    },
+    {
+     "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+     "digest": "sha256:56d999ca053fe00efedf6a3d6f09fc87eb3897b0883adc7c35cdf6d007b17aa6",
+     "size": 276483677
+    },
+    {
+     "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+     "digest": "sha256:c62b0148386f88f9c74f756825345851d7fd5983873fdf5b46e9c7b27207496f",
+     "size": 244595927
+    },
+    {
+     "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+     "digest": "sha256:8187f0a179b949ecb0eb9aeee2dd471ac3a35c6147ab5895cb2a578f7ad6af3d",
+     "size": 0
+    },
+    {
+     "mediaType": "application/vnd.oci.image.layer.v1.tar+gzip",
+     "digest": "sha256:5f70bf18a086007016e948b04aed3b82103a36bea41755b6cddfaf10ace3c6ef",
+     "size": 0
+    }
+   ],
+   "manifest": "ewogICJzY2hlbWFWZXJzaW9uIjogMiwKICAibWVkaWFUeXBlIjogImFwcGxpY2F0aW9uL3ZuZC5vY2kuaW1hZ2UubWFuaWZlc3QudjEranNvbiIsCiAgImNvbmZpZyI6IHsKICAgICJtZWRpYVR5cGUiOiAiYXBwbGljYXRpb24vdm5kLm9jaS5pbWFnZS5jb25maWcudjEranNvbiIsCiAgICAiZGlnZXN0IjogInNoYTI1Njo3ODc0OGYxMTQyNTFiMzA1YWZiYjAxNGM2OTc3ZDViNDExZjg4Y2RjNTM0MzFmNDNmMmFjYTI5YzZhYWEwOTNhIiwKICAgICJzaXplIjogMzA0MgogIH0sCiAgImxheWVycyI6IFsKICAgIHsKICAgICAgIm1lZGlhVHlwZSI6ICJhcHBsaWNhdGlvbi92bmQub2NpLmltYWdlLmxheWVyLnYxLnRhcitnemlwIiwKICAgICAgImRpZ2VzdCI6ICJzaGEyNTY6YjBhOGMyNWZjYzRhMWJkNmZiMjA3NDZjZWVmYTM0MTYwNGRhNzZlOGE4MDQ0ZWIxNjZhYTFlZDQ5MzNhNzJjNCIsCiAgICAgICJzaXplIjogNDk1MDM5OTIKICAgIH0sCiAgICB7CiAgICAgICJtZWRpYVR5cGUiOiAiYXBwbGljYXRpb24vdm5kLm9jaS5pbWFnZS5sYXllci52MS50YXIrZ3ppcCIsCiAgICAgICJkaWdlc3QiOiAic2hhMjU2OjY5OGQ0OWI2MTNjNzhhMTlmOGMyZDgzOGEwMDQ4YzRmYzY5NDJmNDNlYjkxYjZhODVkODNlZDViMTY5NmEzNjAiLAogICAgICAic2l6ZSI6IDI1NjE5MjQyCiAgICB9LAogICAgewogICAgICAibWVkaWFUeXBlIjogImFwcGxpY2F0aW9uL3ZuZC5vY2kuaW1hZ2UubGF5ZXIudjEudGFyK2d6aXAiLAogICAgICAiZGlnZXN0IjogInNoYTI1NjpkZDAyNDk0ZWFkMTZhMWZmMjRhNGM3M2JlMTFlNWM5MDE5YjU1YTdlMGViZjFlYmEyNWE0YTM2M2U5ZTQ4Y2MyIiwKICAgICAgInNpemUiOiA2ODAxMjk0NgogICAgfSwKICAgIHsKICAgICAgIm1lZGlhVHlwZSI6ICJhcHBsaWNhdGlvbi92bmQub2NpLmltYWdlLmxheWVyLnYxLnRhcitnemlwIiwKICAgICAgImRpZ2VzdCI6ICJzaGEyNTY6YTc3ZmZjODliMDRkNDBlZTcyNmFkZjgyYmNkNTY3ZDEwNTgyZmNhODI3ODk1ZjgzYjIwYmRhNjEwNDNjNGFlNyIsCiAgICAgICJzaXplIjogMTAyNjExNzc2CiAgICB9LAogICAgewogICAgICAibWVkaWFUeXBlIjogImFwcGxpY2F0aW9uL3ZuZC5vY2kuaW1hZ2UubGF5ZXIudjEudGFyK2d6aXAiLAogICAgICAiZGlnZXN0IjogInNoYTI1Njo2OTA3MjJlOGYxZGY1MDQ4Mjk1MDA3ZDczZWE1OGE1NGY5YWExNGQzYjU3NjIwZDBjMzk5YjRhZWEwZTVhZDE5IiwKICAgICAgInNpemUiOiA3MTMwNzcxMwogICAgfSwKICAgIHsKICAgICAgIm1lZGlhVHlwZSI6ICJhcHBsaWNhdGlvbi92bmQub2NpLmltYWdlLmxheWVyLnYxLnRhcitnemlwIiwKICAgICAgImRpZ2VzdCI6ICJzaGEyNTY6M2NkZjM4ZDYyNzY0MGMyMGUxMzMyNDFlNjZlM2JmNDMwNmMyMDJhMzE4NTEzMTFhNzZiYWQ3ZGRhNTVlNzczZCIsCiAgICAgICJzaXplIjogMTI2CiAgICB9LAogICAgewogICAgICAibWVkaWFUeXBlIjogImFwcGxpY2F0aW9uL3ZuZC5vY2kuaW1hZ2UubGF5ZXIudjEudGFyK2d6aXAiLAogICAgICAiZGlnZXN0IjogInNoYTI1Njo0ZjRmYjcwMGVmNTQ0NjFjZmEwMjU3MWFlMGRiOWEwZGMxZTBjZGI1NTc3NDg0YTZkNzVlNjhkYzM4ZThhY2MxIiwKICAgICAgInNpemUiOiAzMgogICAgfQogIF0sCiAgImFubm90YXRpb25zIjogewogICAgImNvbS5kb2NrZXIub2ZmaWNpYWwtaW1hZ2VzLmJhc2hicmV3LmFyY2giOiAiYW1kNjQiLAogICAgIm9yZy5vcGVuY29udGFpbmVycy5pbWFnZS5iYXNlLmRpZ2VzdCI6ICJzaGEyNTY6MWQzMjc1NmU1NTBlYjAzNmIzYjkxYjBiZjRjMzY2NzlkOGE2MDYyNmUzNjVhN2NlMWIxZjk1MTYzN2QzMDE0YSIsCiAgICAib3JnLm9wZW5jb250YWluZXJzLmltYWdlLmJhc2UubmFtZSI6ICJidWlsZHBhY2stZGVwczp0cml4aWUtc2NtIiwKICAgICJvcmcub3BlbmNvbnRhaW5lcnMuaW1hZ2UuY3JlYXRlZCI6ICIyMDI2LTEyLTE5VDA0OjE0OjM1WiIsCiAgICAib3JnLm9wZW5jb250YWluZXJzLmltYWdlLnJldmlzaW9uIjogIjZhMjgxY2ZkNjU5MTdlMzBjZTYwYWIxMzk4Y2Y5OGUxZTY2MWMxMjQiLAogICAgIm9yZy5vcGVuY29udGFpbmVycy5pbWFnZS5zb3VyY2UiOiAiaHR0cHM6Ly9naXRodWIuY29tL2RvY2tlci1saWJyYXJ5L2dvbGFuZy5naXQjNmEyODFjZmQ2NTkxN2UzMGNlNjBhYjEzOThjZjk4ZTFlNjYxYzEyNDoxLjI3L3RyaXhpZSIsCiAgICAib3JnLm9wZW5jb250YWluZXJzLmltYWdlLnVybCI6ICJodHRwczovL2h1Yi5kb2NrZXIuY29tL18vZ29sYW5nIiwKICAgICJvcmcub3BlbmNvbnRhaW5lcnMuaW1hZ2UudmVyc2lvbiI6ICIxLjI3LjUtdHJpeGllIgogIH0KfQ==",
+   "config": "eyJhcmNoaXRlY3R1cmUiOiJhbWQ2NCIsImNvbmZpZyI6eyJFbnYiOlsiUEFUSD0vZ28vYmluOi91c3IvbG9jYWwvZ28vYmluOi91c3IvbG9jYWwvc2JpbjovdXNyL2xvY2FsL2JpbjovdXNyL3NiaW46L3Vzci9iaW46L3NiaW46L2JpbiIsIkdPTEFOR19WRVJTSU9OPTEuMjcuNSIsIkdPVE9PTENIQUlOPWxvY2FsIiwiR09QQVRIPS9nbyJdLCJDbWQiOlsiYmFzaCJdLCJXb3JraW5nRGlyIjoiL2dvIn0sImNyZWF0ZWQiOiIyMDI2LTEyLTE5VDA0OjE1OjE3Ljg1MzQ1MDAzOVoiLCJoaXN0b3J5IjpbeyJjcmVhdGVkIjoiMjAyNi0xMi0xOFQwMDowMDowMFoiLCJjcmVhdGVkX2J5IjoiIyBkZWJpYW4uc2ggLS1hcmNoICdhbWQ2NCcgb3V0LyAndHJpeGllJyAnQDE3OTc1NTIwMDAnIiwiY29tbWVudCI6ImRlYnVlcnJlb3R5cGUgMC4xOCJ9LHsiY3JlYXRlZCI6IjIwMjYtMTItMTlUMDI6NDA6NDguMzMwNzE1ODkzWiIsImNyZWF0ZWRfYnkiOiJSVU4gL2Jpbi9zaCAtYyBzZXQgLWV1eDsgXHRhcHQtZ2V0IHVwZGF0ZTsgXHRhcHQtZ2V0IGluc3RhbGwgLXkgLS1uby1pbnN0YWxsLXJlY29tbWVuZHMgXHRcdGNhLWNlcnRpZmljYXRlcyBcdFx0Y3VybCBcdFx0Z251cGcgXHRcdG5ldGJhc2UgXHRcdHNxIFx0XHR3Z2V0IFx0OyBcdGFwdC1nZXQgZGlzdC1jbGVhbiAjIGJ1aWxka2l0IiwiY29tbWVudCI6ImJ1aWxka2l0LmRvY2tlcmZpbGUudjAifSx7ImNyZWF0ZWQiOiIyMDI2LTEyLTE5VDAzOjI2OjIwLjk1MTc2NTk4NloiLCJjcmVhdGVkX2J5IjoiUlVOIC9iaW4vc2ggLWMgc2V0IC1ldXg7IFx0YXB0LWdldCB1cGRhdGU7IFx0YXB0LWdldCBpbnN0YWxsIC15IC0tbm8taW5zdGFsbC1yZWNvbW1lbmRzIFx0XHRnaXQgXHRcdG1lcmN1cmlhbCBcdFx0b3BlbnNzaC1jbGllbnQgXHRcdHN1YnZlcnNpb24gXHRcdFx0XHRwcm9jcHMgXHQ7IFx0YXB0LWdldCBkaXN0LWNsZWFuICMgYnVpbGRraXQiLCJjb21tZW50IjoiYnVpbGRraXQuZG9ja2VyZmlsZS52MCJ9LHsiY3JlYXRlZCI6IjIwMjYtMTItMTlUMDQ6MTU6MTYuODk4Mjc2OTk0WiIsImNyZWF0ZWRfYnkiOiJSVU4gL2Jpbi9zaCAtYyBzZXQgLWV1eDsgXHRhcHQtZ2V0IHVwZGF0ZTsgXHRhcHQtZ2V0IGluc3RhbGwgLXkgLS1uby1pbnN0YWxsLXJlY29tbWVuZHMgXHRcdGcrKyBcdFx0Z2NjIFx0XHRsaWJjNi1kZXYgXHRcdG1ha2UgXHRcdHBrZ2NvbmYgXHQ7IFx0ZHBrZ0FyY2g9XCIkKGRwa2cgLS1wcmludC1hcmNoaXRlY3R1cmUpXCI7IFx0aWYgWyBcIiRkcGtnQXJjaFwiID0gJ2FybTY0JyBdOyB0aGVuIFx0XHRhcHQtZ2V0IGluc3RhbGwgLXkgLS1uby1pbnN0YWxsLXJlY29tbWVuZHMgYmludXRpbHMtZ29sZDsgXHRmaTsgXHRybSAtcmYgL3Zhci9saWIvYXB0L2xpc3RzLyogIyBidWlsZGtpdCIsImNvbW1lbnQiOiJidWlsZGtpdC5kb2NrZXJmaWxlLnYwIn0seyJjcmVhdGVkIjoiMjAyNi0xMi0xOVQwNDoxNToxMS44NzY3MjgzODNaIiwiY3JlYXRlZF9ieSI6IkVOViBHT0xBTkdfVkVSU0lPTj0xLjI3LjUiLCJjb21tZW50IjoiYnVpbGRraXQuZG9ja2VyZmlsZS52MCIsImVtcHR5X2xheWVyIjp0cnVlfSx7ImNyZWF0ZWQiOiIyMDI2LTEyLTE5VDA0OjE1OjExLjg3NjcyODM4M1oiLCJjcmVhdGVkX2J5IjoiRU5WIEdPVE9PTENIQUlOPWxvY2FsIiwiY29tbWVudCI6ImJ1aWxka2l0LmRvY2tlcmZpbGUudjAiLCJlbXB0eV9sYXllciI6dHJ1ZX0seyJjcmVhdGVkIjoiMjAyNi0xMi0xOVQwNDoxNToxMS44NzY3MjgzODNaIiwiY3JlYXRlZF9ieSI6IkVOViBHT1BBVEg9L2dvIiwiY29tbWVudCI6ImJ1aWxka2l0LmRvY2tlcmZpbGUudjAiLCJlbXB0eV9sYXllciI6dHJ1ZX0seyJjcmVhdGVkIjoiMjAyNi0xMi0xOVQwNDoxNToxMS44NzY3MjgzODNaIiwiY3JlYXRlZF9ieSI6IkVOViBQQVRIPS9nby9iaW46L3Vzci9sb2NhbC9nby9iaW46L3Vzci9sb2NhbC9zYmluOi91c3IvbG9jYWwvYmluOi91c3Ivc2JpbjovdXNyL2Jpbjovc2JpbjovYmluIiwiY29tbWVudCI6ImJ1aWxka2l0LmRvY2tlcmZpbGUudjAiLCJlbXB0eV9sYXllciI6dHJ1ZX0seyJjcmVhdGVkIjoiMjAyNi0xMi0xOVQwNDoxNToxMS44NzY3MjgzODNaIiwiY3JlYXRlZF9ieSI6IkNPUFkgL3RhcmdldC8gLyAjIGJ1aWxka2l0IiwiY29tbWVudCI6ImJ1aWxka2l0LmRvY2tlcmZpbGUudjAifSx7ImNyZWF0ZWQiOiIyMDI2LTEyLTE5VDA0OjE1OjE3LjgzMjg0MzY3NloiLCJjcmVhdGVkX2J5IjoiUlVOIC9iaW4vc2ggLWMgbWtkaXIgLXAgXCIkR09QQVRIL3NyY1wiIFwiJEdPUEFUSC9iaW5cIiBcdTAwMjZcdTAwMjYgY2htb2QgLVIgMTc3NyBcIiRHT1BBVEhcIiAjIGJ1aWxka2l0IiwiY29tbWVudCI6ImJ1aWxka2l0LmRvY2tlcmZpbGUudjAifSx7ImNyZWF0ZWQiOiIyMDI2LTEyLTE5VDA0OjE1OjE3Ljg1MzQ1MDAzOVoiLCJjcmVhdGVkX2J5IjoiV09SS0RJUiAvZ28iLCJjb21tZW50IjoiYnVpbGRraXQuZG9ja2VyZmlsZS52MCJ9XSwib3MiOiJsaW51eCIsInJvb3RmcyI6eyJ0eXBlIjoibGF5ZXJzIiwiZGlmZl9pZHMiOlsic2hhMjU2OmJlZjYwOTQ3MzE1YjQwMTM1MGUzNmNiMWVlOTE2YzBjYjhjNjExYjlhODk3ZjFkZDZmZTVhODk4Mzc0MDBjNTIiLCJzaGEyNTY6NzUyNDYzMDY2N2QwY2Y3MGViZjEzODc1NzY2ZGQwNTliNDNjMWIwMmUyZjljNTYyM2M2Njk4NTU5ZjViZDY0NSIsInNoYTI1Njo4ZGZmZTcyMmIzNTY2N2Y5YjE0MmVjNjQ4MTRkYjY1MGJlZmMzZDkzNjUwZTdkYmJjNjJlZGVmMTg4NGYxMTc3Iiwic2hhMjU2OjU2ZDk5OWNhMDUzZmUwMGVmZWRmNmEzZDZmMDlmYzg3ZWIzODk3YjA4ODNhZGM3YzM1Y2RmNmQwMDdiMTdhYTYiLCJzaGEyNTY6YzYyYjAxNDgzODZmODhmOWM3NGY3NTY4MjUzNDU4NTFkN2ZkNTk4Mzg3M2ZkZjViNDZlOWM3YjI3MjA3NDk2ZiIsInNoYTI1Njo4MTg3ZjBhMTc5Yjk0OWVjYjBlYjlhZWVlMmRkNDcxYWMzYTM1YzYxNDdhYjU4OTVjYjJhNTc4ZjdhZDZhZjNkIiwic2hhMjU2OjVmNzBiZjE4YTA4NjAwNzAxNmU5NDhiMDRhZWQzYjgyMTAzYTM2YmVhNDE3NTViNmNkZGZhZjEwYWNlM2M2ZWYiXX19",
+   "repoDigests": [
+    "mirror.gcr.io/library/golang@sha256:187ee4553ae5186379f8d809ee20c9d2936de4d3054a5deedc189ec6128be5f2"
+   ],
+   "architecture": "amd64",
+   "os": "linux"
+  }
+ },
+ "distro": {
+  "name": "debian",
+  "version": "13.8",
+  "idLike": []
+ },
+ "descriptor": {
+  "name": "grype",
+  "version": "0.121.0",
+  "configuration": {
+   "output": [
+    "json"
+   ],
+   "file": "/home/wilson/.claude/jobs/d3e79cd9/tmp/bands/golang.grype.json",
+   "pretty": false,
+   "distro": "",
+   "add-cpes-if-none": false,
+   "output-template-file": "",
+   "check-for-app-update": false,
+   "only-fixed": false,
+   "only-notfixed": false,
+   "ignore-wontfix": "",
+   "platform": "",
+   "search": {
+    "scope": "squashed",
+    "unindexed-archives": false,
+    "indexed-archives": true
+   },
+   "ignore": [
+    {
+     "vulnerability": "",
+     "include-aliases": false,
+     "reason": "",
+     "namespace": "",
+     "fix-state": "",
+     "package": {
+      "name": "kernel-headers",
+      "version": "",
+      "language": "",
+      "type": "rpm",
+      "location": "",
+      "upstream-name": "kernel"
+     },
+     "vex-status": "",
+     "vex-justification": "",
+     "match-type": "exact-indirect-match"
+    },
+    {
+     "vulnerability": "",
+     "include-aliases": false,
+     "reason": "",
+     "namespace": "",
+     "fix-state": "",
+     "package": {
+      "name": "linux(-.*)?-headers-.*",
+      "version": "",
+      "language": "",
+      "type": "deb",
+      "location": "",
+      "upstream-name": "linux.*"
+     },
+     "vex-status": "",
+     "vex-justification": "",
+     "match-type": "exact-indirect-match"
+    },
+    {
+     "vulnerability": "",
+     "include-aliases": false,
+     "reason": "",
+     "namespace": "",
+     "fix-state": "",
+     "package": {
+      "name": "linux-libc-dev",
+      "version": "",
+      "language": "",
+      "type": "deb",
+      "location": "",
+      "upstream-name": "linux"
+     },
+     "vex-status": "",
+     "vex-justification": "",
+     "match-type": "exact-indirect-match"
+    },
+    {
+     "vulnerability": "",
+     "include-aliases": false,
+     "reason": "",
+     "namespace": "",
+     "fix-state": "",
+     "package": {
+      "name": "linux-kbuild-.*",
+      "version": "",
+      "language": "",
+      "type": "deb",
+      "location": "",
+      "upstream-name": "linux.*"
+     },
+     "vex-status": "",
+     "vex-justification": "",
+     "match-type": "exact-indirect-match"
+    }
+   ],
+   "exclude": [],
+   "externalSources": {
+    "enable": false,
+    "maven": {
+     "searchUpstreamBySha1": true,
+     "baseUrl": "https://search.maven.org/solrsearch/select",
+     "rateLimit": 300000000
+    }
+   },
+   "match": {
+    "java": {
+     "using-cpes": false
+    },
+    "jvm": {
+     "using-cpes": true
+    },
+    "dotnet": {
+     "using-cpes": false
+    },
+    "golang": {
+     "using-cpes": false,
+     "always-use-cpe-for-stdlib": false,
+     "allow-main-module-pseudo-version-comparison": false
+    },
+    "javascript": {
+     "using-cpes": false
+    },
+    "python": {
+     "using-cpes": false
+    },
+    "ruby": {
+     "using-cpes": false
+    },
+    "rust": {
+     "using-cpes": false
+    },
+    "hex": {
+     "using-cpes": false
+    },
+    "stock": {
+     "using-cpes": true
+    },
+    "dpkg": {
+     "using-cpes": false,
+     "missing-epoch-strategy": "zero",
+     "use-cpes-for-eol": false
+    },
+    "rpm": {
+     "using-cpes": false,
+     "missing-epoch-strategy": "auto",
+     "use-cpes-for-eol": false
+    }
+   },
+   "fail-on-severity": "",
+   "registry": {
+    "insecure-skip-tls-verify": false,
+    "insecure-use-http": false,
+    "ca-cert": ""
+   },
+   "show-suppressed": false,
+   "include-matcher-suppressions": false,
+   "by-cve": false,
+   "SortBy": {
+    "sort-by": "risk"
+   },
+   "name": "",
+   "default-image-pull-source": "",
+   "from": null,
+   "vex-documents": [],
+   "vex-add": [],
+   "match-upstream-kernel-headers": false,
+   "fix-channel": {
+    "redhat-eus": {
+     "apply": "auto",
+     "versions": ">= 8.0"
+    },
+    "ubuntu-esm": {
+     "apply": "auto",
+     "versions": ""
+    }
+   },
+   "timestamp": true,
+   "alerts": {
+    "enable-eol-distro-warnings": true
+   },
+   "db": {
+    "cache-dir": "/home/wilson/.claude/jobs/d3e79cd9/tmp/bands/grypedb",
+    "update-url": "https://grype.anchore.io/databases",
+    "ca-cert": "",
+    "auto-update": true,
+    "validate-by-hash-on-start": true,
+    "validate-age": true,
+    "max-allowed-built-age": 432000000000000,
+    "require-update-check": false,
+    "update-available-timeout": 30000000000,
+    "update-download-timeout": 300000000000,
+    "max-update-check-frequency": 7200000000000
+   },
+   "exp": {},
+   "dev": {
+    "db": {
+     "debug": false
+    }
+   }
+  },
+  "db": {
+   "status": {
+    "schemaVersion": "v6.1.11",
+    "from": "https://grype.anchore.io/databases/v6/vulnerability-db_v6.1.11_2026-12-22T00:18:31Z_1797920455.tar.zst?checksum=sha256%3A59fa72204f6e8aea0c834712ed37a17f335772d00f22b3ea8fe0af4059b47f68",
+    "built": "2026-12-22T06:20:55Z",
+    "path": "/home/wilson/.claude/jobs/d3e79cd9/tmp/bands/grypedb/6/vulnerability.db",
+    "valid": true
+   },
+   "providers": {
+    "alma": {
+     "captured": "2026-12-22T00:18:54Z",
+     "input": "xxh64:34fd8758c71d564f"
+    },
+    "alpine": {
+     "captured": "2026-12-22T00:18:35Z",
+     "input": "xxh64:9d3efa2fc53107ef"
+    },
+    "amazon": {
+     "captured": "2026-12-22T00:19:06Z",
+     "input": "xxh64:0e2a0a67605e74bf"
+    },
+    "arch": {
+     "captured": "2026-12-22T00:19:13Z",
+     "input": "xxh64:ed53a3f7c4728820"
+    },
+    "bitnami": {
+     "captured": "2026-12-22T00:19:00Z",
+     "input": "xxh64:2985de8c1b0b99a2"
+    },
+    "chainguard": {
+     "captured": "2026-12-22T00:19:05Z",
+     "input": "xxh64:6a53467e2f0974a5"
+    },
+    "chainguard-libraries": {
+     "captured": "2026-12-22T00:18:40Z",
+     "input": "xxh64:f1b4db0faaee5fe6"
+    },
+    "debian": {
+     "captured": "2026-12-22T00:19:13Z",
+     "input": "xxh64:40b79db76d78326b"
+    },
+    "dhi": {
+     "captured": "2026-12-22T00:19:34Z",
+     "input": "xxh64:904492b8dcf9f735"
+    },
+    "echo": {
+     "captured": "2026-12-22T00:19:00Z",
+     "input": "xxh64:6f3e9102eb7f2de3"
+    },
+    "eol": {
+     "captured": "2026-12-22T00:19:05Z",
+     "input": "xxh64:e8a0e1e9a17ed942"
+    },
+    "epss": {
+     "captured": "2026-12-22T00:18:54Z",
+     "input": "xxh64:9e7332260db7593d"
+    },
+    "fedora": {
+     "captured": "2026-12-22T00:18:39Z",
+     "input": "xxh64:6c6baea21bcd8c2a"
+    },
+    "github": {
+     "captured": "2026-12-22T00:19:34Z",
+     "input": "xxh64:af225ca863be15cb"
+    },
+    "govulndb": {
+     "captured": "2026-12-22T00:18:50Z",
+     "input": "xxh64:e7b638c65ac341fe"
+    },
+    "hummingbird": {
+     "captured": "2026-12-22T00:22:21Z",
+     "input": "xxh64:cd767cdf399f4635"
+    },
+    "kev": {
+     "captured": "2026-12-22T00:18:31Z",
+     "input": "xxh64:db0da7dd670fbf87"
+    },
+    "mariner": {
+     "captured": "2026-12-22T00:19:10Z",
+     "input": "xxh64:3c344cd39e807d82"
+    },
+    "minimos": {
+     "captured": "2026-12-22T00:18:41Z",
+     "input": "xxh64:943a02fb68a57da7"
+    },
+    "nvd": {
+     "captured": "2026-12-22T00:20:00Z",
+     "input": "xxh64:e385d520689ba5aa"
+    },
+    "oracle": {
+     "captured": "2026-12-22T00:18:44Z",
+     "input": "xxh64:a57709e6f890df28"
+    },
+    "photon": {
+     "captured": "2026-12-22T00:19:11Z",
+     "input": "xxh64:c95c8164285cb5eb"
+    },
+    "rapidfort": {
+     "captured": "2026-12-22T00:19:15Z",
+     "input": "xxh64:78608803fb2d5acb"
+    },
+    "rhel": {
+     "captured": "2026-12-22T00:20:28Z",
+     "input": "xxh64:be89460f28ec9bb5"
+    },
+    "secureos": {
+     "captured": "2026-12-22T00:18:35Z",
+     "input": "xxh64:eee5868ac1547636"
+    },
+    "sles": {
+     "captured": "2026-12-22T00:21:07Z",
+     "input": "xxh64:50c888bb173b3c1b"
+    },
+    "ubuntu": {
+     "captured": "2026-12-22T00:19:43Z",
+     "input": "xxh64:cc3470cc5cfd9918"
+    },
+    "wolfi": {
+     "captured": "2026-12-22T00:18:43Z",
+     "input": "xxh64:7db644bd7a256e96"
+    }
+   }
+  },
+  "timestamp": "2026-12-23T00:23:52.215397475-06:00"
+ }
+}

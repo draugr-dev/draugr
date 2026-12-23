@@ -12,6 +12,7 @@ import (
 
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/scaffold"
+	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/ci"
 	"github.com/draugr-dev/draugr/pkg/dephealth"
 	"github.com/draugr-dev/draugr/pkg/engine"
@@ -802,6 +803,7 @@ func lastKinds(fs []finding) []string {
 		{aside: sarif.AsideGenerated, word: "generated code"},
 		{aside: sarif.AsideTooling, word: "developer tools"},
 		{aside: sarif.AsidePinned, word: "pinned actions"},
+		{aside: sarif.AsideKernelHeaders, word: "kernel headers"},
 		{nonShipping: "docs", word: "docs"},
 		{nonShipping: "example", word: "examples"},
 		{nonShipping: "test", word: "tests"},
@@ -828,8 +830,26 @@ func asideNote(aside string) string {
 		return "developer tool"
 	case sarif.AsidePinned:
 		return "pinned by actions.lock"
+	case sarif.AsideKernelHeaders:
+		return "kernel headers: no kernel code in this package"
 	}
 	return aside
+}
+
+// kernelHeadersNote names the kernel headers package and the kernel source a scanner matched the
+// advisory through, for the line under the row: "linux-libc-dev matched through linux, the kernel
+// source it is built from". "" for every other finding.
+func kernelHeadersNote(f finding) string {
+	if f.aside != sarif.AsideKernelHeaders || f.pkg == nil || f.pkg.Upstream == "" {
+		return ""
+	}
+	return f.pkg.Name + " matched through " + f.pkg.Upstream + ", the kernel source it is built from"
+}
+
+// heldAsKernelHeaders reports whether the band was held at P4 because the finding is a kernel
+// advisory on a kernel headers package. Not where it was at P4 already, which nothing moved.
+func heldAsKernelHeaders(f finding) bool {
+	return f.priorityCap == scanpolicy.KernelHeadersCap
 }
 
 // nonShippingNote counts the counted findings under docs, examples or tests, in the words their
@@ -998,6 +1018,7 @@ func reasoning(col tui.Painter, f finding) []notePart {
 		// Ahead of the call path. Every finding it lowers is reachable, since a finding is never
 		// lowered twice, and a long path would push the reason for its mark past the terminal's edge.
 		shippedEvidence(f.shipped),
+		kernelHeadersNote(f),
 		reachabilityPath(f.reachability),
 		notBuiltEvidence(f.reachability),
 		unreachableCredit(f.reachability),
@@ -1227,15 +1248,16 @@ func band(f finding, marked bool) tui.Cell {
 
 // The Movement menu's values, one per mark. Untouched is a finding that carries none.
 const (
-	moveEscalation  = "escalation"
-	moveFloor       = "floor"
-	moveUnreachable = "unreachable"
-	moveNotShipped  = "not-shipped"
-	movePinned      = "pinned"
-	moveMinimum     = "minimum"
-	moveHistory     = "history"
-	moveListed      = "listed"
-	moveUntouched   = "untouched"
+	moveEscalation    = "escalation"
+	moveFloor         = "floor"
+	moveUnreachable   = "unreachable"
+	moveNotShipped    = "not-shipped"
+	movePinned        = "pinned"
+	moveKernelHeaders = "kernel-headers"
+	moveMinimum       = "minimum"
+	moveHistory       = "history"
+	moveListed        = "listed"
+	moveUntouched     = "untouched"
 )
 
 // marks is every mark that stands on this finding, in the order the engine applies them. The one
@@ -1253,7 +1275,10 @@ const (
 func marks(f finding) []movement {
 	var out []movement
 	unreachable := loweredAsUnreachable(f)
-	lowered := unreachable || loweredAsNotShipped(f)
+	// A kernel headers match held at P4 counts as lowered too: whatever raised the kernel advisory's
+	// severity, the band beside the mark is the cap's, and `↑ KEV` beside a P4 would name a raise the
+	// row does not show.
+	lowered := unreachable || loweredAsNotShipped(f) || heldAsKernelHeaders(f)
 	if e := f.escalation; e != nil && !lowered {
 		out = append(out, movement{key: moveEscalation, glyph: "↑", label: signalLabel(e), style: signalColor(e.Signal), cve: e.CVE})
 	}
@@ -1274,8 +1299,11 @@ func marks(f finding) []movement {
 	if loweredAsNotShipped(f) {
 		out = append(out, movement{key: moveNotShipped, glyph: "↓", label: "not shipped", style: cInfo})
 	}
-	// Held at P3 because the repository's lockfile pins the reference the finding is about.
-	if f.priorityCap != "" {
+	// Held at P4 because the package holds the kernel's headers and none of its code.
+	if heldAsKernelHeaders(f) {
+		out = append(out, movement{key: moveKernelHeaders, glyph: "↓", label: "kernel headers", style: cInfo})
+	} else if f.priorityCap != "" {
+		// Held at P3 because the repository's lockfile pins the reference the finding is about.
 		out = append(out, movement{key: movePinned, glyph: "↓", label: "pinned", style: cInfo})
 	}
 	// The control's minimum severity raised the scanner's rating, and the floored rating is the one

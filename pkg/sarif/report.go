@@ -102,8 +102,8 @@ type Result struct {
 	// either way, and secrets, which has none, counts every one.
 	NonShipping string `json:"nonShipping,omitempty"`
 	// Aside is what makes a finding in shipped code, or in a repository's own dependency files, one
-	// to fix after the rest while it still counts at its priority: AsideGenerated, AsideTooling or
-	// AsidePinned. Empty for every other finding.
+	// to fix after the rest while it still counts at its priority: AsideGenerated, AsideTooling,
+	// AsidePinned or AsideKernelHeaders. Empty for every other finding.
 	//
 	// Apart from NonShipping because what it marks may ship, as generated code does, so no
 	// nonShippingPaths setting reaches it. A report lists these findings after the rest and names
@@ -607,6 +607,10 @@ type Package struct {
 	// same advisory, which names the version installed, is the same flaw. Empty wherever a version
 	// was read.
 	Affected string `json:"affected,omitempty"`
+	// Upstream is the source package the scanner matched the advisory through, where that is the
+	// kernel source of a kernel headers package: `linux` for Debian's linux-libc-dev. Set with
+	// Result.Aside AsideKernelHeaders and empty on every other package.
+	Upstream string `json:"upstream,omitempty"`
 }
 
 // Escalation records that exploitability data raised a finding's severity, and on what grounds.
@@ -1108,6 +1112,11 @@ const (
 	// repository's `.github/workflows/actions.lock` pins to a commit for that workflow, or, in a
 	// composite action in the same repository, for every workflow that calls the action.
 	AsidePinned = "pinned"
+	// AsideKernelHeaders marks a finding on a kernel headers package in an image, such as Debian's
+	// linux-libc-dev, that the scanner matched to a kernel advisory through the kernel source package
+	// it is built from, which Package.Upstream names. The package holds the kernel's headers for
+	// building programs and none of the kernel's code, and a container runs its host's kernel.
+	AsideKernelHeaders = "kernel-headers"
 )
 
 // JustificationNonShipping is the reason recorded on a finding that a control's nonShippingPaths

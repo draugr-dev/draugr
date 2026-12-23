@@ -181,25 +181,98 @@ func TestAGrypeImageExclusionArrivesSuppressed(t *testing.T) {
 	}
 }
 
+// grypeIgnoredKernel is a kernel advisory Grype 0.121.0 matched to linux-libc-dev through its source
+// package linux and ignored under its built-in rule, trimmed from its JSON report for golang's image.
+// ignoredBy is the appliedIgnoreRules it carries.
+func grypeIgnoredKernel(ignoredBy string) string {
+	return `{
+  "vulnerability": {"id": "CVE-2019-15213", "namespace": "debian:distro:debian:13", "severity": "Medium",
+    "cvss": [{"metrics": {"baseScore": 4.6}}], "fix": {"versions": [], "state": "not-fixed"}},
+  "matchDetails": [{"type": "exact-indirect-match", "matcher": "dpkg-matcher",
+    "searchedBy": {"package": {"name": "linux", "version": "6.12.122-1"}}}],
+  "artifact": {"name": "linux-libc-dev", "version": "6.12.122-1", "type": "deb",
+    "purl": "pkg:deb/debian/linux-libc-dev@6.12.122-1?arch=all&distro=debian-13.8",
+    "upstreams": [{"name": "linux"}], "locations": [{"path": "/var/lib/dpkg/status.d/linux-libc-dev"}]},
+  "appliedIgnoreRules": ` + ignoredBy + `
+}`
+}
+
+// grypeKernelRule is Grype's built-in rule for linux-libc-dev, as its JSON report writes it.
+const grypeKernelRule = `{"namespace": "", "package": {"name": "linux-libc-dev", "language": "", "type": "deb", "upstream-name": "linux"}, "match-type": "exact-indirect-match"}`
+
 // Grype applies its own rules for kernel headers with no configuration at all. A match only those
-// ignored is Grype's matching policy rather than a decision anybody made, and stays out.
-func TestGrypeDefaultRulesAreNotExclusions(t *testing.T) {
-	kernel := strings.Replace(grypeIgnoredJinja2,
-		`[{"vulnerability": "CVE-2020-28493", "reason": "not reachable from the entry point", "namespace": ""}]`,
-		`[{"package": {"name": "linux-libc-dev", "type": "deb", "upstream-name": "linux"}, "match-type": "exact-indirect-match", "namespace": ""}]`, 1)
-	if kernel == grypeIgnoredJinja2 {
-		t.Fatal("fixture did not change")
+// ignored is Grype's matching policy rather than a decision anybody made, so it arrives counted, as
+// Trivy's copy does, marked as a kernel headers match and naming the source it was matched through.
+// The same match a configuration rule also ignored is that rule's suppression, and still marked.
+func TestAMatchOnlyGrypesBuiltInRulesIgnoredIsCounted(t *testing.T) {
+	user := `{"vulnerability": "CVE-2019-15213", "reason": "the host's kernel is patched", "namespace": ""}`
+	for name, c := range map[string]struct {
+		ignoredBy  string
+		suppressed bool
+	}{
+		"built-in rule alone":      {ignoredBy: "[" + grypeKernelRule + "]"},
+		"and a configuration rule": {ignoredBy: "[" + grypeKernelRule + "," + user + "]", suppressed: true},
+	} {
+		got, err := parseGrypeSARIF(grypeOutput(grypeActiveSARIF, grypeJSON(grypeIgnoredKernel(c.ignoredBy))), "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(got.Results) != 2 {
+			t.Fatalf("%s: %d results, want the reported match and the kernel one", name, len(got.Results))
+		}
+		k := got.Results[1]
+		if k.Suppressed() != c.suppressed || k.Aside != sarif.AsideKernelHeaders || k.Package == nil || k.Package.Upstream != "linux" {
+			t.Errorf("%s: suppressed %v, aside %q, package %+v; want suppressed %v, kernel headers through linux",
+				name, k.Suppressed(), k.Aside, k.Package, c.suppressed)
+		}
+		if c.suppressed && k.Suppression.Justification != "the host's kernel is patched" {
+			t.Errorf("%s: justification %q, want the configuration rule's", name, k.Suppression.Justification)
+		}
+		if got.Results[0].Aside != "" {
+			t.Errorf("%s: the reported jinja2 match is marked %q", name, got.Results[0].Aside)
+		}
 	}
-	got, err := parseGrypeSARIF(grypeOutput(grypeActiveSARIF, grypeJSON(kernel)), "")
-	if err != nil {
-		t.Fatal(err)
+}
+
+// A kernel headers match Grype reports, as it does where its configuration matches kernel headers
+// to the upstream kernel, is marked as the ignored ones are. One that also went through the
+// package's own name, or a package that is not a kernel headers package, is not.
+func TestGrypeKernelUpstream(t *testing.T) {
+	match := func(kind, name string, details ...grypeMatchDetail) grypeMatch {
+		var m grypeMatch
+		m.Artifact.Type, m.Artifact.Name, m.MatchDetails = kind, name, details
+		return m
 	}
-	want, err := parseGrypeSARIF(grypeOutput(grypeActiveSARIF, grypeJSON()), "")
-	if err != nil {
-		t.Fatal(err)
+	through := func(kind, pkg string) grypeMatchDetail {
+		d := grypeMatchDetail{Type: kind, Matcher: "dpkg-matcher"}
+		d.SearchedBy.Package.Name = pkg
+		return d
 	}
-	if !reflect.DeepEqual(got, want) {
-		t.Errorf("report changed for a match only a built-in rule ignored:\n%+v", got.Results)
+	upstreamOnly := match("deb", "linux-libc-dev", grypeMatchDetail{Type: "exact-indirect-match"})
+	upstreamOnly.Artifact.Upstreams = []struct {
+		Name string `json:"name"`
+	}{{Name: "linux"}}
+	for name, c := range map[string]struct {
+		m    grypeMatch
+		want string
+	}{
+		"linux-libc-dev through linux":       {match("deb", "linux-libc-dev", through("exact-indirect-match", "linux")), "linux"},
+		"linux-headers through linux-signed": {match("deb", "linux-headers-6.1.0-13-amd64", through("exact-indirect-match", "linux-signed-amd64")), "linux-signed-amd64"},
+		"linux-kbuild through linux":         {match("deb", "linux-kbuild-6.1", through("exact-indirect-match", "linux")), "linux"},
+		"kernel-headers through kernel":      {match("rpm", "kernel-headers", through("exact-indirect-match", "kernel")), "kernel"},
+		"the upstream from the artifact":     {upstreamOnly, "linux"},
+		"kernel-headers by its own name":     {match("rpm", "kernel-headers", through("exact-direct-match", "kernel-headers")), ""},
+		"both its own name and the kernel": {match("rpm", "kernel-headers", through("exact-indirect-match", "kernel"),
+			through("exact-direct-match", "kernel-headers")), ""},
+		"two different sources": {match("deb", "linux-libc-dev", through("exact-indirect-match", "linux"),
+			through("exact-indirect-match", "linux-signed")), ""},
+		"ncurses through its source":  {match("deb", "libncursesw6", through("exact-indirect-match", "ncurses")), ""},
+		"an rpm named like a deb one": {match("rpm", "linux-libc-dev", through("exact-indirect-match", "linux")), ""},
+		"no details":                  {match("deb", "linux-libc-dev"), ""},
+	} {
+		if got := grypeKernelUpstream(c.m); got != c.want {
+			t.Errorf("%s: %q, want %q", name, got, c.want)
+		}
 	}
 }
 
