@@ -564,6 +564,9 @@ type htmlFinding struct {
 	// Shipped is the version each binary installs, "yq in mikefarah/yq:4.44.3 installs v0.16.0",
 	// where that lowered the finding: the reason for its `not shipped` mark, as the console gives it.
 	Shipped string
+	// KernelHeaders names the kernel headers package and the kernel source a scanner matched the
+	// advisory through, as the console gives it under the row. Empty for every other finding.
+	KernelHeaders string
 	// Search is the lower-cased haystack the filter box matches against, precomputed so the
 	// page does not rebuild it per keystroke.
 	Search string
@@ -1209,6 +1212,7 @@ func toHTMLFinding(f finding) htmlFinding {
 		Aside:         asideNote(f.aside),
 		Platforms:     platformNote(f.platforms),
 		Shipped:       shippedEvidence(f.shipped),
+		KernelHeaders: kernelHeadersNote(f),
 		ActionKey:     actionKeyFor(f),
 		// What the row shows is what it finds.
 		Search: strings.ToLower(strings.Join(
@@ -1364,6 +1368,7 @@ var movementMenu = []struct{ key, label string }{
 	{moveUnreachable, "lowered as unreachable"},
 	{moveNotShipped, "lowered as not shipped"},
 	{movePinned, "held at P3, pinned by actions.lock"},
+	{moveKernelHeaders, "held at P4, kernel headers with no kernel code"},
 	{moveMinimum, "raised to a minimum severity"},
 	{moveUntouched, "ranked from severity alone"},
 }
@@ -2587,7 +2592,7 @@ prints each scanner's full output.</p>
   <div class="what">
     {{if .Full}}<details class="more"><summary class="rule">{{template "rule" .}}<span class="hint" aria-hidden="true">more</span></summary><p class="full">{{.Full}}</p></details>
     {{- else}}<div class="rule">{{template "rule" .}}</div>{{end}}
-    <div class="sub">{{if and .Change (ne .Change "unchanged")}}<span class="moved{{if or (eq .Change "new") (eq .Change "unaccepted")}} up{{end}}"><span class="g">{{index $.StateMarks .Change}}</span>{{.Change}}</span>{{end}}{{if .MovedLabel}}<span class="moved {{.MovedDir}}"><span class="g">{{.MovedGlyph}}</span>{{.MovedLabel}}</span>{{end}}{{if .Component}}<span class="lbl">component</span> {{.Component}}<span class="faint"> · </span>{{end}}{{if .Location}}{{.Location}}<span class="faint"> · </span>{{end}}{{if .NonShipping}}{{.NonShipping}}<span class="faint"> · </span>{{end}}{{if .Aside}}{{.Aside}}<span class="faint"> · </span>{{end}}{{if .Platforms}}{{.Platforms}}<span class="faint"> · </span>{{end}}{{if .Shipped}}{{.Shipped}}<span class="faint"> · </span>{{end}}<span class="lbl">scanner</span> {{.Tool}}<span class="faint"> · </span><span class="lbl">fix</span> {{.Fix}}</div>
+    <div class="sub">{{if and .Change (ne .Change "unchanged")}}<span class="moved{{if or (eq .Change "new") (eq .Change "unaccepted")}} up{{end}}"><span class="g">{{index $.StateMarks .Change}}</span>{{.Change}}</span>{{end}}{{if .MovedLabel}}<span class="moved {{.MovedDir}}"><span class="g">{{.MovedGlyph}}</span>{{.MovedLabel}}</span>{{end}}{{if .Component}}<span class="lbl">component</span> {{.Component}}<span class="faint"> · </span>{{end}}{{if .Location}}{{.Location}}<span class="faint"> · </span>{{end}}{{if .NonShipping}}{{.NonShipping}}<span class="faint"> · </span>{{end}}{{if .Aside}}{{.Aside}}<span class="faint"> · </span>{{end}}{{if .Platforms}}{{.Platforms}}<span class="faint"> · </span>{{end}}{{if .Shipped}}{{.Shipped}}<span class="faint"> · </span>{{end}}{{if .KernelHeaders}}{{.KernelHeaders}}<span class="faint"> · </span>{{end}}<span class="lbl">scanner</span> {{.Tool}}<span class="faint"> · </span><span class="lbl">fix</span> {{.Fix}}</div>
     {{with .Accepted}}<div class="sub"><span class="lbl">accepted</span> {{.}}</div>{{end}}
   </div>
 </div>{{end}}

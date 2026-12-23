@@ -1011,6 +1011,10 @@ type summary struct {
 	// notShipped is how many findings were lowered because no binary in their component's images
 	// installs their version. Counted over every finding, for the reason bySignal is.
 	notShipped int
+	// kernelHeaders is how many findings are kernel advisories a scanner matched to a kernel headers
+	// package through its kernel source (sarif.AsideKernelHeaders), each ranked P4. Counted over every
+	// finding, for the reason bySignal is.
+	kernelHeaders int
 	// shipsUnset counts, by component, the findings `ships: images` would lower: no binary in the
 	// component's images installs their version, and the component does not declare its images are
 	// everything it ships. Counted over every finding, for the reason bySignal is.
@@ -1203,6 +1207,9 @@ func summarize(d Data) summary {
 			if sh := res.Shipped; sh != nil && sh.State == sarif.ShippedAbsent && sh.RankedAs != "" {
 				s.notShipped++
 			}
+			if res.Aside == sarif.AsideKernelHeaders {
+				s.kernelHeaders++
+			}
 			if shipsWouldLower(res) {
 				s.shipsUnset = countUp(s.shipsUnset, res.Component)
 			}
@@ -1337,9 +1344,10 @@ func atOrAbove(got, want string) bool {
 const maxLaterRank = 2
 
 // laterRank places a finding in the order before its band does: 0 for the rest, 1 for a finding set
-// aside (generated code, a tool's dependency, a pinned action), 2 for one under docs, examples or
-// tests. The aside findings come before docs and tests because generated code and the tools that
-// run in CI are still part of what runs; a test fixture is not.
+// aside (generated code, a tool's dependency, a pinned action, an image's kernel headers), 2 for one
+// under docs, examples or tests. The aside findings come before docs and tests because generated
+// code and the tools that run in CI are still part of what runs, and kernel headers ship in the
+// image; a test fixture is not.
 //
 // groupActions ranks an action by the least of its findings' ranks, so the fix lists and the findings
 // agree on what comes last.

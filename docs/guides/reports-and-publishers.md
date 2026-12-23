@@ -934,6 +934,9 @@ is kept for the next report opened in the same browser.
 | `raised by a signal` | on CISA's Known Exploited Vulnerabilities catalog, predicted exploitation at or above your EPSS threshold, or a malicious or deprecated package |
 | `floored by a control` | a leaked credential, ranked at C1 whatever its component declares |
 | `lowered as unreachable` | analysis found no path from your code to it |
+| `lowered as not shipped` | no Go binary in the component's images installs its version |
+| `held at P3, pinned by actions.lock` | a GitHub Actions reference the repository's `actions.lock` pins to a commit |
+| `held at P4, kernel headers with no kernel code` | a kernel advisory matched to a kernel headers package in an image, such as `linux-libc-dev` |
 | `raised to a minimum severity` | a leaked credential, held at high whatever its scanner rated it |
 | `ranked from severity alone` | none of the others |
 

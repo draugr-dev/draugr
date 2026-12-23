@@ -546,13 +546,21 @@ func rankByPackage(actions []action) {
 				k.later = l
 			}
 			k.dropped = min(k.dropped, droppedOrder(f))
-			if s := rankedSeverity(f); s.Rank() > k.severity.Rank() {
+			// A kernel advisory held at P4 on a kernel headers package ranks the upgrade by the
+			// scanner's rating alone. KEV or EPSS describe the kernel's code, which the package does
+			// not hold, so they do not put its upgrade ahead of other P4 work.
+			kernel := heldAsKernelHeaders(f)
+			s := rankedSeverity(f)
+			if kernel {
+				s = f.severity
+			}
+			if s.Rank() > k.severity.Rank() {
 				k.severity = s
 			}
 			if f.severity.Rank() > k.reported.Rank() {
 				k.reported = f.severity
 			}
-			if s := exploitationSignal(f); s > k.signal {
+			if s := exploitationSignal(f); s > k.signal && !kernel {
 				k.signal, k.exploited = s, &f
 			}
 			if r := reachabilityOrder(f); r > k.reach {

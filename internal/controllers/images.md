@@ -109,6 +109,15 @@ config:
 [CPE matches](../../docs/reference/saga-schema.md#cpe-matches) in the Saga reference says which
 matches are marked.
 
+## Kernel headers
+
+A kernel advisory that a scanner matched to a kernel headers package, such as `linux-libc-dev`,
+through the kernel source it is built from ranks P4, marked `↓ kernel headers`, from `trivy` and
+`grype` alike. The package holds the kernel's headers and none of its code, and a container runs on
+its host's kernel. The finding stays counted and listed.
+[Kernel headers](../../docs/concepts/prioritization.md#kernel-headers) says which packages and
+matches it covers.
+
 ## Links
 
 - Glossary: [Container image scanning](../../docs/reference/glossary.md#container-image-scanning)

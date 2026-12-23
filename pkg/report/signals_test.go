@@ -369,8 +369,9 @@ func TestSignalKeys(t *testing.T) {
 		priorityFloor: "a leaked credential",
 		reachability:  &sarif.Reachability{State: sarif.ReachabilityUnreachable, Analyzer: "govulncheck"},
 		shipped:       &sarif.Shipped{State: sarif.ShippedAbsent, RankedAs: sarif.SeverityMedium},
+		aside:         sarif.AsideKernelHeaders,
 	}
-	if got := strings.Join(signalKeys(f), " "); got != "kev-listed raised-kev floor reach-unreachable-govulncheck not-shipped" {
+	if got := strings.Join(signalKeys(f), " "); got != "kev-listed raised-kev floor reach-unreachable-govulncheck not-shipped kernel-headers" {
 		t.Errorf("keys %q", got)
 	}
 	if got := signalKeys(finding{}); len(got) != 0 {

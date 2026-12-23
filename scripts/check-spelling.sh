@@ -54,6 +54,9 @@ mapfile -t files < <(
     # A recorded Semgrep run, kept byte for byte so the importer is tested on what Semgrep writes.
     # The rule messages in it are Semgrep's, and so is their spelling.
     grep -v '^internal/scanners/testdata/sarif-import/gitlab-sast-semgrep-cli\(\.native\)\?\.json$' |
+    # A recorded Trivy run, kept as Trivy wrote it. The files it lists for linux-libc-dev are the
+    # kernel's headers, and their names are spelled as the kernel spells them.
+    grep -v '^internal/scanners/testdata/kernel-headers/golang-linux-libc-dev\.trivy\.json$' |
     # This script states every spelling it rejects, so it cannot be held to its own rule without
     # forbidding itself. The exclusion is the file that defines the rule, and nothing else.
     grep -v '^scripts/check-spelling\.sh$'

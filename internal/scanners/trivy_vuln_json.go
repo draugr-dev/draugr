@@ -113,8 +113,11 @@ type trivyModified struct {
 type trivyPackage struct {
 	// Name and Version identify the package where no UID links a finding to it: a license finding
 	// carries its package's name and nothing else.
-	Name       string `json:"Name"`
-	Version    string `json:"Version"`
+	Name    string `json:"Name"`
+	Version string `json:"Version"`
+	// SrcName is the source package an operating system package is built from, such as linux for
+	// Debian's linux-libc-dev. Empty for a language package.
+	SrcName    string `json:"SrcName"`
 	Identifier struct {
 		UID string `json:"UID"`
 		// PURL is the package and version as a package URL, which is how dependency health asks
@@ -194,6 +197,30 @@ func (r trivyVulnResult) ownPackages() map[string]bool {
 	for _, p := range r.Packages {
 		if (p.Relationship == "root" || p.Relationship == "workspace") && p.Identifier.UID != "" {
 			out[p.Identifier.UID] = true
+		}
+	}
+	return out
+}
+
+// kernelSources maps the UID of each kernel headers package in this result to the kernel source
+// package it is built from.
+//
+// Trivy's Debian and Ubuntu detectors look an advisory up by the package's source,
+// `PkgName: pkg.SrcName`, and its Red Hat detector by the package's own name, `pkg.Name`
+// (pkg/detector/ospkg on Trivy's main branch, read 2026-12-23). The rule keys on the package, not
+// on how Trivy found the advisory: a headers package built from the kernel's source holds none of
+// the kernel's code whatever the advisory was listed against, as Grype's own rules for these
+// packages say. SrcName names that source on every distribution, so a headers package built from
+// the kernel is marked and one built from a source of its own name is not.
+func (r trivyVulnResult) kernelSources() map[string]string {
+	if r.Class != trivyClassOSPkgs {
+		return nil
+	}
+	out := map[string]string{}
+	for _, p := range r.Packages {
+		kind, _, _ := strings.Cut(strings.TrimPrefix(p.Identifier.PURL, "pkg:"), "/")
+		if p.Identifier.UID != "" && isKernelHeaders(kind, p.Name, p.SrcName) {
+			out[p.Identifier.UID] = p.SrcName
 		}
 	}
 	return out
@@ -386,7 +413,7 @@ func trivyVulnReport(doc trivyVulnDoc, dir string, cfg plugin.Config) sarif.Repo
 			rep.Inventory = append(rep.Inventory, res.inventory(in.Path)...)
 		}
 		known := res.packageLines()
-		dev, own := res.devPackages(), res.ownPackages()
+		dev, own, kernel := res.devPackages(), res.ownPackages(), res.kernelSources()
 		ranges := dir != "" && res.Type == trivyTypePip && readsRanges(cfg)
 		rangeOf := func(found sarif.Result) string {
 			if !ranges {
@@ -394,12 +421,18 @@ func trivyVulnReport(doc trivyVulnDoc, dir string, cfg plugin.Config) sarif.Repo
 			}
 			return pipRange(lines.at(res.Target, found.Location.StartLine), found.Package.Version)
 		}
+		marked := func(found *sarif.Result, v trivyVuln) {
+			if upstream := kernel[v.PkgIdentifier.UID]; upstream != "" {
+				markKernelHeaders(found, upstream)
+			}
+		}
 		for _, v := range res.Vulnerabilities {
 			found := trivyVulnResultOf(doc, res, v, layers)
 			found.Location.StartLine = lineOf(res, known, v)
 			found.Package.Dev = dev[v.PkgIdentifier.UID]
 			found.Package.Own = own[v.PkgIdentifier.UID]
 			found.Package.Range = rangeOf(found)
+			marked(&found, v)
 			rep.Results = append(rep.Results, found)
 			if _, seen := rep.Rules[v.VulnerabilityID]; !seen {
 				rep.Rules[v.VulnerabilityID] = trivyVulnRule(v)
@@ -415,6 +448,7 @@ func trivyVulnReport(doc trivyVulnDoc, dir string, cfg plugin.Config) sarif.Repo
 			found.Package.Dev = dev[m.Finding.PkgIdentifier.UID]
 			found.Package.Own = own[m.Finding.PkgIdentifier.UID]
 			found.Package.Range = rangeOf(found)
+			marked(&found, m.Finding)
 			rep.Results = append(rep.Results, found)
 			if _, seen := rep.Rules[m.Finding.VulnerabilityID]; !seen {
 				rep.Rules[m.Finding.VulnerabilityID] = trivyVulnRule(m.Finding)

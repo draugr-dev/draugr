@@ -404,7 +404,30 @@ func grypeMatchPackage(m grypeMatch) sarif.Package {
 		Ecosystem:    m.Artifact.Type,
 		PURL:         m.Artifact.PURL,
 		CPEMatch:     grypeCPEOnly(m),
+		Upstream:     grypeKernelUpstream(m),
 	}
+}
+
+// grypeKernelUpstream is the kernel source package Grype matched a kernel headers package through,
+// or "" for any other match. Every detail of the match has to be an exact-indirect-match through that
+// source: a match that also went through the package's own name stands as Grype reported it. The
+// source is what Grype searched by, or, where a report does not say, the package's first upstream.
+func grypeKernelUpstream(m grypeMatch) string {
+	if len(m.MatchDetails) == 0 {
+		return ""
+	}
+	var upstream string
+	for _, d := range m.MatchDetails {
+		by := d.SearchedBy.Package.Name
+		if by == "" && len(m.Artifact.Upstreams) > 0 {
+			by = m.Artifact.Upstreams[0].Name
+		}
+		if d.Type != grypeIndirectMatch || !isKernelHeaders(m.Artifact.Type, m.Artifact.Name, by) || (upstream != "" && by != upstream) {
+			return ""
+		}
+		upstream = by
+	}
+	return upstream
 }
 
 // grypeCPEOnly reports whether Grype made a match only through a CPE: every detail of it is a
@@ -456,6 +479,11 @@ func withGrypeMatchPackages(report *sarif.Report, matches []grypeMatch) {
 		r.Package = &pkg
 		if len(aliases) > 0 {
 			r.Aliases = aliases
+		}
+		// A configuration that sets match-upstream-kernel-headers reports these matches rather than
+		// ignoring them, and they rank as the ignored ones do.
+		if pkg.Upstream != "" {
+			r.Aside = sarif.AsideKernelHeaders
 		}
 		// Grype's SARIF writes Unknown as a score of 0.0, which reads as low and cannot be told from
 		// Negligible, a real rating. Its JSON keeps the word. A score above 0 came from a CVSS record,

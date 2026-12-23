@@ -181,6 +181,26 @@ var signalKinds = []signalKind{
 		},
 		did: notShippedDid,
 	},
+	{
+		// Named as the mark names it. Not a published statement like the rest, and listed here
+		// because it lowers a band the same way and a reader of the counts needs it beside them.
+		name: "kernel headers",
+		moves: func(Data) signalMove {
+			return signalMove{Change: "priority to P4",
+				Condition: "for a kernel advisory matched to a kernel headers package through the kernel source it is built from"}
+		},
+		did: kernelHeadersDid,
+	},
+}
+
+// kernelHeadersDid is how many findings are kernel advisories on a kernel headers package, all of
+// them at P4. No row where there are none.
+func kernelHeadersDid(_ Data, s summary) ([]didLine, []string) {
+	if s.kernelHeaders == 0 {
+		return nil, nil
+	}
+	count := english.Count(s.kernelHeaders, "finding") + " at P4"
+	return []didLine{{text: count, links: []signalLink{{Text: count, Key: signalKeyKernelHeaders, Title: "kernel headers at P4"}}}}, nil
 }
 
 // notShippedDid is how many findings were lowered as not shipped, or, where none was, a line for
@@ -646,6 +666,8 @@ const (
 	signalKeyKEVListed  = "kev-listed"
 	signalKeyFloor      = "floor"
 	signalKeyNotShipped = "not-shipped"
+	// signalKeyKernelHeaders is a kernel advisory on a kernel headers package, at P4.
+	signalKeyKernelHeaders = "kernel-headers"
 )
 
 // raisedKey is the key of a finding a signal raised.
@@ -679,6 +701,9 @@ func signalKeys(f finding) []string {
 	}
 	if loweredAsNotShipped(f) {
 		keys = append(keys, signalKeyNotShipped)
+	}
+	if f.aside == sarif.AsideKernelHeaders {
+		keys = append(keys, signalKeyKernelHeaders)
 	}
 	if f.shipsWouldLower {
 		keys = append(keys, shipsUnsetKey(f.component))

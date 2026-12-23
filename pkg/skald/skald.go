@@ -335,8 +335,8 @@ type findingReport struct {
 	// documentation, examples or tests, or test for a Go test file: docs, example or test. Absent for
 	// a finding in shipped code and for a control that does not mark one, such as licenses.
 	NonShipping string `json:"nonShipping,omitempty"`
-	// Aside is why a counted finding is listed after the rest: generated, tooling or pinned. Absent
-	// for every other finding.
+	// Aside is why a counted finding is listed after the rest: generated, tooling, pinned or
+	// kernel-headers. Absent for every other finding.
 	Aside string `json:"aside,omitempty"`
 	// Scanner is the Draugr scanner that reported the finding, such as trivy-config, as `draugr
 	// controls` lists it; tool is the name the tool gives itself. Absent on a finding read from an

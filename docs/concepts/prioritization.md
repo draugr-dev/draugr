@@ -133,6 +133,7 @@ Video: [The signals that move a finding up or down](https://youtu.be/Yh-AiEk5H8A
 | `↓ unreachable` | `govulncheck` found no call path to the flaw, Go only | down one level | `config.reachability.analyzers` | after every scanner finishes |
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version | down one level | `ships: images` on the component | after every scanner finishes |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit | holds the band at P3 | an `actions.lock` in the repository | as the finding is ranked |
+| `↓ kernel headers` | a scanner matched a kernel advisory to a kernel headers package in an image, such as `linux-libc-dev`, through the kernel source it is built from | holds the band at P4 | always on, see [Kernel headers](#kernel-headers) | as the finding is ranked |
 
 Other marks share the line under a finding. `↑ floor` means a leaked credential, ranked at C1
 whatever its component declares, as [Context floor](#context-floor) describes. `↑ minimum` means a
@@ -287,6 +288,43 @@ does not follow from the component's classification can still be reconstructed:
 A false positive goes in [`config.exclude`](reducing-the-noise.md#removal), where it stays in the
 report marked accepted, with your reason. A control that declares no floor is ranked by the
 matrices alone.
+
+## Kernel headers
+
+A **kernel headers package** in an image, such as Debian's `linux-libc-dev`, holds the Linux
+kernel's header files, which programs are compiled against, and none of the kernel's code. It is
+built from the kernel's source package, `linux`, and a distribution lists kernel advisories against
+that source package, so a scanner that matches an installed package through its source matches the
+headers package to every kernel advisory. A container runs on its host's kernel, not on one from
+the image, so none of those flaws is in the image.
+
+`images` ranks each such match P4, whichever scanner found it. It is always on, has no key, applies
+as each finding is ranked, and holds the band whatever raised the severity, KEV included, since the
+exploited code is the kernel's. The finding stays listed and counted, so the advisory is still there
+to read:
+
+```
+  P4  high      CVE-2019-19449
+      kernel: mounting a crafted f2fs filesystem image can lead to slab-out-of-bounds read access…
+      ↓ kernel headers · scanner trivy · linux-libc-dev 6.12.122-1 · fix no upgrade published
+      library/golang · kernel headers: no kernel code in this package
+      linux-libc-dev matched through linux, the kernel source it is built from
+```
+
+The packages are the ones Grype's own rules for kernel headers name, `linux-libc-dev`,
+`linux-headers-*` and `linux-kbuild-*` built from a `linux*` source, and RPM's `kernel-headers`
+built from `kernel`. A match on the headers package's own name, rather than through the kernel
+source, keeps its band.
+
+- **Trivy** names the source package each installed package is built from, and a finding on a
+  headers package built from the kernel's source is marked, on Debian, Ubuntu and Red Hat images
+  alike.
+- **Grype** ignores a match through the kernel by default and lists it as ignored in its JSON report.
+  Draugr reports it counted, with the mark, as it reports Trivy's copy.
+
+`SIGNALS` counts them, as `kernel headers  3 findings at P4`, and `report.json` marks each with
+`aside: kernel-headers` and the `priorityCap` that held it. The upgrade that clears only these
+findings is P4 work, ranked by the scanner's rating and never by KEV or EPSS.
 
 ## Examples
 

@@ -234,17 +234,14 @@ func TestAComponentsCPEMatchesReplacesTheProjects(t *testing.T) {
 }
 
 func TestGrypeCPEOnly(t *testing.T) {
-	type detail = struct {
-		Type    string `json:"type"`
-		Matcher string `json:"matcher"`
-	}
-	match := func(kind string, details ...detail) grypeMatch {
+	detail := func(kind, matcher string) grypeMatchDetail { return grypeMatchDetail{Type: kind, Matcher: matcher} }
+	match := func(kind string, details ...grypeMatchDetail) grypeMatch {
 		var m grypeMatch
 		m.Artifact.Type = kind
 		m.MatchDetails = details
 		return m
 	}
-	cpe, direct := detail{"cpe-match", "stock-matcher"}, detail{"exact-direct-match", "stock-matcher"}
+	cpe, direct := detail("cpe-match", "stock-matcher"), detail("exact-direct-match", "stock-matcher")
 	for name, c := range map[string]struct {
 		m    grypeMatch
 		want bool
@@ -254,14 +251,14 @@ func TestGrypeCPEOnly(t *testing.T) {
 		"a package matched by CPE and in ecosystem":  {match("dart-pub", cpe, direct), false},
 		"a package matched in its ecosystem":         {match("dart-pub", direct), false},
 		"a binary matched by CPE":                    {match("binary", cpe), false},
-		"a jar matched by CPE where Grype allows it": {match("java-archive", detail{"cpe-match", "java-matcher"}), false},
-		"an apk package matched by CPE":              {match("apk", detail{"cpe-match", "apk-matcher"}), true},
-		"an apk package matched in Alpine's data": {match("apk", detail{"exact-direct-match", "apk-matcher"},
-			detail{"exact-indirect-match", "apk-matcher"}), false},
-		"an apk package matched by CPE and in Alpine's data": {match("apk", detail{"cpe-match", "apk-matcher"},
-			detail{"exact-direct-match", "apk-matcher"}), false},
-		"a deb package matched in Debian's data": {match("deb", detail{"exact-indirect-match", "dpkg-matcher"}), false},
-		"an rpm package matched in its data":     {match("rpm", detail{"exact-direct-match", "rpm-matcher"}), false},
+		"a jar matched by CPE where Grype allows it": {match("java-archive", detail("cpe-match", "java-matcher")), false},
+		"an apk package matched by CPE":              {match("apk", detail("cpe-match", "apk-matcher")), true},
+		"an apk package matched in Alpine's data": {match("apk", detail("exact-direct-match", "apk-matcher"),
+			detail("exact-indirect-match", "apk-matcher")), false},
+		"an apk package matched by CPE and in Alpine's data": {match("apk", detail("cpe-match", "apk-matcher"),
+			detail("exact-direct-match", "apk-matcher")), false},
+		"a deb package matched in Debian's data": {match("deb", detail("exact-indirect-match", "dpkg-matcher")), false},
+		"an rpm package matched in its data":     {match("rpm", detail("exact-direct-match", "rpm-matcher")), false},
 		"a match with no details":                {match("pod"), false},
 	} {
 		if got := grypeCPEOnly(c.m); got != c.want {
@@ -281,10 +278,7 @@ func TestOnePackageMatchedTwoWaysIsNotACPEMatch(t *testing.T) {
 			Path       string `json:"path"`
 			AccessPath string `json:"accessPath"`
 		}{{Path: "/pubspec.lock"}}
-		g.MatchDetails = []struct {
-			Type    string `json:"type"`
-			Matcher string `json:"matcher"`
-		}{{Type: kind, Matcher: "stock-matcher"}}
+		g.MatchDetails = []grypeMatchDetail{{Type: kind, Matcher: "stock-matcher"}}
 		return g
 	}
 	msg := "A medium vulnerability in dart-pub package: sentry, version 9.6.0 was found at: /pubspec.lock"

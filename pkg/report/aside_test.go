@@ -139,6 +139,7 @@ func TestAsideNote(t *testing.T) {
 	for in, want := range map[string]string{
 		"": "", sarif.AsideGenerated: "generated", sarif.AsideTooling: "developer tool",
 		sarif.AsidePinned: "pinned by actions.lock", "other": "other",
+		sarif.AsideKernelHeaders: "kernel headers: no kernel code in this package",
 	} {
 		if got := asideNote(in); got != want {
 			t.Errorf("asideNote(%q) = %q, want %q", in, got, want)
@@ -148,8 +149,8 @@ func TestAsideNote(t *testing.T) {
 
 // The heading names only what is listed last, in the order the rows come.
 func TestLastKinds(t *testing.T) {
-	fs := []finding{{aside: sarif.AsidePinned}, {nonShipping: "docs"}, {aside: sarif.AsideGenerated, nonShipping: "test"}, {}}
-	if got := strings.Join(lastKinds(fs), ", "); got != "pinned actions, docs, tests" {
+	fs := []finding{{aside: sarif.AsideKernelHeaders}, {aside: sarif.AsidePinned}, {nonShipping: "docs"}, {aside: sarif.AsideGenerated, nonShipping: "test"}, {}}
+	if got := strings.Join(lastKinds(fs), ", "); got != "pinned actions, kernel headers, docs, tests" {
 		t.Errorf("lastKinds = %q", got)
 	}
 }

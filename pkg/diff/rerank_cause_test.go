@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/skald"
 )
@@ -234,6 +235,11 @@ func TestEachMarkIsNamedWhereOneScanHasIt(t *testing.T) {
 		{"reachable again", unreachable, plain, "no longer unreachable"},
 		{"pinned", plain, with(func(r *sarif.Result) { r.PriorityCap = "pinned by actions.lock" }), "↓ pinned"},
 		{"cap reworded", with(func(r *sarif.Result) { r.PriorityCap = "a" }), with(func(r *sarif.Result) { r.PriorityCap = "b" }), ""},
+		{"kernel headers", plain, with(func(r *sarif.Result) { r.PriorityCap = scanpolicy.KernelHeadersCap }), "↓ kernel headers"},
+		{"kernel headers over a raise", with(epss), with(func(r *sarif.Result) {
+			epss(r)
+			r.PriorityCap = scanpolicy.KernelHeadersCap
+		}), "no longer EPSS, ↓ kernel headers"},
 		{"floor", plain, with(func(r *sarif.Result) { r.PriorityFloor = "secrets are not bounded by exposure" }), "↑ floor"},
 		{"converter", plain, converter, "↑ converter ours"},
 		{"minimum", plain, with(func(r *sarif.Result) { r.SeverityFloor = sarif.SeverityHigh }), "↑ minimum severity high"},

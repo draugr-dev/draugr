@@ -1,0 +1,1 @@
+- **An image scan ranks a kernel advisory on a kernel headers package, such as `linux-libc-dev`, at P4 whichever scanner found it, since the package holds no kernel code.** The row is marked `↓ kernel headers` and names the kernel source it was matched through, Signals counts these findings, and Grype's copies are listed rather than left out.
