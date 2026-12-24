@@ -58,11 +58,13 @@ func importTestdata(t *testing.T, name string) []byte {
 
 // importComponent is one component as runBesideImport declares it: its repositories by name, each
 // a directory of its own, those that hold semgrepApp, the file it imports, in format where it names
-// one, and any further file it imports beside it, into the same control.
+// one, any further file it imports beside it, into the same control, and any further file each of
+// its repositories holds, by slash-separated path.
 type importComponent struct {
 	repos, withApp []string
 	file, format   string
 	more           []saga.Import
+	files          map[string]string
 }
 
 // twoComponents is api and web, each in a repository of its own holding semgrepApp, each importing
@@ -99,6 +101,11 @@ func runBesideImport(t *testing.T, control plugin.Controller, scanner plugin.Sca
 			}
 			if slices.Contains(c.withApp, repo) {
 				if err := os.WriteFile(filepath.Join(dir, "app.py"), []byte(semgrepApp), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			for rel, body := range c.files {
+				if err := os.WriteFile(filepath.Join(dir, filepath.FromSlash(rel)), []byte(body), 0o600); err != nil {
 					t.Fatal(err)
 				}
 			}

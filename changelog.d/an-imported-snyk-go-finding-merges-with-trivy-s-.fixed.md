@@ -1,0 +1,1 @@
+- **An imported Snyk Go finding merges with Trivy's and govulncheck's copy.** A `snyk-json` Go finding is named by the module the checkout's `go.mod` requires, such as `golang.org/x/text`, rather than the package Snyk names, so the advisory counts once and takes govulncheck's reachability. Snyk's package stays in the detail.

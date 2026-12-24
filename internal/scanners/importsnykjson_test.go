@@ -23,12 +23,17 @@ func snykFixtureIn(t *testing.T, name string) (file, repo string) {
 		t.Fatal(err)
 	}
 	repo = t.TempDir()
-	for _, f := range []string{"checkout/go.mod", "web/package-lock.json", "worker/package-lock.json"} {
+	for f, body := range map[string]string{
+		// draugr-demo's checkout/go.mod, which the Go project's findings are named by the module of.
+		"checkout/go.mod":          "module github.com/draugr-dev/draugr-demo/checkout\n\ngo 1.21\n\nrequire golang.org/x/text v0.3.0\n",
+		"web/package-lock.json":    "",
+		"worker/package-lock.json": "",
+	} {
 		p := filepath.Join(repo, filepath.FromSlash(f))
 		if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
 			t.Fatal(err)
 		}
-		if err := os.WriteFile(p, nil, 0o600); err != nil {
+		if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
 			t.Fatal(err)
 		}
 	}
@@ -96,11 +101,13 @@ func TestSnykJSONReadsAsDraugrsDependencyScannersDo(t *testing.T) {
 	if r := snykJSONFinding(t, rep.Results, "CVE-2015-9251"); r.Package.FixedVersion != "1.12.0, 3.0.0-beta1" {
 		t.Errorf("CVE-2015-9251 fixed %q", r.Package.FixedVersion)
 	}
-	// Snyk's SARIF of the same Go module has no fix for this finding; its JSON names the version.
+	// Snyk's SARIF of the same Go module has no fix for this finding; its JSON names the version. The
+	// finding is named by the module checkout/go.mod requires, as Trivy and govulncheck name it, and
+	// keeps the package Snyk names in its detail.
 	r = snykJSONFinding(t, rep.Results, "CVE-2022-32149")
-	if p := r.Package; p.Name != "golang.org/x/text/language" || p.Version != "v0.3.0" || p.FixedVersion != "0.3.8" ||
-		p.PURL != "" || p.Ecosystem != "gomod" {
-		t.Errorf("CVE-2022-32149 = %+v", p)
+	if p := r.Package; p.Name != "golang.org/x/text" || p.Version != "v0.3.0" || p.FixedVersion != "0.3.8" ||
+		p.PURL != "" || p.Ecosystem != "gomod" || r.Detail != "Snyk names the package golang.org/x/text/language." {
+		t.Errorf("CVE-2022-32149 = %+v, detail %q", p, r.Detail)
 	}
 	if len(rep.Inputs) != 0 {
 		t.Errorf("inputs = %+v, want every manifest placed", rep.Inputs)

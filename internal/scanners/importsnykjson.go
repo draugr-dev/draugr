@@ -6,11 +6,14 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"golang.org/x/mod/modfile"
 
 	"github.com/draugr-dev/draugr/internal/versionorder"
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -114,6 +117,11 @@ type snykEntry struct {
 	ids      []string
 	manifest string
 	project  snykProject
+	// name is the package the finding is named by: a Go package's module where the manifest's go.mod
+	// names it (snykGoModules), else the package Snyk names. packages are the packages Snyk named that
+	// differ from it, which the detail keeps.
+	name     string
+	packages []string
 	// direct is whether a path declares the package itself, and via the direct dependencies that bring
 	// it in on the other paths.
 	direct bool
@@ -153,6 +161,7 @@ func readSnykImport(data []byte, ft plugin.FileTarget) (importRead, error) {
 
 	var order []string
 	entries := map[string]*snykEntry{}
+	gomods := newSnykGoModules(ft.Repositories)
 	for _, p := range projects {
 		if p.OK != nil && !*p.OK && len(p.Error) > 0 && !bytes.Equal(p.Error, []byte("null")) {
 			return importRead{}, fmt.Errorf("snyk test failed on %s: %s. Fix it and run snyk test again",
@@ -180,12 +189,19 @@ func readSnykImport(data []byte, ft plugin.FileTarget) (importRead, error) {
 				return snykIncomplete("vulnerability "+v.ID, "packageName")
 			}
 			ids := snykIDs(v)
-			key := strings.Join([]string{ids[0], v.PackageName, v.Version, manifest}, "\x00")
+			name := v.PackageName
+			if snykEcosystems[p.PackageManager] == "gomod" {
+				name = gomods.moduleOf(manifest, v.PackageName)
+			}
+			key := strings.Join([]string{ids[0], name, v.Version, manifest}, "\x00")
 			e, seen := entries[key]
 			if !seen {
-				e = &snykEntry{v: v, ids: ids, manifest: manifest, project: p}
+				e = &snykEntry{v: v, ids: ids, manifest: manifest, project: p, name: name}
 				entries[key] = e
 				order = append(order, key)
+			}
+			if v.PackageName != name && !slices.Contains(e.packages, v.PackageName) {
+				e.packages = append(e.packages, v.PackageName)
 			}
 			for _, id := range ids {
 				if !slices.Contains(e.ids, id) {
@@ -342,7 +358,7 @@ func snykResult(e *snykEntry) (sarif.Result, string, error) {
 			"medium or low. Import the file snyk test wrote, unedited", v.Severity, v.ID, v.PackageName)
 	}
 	reported := cmp.Or(snykEcosystems[e.project.PackageManager], e.project.PackageManager)
-	pkg := &sarif.Package{Name: v.PackageName, Version: v.Version, Ecosystem: reported,
+	pkg := &sarif.Package{Name: e.name, Version: v.Version, Ecosystem: reported,
 		FixedVersion: snykFixedVersion(reported, v.Version, v.FixedIn)}
 	if versionorder.PURLType(reported) == "npm" && v.Version != "" {
 		pkg.PURL = "pkg:npm/" + gitlabPURLName("npm", v.PackageName) + "@" + v.Version
@@ -350,6 +366,12 @@ func snykResult(e *snykEntry) (sarif.Result, string, error) {
 	osvGoVersion(pkg)
 
 	var detail []string
+	switch {
+	case len(e.packages) == 1:
+		detail = append(detail, "Snyk names the package "+e.packages[0]+".")
+	case len(e.packages) > 1:
+		detail = append(detail, "Snyk names the packages "+strings.Join(e.packages, ", ")+".")
+	}
 	switch {
 	case len(e.via) > 0 && e.direct:
 		detail = append(detail, "Declared directly and brought in by "+strings.Join(e.via, ", ")+".")
@@ -382,6 +404,93 @@ func snykResult(e *snykEntry) (sarif.Result, string, error) {
 		how = "Snyk's severity"
 	}
 	return found, how, nil
+}
+
+// snykGoModules names a Go package Snyk reports by the module that holds it, read from the go.mod
+// of the project Snyk tested.
+//
+// Snyk's JSON names the Go package, golang.org/x/text/language, where Trivy and govulncheck name its
+// module, golang.org/x/text, and a dependency finding meets another scanner's copy of the same
+// advisory only by the package it names. Without the module, a component that runs either scanner
+// beside the import counts the same advisory twice. The file does not name the module, and the
+// go.mod in the checkout does: of the modules it requires, the one holding the package is the longest
+// whose path is the package's or its prefix at a slash, as Go resolves an import to a module.
+type snykGoModules struct {
+	// roots are the component's local checkouts, which an absolute manifest is read from; root is the
+	// one checkout a relative manifest is read from, empty where the component has none or several.
+	roots []string
+	root  string
+	// required caches each go.mod's required module paths by the path read, nil where it could not be
+	// read or parsed.
+	required map[string][]string
+}
+
+// newSnykGoModules reads Go modules from the go.mod files in repos' local checkouts.
+func newSnykGoModules(repos []plugin.RepositoryTarget) snykGoModules {
+	return snykGoModules{roots: checkoutRoots(repos), root: importRoot(repos), required: map[string][]string{}}
+}
+
+// moduleOf is the module that the go.mod at manifest requires and that holds pkg, or pkg itself
+// where the go.mod is not in a local checkout, cannot be read or parsed, or requires no such module.
+func (m snykGoModules) moduleOf(manifest, pkg string) string {
+	path := m.goMod(manifest)
+	if path == "" {
+		return pkg
+	}
+	required, read := m.required[path]
+	if !read {
+		required = goModRequires(path)
+		m.required[path] = required
+	}
+	module := ""
+	for _, r := range required {
+		if (pkg == r || strings.HasPrefix(pkg, r+"/")) && len(r) > len(module) {
+			module = r
+		}
+	}
+	return cmp.Or(module, pkg)
+}
+
+// goMod is where on this machine the go.mod at manifest is: an absolute manifest inside one of the
+// checkouts, or a relative one inside the component's one checkout. Empty for any other manifest,
+// since a path outside the checkouts names a file on the machine that ran Snyk, and a file here at
+// that path may be another project's.
+func (m snykGoModules) goMod(manifest string) string {
+	if filepath.Base(manifest) != "go.mod" {
+		return ""
+	}
+	if filepath.IsAbs(manifest) {
+		for _, root := range m.roots {
+			if repoRelPath(root, manifest) != manifest {
+				return manifest
+			}
+		}
+		return ""
+	}
+	if m.root == "" || !filepath.IsLocal(filepath.FromSlash(manifest)) {
+		return ""
+	}
+	return filepath.Join(m.root, filepath.FromSlash(manifest))
+}
+
+// goModRequires are the module paths the go.mod at path requires, nil where it cannot be read or
+// parsed. Read laxly, since only the require lines are used and a statement a later Go adds should
+// not cost the module its name; a replace directive is not read, as the module a package belongs to
+// is the required path whatever replaces its source.
+func goModRequires(path string) []string {
+	raw, err := os.ReadFile(path) // #nosec G304 -- a go.mod inside a checkout of the component
+	if err != nil {
+		return nil
+	}
+	mf, err := modfile.ParseLax(path, raw, nil)
+	if err != nil {
+		return nil
+	}
+	out := make([]string, 0, len(mf.Require))
+	for _, r := range mf.Require {
+		out = append(out, r.Mod.Path)
+	}
+	return out
 }
 
 // snykCWEs are the CWE ids Snyk lists, each once, as CWE-<n>.
