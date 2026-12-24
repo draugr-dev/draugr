@@ -124,9 +124,12 @@ P1, and the lowering leaves P2 in place.
 
 Video: [The signals that move a finding up or down](https://youtu.be/Yh-AiEk5H8A) (1:49).
 
+The table lists every mark a finding can carry, signals and other inputs alike.
+
 | mark | means | moves severity | turned on by | applied |
 |---|---|---|---|---|
 | `↑ KEV` | the CVE is on CISA's Known Exploited Vulnerabilities catalog | to <span class="dr-crit">critical</span> | `config.exploitability.kev` | as the finding is ranked |
+| `KEV listed` | the CVE is on the catalog, and the finding was critical already, as [Already critical](#already-critical) describes | nothing | `config.exploitability.kev` | as the finding is ranked |
 | `↑ EPSS 0.62` | the EPSS score, printed to two places, is at or above `epssThreshold`, default 0.5 | up one level | `config.exploitability.epss` | as the finding is ranked |
 | `↑ malicious` | the package is in the OSSF Malicious Packages Project | to <span class="dr-crit">critical</span> | `config.dependencyHealth.enabled` | after every scanner finishes |
 | `↑ deprecated` | the publisher marked the version deprecated | up one level | `config.dependencyHealth.enabled` | after every scanner finishes |
@@ -134,15 +137,13 @@ Video: [The signals that move a finding up or down](https://youtu.be/Yh-AiEk5H8A
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version | down one level | `ships: images` on the component | after every scanner finishes |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit | holds the band at P3 | an `actions.lock` in the repository | as the finding is ranked |
 | `↓ kernel headers` | a scanner matched a kernel advisory to a kernel headers package in an image, such as `linux-libc-dev`, through the kernel source it is built from | holds the band at P4 | always on, see [Kernel headers](#kernel-headers) | as the finding is ranked |
+| `↑ floor` | a leaked credential, ranked at C1 whatever its component declares | nothing; the tier moves | always on, see [Context floor](#context-floor) | as the finding is ranked |
+| `↑ minimum` | a leaked credential, held at high whatever its scanner rated it | up to the control's minimum severity | always on, see [Where severity comes from](#where-severity-comes-from) | as the finding is ranked |
+| `↩ history` | the finding describes a commit rather than the current tree, so its path may be gone | nothing | `history: true` under `config.secrets.gitleaks` | as `gitleaks` reports it |
 
-Other marks share the line under a finding. `↑ floor` means a leaked credential, ranked at C1
-whatever its component declares, as [Context floor](#context-floor) describes. `↑ minimum` means a
-leaked credential, held at high whatever its scanner rated it, by the minimum severity in
-[Where severity comes from](#where-severity-comes-from); a finding both floors moved is marked
-`↑ floor`. `↩ history` means the finding describes a commit rather than the current tree, so its
-path may be gone; it moves nothing. A finding a signal raised and an unreachable verdict then lowered
-shows only the mark that decided its severity, `↓ unreachable`, and `report.json` keeps the raise
-under `escalation`. A finding with no mark was ranked by exposure, criticality and severity alone.
+A finding both floors moved is marked `↑ floor`. A finding a signal raised and an unreachable
+verdict then lowered shows only the mark that decided its severity, `↓ unreachable`, and
+`report.json` keeps the raise under `escalation`. A finding with no mark was ranked by exposure, criticality and severity alone.
 
 KEV and EPSS reach only findings that name a CVE, which is `sca`, `images` and an imported file that
 names its findings by CVE or lists one beside the rule id, and **Signals** counts the imported

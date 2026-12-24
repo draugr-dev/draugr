@@ -160,7 +160,7 @@ defined in [Signals](prioritization.md#signals), with what it moves and the key 
 | `↓ kernel headers` | a kernel advisory matched to a kernel headers package in an image, such as `linux-libc-dev`, which holds the band at P4 |
 | `↑ floor` | a leaked credential, ranked at C1 whatever its component declares |
 | `↑ minimum` | a leaked credential, held at high whatever its scanner rated it |
-| ↩ history | the finding describes a commit rather than the current tree, so its path may be gone |
+| `↩ history` | the finding describes a commit rather than the current tree, so its path may be gone |
 
 ## Counts
 

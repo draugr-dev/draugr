@@ -1087,20 +1087,6 @@ func ratingNote(r *sarif.Rating) string {
 	return r.Detail
 }
 
-// signalColor is the dataset's own color: the pair the dashboard reserves for exploitability,
-// deliberately outside the priority ramp, because those four colors already mean a band. A reader
-// learns them once and meets them everywhere.
-func signalColor(signal string) tui.Style {
-	switch signal {
-	case "kev":
-		return cAccent
-	case "epss":
-		return cInfo
-	default:
-		return tui.StyleStrong
-	}
-}
-
 // blobLinker turns a finding's location into a URL somebody can open.
 type blobLinker struct {
 	// revisions is the commit each repository was read at, keyed by the URL the descriptor named.
@@ -1170,10 +1156,12 @@ func blobBase(repo string) (string, bool) {
 // movement is one mark on a row whose band was argued with: which way it went, what argued, and
 // the Movement menu's value for it.
 type movement struct {
-	key   string
-	glyph string
-	label string
-	style tui.Style
+	key string
+	// signal is the signal an escalation's mark is for, and empty on every other mark.
+	signal string
+	glyph  string
+	label  string
+	style  tui.Style
 	// cve is the CVE KEV or EPSS matched where the row's rule id names none, the one among the
 	// finding's aliases. Empty otherwise, where the rule id beside the mark already names it.
 	cve string
@@ -1260,6 +1248,61 @@ const (
 	moveUntouched     = "untouched"
 )
 
+// consoleMarks is every mark a row can carry, in the order marks applies them, with the glyph, label
+// and style each prints with. marks takes every mark it applies from here, so a mark the report can
+// show is one this list holds, and the docs' tables of marks are held to it.
+//
+// An escalation has one mark per signal. EPSS's label is the start of what its row prints, which goes
+// on to the score, "↑ EPSS 0.62", because the number is the whole signal and "EPSS" alone says only
+// that a prediction exists. KEV and EPSS take the dataset's own color, the pair the dashboard
+// reserves for exploitability, deliberately outside the priority ramp, because those four colors
+// already mean a band. A reader learns them once and meets them everywhere.
+var consoleMarks = []movement{
+	{key: moveEscalation, signal: exploit.SignalKEV, glyph: "↑", label: "KEV", style: cAccent},
+	{key: moveEscalation, signal: exploit.SignalEPSS, glyph: "↑", label: "EPSS", style: cInfo},
+	{key: moveEscalation, signal: dephealth.SignalMalicious, glyph: "↑", label: "malicious", style: tui.StyleStrong},
+	{key: moveEscalation, signal: dephealth.SignalDeprecated, glyph: "↑", label: "deprecated", style: tui.StyleStrong},
+	// On the catalog and not raised by it: no glyph, because the band did not move.
+	{key: moveListed, label: "KEV listed", style: cAccent},
+	{key: moveFloor, glyph: "↑", label: "floor", style: cHigh},
+	{key: moveUnreachable, glyph: "↓", label: "unreachable", style: cInfo},
+	{key: moveNotShipped, glyph: "↓", label: "not shipped", style: cInfo},
+	{key: moveKernelHeaders, glyph: "↓", label: "kernel headers", style: cInfo},
+	{key: movePinned, glyph: "↓", label: "pinned", style: cInfo},
+	{key: moveMinimum, glyph: "↑", label: "minimum", style: cHigh},
+	{key: moveHistory, glyph: "↩", label: "history", style: cAccent},
+}
+
+// consoleMark is the mark consoleMarks holds under key, and for an escalation under its signal. A
+// signal the list does not hold is named by itself, in the style a signal without one of its own
+// takes, so a new signal still shows on the row before it has an entry.
+func consoleMark(key, signal string) movement {
+	for _, m := range consoleMarks {
+		if m.key == key && m.signal == signal {
+			return m
+		}
+	}
+	return movement{key: key, signal: signal, glyph: "↑", label: signal, style: tui.StyleStrong}
+}
+
+// escalationMark is the mark a signal's raise prints: its entry in consoleMarks, with EPSS's score in
+// the label, and the CVE the signal matched where the rule id names none.
+//
+// Short, because it sits between a finding's title and the things a reader acts on: the component,
+// the scanner and the fix. A publisher's deprecation notice can run to a paragraph and is not this.
+// It travels in full in the SARIF and the JSON, and the rendered report has the width to show it; a
+// terminal does not, and a sentence here pushes the fix off the screen to repeat a word already in
+// the label.
+func escalationMark(e *sarif.Escalation) movement {
+	m := consoleMark(moveEscalation, e.Signal)
+	// The detail EPSS records is the label and the score, "EPSS 0.62".
+	if e.Signal == exploit.SignalEPSS && e.Detail != "" {
+		m.label = e.Detail
+	}
+	m.cve = e.CVE
+	return m
+}
+
 // marks is every mark that stands on this finding, in the order the engine applies them. The one
 // rule list behind both the row's mark, movedBy, and the Movement menu's set, movements, so the two
 // cannot disagree about a finding.
@@ -1280,44 +1323,46 @@ func marks(f finding) []movement {
 	// row does not show.
 	lowered := unreachable || loweredAsNotShipped(f) || heldAsKernelHeaders(f)
 	if e := f.escalation; e != nil && !lowered {
-		out = append(out, movement{key: moveEscalation, glyph: "↑", label: signalLabel(e), style: signalColor(e.Signal), cve: e.CVE})
+		out = append(out, escalationMark(e))
 	}
 	// On the catalog and not raised by it, being critical already. Not a movement, the band is where
 	// the severity put it, and marked because the catalog is still the reason to fix it first. In the
 	// catalog's own words, beside the `↑ KEV` of a finding it did raise.
 	if f.escalation == nil && f.exploited != nil && f.exploited.Signal == exploit.SignalKEV && !lowered {
-		out = append(out, movement{key: moveListed, label: "KEV listed", style: signalColor(exploit.SignalKEV), cve: f.exploited.CVE})
+		m := consoleMark(moveListed, "")
+		m.cve = f.exploited.CVE
+		out = append(out, m)
 	}
 	// A control that declares its findings are not bounded by where the component sits.
 	if f.controlFloor() {
-		out = append(out, movement{key: moveFloor, glyph: "↑", label: "floor", style: cHigh})
+		out = append(out, consoleMark(moveFloor, ""))
 	}
 	if unreachable {
-		out = append(out, movement{key: moveUnreachable, glyph: "↓", label: "unreachable", style: cInfo})
+		out = append(out, consoleMark(moveUnreachable, ""))
 	}
 	// No binary built from the finding's dependency file installs its version.
 	if loweredAsNotShipped(f) {
-		out = append(out, movement{key: moveNotShipped, glyph: "↓", label: "not shipped", style: cInfo})
+		out = append(out, consoleMark(moveNotShipped, ""))
 	}
 	// Held at P4 because the package holds the kernel's headers and none of its code.
 	if heldAsKernelHeaders(f) {
-		out = append(out, movement{key: moveKernelHeaders, glyph: "↓", label: "kernel headers", style: cInfo})
+		out = append(out, consoleMark(moveKernelHeaders, ""))
 	} else if f.priorityCap != "" {
 		// Held at P3 because the repository's lockfile pins the reference the finding is about.
-		out = append(out, movement{key: movePinned, glyph: "↓", label: "pinned", style: cInfo})
+		out = append(out, consoleMark(movePinned, ""))
 	}
 	// The control's minimum severity raised the scanner's rating, and the floored rating is the one
 	// printed: no signal raised it further and no verdict lowered it. Named apart from the context
 	// floor's "floor": that one moves the tier and leaves severity alone, this one moves the severity
 	// printed beside the mark.
 	if f.severityFloor != "" && f.escalation == nil && !lowered {
-		out = append(out, movement{key: moveMinimum, glyph: "↑", label: "minimum", style: cHigh})
+		out = append(out, consoleMark(moveMinimum, ""))
 	}
 	// Not a band that moved, and marked for the same reason the others are: the location is a path in
 	// a commit rather than in the tree, and a reader who takes it for the current tree reads a finding
 	// that is still live as one already cleaned up.
 	if f.historical {
-		out = append(out, movement{key: moveHistory, glyph: "↩", label: "history", style: cAccent})
+		out = append(out, consoleMark(moveHistory, ""))
 	}
 	return out
 }
@@ -3914,31 +3959,6 @@ func jobPath(c *ci.Context) string {
 		return c.Workflow
 	default:
 		return c.Job
-	}
-}
-
-// signalLabel is what a mark says on one line of a report.
-//
-// Short, because it sits between a finding's title and the things a reader acts on: the component,
-// the scanner and the fix. EPSS is the exception that earns its value, because the number is the
-// whole signal and "EPSS" alone says only that a prediction exists.
-//
-// A publisher's deprecation notice can run to a paragraph and is not this. It travels in full in
-// the SARIF and the JSON, and the rendered report has the width to show it; a terminal does not,
-// and a sentence here pushes the fix off the screen to repeat a word already in the label.
-func signalLabel(e *sarif.Escalation) string {
-	switch e.Signal {
-	case exploit.SignalKEV:
-		return "KEV"
-	case dephealth.SignalMalicious:
-		return "malicious"
-	case dephealth.SignalDeprecated:
-		return "deprecated"
-	default: // EPSS, whose detail carries the score
-		if e.Detail != "" {
-			return e.Detail
-		}
-		return "EPSS"
 	}
 }
 
