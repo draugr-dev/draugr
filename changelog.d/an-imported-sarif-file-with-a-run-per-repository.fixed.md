@@ -1,0 +1,1 @@
+- **An imported SARIF file with a run per repository counts each repository's findings.** Where one file's runs name different repositories of a component, a result reported in both is a finding in each, rather than one finding with the other stated as a repeat. Findings from a file about one repository keep their fingerprints.

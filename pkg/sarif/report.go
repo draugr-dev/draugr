@@ -131,9 +131,11 @@ type Result struct {
 	// repository the component declares, or the one of several that the file's
 	// versionControlProvenance names. Empty where neither says, and on every native finding.
 	//
-	// Held for the run and never written. Repository stays empty on an imported finding, because the
-	// file names none, and its fingerprint and every report read it that way; correlation reads this
-	// to join the finding to the native copy in the same repository.
+	// Held for the run and never written. Repository stays empty on an imported finding from a file
+	// about one repository, and its fingerprint and every report read it that way; correlation reads
+	// this to join the finding to the native copy in the same repository. Where a file's runs are about
+	// several of the component's repositories, the import sets Repository to this too, since only the
+	// repository tells the same result about two of them apart.
 	ImportedRepository string `json:"-"`
 	// ImportFormat is, on a finding read from a tool's own JSON rather than its SARIF, the format the
 	// import named, such as trivy-json. Empty on a finding from a SARIF file and on every native one.

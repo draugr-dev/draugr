@@ -540,8 +540,17 @@ func toolJSON(ft plugin.FileTarget) string {
 //
 // A finding about an image is placed in no repository: its location is the image's reference, which
 // names nothing in a checkout.
+//
+// Where the file's runs are about more than one of the component's repositories, each finding placed
+// in one also names it in Repository, as a native finding does, and so carries it in its fingerprint.
+// Two services that each pin one vulnerable package each have the flaw, and without the repository
+// their two findings are alike in everything the fingerprint compares: foldRepeats and the control's
+// merge would count them as one and take the other repository's finding out of the count. A file
+// about one repository leaves Repository empty. A finding's fingerprint is its identity across runs,
+// and one that moved would read as new beside a base report that recorded it before.
 func placeImported(results []sarif.Result, meta importLog, repos []plugin.RepositoryTarget) {
 	next := 0
+	var places []string
 	for _, run := range meta.Runs {
 		var named []string
 		for _, vcp := range run.VersionControlProvenance {
@@ -552,16 +561,25 @@ func placeImported(results []sarif.Result, meta importLog, repos []plugin.Reposi
 		where := ""
 		if repo, ok := repositoryOf(named, repos); ok {
 			where = repo.Source()
+			if !slices.Contains(places, where) {
+				places = append(places, where)
+			}
 		}
 		for range run.Results {
 			if next >= len(results) {
-				return
+				break
 			}
 			if results[next].Image == "" {
 				results[next].ImportedRepository = where
 			}
 			next++
 		}
+	}
+	if len(places) < 2 {
+		return
+	}
+	for i := range results {
+		results[i].Repository = results[i].ImportedRepository
 	}
 }
 
@@ -694,7 +712,10 @@ func keepOnly[T any](items []T, keep []bool) []T {
 // A merge would fold them anyway, since one fingerprint is one finding, and without a word, so a
 // file that lists a finding twice would read exactly like one that lists it once. Folded here
 // instead, where the count can be stated. Compared as the engine will stamp them, under the import
-// scanner, because every finding of one file gets the same component and repository.
+// scanner, because every finding of one file gets the same component. The repository is compared
+// wherever placeImported set it, in a file about several of the component's repositories: a finding
+// about one repository is never a repeat of the same result about another, and folding it would take
+// that repository's finding out of the count.
 func foldRepeats(results []sarif.Result) ([]bool, int) {
 	keep := make([]bool, len(results))
 	seen := make(map[string]bool, len(results))
