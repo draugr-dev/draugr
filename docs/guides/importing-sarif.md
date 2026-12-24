@@ -749,9 +749,18 @@ imports:
 - **The fixed version is read from Snyk's `fixedIn`**: the versions above the installed one, joined
   with commas.
 - **An npm package carries its package URL**, and so merges with `trivy-fs`'s copy of the advisory.
-  A Go finding names the package Snyk names, such as `golang.org/x/text/language`, where Trivy and
-  govulncheck name its module, `golang.org/x/text`, so a component that runs either beside the import
-  counts that advisory twice (https://github.com/draugr-dev/draugr/issues/2784).
+- **A Go finding is named by its module**, as Trivy and govulncheck name it, so it merges with their
+  copy of the advisory and takes govulncheck's reachability. Snyk names the Go package,
+  `golang.org/x/text/language`, and Draugr reads the module from the `go.mod` Snyk tested, in the
+  component's checkout: the longest module path its `require` lines list that is the package path
+  or starts it followed by `/`, here `golang.org/x/text`. The detail keeps Snyk's package, as
+  `Snyk names the package golang.org/x/text/language.` Two packages of one module with the same
+  advisory are one finding.
+- **A Go finding keeps the package Snyk names** where Draugr cannot read the module: the `go.mod`
+  is not in a local checkout of the component (a remote repository, a path outside the checkouts,
+  or a relative path in a component of several repositories), cannot be read or parsed, or requires
+  no module that holds the package. That finding counts apart from Trivy's and govulncheck's copy of
+  the advisory.
 - **Rated by the CVSS score Snyk gives the advisory**, the one its SARIF writes as
   `security-severity`, else by Snyk's severity: `critical`, `high`, `medium` and `low` as their bands.
   The file states its own rating, so the import takes no `severity` mapping.

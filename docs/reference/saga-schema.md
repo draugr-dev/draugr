@@ -482,8 +482,9 @@ components:
   their package, installed version, fixed version, CVE and the advisory's severity
   ([Import Semgrep](../guides/importing-sarif.md#import-semgrep)).
 - **`snyk-json`**: what `snyk test --json-file-output=<file>` writes, of one project or, with
-  `--all-projects`, a list of them, for `sca` only. Each vulnerable package is read with its name,
-  installed version, the versions that fix it, the dependency that brings it in, CVE, CWE, and CVSS
+  `--all-projects`, a list of them, for `sca` only. Each vulnerable package is read with its name
+  (for Go, its module, where the checkout's `go.mod` requires one holding the package), installed
+  version, the versions that fix it, the dependency that brings it in, CVE, CWE, and CVSS
   score or Snyk's severity, and each vulnerability the `.snyk` policy ignores as the tool's
   suppression, with its expiry. License issues are not read
   ([Import Snyk Open Source](../guides/importing-sarif.md#import-snyk-open-source)).
