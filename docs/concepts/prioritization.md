@@ -143,7 +143,8 @@ The table lists every mark a finding can carry, signals and other inputs alike.
 
 A finding both floors moved is marked `↑ floor`. A finding a signal raised and an unreachable
 verdict then lowered shows only the mark that decided its severity, `↓ unreachable`, and
-`report.json` keeps the raise under `escalation`. A finding with no mark was ranked by exposure, criticality and severity alone.
+`report.json` keeps the raise under `escalation`. A finding with no mark was ranked by exposure,
+criticality and severity alone.
 
 KEV and EPSS reach only findings that name a CVE, which is `sca`, `images` and an imported file that
 names its findings by CVE or lists one beside the rule id, and **Signals** counts the imported
