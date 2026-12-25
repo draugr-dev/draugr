@@ -208,8 +208,11 @@ func gitleaksMissedReason(missed map[string]gitleaksMissed) string {
 		}
 	}
 	n := len(missed)
-	return fmt.Sprintf("%s a commit and %s nothing aside: %s · write <file>:<rule>:<line> to match a tree scan",
-		english.Count(n, "entry")+english.Choose(n, " names", " name"), english.Choose(n, "sets", "set"), english.And(whys))
+	// The commit form is what Gitleaks' own history scans match, so the advice is to add the tree
+	// form beside each entry, never to replace it.
+	return fmt.Sprintf("%s a commit and %s nothing aside: %s · add %s again without its commit, <file>:<rule>:<line>, to match a tree scan",
+		english.Count(n, "entry")+english.Choose(n, " names", " name"), english.Choose(n, "sets", "set"), english.And(whys),
+		english.Choose(n, "it", "each of these"))
 }
 
 // gitleaksSetAsideByCommit marks as set aside each result of a tree pass's report that an entry of
