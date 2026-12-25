@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"testing"
+
+	"github.com/draugr-dev/draugr/internal/standin"
 )
 
 // deepenSource is a repository of three commits. Line 2 of app.env was written by the first, and
@@ -108,9 +110,7 @@ func writeScript(t *testing.T, path, marker string) {
 		t.Fatal(err)
 	}
 	body := "#!/bin/sh\n: > '" + marker + "'\n"
-	if err := os.WriteFile(path, []byte(body), 0o700); err != nil { // #nosec G306 -- a hook has to be executable
-		t.Fatal(err)
-	}
+	standin.Write(t, path, []byte(body), 0o700)
 }
 
 // markersIn lists what dir holds.
