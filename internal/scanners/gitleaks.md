@@ -151,12 +151,22 @@ the entry names, written in full, since Gitleaks' history scan names the commit 
 Its suppression's reason quotes the entry and names the commit, and the run's `scanner exclusions`
 count includes it.
 
+A repository on this machine, such as `draugr scan .` or a `url` that is a path, is cloned one
+commit deep by default. Where an entry naming a commit is at a finding's path, rule and line, Draugr
+first fetches that repository's history into the clone, so the entry can apply. Git runs in the
+clone and reads the repository through `git-upload-pack`, as the clone itself did, so nothing the
+repository's own configuration or hooks name is run. A remote URL is never fetched from, because
+that would download its whole history, and a clone scoped with `paths`, which is sparse, is left
+as it is.
+
 Anything short of that leaves the finding reported: a clone with no history, which is the default
-shallow clone and a `--working-tree` copy, a line changed or moved since that commit, a commit
-written short, or a `git blame` that fails, as it does in a partial clone of a repository scoped
-with `paths` and a `revision`. A full clone is made with `history: true`, and with a `revision`
-on a repository not scoped with `paths`. The `.gitleaksignore` file then gets an `unread-files`
-caveat saying how many entries set nothing aside and why, such as
+shallow clone of a remote, a clone scoped with `paths`, a clone of a repository that is itself
+shallow, and a `--working-tree` copy; a line changed or moved since that commit; a commit written
+short; a fetch that fails, which the run's log names; or a `git blame` that fails, as it does in a
+partial clone of a repository scoped with `paths` and a `revision`. A full clone is made with
+`history: true`, and with a `revision` on a repository not scoped with `paths`. The
+`.gitleaksignore` file then gets an `unread-files` caveat saying how many entries set nothing aside
+and why, such as
 `1 entry names a commit and sets nothing aside: the checkout holds no history to match it in · write
 <file>:<rule>:<line> to match a tree scan`. An entry for a line no tree finding is on is not counted:
 it was written for a secret no longer in the tree, which the history pass matches it against.

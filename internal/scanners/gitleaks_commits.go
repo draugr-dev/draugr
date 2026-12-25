@@ -29,14 +29,20 @@ import (
 // and line whose line last changed in the entry's commit is on the line as the owner reviewed it. It
 // is set aside as the scanner's own exclusion, with the entry and the commit in its reason.
 //
-// Anything short of that leaves the finding reported: no history, a shallow clone, a blame that
-// fails, a line changed since the commit, or a commit the entry abbreviates, which Gitleaks never
-// matches either. A changed line may hold a different secret, and one set aside on a near match is
-// a secret nobody is shown again. The run says how many entries set nothing aside, and why.
+// A shallow clone of a repository on this machine is deepened from it first (see
+// git.DeepenFromLocalSource). Anything short of the match leaves the finding reported: no history,
+// as in a shallow clone of a remote or of a source that is itself shallow, a blame that fails, a
+// line changed since the commit, or a commit the entry abbreviates, which Gitleaks never matches
+// either. A changed line may hold a different secret, and one set aside on a near match is a secret
+// nobody is shown again. The run says how many entries set nothing aside, and why.
 
 // gitleaksLineHistories says which commit last changed each of lines in a file. A var so a test can
 // make it fail.
 var gitleaksLineHistories = git.LineHistories
+
+// gitleaksDeepen fetches the history of a shallow clone of a repository on this machine from it. A
+// var so a test can make it fail.
+var gitleaksDeepen = git.DeepenFromLocalSource
 
 // gitleaksLineKey is what a .gitleaksignore entry names besides a commit: a path relative to the
 // repository root, a rule and a line.
@@ -230,6 +236,13 @@ func gitleaksSetAsideByCommit(ctx context.Context, dir string, report []byte) ([
 		return report, nil, nil
 	}
 
+	// A scan of a repository on this machine clones it one commit deep unless told otherwise, and
+	// blame there names the clone's boundary for every older line. The source is on this machine, so
+	// the clone fetches its history from it before blame; a remote is never fetched from.
+	if _, err := gitleaksDeepen(ctx, dir); err != nil {
+		slog.WarnContext(ctx, "could not fetch the history of a local repository into its shallow clone, so a .gitleaksignore entry naming a commit sets nothing aside there",
+			"error", err.Error())
+	}
 	histories := gitleaksBlame(ctx, dir, lines)
 	missed := map[string]gitleaksMissed{}
 	setAside := 0

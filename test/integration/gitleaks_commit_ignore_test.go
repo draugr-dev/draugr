@@ -16,8 +16,9 @@ import (
 // A .gitleaksignore entry a history scan writes names the commit that added the line. Gitleaks
 // matches it only in a scan of history, and Draugr's tree pass sets the tree finding aside where
 // the checkout holds the history and git blame shows the line last changed in that commit: with
-// `history: true`, and with a revision named, both of which clone the whole history. The default
-// shallow clone cannot tell, so the finding stays reported and the run says why.
+// `history: true`, and with a revision named, both of which clone the whole history, and in the
+// default shallow clone of a repository on this machine, which is deepened from it first. A source
+// that is itself shallow has no history to give, so the finding stays reported and the run says why.
 func TestAnEntryNamingACommitSetsTheTreeFindingAsideWhereTheHistoryIsThere(t *testing.T) {
 	requireTool(t, "gitleaks", "the entry is matched against Gitleaks's own findings")
 	requireTool(t, "git", "the scan clones the repository and blames the line")
@@ -55,8 +56,11 @@ func TestAnEntryNamingACommitSetsTheTreeFindingAsideWhereTheHistoryIsThere(t *te
 		return ""
 	}
 
-	t.Run("shallow clone", func(t *testing.T) {
-		report := scan(t, plugin.RepositoryTarget{URL: dir}, plugin.Config{})
+	t.Run("a shallow source", func(t *testing.T) {
+		// The source holds the tip alone, so the clone of it has no history to fetch.
+		shallow := t.TempDir()
+		gitIn(t, shallow, "clone", "--quiet", "--no-local", "--depth", "1", dir, ".")
+		report := scan(t, plugin.RepositoryTarget{URL: shallow}, plugin.Config{})
 		if got := strings.Join(ruleAndPath(report), "\n"); got != "private-key id_rsa" {
 			t.Errorf("reported\n%s\nwant private-key id_rsa", got)
 		}
@@ -69,6 +73,7 @@ func TestAnEntryNamingACommitSetsTheTreeFindingAsideWhereTheHistoryIsThere(t *te
 		target plugin.RepositoryTarget
 		cfg    plugin.Config
 	}{
+		"shallow clone":    {plugin.RepositoryTarget{URL: dir}, plugin.Config{}},
 		"history: true":    {plugin.RepositoryTarget{URL: dir}, plugin.Config{"history": true}},
 		"a revision named": {plugin.RepositoryTarget{URL: dir, Revision: revision}, plugin.Config{}},
 	} {

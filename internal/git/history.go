@@ -139,7 +139,8 @@ func LineHistories(ctx context.Context, file string, lines []int) map[int]saga.L
 	return out
 }
 
-// historyGit runs one read-only git command in dir.
+// historyGit runs one git command in dir. Each reads the repository's history, apart from the fetch
+// with which DeepenFromLocalSource writes it, which allows the file transport and no other.
 //
 // The environment shuts out what could make a lookup reach the network or read anything other
 // than the repository's own history: a partial clone may not fetch the objects blame asks for,
