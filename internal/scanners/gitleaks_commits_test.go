@@ -1,8 +1,11 @@
 package scanners
 
 import (
+	"bytes"
 	"context"
+	"errors"
 	"fmt"
+	"log/slog"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -386,16 +389,69 @@ func TestALineEditedAfterTheEntrysCommitStaysReported(t *testing.T) {
 	}
 }
 
-// A shallow clone holds no history to tell which commit last changed a line, and a copy of the
-// working tree holds none at all: the finding stays reported, and the run says the entry could not
-// be matched for want of history.
-func TestAShallowCloneLeavesACommitKeyedFindingReported(t *testing.T) {
+// A shallow clone of a repository on this machine, the clone a scan of a local path makes by
+// default, is deepened from its source before blame, so an entry naming the commit that added the
+// line sets the finding aside there as it does where the scan cloned the whole history.
+func TestAShallowCloneOfALocalSourceIsDeepenedToMatchAnEntry(t *testing.T) {
+	src := newHistoryRepo(t)
+	added := src.commit(map[string]string{"app.env": "name = demo\n" + keyedSecret + "\n"})
+	entry := added + ":app.env:generic-api-key:2"
+	src.commit(map[string]string{".gitleaksignore": entry + "\n", "README.md": "demo\n"})
+
+	clones := t.TempDir()
+	gitIn(t, clones, "clone", "--quiet", "--no-local", "--depth", "1", src.dir, "clone")
+	rep, _ := scanKeyed(t, filepath.Join(clones, "clone"), leak{"generic-api-key", "app.env", 2, "aaaaaaaaaaaaaaaaaaaaaaaa"})
+	sup := suppressionsByLine(t, rep)[2]
+	if want := ".gitleaksignore entry " + entry + ": the line last changed in " + added; sup == nil || sup.Justification != want {
+		t.Errorf("suppression %+v, want the justification %q", sup, want)
+	}
+	if note := ignoreNote(rep); note != "" {
+		t.Errorf("the run says %q about an entry that applied", note)
+	}
+}
+
+// A fetch that fails changes nothing else: the finding stays reported for want of history, as it
+// would without the fetch, and the run's log names the error.
+func TestADeepenThatFailsLeavesTheFindingReportedAndSaysWhy(t *testing.T) {
+	was := gitleaksDeepen
+	gitleaksDeepen = func(context.Context, string) (bool, error) {
+		return false, errors.New("git fetch from /src: exit status 128: fatal: the source went away")
+	}
+	t.Cleanup(func() { gitleaksDeepen = was })
+	var logged bytes.Buffer
+	previous := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logged, nil)))
+	t.Cleanup(func() { slog.SetDefault(previous) })
+
+	src := newHistoryRepo(t)
+	added := src.commit(map[string]string{"app.env": "name = demo\n" + keyedSecret + "\n"})
+	src.commit(map[string]string{".gitleaksignore": added + ":app.env:generic-api-key:2\n", "README.md": "demo\n"})
+	clones := t.TempDir()
+	gitIn(t, clones, "clone", "--quiet", "--no-local", "--depth", "1", src.dir, "clone")
+
+	rep, _ := scanKeyed(t, filepath.Join(clones, "clone"), leak{"generic-api-key", "app.env", 2, "aaaaaaaaaaaaaaaaaaaaaaaa"})
+	if sup := suppressionsByLine(t, rep)[2]; sup != nil {
+		t.Errorf("set aside without the history to check it: %+v", sup)
+	}
+	if note := ignoreNote(rep); !strings.Contains(note, "no history") {
+		t.Errorf("the run says %q, want that the checkout has no history to match the entry in", note)
+	}
+	if !strings.Contains(logged.String(), "level=WARN") || !strings.Contains(logged.String(), "the source went away") {
+		t.Errorf("logged %q, want a warning naming the fetch's error", logged.String())
+	}
+}
+
+// A clone of a source that is itself shallow gains no history from it, and a copy of the working
+// tree holds none at all: the finding stays reported, and the run says the entry could not be
+// matched for want of history.
+func TestWithoutHistoryACommitKeyedFindingStaysReported(t *testing.T) {
 	src := newHistoryRepo(t)
 	added := src.commit(map[string]string{"app.env": "name = demo\n" + keyedSecret + "\n"})
 	src.commit(map[string]string{".gitleaksignore": added + ":app.env:generic-api-key:2\n", "README.md": "demo\n"})
 
-	shallow := t.TempDir()
-	gitIn(t, shallow, "clone", "--quiet", "--depth", "1", "file://"+src.dir, ".")
+	clones := t.TempDir()
+	gitIn(t, clones, "clone", "--quiet", "--no-local", "--depth", "1", src.dir, "shallow-source")
+	gitIn(t, clones, "clone", "--quiet", "--no-local", "--depth", "1", filepath.Join(clones, "shallow-source"), "clone")
 
 	copied := t.TempDir()
 	for _, name := range []string{"app.env", ".gitleaksignore"} {
@@ -404,7 +460,7 @@ func TestAShallowCloneLeavesACommitKeyedFindingReported(t *testing.T) {
 		}
 	}
 
-	for name, dir := range map[string]string{"shallow clone": shallow, "working-tree copy": copied} {
+	for name, dir := range map[string]string{"clone of a shallow source": filepath.Join(clones, "clone"), "working-tree copy": copied} {
 		rep, _ := scanKeyed(t, dir, leak{"generic-api-key", "app.env", 2, "aaaaaaaaaaaaaaaaaaaaaaaa"})
 		if sup := suppressionsByLine(t, rep)[2]; sup != nil {
 			t.Errorf("%s: set aside without the history to check it: %+v", name, sup)
@@ -427,5 +483,39 @@ func TestAnAbbreviatedCommitSetsNothingAside(t *testing.T) {
 	}
 	if note := ignoreNote(rep); !strings.Contains(note, "abbreviated") {
 		t.Errorf("the run says %q, want that the commit is abbreviated", note)
+	}
+}
+
+// An entry naming a commit the branch's history does not hold, as a history scan of a branch later
+// merged by squash writes, stays reported, and the run says that is why, not that the line changed.
+func TestAnEntryNamingACommitOutsideTheBranchSaysSo(t *testing.T) {
+	r := newHistoryRepo(t)
+	r.commit(map[string]string{
+		"app.env":         "name = demo\n" + keyedSecret + "\n",
+		".gitleaksignore": strings.Repeat("1", 40) + ":app.env:generic-api-key:2\n",
+	})
+	rep, _ := scanKeyed(t, r.dir, leak{"generic-api-key", "app.env", 2, "aaaaaaaaaaaaaaaaaaaaaaaa"})
+	if sup := suppressionsByLine(t, rep)[2]; sup != nil {
+		t.Errorf("a finding set aside by a commit outside the branch: %+v", sup)
+	}
+	if note := ignoreNote(rep); !strings.Contains(note, "not in the history of the branch scanned") || strings.Contains(note, "changed since") {
+		t.Errorf("the run says %q, want that the commit is not in the branch's history", note)
+	}
+}
+
+// Where git cannot say whether the commit is in the history, the entry is counted as one whose
+// history git could not read, never as a line that changed.
+func TestACommitGitCannotPlaceIsHistoryUnread(t *testing.T) {
+	was := gitleaksInHistory
+	t.Cleanup(func() { gitleaksInHistory = was })
+	gitleaksInHistory = func(context.Context, string, string) (bool, error) { return false, errors.New("git merge-base: boom") }
+	r := newHistoryRepo(t)
+	r.commit(map[string]string{
+		"app.env":         "name = demo\n" + keyedSecret + "\n",
+		".gitleaksignore": strings.Repeat("1", 40) + ":app.env:generic-api-key:2\n",
+	})
+	rep, _ := scanKeyed(t, r.dir, leak{"generic-api-key", "app.env", 2, "aaaaaaaaaaaaaaaaaaaaaaaa"})
+	if note := ignoreNote(rep); !strings.Contains(note, "git could not read") {
+		t.Errorf("the run says %q, want that git could not read the history", note)
 	}
 }

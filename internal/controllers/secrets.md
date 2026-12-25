@@ -104,7 +104,9 @@ root `.` with `no files read`.
 
 `.gitleaksignore` is named where entries that name a commit, as a history scan writes them, set
 nothing aside in the tree, with how many and why; the findings they were written for are reported.
-[`gitleaks`](../scanners/gitleaks.md#exclusions) says when such an entry applies to the tree.
+[`gitleaks`](../scanners/gitleaks.md#exclusions) says when such an entry applies to the tree. A
+shallow clone of a repository on this machine fetches the history first, so the entry can apply; a
+clone of a remote URL, or of a repository that is itself shallow, still has none to match it in.
 
 If the archive cannot hold a secret you answer for, add it to the repository's `ignore` and the
 caveat goes. To fail the run on a skipped file, set `config.gate.failOnCaveats: [unread-files]`, or pass
