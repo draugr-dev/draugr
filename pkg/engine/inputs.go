@@ -53,7 +53,8 @@ type UnreadInput struct {
 	// what stopped Trivy rendering the chart, as `run helm dependency build; redis not in
 	// charts/`. For a file searched for
 	// secrets, "archive extension, not read" and what to do about it, or at the repository root
-	// "no files read". For a source file Semgrep skipped or did not finish, `over 1 MB, not scanned`
+	// "no files read". For a .gitleaksignore, how many of its entries naming a commit set nothing
+	// aside in the tree, and why. For a source file Semgrep skipped or did not finish, `over 1 MB, not scanned`
 	// and what to do about it, or the rules that
 	// timed out on it, as `1 rule timed out, not checked: "x"`. For a go.mod, why govulncheck could
 	// not load the module.

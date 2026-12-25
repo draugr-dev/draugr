@@ -1453,6 +1453,8 @@ type Input struct {
 	// "no pinned versions", "no packages read", or "not parsed: " and the parser's error. For a
 	// Terraform file, the module blocks it calls that the scanner could not load, as `module "vpc"
 	// not loaded`. For a file searched for secrets, "archive extension, not read" and what to do about it, or "no files read" against the repository root.
+	// For a .gitleaksignore, how many of its entries naming a commit set nothing aside in the tree,
+	// and why.
 	// For a source file, why a SAST scanner did not check all of it, as `over 1 MB, not scanned`
 	// and what to do about it, or `1 rule timed out, not checked: "x"`. For a go.mod, why govulncheck could not load the
 	// module, as `not loaded by govulncheck: main.go:5:2: undefined: Assets`.

@@ -102,6 +102,10 @@ CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that d
 A repository of which Gitleaks read nothing, while it holds a file with content, is named at its
 root `.` with `no files read`.
 
+`.gitleaksignore` is named where entries that name a commit, as a history scan writes them, set
+nothing aside in the tree, with how many and why; the findings they were written for are reported.
+[`gitleaks`](../scanners/gitleaks.md#exclusions) says when such an entry applies to the tree.
+
 If the archive cannot hold a secret you answer for, add it to the repository's `ignore` and the
 caveat goes. To fail the run on a skipped file, set `config.gate.failOnCaveats: [unread-files]`, or pass
 `--fail-on-caveats unread-files` for one run.
