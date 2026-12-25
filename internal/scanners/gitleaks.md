@@ -169,9 +169,11 @@ names; or a `git blame` that fails, as it does in a partial clone of a repositor
 `paths` and a `revision`. A full clone is made with `history: true`, and with a `revision` on a
 repository not scoped with `paths`. The `.gitleaksignore` file then gets an `unread-files` caveat
 saying how many entries set nothing aside and why, such as `1 entry names a commit and sets nothing
-aside: the checkout holds no history to match it in · write <file>:<rule>:<line> to match a tree
-scan`. An entry for a line no tree finding is on is not counted: it was written for a secret no
-longer in the tree, which the history pass matches it against.
+aside: the checkout holds no history to match it in · add it again without its commit,
+<file>:<rule>:<line>, to match a tree scan`. Add the tree form beside an entry rather than in its
+place: Gitleaks' own history scans match the form that names a commit. An entry for a line no tree
+finding is on is not counted: it was written for a secret no longer in the tree, which the history
+pass matches it against.
 
 Gitleaks writes nothing about what the file set aside, and it reads the file from the directory it
 scans as well as from `--gitleaks-ignore-path`. So where the checkout holds one, each pass runs once

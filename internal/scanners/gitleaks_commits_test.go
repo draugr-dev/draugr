@@ -90,13 +90,14 @@ func TestTheRunSaysWhyEntriesNamingACommitSetNothingAside(t *testing.T) {
 	}{
 		{map[string]gitleaksMissed{"a": gitleaksNoHistory},
 			"1 entry names a commit and sets nothing aside: the checkout holds no history to match it in · " +
-				"write <file>:<rule>:<line> to match a tree scan"},
+				"add it again without its commit, <file>:<rule>:<line>, to match a tree scan"},
 		{map[string]gitleaksMissed{"a": gitleaksChanged, "b": gitleaksChanged},
 			"2 entries name a commit and set nothing aside: their lines have changed since that commit · " +
-				"write <file>:<rule>:<line> to match a tree scan"},
+				"add each of these again without its commit, <file>:<rule>:<line>, to match a tree scan"},
 		{map[string]gitleaksMissed{"a": gitleaksAbbreviated, "b": gitleaksHistoryUnread, "c": gitleaksHistoryUnread},
 			"3 entries name a commit and set nothing aside: 2 whose line's history git could not read and " +
-				"1 with an abbreviated commit · write <file>:<rule>:<line> to match a tree scan"},
+				"1 with an abbreviated commit · add each of these again without its commit, <file>:<rule>:<line>, " +
+				"to match a tree scan"},
 	} {
 		if got := gitleaksMissedReason(c.missed); got != c.want {
 			t.Errorf("%v:\n got %s\nwant %s", c.missed, got, c.want)
