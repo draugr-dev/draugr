@@ -4,17 +4,25 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"path/filepath"
 	"strings"
 	"sync"
 	"time"
+	"unicode"
 )
 
 // deepenTimeout bounds the fetch that deepens a shallow clone from a source on this machine. A local
 // fetch moves objects through a pipe rather than over a network, and most histories arrive in
 // seconds; past this, the clone stays shallow rather than holding up the scan.
 const deepenTimeout = 2 * time.Minute
+
+// deepenMaxBytes bounds the source's object store that a deepen copies. Whether to deepen is decided
+// by the repository being scanned, through its .gitleaksignore, so the scanned repository must not
+// be able to fill the temporary directory, which may be memory, with its whole history. A var so a
+// test can lower it.
+var deepenMaxBytes int64 = 2 << 30
 
 // deepening holds one lock per clone. A run shares one checkout between its jobs, and two jobs on it,
 // such as those of two components naming one repository, could otherwise run two fetches into one
@@ -40,6 +48,11 @@ var deepening sync.Map
 // A checkout a Pool has made read-only has its .git made writable for the fetch and read-only again
 // after it. The working tree is not touched.
 func DeepenFromLocalSource(ctx context.Context, clone string) (bool, error) {
+	// Draugr makes its clones in the temporary directory. Anything else may be somebody's own
+	// repository, whose history this would rewrite.
+	if !underTempDir(clone) {
+		return false, nil
+	}
 	gitDir := filepath.Join(clone, ".git")
 	if info, err := os.Lstat(gitDir); err != nil || !info.IsDir() {
 		return false, nil
@@ -83,6 +96,13 @@ func DeepenFromLocalSource(ctx context.Context, clone string) (bool, error) {
 	}
 	if strings.TrimSpace(string(shallow)) != "true" {
 		return false, nil
+	}
+	size, ok := objectStoreBytes(source)
+	switch {
+	case !ok:
+		return false, fmt.Errorf("the object store of %s could not be measured, so its history was not fetched", source)
+	case size > deepenMaxBytes:
+		return false, fmt.Errorf("the object store of %s holds %d MiB, over the %d MiB a deepen copies", source, size>>20, deepenMaxBytes>>20)
 	}
 
 	if info, err := os.Lstat(gitDir); err == nil && info.Mode().Perm()&0o200 == 0 {
@@ -141,10 +161,56 @@ func configList(out []byte) map[string]string {
 	return settings
 }
 
-// deepenFailure words a git call that failed while deepening a clone.
+// underTempDir reports whether dir lies inside the temporary directory.
+func underTempDir(dir string) bool {
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return false
+	}
+	rel, err := filepath.Rel(filepath.Clean(os.TempDir()), abs)
+	return err == nil && rel != "." && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator))
+}
+
+// objectStoreBytes is the size of the files in source's object store, the most a fetch of its whole
+// history copies, and false where it cannot be measured: a .git that is a file, as a linked worktree
+// or a submodule has, keeps its objects elsewhere. Links are not followed.
+func objectStoreBytes(source string) (int64, bool) {
+	objects := filepath.Join(source, ".git", "objects")
+	if info, err := os.Lstat(objects); err != nil || !info.IsDir() {
+		objects = filepath.Join(source, "objects") // a bare repository
+		if info, err := os.Lstat(objects); err != nil || !info.IsDir() {
+			return 0, false
+		}
+	}
+	var total int64
+	err := filepath.WalkDir(objects, func(_ string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if d.Type().IsRegular() {
+			info, err := d.Info()
+			if err != nil {
+				return err
+			}
+			total += info.Size()
+		}
+		return nil
+	})
+	return total, err == nil
+}
+
+// deepenFailure words a git call that failed while deepening a clone: its first line, with any
+// control character dropped, since git's stderr carries what the source's upload-pack printed.
 func deepenFailure(ctx context.Context, what string, err error) error {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return fmt.Errorf("%s did not answer within %s", what, deepenTimeout)
 	}
-	return fmt.Errorf("%s: %w", what, err)
+	msg, _, _ := strings.Cut(err.Error(), "\n")
+	msg = strings.Map(func(r rune) rune {
+		if unicode.IsControl(r) {
+			return -1
+		}
+		return r
+	}, msg)
+	return fmt.Errorf("%s: %s", what, msg)
 }

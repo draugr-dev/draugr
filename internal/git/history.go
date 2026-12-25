@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -149,8 +150,11 @@ func LineHistories(ctx context.Context, file string, lines []int) map[int]saga.L
 func historyGit(ctx context.Context, dir string, args ...string) ([]byte, error) {
 	full := append([]string{"-C", dir, "-c", "protocol.allow=never"}, args...)
 	cmd := exec.CommandContext(ctx, "git", full...) // #nosec G204 -- fixed subcommands; the paths come from the descriptor being scanned
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(withoutRepositoryEnv(os.Environ()),
 		"LC_ALL=C", "GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0")
+	// A killed git can leave a child such as upload-pack holding stderr open; past this, Wait stops
+	// waiting for it rather than holding the scan.
+	cmd.WaitDelay = 5 * time.Second
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -164,6 +168,27 @@ func historyGit(ctx context.Context, dir string, args ...string) ([]byte, error)
 }
 
 // historyFailure words a git call that failed for a reason none of the named ones covers.
+// repositoryEnv names the variables that tell git which repository, object store or index to use.
+// Draugr may run under a git hook or wrapper that exports them, and every git command here names
+// its repository itself, so one inherited would send a read, or the fetch that deepens a clone, to
+// a repository other than the one named.
+var repositoryEnv = []string{
+	"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_QUARANTINE_PATH",
+}
+
+// withoutRepositoryEnv is env less the variables repositoryEnv names.
+func withoutRepositoryEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(repositoryEnv, name) {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
 func historyFailure(ctx context.Context, what string, err error) string {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return fmt.Sprintf("%s did not answer within %s", what, historyTimeout)

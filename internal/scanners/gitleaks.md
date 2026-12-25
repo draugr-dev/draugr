@@ -154,15 +154,16 @@ count includes it.
 A repository on this machine, such as `draugr scan .` or a `url` that is a path, is cloned one
 commit deep by default. Where an entry naming a commit is at a finding's path, rule and line, Draugr
 first fetches that repository's history into the clone, so the entry can apply. Git runs in the
-clone and reads the repository through `git-upload-pack`, as the clone itself did, so nothing the
-repository's own configuration or hooks name is run. A remote URL is never fetched from, because
-that would download its whole history, and a clone scoped with `paths`, which is sparse, is left
-as it is.
+clone and reads the repository through `git-upload-pack`, as the clone itself did, which leaves out
+the configuration and hooks git counts as dangerous in a repository it serves. A remote URL is never
+fetched from, because that would download its whole history, a clone scoped with `paths`, which is
+sparse, is left as it is, and a repository whose object store is over 2 GiB is not fetched from,
+since the whole of it would be copied into the temporary directory.
 
 Anything short of that leaves the finding reported: a clone with no history, which is the default
 shallow clone of a remote, a clone scoped with `paths`, a clone of a repository that is itself
 shallow, and a `--working-tree` copy; a line changed or moved since that commit; a commit written
-short; a fetch that fails, which the run's log names; or a `git blame` that fails, as it does in a
+short; a fetch that fails or a repository over 2 GiB, which the run's log names; or a `git blame` that fails, as it does in a
 partial clone of a repository scoped with `paths` and a `revision`. A full clone is made with
 `history: true`, and with a `revision` on a repository not scoped with `paths`. The
 `.gitleaksignore` file then gets an `unread-files` caveat saying how many entries set nothing aside

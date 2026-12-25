@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -254,12 +255,16 @@ func TestDeepenLeavesAPartialOrSparseCloneAlone(t *testing.T) {
 	})
 }
 
-// A fetch that fails, here from an origin that is a directory and no repository, is the error, and
-// the clone stays as it was. So is a git that could not be asked, here for want of time.
+// A fetch that fails, here from an origin holding an object store and no repository, is the error,
+// and the clone stays as it was. So is a git that could not be asked, here for want of time.
 func TestDeepenReportsAFetchThatFails(t *testing.T) {
 	src, _ := deepenSource(t)
 	clone := cloneOf(t, src.dir)
-	runGit(t, clone, "remote", "set-url", "origin", t.TempDir())
+	broken := t.TempDir()
+	if err := os.MkdirAll(filepath.Join(broken, ".git", "objects"), 0o700); err != nil {
+		t.Fatal(err)
+	}
+	runGit(t, clone, "remote", "set-url", "origin", broken)
 	deepened, err := DeepenFromLocalSource(context.Background(), clone)
 	if deepened || err == nil || !strings.Contains(err.Error(), "git fetch") {
 		t.Errorf("deepened %t, err %v; want the fetch's failure", deepened, err)
@@ -330,5 +335,62 @@ func TestDeepenASharedReadOnlyCheckout(t *testing.T) {
 	}
 	if perm := info.Mode().Perm(); perm != 0o555 {
 		t.Errorf(".git is %o after deepening, want it read-only again, 555", perm)
+	}
+}
+
+// A repository outside the temporary directory is not one Draugr made, so it is never fetched into,
+// however shallow and local its origin.
+func TestDeepenLeavesARepositoryOutsideTheTemporaryDirectoryAlone(t *testing.T) {
+	src, _ := deepenSource(t)
+	clone := cloneOf(t, src.dir)
+	t.Setenv("TMPDIR", t.TempDir())
+	if deepened, err := DeepenFromLocalSource(context.Background(), clone); deepened || err != nil {
+		t.Errorf("deepened %t, err %v; want nothing done outside the temporary directory", deepened, err)
+	}
+	if _, why := lineTwo(t, clone); why != HistoryShallow {
+		t.Errorf("history %q, want the repository still shallow", why)
+	}
+}
+
+// A source whose object store is over the cap is not copied, and the error says how large it is.
+func TestDeepenRefusesASourceOverTheCap(t *testing.T) {
+	src, _ := deepenSource(t)
+	clone := cloneOf(t, src.dir)
+	defer func(was int64) { deepenMaxBytes = was }(deepenMaxBytes)
+	deepenMaxBytes = 1
+	deepened, err := DeepenFromLocalSource(context.Background(), clone)
+	if deepened || err == nil || !strings.Contains(err.Error(), "over the 0 MiB a deepen copies") {
+		t.Errorf("deepened %t, err %v; want the cap named", deepened, err)
+	}
+	if _, why := lineTwo(t, clone); why != HistoryShallow {
+		t.Errorf("history %q, want the clone still shallow", why)
+	}
+}
+
+// A variable inherited from a git hook that names another object store does not send the fetch's
+// objects there.
+func TestDeepenIgnoresAnInheritedObjectDirectory(t *testing.T) {
+	src, first := deepenSource(t)
+	clone := cloneOf(t, src.dir)
+	elsewhere := t.TempDir()
+	t.Setenv("GIT_OBJECT_DIRECTORY", elsewhere)
+	t.Setenv("GIT_DIR", filepath.Join(elsewhere, "nothing"))
+	if deepened, err := DeepenFromLocalSource(context.Background(), clone); !deepened || err != nil {
+		t.Fatalf("deepened %t, err %v; want the history fetched into the clone", deepened, err)
+	}
+	if commit, why := lineTwo(t, clone); commit != first || why != "" {
+		t.Errorf("commit %q (%s), want %s", commit, why, first)
+	}
+	if entries, err := os.ReadDir(elsewhere); err != nil || len(entries) > 0 {
+		t.Errorf("the inherited object directory holds %d entries (%v), want none", len(entries), err)
+	}
+}
+
+// What git printed reaches the log as one line with no control character, whatever the source's
+// upload-pack wrote.
+func TestDeepenFailureIsOneCleanLine(t *testing.T) {
+	err := deepenFailure(context.Background(), "git fetch from /src", errors.New("exit status 128: remote: \x1b[31mred\x1b[0m\nfatal: second line"))
+	if got, want := err.Error(), "git fetch from /src: exit status 128: remote: [31mred[0m"; got != want {
+		t.Errorf("got %q, want %q", got, want)
 	}
 }
