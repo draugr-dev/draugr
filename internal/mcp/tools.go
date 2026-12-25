@@ -758,13 +758,13 @@ type ScanOutput struct {
 }
 
 // UnreadFile is a dependency file no scanner serving a control took packages from, a file calling
-// a Terraform module no scanner loaded, a file the secrets scan skipped, or a source file Semgrep
-// skipped or did not finish.
+// a Terraform module no scanner loaded, a file the secrets scan skipped, a .gitleaksignore whose
+// entries naming a commit set nothing aside, or a source file Semgrep skipped or did not finish.
 type UnreadFile struct {
 	Component  string   `json:"component"`
 	Repository string   `json:"repository,omitempty"`
 	Path       string   `json:"path"`
-	Reason     string   `json:"reason" jsonschema:"no lockfile, no pinned versions, a count of requirements not pinned or not read with their names where few, for a pom.xml a count of dependency versions not resolved or transitive dependencies not resolved, no packages read, 'not parsed:' and the parser's error, modules not loaded, 'archive extension, not read' with what to do, no files read, 'over 1 MB, not scanned' with what to do, or a count of rules that timed out with their ids"`
+	Reason     string   `json:"reason" jsonschema:"no lockfile, no pinned versions, a count of requirements not pinned or not read with their names where few, for a pom.xml a count of dependency versions not resolved or transitive dependencies not resolved, no packages read, 'not parsed:' and the parser's error, modules not loaded, 'archive extension, not read' with what to do, no files read, 'over 1 MB, not scanned' with what to do, for a .gitleaksignore a count of entries naming a commit that set nothing aside with why, or a count of rules that timed out with their ids"`
 	Controls   []string `json:"controls" jsonschema:"the controls whose scanners did not read it"`
 }
 
