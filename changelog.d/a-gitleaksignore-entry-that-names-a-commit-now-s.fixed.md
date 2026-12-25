@@ -1,0 +1,1 @@
+- **A `.gitleaksignore` entry that names a commit now sets aside the tree finding it was written for, where the checkout has the history.** It applies when `git blame` shows the line last changed in that commit. Where it cannot apply, as in the default shallow clone, the run says how many entries set nothing aside and why.

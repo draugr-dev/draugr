@@ -106,8 +106,27 @@ func gitleaksLevel(line string) string {
 }
 
 // gitleaksTree runs the tree pass, with what `gitleaks:allow` comments set aside added as
-// gitleaksRun does, and returns beside its report the files its log says it did not read.
+// gitleaksRun does, and returns beside its report the files its log says it did not read. What the
+// .gitleaksignore entries naming a commit set aside is marked last, over every result the pass
+// reports (see gitleaksSetAsideByCommit), and the file is listed with the reason where entries set
+// nothing aside.
 func gitleaksTree(exec func(ctx context.Context, dir string, argv []string) ([]byte, []byte, error), version func(context.Context) string) func(context.Context, string, []string) ([]byte, []sarif.Input, error) {
+	pass := gitleaksTreePass(exec, version)
+	return func(ctx context.Context, dir string, argv []string) ([]byte, []sarif.Input, error) {
+		out, unread, err := pass(ctx, dir, argv)
+		if err != nil {
+			return nil, nil, err
+		}
+		out, notes, err := gitleaksSetAsideByCommit(ctx, dir, out)
+		if err != nil {
+			return nil, nil, err
+		}
+		return out, append(unread, notes...), nil
+	}
+}
+
+// gitleaksTreePass is the tree pass gitleaksTree runs, before the entries naming a commit apply.
+func gitleaksTreePass(exec func(ctx context.Context, dir string, argv []string) ([]byte, []byte, error), version func(context.Context) string) func(context.Context, string, []string) ([]byte, []sarif.Input, error) {
 	return func(ctx context.Context, dir string, argv []string) ([]byte, []sarif.Input, error) {
 		// The first run is the one the report describes. A second, with allow comments ignored,
 		// skips the same files.
