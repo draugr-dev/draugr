@@ -1,0 +1,1 @@
+- **A run gated with `failOnCaveats: [unread-files]` now fails where a `.gitleaksignore` entry that names a commit cannot apply**, as in a shallow clone of a remote, which has no history to match it in. Add the entry again without its commit, as the run says, or scan with `history: true`.
