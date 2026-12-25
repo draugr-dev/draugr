@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
@@ -213,4 +214,23 @@ func deepenFailure(ctx context.Context, what string, err error) error {
 		return r
 	}, msg)
 	return fmt.Errorf("%s: %s", what, msg)
+}
+
+// InHistory reports whether commit is in the history of the checkout at dir: an ancestor of its
+// HEAD, or HEAD itself. A commit the checkout does not hold at all, such as one on a branch that was
+// merged by squash, is not. It runs only in dir, which is a checkout Draugr made.
+func InHistory(ctx context.Context, dir, commit string) (bool, error) {
+	ctx, cancel := context.WithTimeout(ctx, historyTimeout)
+	defer cancel()
+	_, err := historyGit(ctx, dir, "--git-dir="+filepath.Join(dir, ".git"), "merge-base", "--is-ancestor", commit, "HEAD")
+	var exit *exec.ExitError
+	switch {
+	case err == nil:
+		return true, nil
+	case errors.As(err, &exit) && exit.ExitCode() == 1:
+		return false, nil
+	case strings.Contains(err.Error(), "Not a valid commit name"), strings.Contains(err.Error(), "not a valid commit"):
+		return false, nil
+	}
+	return false, deepenFailure(ctx, "git merge-base", err)
 }

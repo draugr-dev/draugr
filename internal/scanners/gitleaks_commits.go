@@ -44,6 +44,34 @@ var gitleaksLineHistories = git.LineHistories
 // var so a test can make it fail.
 var gitleaksDeepen = git.DeepenFromLocalSource
 
+// gitleaksInHistory says whether a commit is in the history of the checkout at dir. A var so a test
+// can make it fail.
+var gitleaksInHistory = git.InHistory
+
+// gitleaksHistoryOf words why an entry whose line blame gives to another commit missed: the line
+// changed since its commit, or its commit is not in the branch's history at all, as a history scan
+// of a branch later merged by squash leaves. Each commit is asked once.
+func gitleaksHistoryOf(ctx context.Context, dir string) func(commit string) gitleaksMissed {
+	asked := map[string]gitleaksMissed{}
+	return func(commit string) gitleaksMissed {
+		if why, ok := asked[commit]; ok {
+			return why
+		}
+		in, err := gitleaksInHistory(ctx, dir, commit)
+		why := gitleaksChanged
+		switch {
+		case err != nil:
+			slog.WarnContext(ctx, "could not tell whether a .gitleaksignore entry's commit is in the branch's history",
+				"commit", commit, "error", err.Error())
+			why = gitleaksHistoryUnread
+		case !in:
+			why = gitleaksElsewhere
+		}
+		asked[commit] = why
+		return why
+	}
+}
+
 // gitleaksLineKey is what a .gitleaksignore entry names besides a commit: a path relative to the
 // repository root, a rule and a line.
 type gitleaksLineKey struct {
@@ -136,6 +164,7 @@ type gitleaksMissed int
 const (
 	gitleaksNoHistory gitleaksMissed = iota
 	gitleaksChanged
+	gitleaksElsewhere
 	gitleaksHistoryUnread
 	gitleaksAbbreviated
 )
@@ -147,6 +176,9 @@ var gitleaksMissedWords = map[gitleaksMissed][3]string{
 		"the checkout holds no history to match them in", "with no history to match in"},
 	gitleaksChanged: {"its line has changed since that commit",
 		"their lines have changed since that commit", "whose line changed since"},
+	gitleaksElsewhere: {"its commit is not in the history of the branch scanned, as when a branch is merged by squash",
+		"their commits are not in the history of the branch scanned, as when a branch is merged by squash",
+		"whose commit is not in the branch's history"},
 	gitleaksHistoryUnread: {"git could not read the line's history",
 		"git could not read the lines' history", "whose line's history git could not read"},
 	gitleaksAbbreviated: {"its commit is abbreviated, and Gitleaks matches only a full id",
@@ -244,6 +276,7 @@ func gitleaksSetAsideByCommit(ctx context.Context, dir string, report []byte) ([
 			"error", err.Error())
 	}
 	histories := gitleaksBlame(ctx, dir, lines)
+	inHistory := gitleaksHistoryOf(ctx, dir)
 	missed := map[string]gitleaksMissed{}
 	setAside := 0
 	for _, f := range found {
@@ -255,6 +288,9 @@ func gitleaksSetAsideByCommit(ctx context.Context, dir string, report []byte) ([
 			if ok {
 				matched = &e
 				break
+			}
+			if why == gitleaksChanged {
+				why = inHistory(e.commit)
 			}
 			whys = append(whys, why)
 		}

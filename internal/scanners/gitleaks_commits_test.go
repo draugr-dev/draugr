@@ -485,3 +485,37 @@ func TestAnAbbreviatedCommitSetsNothingAside(t *testing.T) {
 		t.Errorf("the run says %q, want that the commit is abbreviated", note)
 	}
 }
+
+// An entry naming a commit the branch's history does not hold, as a history scan of a branch later
+// merged by squash writes, stays reported, and the run says that is why, not that the line changed.
+func TestAnEntryNamingACommitOutsideTheBranchSaysSo(t *testing.T) {
+	r := newHistoryRepo(t)
+	r.commit(map[string]string{
+		"app.env":         "name = demo\n" + keyedSecret + "\n",
+		".gitleaksignore": strings.Repeat("1", 40) + ":app.env:generic-api-key:2\n",
+	})
+	rep, _ := scanKeyed(t, r.dir, leak{"generic-api-key", "app.env", 2, "aaaaaaaaaaaaaaaaaaaaaaaa"})
+	if sup := suppressionsByLine(t, rep)[2]; sup != nil {
+		t.Errorf("a finding set aside by a commit outside the branch: %+v", sup)
+	}
+	if note := ignoreNote(rep); !strings.Contains(note, "not in the history of the branch scanned") || strings.Contains(note, "changed since") {
+		t.Errorf("the run says %q, want that the commit is not in the branch's history", note)
+	}
+}
+
+// Where git cannot say whether the commit is in the history, the entry is counted as one whose
+// history git could not read, never as a line that changed.
+func TestACommitGitCannotPlaceIsHistoryUnread(t *testing.T) {
+	was := gitleaksInHistory
+	t.Cleanup(func() { gitleaksInHistory = was })
+	gitleaksInHistory = func(context.Context, string, string) (bool, error) { return false, errors.New("git merge-base: boom") }
+	r := newHistoryRepo(t)
+	r.commit(map[string]string{
+		"app.env":         "name = demo\n" + keyedSecret + "\n",
+		".gitleaksignore": strings.Repeat("1", 40) + ":app.env:generic-api-key:2\n",
+	})
+	rep, _ := scanKeyed(t, r.dir, leak{"generic-api-key", "app.env", 2, "aaaaaaaaaaaaaaaaaaaaaaaa"})
+	if note := ignoreNote(rep); !strings.Contains(note, "git could not read") {
+		t.Errorf("the run says %q, want that git could not read the history", note)
+	}
+}

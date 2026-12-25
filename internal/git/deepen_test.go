@@ -394,3 +394,31 @@ func TestDeepenFailureIsOneCleanLine(t *testing.T) {
 		t.Errorf("got %q, want %q", got, want)
 	}
 }
+
+// A commit is in a checkout's history when HEAD descends from it. One on a branch HEAD never
+// merged, and one the checkout does not hold at all, as a branch merged by squash leaves, are not.
+func TestInHistoryTellsAMergedCommitFromOneElsewhere(t *testing.T) {
+	r := newHistoryRepo(t)
+	first := r.commit("a.txt", "one\n", "Ada Lovelace", "2026-09-14T10:00:00Z")
+	r.git("", "", "checkout", "-q", "-b", "side")
+	side := r.commit("b.txt", "side\n", "Ada Lovelace", "2026-09-15T10:00:00Z")
+	r.git("", "", "checkout", "-q", "main")
+	tip := r.commit("a.txt", "two\n", "Ada Lovelace", "2026-09-16T10:00:00Z")
+	for _, c := range []struct {
+		commit string
+		want   bool
+	}{
+		{first, true},
+		{tip, true},
+		{side, false},
+		{strings.Repeat("1", 40), false},
+	} {
+		got, err := InHistory(context.Background(), r.dir, c.commit)
+		if err != nil || got != c.want {
+			t.Errorf("InHistory(%s) = %t, %v; want %t", c.commit, got, err, c.want)
+		}
+	}
+	if _, err := InHistory(context.Background(), t.TempDir(), first); err == nil {
+		t.Error("InHistory outside a repository gave no error")
+	}
+}
