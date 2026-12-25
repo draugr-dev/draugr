@@ -1,0 +1,37 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "example.test/app-noble:1",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {"Family": "ubuntu", "Name": "24.04"},
+    "DiffIDs": ["sha256:3333333333333333333333333333333333333333333333333333333333333333"],
+    "ImageConfig": {"history": [{"created_by": "/bin/sh -c #(nop) ADD file:noble in / "}]}
+  },
+  "Results": [
+    {
+      "Target": "example.test/app-noble:1 (ubuntu 24.04)",
+      "Class": "os-pkgs",
+      "Type": "ubuntu",
+      "Packages": [
+        {
+          "Name": "openssh-client", "Version": "9.6p1", "Release": "3ubuntu13.14", "Epoch": 1,
+          "SrcName": "openssh", "SrcVersion": "9.6p1", "SrcRelease": "3ubuntu13.14", "SrcEpoch": 1,
+          "Identifier": {"PURL": "pkg:deb/ubuntu/openssh-client@9.6p1-3ubuntu13.14?arch=amd64&distro=ubuntu-24.04&epoch=1", "UID": "c1"}
+        }
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-123158",
+          "PkgName": "openssh-client",
+          "PkgIdentifier": {"PURL": "pkg:deb/ubuntu/openssh-client@9.6p1-3ubuntu13.14?arch=amd64&distro=ubuntu-24.04&epoch=1", "UID": "c1"},
+          "InstalledVersion": "1:9.6p1-3ubuntu13.14",
+          "Status": "affected",
+          "Layer": {"DiffID": "sha256:3333333333333333333333333333333333333333333333333333333333333333"},
+          "Title": "openssh: password authentication bypass with musl libc and no PAM",
+          "Severity": "LOW",
+          "CVSS": {"redhat": {"V3Score": 9.8}}
+        }
+      ]
+    }
+  ]
+}

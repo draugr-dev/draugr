@@ -548,8 +548,10 @@ func rankByPackage(actions []action) {
 			k.dropped = min(k.dropped, droppedOrder(f))
 			// A kernel advisory held at P4 on a kernel headers package ranks the upgrade by the
 			// scanner's rating alone. KEV or EPSS describe the kernel's code, which the package does
-			// not hold, so they do not put its upgrade ahead of other P4 work.
-			kernel := heldAsKernelHeaders(f)
+			// not hold, so they do not put its upgrade ahead of other P4 work. A flaw Debian rates
+			// unimportant ranks the same way: KEV and EPSS describe builds that hold the flaw, and
+			// Debian's statement is that its build does not.
+			kernel := heldAsKernelHeaders(f) || heldAsDebianUnimportant(f)
 			s := rankedSeverity(f)
 			if kernel {
 				s = f.severity

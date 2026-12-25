@@ -240,6 +240,11 @@ func TestEachMarkIsNamedWhereOneScanHasIt(t *testing.T) {
 			epss(r)
 			r.PriorityCap = scanpolicy.KernelHeadersCap
 		}), "no longer EPSS, ↓ kernel headers"},
+		{"unimportant to Debian", plain, with(func(r *sarif.Result) { r.PriorityCap = scanpolicy.DebianUnimportantCap }), "↓ unimportant to Debian"},
+		{"unimportant to Debian over a raise", with(epss), with(func(r *sarif.Result) {
+			epss(r)
+			r.PriorityCap = scanpolicy.DebianUnimportantCap
+		}), "no longer EPSS, ↓ unimportant to Debian"},
 		{"floor", plain, with(func(r *sarif.Result) { r.PriorityFloor = "secrets are not bounded by exposure" }), "↑ floor"},
 		{"converter", plain, converter, "↑ converter ours"},
 		{"minimum", plain, with(func(r *sarif.Result) { r.SeverityFloor = sarif.SeverityHigh }), "↑ minimum severity high"},

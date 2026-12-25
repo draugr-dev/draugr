@@ -646,7 +646,64 @@ components:
 	if _, err := feedNames([]string{"osv-npm"}); err != nil {
 		t.Errorf("an advisory feed named on the command line: %v", err)
 	}
-	if _, err := feedNames([]string{"osv-maven"}); err == nil || !strings.Contains(err.Error(), "osv-npm") {
-		t.Errorf("err = %v, want the known feeds, advisory ones included", err)
+	if _, err := feedNames([]string{"osv-maven"}); err == nil || !strings.Contains(err.Error(), "osv-npm") ||
+		!strings.Contains(err.Error(), "debian-tracker") {
+		t.Errorf("err = %v, want the known feeds, advisory ones and the Debian tracker included", err)
+	}
+}
+
+// A descriptor setting debianTracker puts the tracker on the status, missing until fetched, and an
+// update with no feed named fetches it beside the others. Without a descriptor it is listed only once
+// something cached it, and a stale copy is said not to be read.
+func TestFeedsCommandsCarryTheDebianTrackerADescriptorSets(t *testing.T) {
+	dir := cacheHome(t)
+	for _, n := range feeds.Names() {
+		seed(t, dir, n, kevJSON, time.Hour)
+	}
+	path := writeSaga(t, `
+project: app
+release:
+  version: "1.0"
+config:
+  exploitability:
+    debianTracker: cache
+components:
+  - name: c
+    images:
+      - image: debian:13
+`)
+	run := func(args ...string) string {
+		t.Helper()
+		cmd := newFeedsCommand()
+		var buf bytes.Buffer
+		cmd.SetOut(&buf)
+		cmd.SetErr(io.Discard)
+		cmd.SetArgs(args)
+		if err := cmd.Execute(); err != nil {
+			t.Fatalf("%v: %v", args, err)
+		}
+		return buf.String()
+	}
+
+	if got := run("status"); strings.Contains(got, "debian-tracker") {
+		t.Errorf("a tracker nothing asked for was listed:\n%s", got)
+	}
+	got := run("status", "--saga", path)
+	if !strings.Contains(got, "debian-tracker is not cached. Run `draugr feeds update debian-tracker`") ||
+		!strings.Contains(got, "salsa.debian.org · https://security-tracker.debian.org/tracker/data/json") {
+		t.Errorf("the descriptor's tracker is missing from the status:\n%s", got)
+	}
+
+	calls := stubFetch(t, `{"releases":{"13":"trixie"},"unimportant":{"trixie":{"openssh":{"CVE-2026-123158":["1:10.0p1-7+deb13u4"]}}}}`, nil)
+	if got := run("update", "--saga", path); !strings.Contains(got, "debian-tracker fetching") || *calls != 1 {
+		t.Errorf("update fetched %d feeds, want only debian-tracker:\n%s", *calls, got)
+	}
+	if got := run("status"); !strings.Contains(got, "debian-tracker") || strings.Contains(got, "not cached") {
+		t.Errorf("a cached tracker is listed without a descriptor:\n%s", got)
+	}
+
+	seed(t, dir, feeds.DebianTracker, "{}", 48*time.Hour)
+	if got := run("status"); !strings.Contains(got, "debian-tracker older than 24 hours. A scan does not read it") {
+		t.Errorf("a stale tracker is not said to be unread:\n%s", got)
 	}
 }

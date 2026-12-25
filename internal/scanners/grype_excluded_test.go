@@ -249,9 +249,7 @@ func TestGrypeKernelUpstream(t *testing.T) {
 		return d
 	}
 	upstreamOnly := match("deb", "linux-libc-dev", grypeMatchDetail{Type: "exact-indirect-match"})
-	upstreamOnly.Artifact.Upstreams = []struct {
-		Name string `json:"name"`
-	}{{Name: "linux"}}
+	upstreamOnly.Artifact.Upstreams = []grypeUpstream{{Name: "linux"}}
 	for name, c := range map[string]struct {
 		m    grypeMatch
 		want string

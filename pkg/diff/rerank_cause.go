@@ -91,10 +91,14 @@ func causes(was, now sarif.Result, withClass bool) []Cause {
 }
 
 // capLabel is the mark a recorded cap reason prints under: `kernel headers` for a kernel advisory
-// on a kernel headers package, held at P4, and `pinned` for every other, an action the lockfile pins.
+// on a kernel headers package, held at P4, `unimportant to Debian` for a flaw Debian's security
+// tracker rates unimportant, held at P4, and `pinned` for every other, an action the lockfile pins.
 func capLabel(reason string) string {
-	if reason == scanpolicy.KernelHeadersCap {
+	switch reason {
+	case scanpolicy.KernelHeadersCap:
 		return "kernel headers"
+	case scanpolicy.DebianUnimportantCap:
+		return "unimportant to Debian"
 	}
 	return "pinned"
 }
@@ -177,11 +181,11 @@ func markCause(input, was, now, glyph string, label func(string) string) (Cause,
 func asRecorded(v string) string { return v }
 
 // escalationOf names the signal that raised the finding's severity, as `draugr scan` marks it, or
-// "" where none did, an unreachable verdict lowered it again, or the kernel headers cap held the band
-// whatever the severity.
+// "" where none did, an unreachable verdict lowered it again, or the kernel headers or Debian cap held
+// the band whatever the severity.
 func escalationOf(r sarif.Result) string {
 	if r.Escalation == nil || r.Escalation.To == "" || unreachableOf(r) != "" || notShippedOf(r) != "" ||
-		r.PriorityCap == scanpolicy.KernelHeadersCap {
+		r.PriorityCap == scanpolicy.KernelHeadersCap || r.PriorityCap == scanpolicy.DebianUnimportantCap {
 		return ""
 	}
 	switch s := r.Escalation.Signal; s {

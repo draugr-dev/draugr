@@ -121,15 +121,21 @@ type grypeMatch struct {
 		Type    string `json:"type"`
 		PURL    string `json:"purl"`
 		// Upstreams are the source packages the package is built from, as Grype read them.
-		Upstreams []struct {
-			Name string `json:"name"`
-		} `json:"upstreams"`
+		Upstreams []grypeUpstream `json:"upstreams"`
 		Locations []struct {
 			Path       string `json:"path"`
 			AccessPath string `json:"accessPath"`
 		} `json:"locations"`
 	} `json:"artifact"`
 	AppliedIgnoreRules []grypeIgnoreRule `json:"appliedIgnoreRules"`
+}
+
+// grypeUpstream is a source package a package is built from, as Grype read it.
+type grypeUpstream struct {
+	Name string `json:"name"`
+	// Version is the source package's version, where it differs from the package's own and the
+	// package database records it.
+	Version string `json:"version"`
 }
 
 // grypeMatchDetail is one way Grype matched a package to an advisory.

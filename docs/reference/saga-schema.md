@@ -2755,6 +2755,7 @@ config:
     epssThreshold: 0.5  # optional; default 0.5
     maxAge: 24h         # optional; default 24h
     advisories: [npm]   # optional; npm | pypi | crates.io | go
+    debianTracker: cache  # optional; path | cache | auto. Omit to leave it off
 ```
 
 | Key | Meaning |
@@ -2764,6 +2765,7 @@ config:
 | `epssThreshold` | The EPSS probability (0–1) that triggers the bump. Zero disables it while leaving KEV in force. |
 | `maxAge` | How old a cached feed may be before `auto` refetches it and a scan warns, and before govulncheck stops reading the local Go vulnerability database. `draugr feeds status --saga` and `feeds update --saga` apply the same limit. A Go duration; `0s` never expires a copy. |
 | `advisories` | The ecosystems whose OSV.dev advisories are read to find the CVE of a finding with an advisory id and no CVE: `npm`, `pypi`, `crates.io`, `go`. Needs `kev` or `epss`. Omit to read none. |
+| `debianTracker` | Debian's security tracker, the same three kinds of value as `kev`, a path naming an index `draugr feeds update debian-tracker` wrote. A Debian package's CVE the tracker rates unimportant for the image's release, at the version installed, ranks **P4**, whatever KEV or EPSS say, unless Debian's security-support list marks the package `limited` or `non-supported`. A copy that is missing, older than `maxAge`, or not fetched under `--offline` lowers nothing, and `SIGNALS` says it was not read. See [Flaws Debian rates unimportant](../concepts/prioritization.md#flaws-debian-rates-unimportant). |
 
 KEV wins where both apply: observed exploitation outranks a prediction about it. Either signal works
 without the other. Set one key and omit the other.

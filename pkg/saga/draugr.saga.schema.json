@@ -1704,6 +1704,15 @@
           },
           "type": "array"
         },
+        "debianTracker": {
+          "description": "Where Debian's security tracker comes from: a file path to an index `draugr feeds update debian-tracker` wrote, \"cache\" or \"auto\", the same three choices as kev. A finding on a Debian package whose CVE the tracker rates unimportant for the image's release, at the version installed, ranks P4, whatever KEV or EPSS say. A copy older than maxAge, or none, lowers nothing. Omit to leave it off.",
+          "examples": [
+            "cache",
+            "auto",
+            "./debian-tracker.json"
+          ],
+          "type": "string"
+        },
         "epss": {
           "description": "Where the EPSS scores come from: a file path, \"cache\" or \"auto\", the same three choices as kev. Omit to leave EPSS off.",
           "examples": [

@@ -137,6 +137,7 @@ The table lists every mark a finding can carry, signals and other inputs alike.
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version | down one level | `ships: images` on the component | after every scanner finishes |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit | holds the band at P3 | an `actions.lock` in the repository | as the finding is ranked |
 | `↓ kernel headers` | a scanner matched a kernel advisory to a kernel headers package in an image, such as `linux-libc-dev`, through the kernel source it is built from | holds the band at P4 | always on, see [Kernel headers](#kernel-headers) | as the finding is ranked |
+| `↓ unimportant to Debian` | Debian's security tracker rates the CVE unimportant for the image's Debian release, at the version of the source package installed | holds the band at P4 | `config.exploitability.debianTracker`, see [Flaws Debian rates unimportant](#flaws-debian-rates-unimportant) | as the finding is ranked |
 | `↑ floor` | a leaked credential, ranked at C1 whatever its component declares | nothing; the tier moves | always on, see [Context floor](#context-floor) | as the finding is ranked |
 | `↑ minimum` | a leaked credential, held at high whatever its scanner rated it | up to the control's minimum severity | always on, see [Where severity comes from](#where-severity-comes-from) | as the finding is ranked |
 | `↩ history` | the finding describes a commit rather than the current tree, so its path may be gone | nothing | `history: true` under `config.secrets.gitleaks` | as `gitleaks` reports it |
@@ -327,6 +328,46 @@ source, keeps its band.
 `SIGNALS` counts them, as `kernel headers  3 findings at P4`, and `report.json` marks each with
 `aside: kernel-headers` and the `priorityCap` that held it. The upgrade that clears only these
 findings is P4 work, ranked by the scanner's rating and never by KEV or EPSS.
+
+## Flaws Debian rates unimportant
+
+A distribution often builds a package without the part a CVE is about, or with a setting that keeps
+the flaw out of reach. Debian's security tracker records that per release: an urgency of
+`unimportant` means, in Debian's words, "the problem does not affect the Debian binary package(s)",
+such as "a vulnerable source file, which is not built". Trivy reports the rating as low and Grype as
+negligible, and Draugr ranks both by the CVE's score, so without the tracker the finding is ranked as
+if the flaw were in the package.
+
+With `config.exploitability.debianTracker` set, `images` holds such a finding at P4 when all of
+these hold:
+
+- the package comes from a Debian image, named `pkg:deb/debian/…`, and the image's release, such as
+  Debian 13, is one the tracker covers;
+- the tracker rates the finding's CVE `unimportant` for that release, against the source package the
+  installed package is built from, such as `openssh` for `openssh-client`;
+- the source version installed is one the tracker lists for that release, so a rating made for a
+  different build never lowers this one;
+- Debian's security-support list for the release does not mark the source package `limited` or
+  `non-supported`, as it does `binutils` and every `golang-*` package in Debian 13. Debian may rate a
+  flaw in such a package unimportant because it does not fix them at all, which says nothing about
+  whether the flaw is there.
+
+It holds the band whatever raised the severity, KEV and EPSS included, since both describe builds
+that hold the flaw and Debian's statement is about its own. The finding stays listed and counted,
+marked `↓ unimportant to Debian`, with `Debian rates it unimportant for trixie` under its row. The
+HTML report links that line to the tracker's page for the CVE,
+`https://security-tracker.debian.org/tracker/CVE-…`, where Debian's reasoning is kept, and
+`report.json` and SARIF carry the rating and the page as `distroRating`, beside the `priorityCap`
+that held the band.
+
+Ubuntu and every other distribution keep their bands, as does a Debian finding the tracker does not
+rate unimportant for the release, or rates so for a different version.
+
+The tracker is read the way KEV is, from a file, the cache or the network, and `draugr feeds update
+debian-tracker` fetches it with the security-support list of each release it covers, from
+`security-tracker.debian.org` and `salsa.debian.org`. A copy older than `maxAge`, none at all, or
+one a run under `--offline` cannot fetch lowers nothing, and `SIGNALS` says the tracker was not
+read and why. Doubt never lowers a finding.
 
 ## Examples
 

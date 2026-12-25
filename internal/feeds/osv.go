@@ -60,7 +60,7 @@ func init() {
 		sources[f.name] = source{
 			url:        osvBucket + f.directory + "/all.zip",
 			file:       string(f.name) + ".json",
-			index:      IndexOSVArchive,
+			index:      func(_ context.Context, _ *http.Client, p string) ([]byte, error) { return IndexOSVArchive(p) },
 			describe:   f.describe,
 			publisher:  "OSV.dev",
 			licenseURL: "https://google.github.io/osv.dev/data/",
@@ -165,14 +165,14 @@ func fetchIndexed(ctx context.Context, client *http.Client, dir string, n Name, 
 	}
 	name := tmp.Name()
 	defer func() { _ = os.Remove(name) }()
-	err = download(ctx, client, src.url, tmp, maxArchiveBytes)
+	err = download(ctx, client, src.url, tmp, maxArchiveBytes, src.acceptGzip)
 	if cerr := tmp.Close(); err == nil {
 		err = cerr
 	}
 	if err != nil {
 		return Record{}, fmt.Errorf("fetch %s: %w", src.describe, err)
 	}
-	index, err := src.index(name)
+	index, err := src.index(ctx, client, name)
 	if err != nil {
 		return Record{}, fmt.Errorf("index %s: %w", src.describe, err)
 	}
@@ -189,10 +189,17 @@ func fetchIndexed(ctx context.Context, client *http.Client, dir string, n Name, 
 }
 
 // download copies a URL's body into w, refusing anything but 200 and a body larger than limit.
-func download(ctx context.Context, client *http.Client, url string, w io.Writer, limit int64) error {
+// With gzip set it asks for the body compressed and writes it as it arrives, compressed or not, for
+// the reader to tell apart (see openMaybeGzip); the limit then bounds the bytes on the wire.
+func download(ctx context.Context, client *http.Client, url string, w io.Writer, limit int64, gzip bool) error {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
 	if err != nil {
 		return err
+	}
+	if gzip {
+		// Set by hand, which also stops Go's transport from decompressing on its own, so what is
+		// written is what crossed the wire.
+		req.Header.Set("Accept-Encoding", "gzip")
 	}
 	resp, err := client.Do(req)
 	if err != nil {

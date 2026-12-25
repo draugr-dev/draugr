@@ -15,6 +15,7 @@ import (
 
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/nonshipping"
+	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/ci"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/exploit"
@@ -837,6 +838,9 @@ type finding struct {
 	// priorityCap is why the band was held below what severity and context gave
 	// (sarif.Result.PriorityCap), empty where nothing held it down.
 	priorityCap string
+	// distroRating is the distribution's statement about the flaw in the package it built
+	// (sarif.Result.DistroRating), nil where the run read none.
+	distroRating *sarif.DistroRating
 	// scanner is the name the HTML report gives the scanner behind the finding (scannerShown), where
 	// tool is the name the tool gives itself and stays the finding's identity.
 	scanner string
@@ -1015,6 +1019,10 @@ type summary struct {
 	// package through its kernel source (sarif.AsideKernelHeaders), each ranked P4. Counted over every
 	// finding, for the reason bySignal is.
 	kernelHeaders int
+	// debianUnimportant is how many findings Debian's security tracker held at P4 by rating their CVE
+	// unimportant for the release (scanpolicy.DebianUnimportantCap). Counted over every finding, for
+	// the reason bySignal is.
+	debianUnimportant int
 	// shipsUnset counts, by component, the findings `ships: images` would lower: no binary in the
 	// component's images installs their version, and the component does not declare its images are
 	// everything it ships. Counted over every finding, for the reason bySignal is.
@@ -1210,6 +1218,9 @@ func summarize(d Data) summary {
 			if res.Aside == sarif.AsideKernelHeaders {
 				s.kernelHeaders++
 			}
+			if res.PriorityCap == scanpolicy.DebianUnimportantCap {
+				s.debianUnimportant++
+			}
 			if shipsWouldLower(res) {
 				s.shipsUnset = countUp(s.shipsUnset, res.Component)
 			}
@@ -1303,6 +1314,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		priorityFloor:   res.PriorityFloor,
 		converter:       res.Converter,
 		priorityCap:     res.PriorityCap,
+		distroRating:    res.DistroRating,
 		severityFloor:   res.SeverityFloor,
 		historical:      res.Historical,
 		nonShipping:     res.NonShipping,
