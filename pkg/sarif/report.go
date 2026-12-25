@@ -411,6 +411,11 @@ type Result struct {
 	// rated critical is listed and moves nothing, and the fix list still orders the action that
 	// clears it first in its band.
 	Exploited *Match `json:"exploited,omitempty"`
+	// DistroRating is the distribution's own statement that the flaw does not affect the package it
+	// built, where the run read one: Debian's security tracker rating the CVE unimportant for the
+	// image's release. It holds the band at P4, and PriorityCap says so where that lowered it. Nil on
+	// every other finding, and wherever the tracker was not read.
+	DistroRating *DistroRating `json:"distroRating,omitempty"`
 	// Reachability is set when a reachability analyzer covered this finding's dependency, and
 	// says whether this project's code can actually reach the vulnerable code. Nil when no
 	// analyzer ran; ReachabilityUnknown when one ran but could not tell.
@@ -632,6 +637,26 @@ type Package struct {
 	// kernel source of a kernel headers package: `linux` for Debian's linux-libc-dev. Set with
 	// Result.Aside AsideKernelHeaders and empty on every other package.
 	Upstream string `json:"upstream,omitempty"`
+	// Source and SourceVersion name the source package a Debian package is built from, and its
+	// version, where they differ from Name and Version: `openssh` for openssh-client. Debian's
+	// security tracker lists a flaw against the source package, so this is the key a finding is
+	// looked up by there. Empty where the source has the package's own name or version, and on
+	// every package that is not Debian's.
+	Source        string `json:"source,omitempty"`
+	SourceVersion string `json:"sourceVersion,omitempty"`
+}
+
+// SourcePackage is the source package p is built from and its version: Source and SourceVersion,
+// each falling back to the package's own name and version where the scanner named none.
+func (p Package) SourcePackage() (name, version string) {
+	name, version = p.Source, p.SourceVersion
+	if name == "" {
+		name = p.Name
+	}
+	if version == "" {
+		version = p.Version
+	}
+	return name, version
 }
 
 // Escalation records that exploitability data raised a finding's severity, and on what grounds.
@@ -709,6 +734,32 @@ type Match struct {
 	AsOf string `json:"asOf,omitempty"`
 	// CVE is the CVE the dataset matched, where the finding's rule id names none, as on Escalation.
 	CVE string `json:"cve,omitempty"`
+}
+
+// DistroRating is a distribution's statement about one flaw in a package it builds, for one of its
+// releases, as its security tracker publishes it.
+//
+// Debian's tracker rates a CVE `unimportant` where, in its words, "the problem does not affect the
+// Debian binary package(s)": a vulnerable source file that is not built, a flaw that only matters
+// on another platform, a CVE assigned in error. The rating is about the package Debian built for
+// that release, which is the package in the image, so it decides the band where exploitation data
+// about other builds of the same code does not. Recorded whole, so a reader can open the tracker's
+// page and check it.
+type DistroRating struct {
+	// Distro is the distribution that made the statement: "debian".
+	Distro string `json:"distro"`
+	// Release is the release the statement is about, by its codename: "trixie".
+	Release string `json:"release"`
+	// Source is the source package the tracker lists the flaw against: "openssh".
+	Source string `json:"source"`
+	// CVE is the flaw the statement is about.
+	CVE string `json:"cve"`
+	// Urgency is the tracker's rating, "unimportant".
+	Urgency string `json:"urgency"`
+	// URL is the tracker's page for the CVE, where the reasoning behind the rating is kept.
+	URL string `json:"url"`
+	// AsOf is the day the copy of the tracker was fetched, as YYYY-MM-DD.
+	AsOf string `json:"asOf,omitempty"`
 }
 
 // CVELookup is a finding's CVEs as an advisory database lists them, and where that came from.
@@ -1478,8 +1529,9 @@ type Input struct {
 // to the human-facing report, which has room for them. What a consumer of the evidence needs to
 // explain a band is narrower. Which signals could have fired, and as of when.
 type Consulted struct {
-	// Signal names the dataset: "kev", "epss", "dependency-health", or "govulndb", the Go
-	// vulnerability database a finding named only by a Go or GitHub advisory id is looked up in.
+	// Signal names the dataset: "kev", "epss", "dependency-health", "govulndb", the Go
+	// vulnerability database a finding named only by a Go or GitHub advisory id is looked up in, or
+	// "debian-tracker", Debian's security tracker.
 	Signal string `json:"signal"`
 	// AsOf is the day the copy was obtained, as YYYY-MM-DD. Empty when the caller supplied a
 	// file with no fetch to record, which is itself worth seeing.

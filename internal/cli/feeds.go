@@ -32,11 +32,14 @@ func newFeedsCommand() *cobra.Command {
 			"  osv-npm, osv-pypi, osv-crates.io, osv-go\n" +
 			"            OSV.dev's advisories for one ecosystem, read to find the CVE of a finding\n" +
 			"            with an advisory id and no CVE, for each ecosystem\n" +
-			"            config.exploitability.advisories names\n\n" +
+			"            config.exploitability.advisories names\n" +
+			"  debian-tracker\n" +
+			"            Debian's security tracker and security-support lists, read for the flaws\n" +
+			"            Debian rates unimportant, where config.exploitability.debianTracker is set\n\n" +
 			"A scan reads the cache, and fetches on its own in two cases only:\n\n" +
 			"  kev, epss  when --kev, --epss or config.exploitability says auto and the copy is\n" +
 			"             missing or older than its maximum age, and the osv- feeds the descriptor\n" +
-			"             names with them\n" +
+			"             names with them; debian-tracker the same, when debianTracker says auto\n" +
 			"  govulndb   online, when a copy this command fetched is too old or fails its checks;\n" +
 			"             a machine with no copy is not given one\n\n" +
 			"Anything else waits for this command.",
@@ -50,13 +53,14 @@ func newFeedsUpdateCommand() *cobra.Command {
 	var force bool
 	var sagaPath string
 	cmd := &cobra.Command{
-		Use:   "update [kev|epss|govulndb|osv-<ecosystem>]",
+		Use:   "update [kev|epss|govulndb|debian-tracker|osv-<ecosystem>]",
 		Short: "Fetch the datasets into ~/.draugr/feeds",
 		Long: "Download CISA's KEV catalog, FIRST's EPSS scores and the Go vulnerability database\n" +
 			"into ~/.draugr/feeds, where a scan reads them without touching the network. With no\n" +
-			"arguments, fetches kev, epss and govulndb, and the OSV.dev advisories of each ecosystem the\n" +
-			"descriptor --saga names in config.exploitability.advisories. Name an osv- feed to\n" +
-			"fetch it without a descriptor: osv-npm, osv-pypi, osv-crates.io or osv-go.\n\n" +
+			"arguments, fetches kev, epss and govulndb, the OSV.dev advisories of each ecosystem the\n" +
+			"descriptor --saga names in config.exploitability.advisories, and debian-tracker where it\n" +
+			"sets config.exploitability.debianTracker. Name an osv- feed or debian-tracker to fetch it\n" +
+			"without a descriptor: osv-npm, osv-pypi, osv-crates.io or osv-go.\n\n" +
 			"A cached copy is current for 24h, or for config.exploitability.maxAge in the\n" +
 			"descriptor --saga names.\n\n" +
 			"In CI, run it as its own step so a feed outage surfaces there rather than during a scan.\n" +
@@ -78,6 +82,9 @@ func newFeedsUpdateCommand() *cobra.Command {
 			}
 			if len(args) == 0 {
 				names = append(names, limit.advisories...)
+				if limit.debian {
+					names = append(names, feeds.DebianTracker)
+				}
 			}
 			return updateFeeds(cmd, dir, names, force, limit)
 		},
@@ -185,6 +192,8 @@ type feedLimit struct {
 	path, written string
 	// advisories are the OSV.dev feeds the descriptor's config.exploitability.advisories names.
 	advisories []feeds.Name
+	// debian says the descriptor sets config.exploitability.debianTracker.
+	debian bool
 }
 
 // defaultFeedLimit is the limit a scan applies when no descriptor sets
@@ -228,6 +237,7 @@ func resolveFeedLimit(sagaPath, cmdName string) (feedLimit, error) {
 		for _, eco := range cfg.Advisories {
 			limit.advisories = append(limit.advisories, feeds.Ecosystems[string(eco)])
 		}
+		limit.debian = cfg.DebianTracker != ""
 	}
 	return limit, nil
 }
@@ -294,10 +304,14 @@ func feedsStatus(out io.Writer, dir string, now time.Time, limit feedLimit) {
 	// not read at all, so the
 	// two get different consequences rather than one sentence that is wrong for one of them.
 	var staleRanked []feeds.Name
-	staleGo := false
+	staleGo, staleDebian := false, false
 	for _, n := range stale {
-		if n == feeds.GoVulnDB {
+		switch n {
+		case feeds.GoVulnDB:
 			staleGo = true
+			continue
+		case feeds.DebianTracker:
+			staleDebian = true
 			continue
 		}
 		staleRanked = append(staleRanked, n)
@@ -311,18 +325,25 @@ func feedsStatus(out io.Writer, dir string, now time.Time, limit feedLimit) {
 			"vuln.go.dev if that fails; with --offline the control reports an error. Refresh with `draugr feeds update govulndb`.\n",
 			feeds.HumanAge(limit.maxAge))
 	}
+	if staleDebian {
+		_, _ = fmt.Fprintf(out, "\ndebian-tracker older than %s. A scan does not read it, and lowers no Debian finding on it, "+
+			"until it is refreshed with `draugr feeds update debian-tracker`.\n", feeds.HumanAge(limit.maxAge))
+	}
 	_, _ = fmt.Fprintf(out, "\n%s\n", limit.line())
 }
 
 // statusFeeds are the feeds a status lists: every feed a scan can read without being asked, and each
-// OSV.dev advisory feed that is cached or that the descriptor --saga names. An advisory feed nothing
-// asked for is left out, as nothing reads it.
+// OSV.dev advisory feed, and the Debian tracker, that is cached or that the descriptor --saga names.
+// A feed nothing asked for is left out, as nothing reads it.
 func statusFeeds(cached map[feeds.Name]feeds.Record, limit feedLimit) []feeds.Name {
 	out := feeds.Names()
 	for _, n := range feeds.AdvisoryNames() {
 		if _, ok := cached[n]; ok || slices.Contains(limit.advisories, n) {
 			out = append(out, n)
 		}
+	}
+	if _, ok := cached[feeds.DebianTracker]; ok || limit.debian {
+		out = append(out, feeds.DebianTracker)
 	}
 	return out
 }
@@ -373,7 +394,8 @@ func feedNames(args []string) ([]feeds.Name, error) {
 	for _, a := range args {
 		n := feeds.Name(strings.ToLower(a))
 		if feeds.URL(n) == "" {
-			return nil, fmt.Errorf("unknown feed %q; known feeds are %s", a, argNames(append(feeds.Names(), feeds.AdvisoryNames()...)))
+			known := append(append(feeds.Names(), feeds.AdvisoryNames()...), feeds.DebianTracker)
+			return nil, fmt.Errorf("unknown feed %q; known feeds are %s", a, argNames(known))
 		}
 		out = append(out, n)
 	}

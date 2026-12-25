@@ -2511,7 +2511,8 @@ Fetch and inspect the datasets a scan reads from `~/.draugr/feeds`. A scan reads
 fetches on its own in two cases only:
 
 - `kev` and `epss`, when `--kev`, `--epss` or `config.exploitability` says `auto` and the copy is
-  missing or older than its maximum age, and the `osv-` feeds the descriptor names with them.
+  missing or older than its maximum age, and the `osv-` feeds the descriptor names with them;
+  `debian-tracker` the same, when `config.exploitability.debianTracker` says `auto`.
 - `govulndb`, online, when a copy `draugr feeds update` fetched is too old or fails its checks
   ([govulncheck](../../internal/scanners/govulncheck.md#data)). A machine with no copy is not given
   one.
@@ -2524,12 +2525,14 @@ Anything else waits for `draugr feeds update`.
 | `epss` | FIRST's EPSS scores | [exploitability](saga-schema.md#configexploitability) |
 | `govulndb` | the Go vulnerability database | [govulncheck](../../internal/scanners/govulncheck.md); also the CVE lookup for `GO-…` and `GHSA-…` findings ([exploitability](saga-schema.md#configexploitability)) |
 | `osv-npm`, `osv-pypi`, `osv-crates.io`, `osv-go` | OSV.dev's advisories for one ecosystem | the CVE lookup for findings with an advisory id and no CVE, where `config.exploitability.advisories` names the ecosystem ([exploitability](saga-schema.md#configexploitability)) |
+| `debian-tracker` | Debian's security tracker, from `security-tracker.debian.org`, with each release's security-support list, from `salsa.debian.org` | the rank of a Debian package's CVE that Debian rates unimportant, where `config.exploitability.debianTracker` is set ([Flaws Debian rates unimportant](../concepts/prioritization.md#flaws-debian-rates-unimportant)) |
 
-### `draugr feeds update [kev|epss|govulndb|osv-<ecosystem>]`
+### `draugr feeds update [kev|epss|govulndb|debian-tracker|osv-<ecosystem>]`
 
 Download the feeds into `~/.draugr/feeds`. With none named, that is `kev`, `epss` and `govulndb`,
-and the `osv-` feed of each ecosystem the descriptor `--saga` names in
-`config.exploitability.advisories`. A copy younger than the
+the `osv-` feed of each ecosystem the descriptor `--saga` names in
+`config.exploitability.advisories`, and `debian-tracker` where it sets
+`config.exploitability.debianTracker`. A copy younger than the
 [limit](#staleness) is left alone unless `--force` is given. Refused under `--offline`.
 
 Each feed gets a line saying it is `current (<age> old)`, or `fetching <url>…` followed by the path
@@ -2552,8 +2555,12 @@ can read directly. The Go vulnerability database is published as a zip and unpac
 `~/.draugr/feeds/govulndb`, the directory govulncheck's `-db` reads; an archive whose index is
 empty or unreadable is refused and the previous copy kept. An OSV.dev archive is downloaded to a
 temporary file and kept as an index of each record's id, aliases and stated license, in
-`osv-<ecosystem>.json`; one with no advisory record is refused and the previous copy kept. Each
-write is atomic.
+`osv-<ecosystem>.json`; one with no advisory record is refused and the previous copy kept. The
+Debian tracker is requested gzip-compressed, about 18 MB rather than 105 MB, and kept as an index
+of each CVE Debian rates unimportant for a release, with the source versions the rating covers and
+the packages each release's security-support list marks `limited` or `non-supported` left out, in
+`debian-tracker.json`, about 1.5 MB. A fetch that cannot read the tracker or any of those lists is
+refused and the previous copy kept. Each write is atomic.
 
 **In CI, run this as its own step**, so a feed outage shows in that step rather than inside the
 scan.
@@ -2585,7 +2592,9 @@ does not fail a scan: it ranks findings on older data, and the report names the 
 
 An `osv-` feed is listed where it is cached, or where the descriptor `--saga` names its ecosystem in
 `config.exploitability.advisories`, in which case a missing copy is named with the command that
-fetches it. One nothing asked for is left out.
+fetches it. One nothing asked for is left out. `debian-tracker` is listed the same way, where it is
+cached or the descriptor sets `config.exploitability.debianTracker`; a scan does not read a stale
+copy of it, and lowers no finding on it until it is refreshed.
 
 ### Staleness
 

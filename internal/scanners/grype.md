@@ -134,6 +134,15 @@ suppressed, and marked `↓ kernel headers`, which holds it at P4, as Trivy's co
 is. [Kernel headers](../../docs/concepts/prioritization.md#kernel-headers) says why. A match a rule
 of your own configuration also ignored is that rule's suppression, with the same mark.
 
+A Debian package's finding names the source package Grype lists as its upstream, with its version,
+as `package.source` and `package.sourceVersion` in SARIF, where they differ from the package's own.
+Grype reports a CVE Debian's security tracker rates unimportant as `Negligible` and Draugr ranks it
+by its score, unless
+[`config.exploitability.debianTracker`](../../docs/reference/saga-schema.md#configexploitability)
+is set: then it is held at P4 and marked `↓ unimportant to Debian`, as
+[Flaws Debian rates unimportant](../../docs/concepts/prioritization.md#flaws-debian-rates-unimportant)
+describes.
+
 ## The database
 
 Grype is a matcher with no vulnerability data of its own. It downloads a database, keeps it in a

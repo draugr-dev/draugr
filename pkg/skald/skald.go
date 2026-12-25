@@ -289,6 +289,10 @@ type findingReport struct {
 	// Exploited names the catalog of observed exploitation that lists this finding, whether or not
 	// the listing raised its severity. The action that clears it ranks first in its band on it.
 	Exploited *sarif.Match `json:"exploited,omitempty"`
+	// DistroRating is the distribution's own rating of the flaw for the package it built, where the
+	// run read one and it holds the band: Debian's security tracker rating the CVE unimportant for the
+	// release, with the tracker's page for it. Absent where the run read no such rating.
+	DistroRating *sarif.DistroRating `json:"distroRating,omitempty"`
 	// CVELookup is the CVE an advisory database lists for a finding that named none, and the record
 	// that lists it, so a consumer can tell a CVE the scanner stated from one Draugr looked up.
 	CVELookup *sarif.CVELookup `json:"cveLookup,omitempty"`
@@ -1496,6 +1500,7 @@ func toFinding(control string, res sarif.Result) findingReport {
 		Fingerprint:   res.Fingerprint(),
 		Escalation:    res.Escalation,
 		Exploited:     res.Exploited,
+		DistroRating:  res.DistroRating,
 		CVELookup:     res.CVELookup,
 		Reachability:  res.Reachability,
 		Shipped:       res.Shipped,

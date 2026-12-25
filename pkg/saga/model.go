@@ -544,6 +544,11 @@ type ExploitabilityConfig struct {
 	// can match it. Each is one archive, fetched and read the way kev and epss are; npm's weighs
 	// hundreds of megabytes, which is why each is asked for by name. Empty reads none.
 	Advisories []AdvisoryEcosystem `yaml:"advisories,omitempty"`
+	// DebianTracker names where Debian's security tracker comes from, with the same three choices
+	// as KEV: a file path, "cache" or "auto". A finding on a Debian package whose CVE the tracker
+	// rates unimportant for the image's release, at the version installed, then ranks P4, whatever
+	// KEV or EPSS say. Empty leaves it off.
+	DebianTracker string `yaml:"debianTracker,omitempty"`
 }
 
 // AdvisoryEcosystem is an ecosystem whose OSV.dev advisories a scan can read.

@@ -301,6 +301,14 @@ func sagaFields() map[string]map[string]any {
 				),
 			},
 		},
+		"exploitabilityConfig.debianTracker": {
+			"description": "Where Debian's security tracker comes from: a file path to an index `draugr feeds update " +
+				"debian-tracker` wrote, \"cache\" or \"auto\", the same three choices as kev. A finding on a Debian " +
+				"package whose CVE the tracker rates unimportant for the image's release, at the version installed, " +
+				"ranks P4, whatever KEV or EPSS say. A copy older than maxAge, or none, lowers nothing. Omit to " +
+				"leave it off.",
+			"examples": []any{"cache", "auto", "./debian-tracker.json"},
+		},
 		"exploitabilityConfig.maxAge": {
 			"description": "How old a cached feed may be before \"auto\" refetches it and a scan warns that it is " +
 				"stale. It is also the age at which govulncheck stops reading the local Go vulnerability " +

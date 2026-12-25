@@ -397,7 +397,7 @@ func grypeMessagePackage(message string) (kind, version string, ok bool) {
 // grypeMatchPackage is the package one match of Grype's JSON report is about, in the terms the rule
 // help text uses: the fixing versions joined by commas, the artifact type as the ecosystem.
 func grypeMatchPackage(m grypeMatch) sarif.Package {
-	return sarif.Package{
+	pkg := sarif.Package{
 		Name:         m.Artifact.Name,
 		Version:      m.Artifact.Version,
 		FixedVersion: strings.Join(m.Vulnerability.Fix.Versions, ","),
@@ -406,6 +406,19 @@ func grypeMatchPackage(m grypeMatch) sarif.Package {
 		CPEMatch:     grypeCPEOnly(m),
 		Upstream:     grypeKernelUpstream(m),
 	}
+	// A Debian package's source, as Syft read it from the package database's Source field, which
+	// names the source only where it differs from the package and its version only where that
+	// differs too. Debian's security tracker lists a flaw against the source package.
+	if strings.HasPrefix(m.Artifact.PURL, "pkg:deb/debian/") && len(m.Artifact.Upstreams) > 0 {
+		up := m.Artifact.Upstreams[0]
+		if up.Name != pkg.Name {
+			pkg.Source = up.Name
+		}
+		if up.Version != "" && up.Version != pkg.Version {
+			pkg.SourceVersion = up.Version
+		}
+	}
+	return pkg
 }
 
 // grypeKernelUpstream is the kernel source package Grype matched a kernel headers package through,

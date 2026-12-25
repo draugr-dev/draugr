@@ -40,6 +40,14 @@ none of the kernel's code. Where the
 headers package built from a source of its own name keeps its band.
 [Kernel headers](../../docs/concepts/prioritization.md#kernel-headers) says why.
 
+**A Debian package finding names the source package it is built from**, with its version, as
+`package.source` and `package.sourceVersion` in SARIF, where they differ from the package's own.
+With [`config.exploitability.debianTracker`](../../docs/reference/saga-schema.md#configexploitability)
+set, a CVE Debian's security tracker rates unimportant for that source, release and version is held
+at P4 and marked `↓ unimportant to Debian`, as
+[Flaws Debian rates unimportant](../../docs/concepts/prioritization.md#flaws-debian-rates-unimportant)
+describes.
+
 **Every Go binary in the image is listed**, with the module its build information names and the
 modules it was linked with, vulnerable or not. A Go dependency finding in a repository of the same
 component is compared with the binaries built from its `go.mod`, as

@@ -356,6 +356,8 @@ when the id was too long for its column and moved there:
 - `↓ pinned`: a lockfile pins the reference, which holds the band at P3.
 - `↓ kernel headers`: a kernel advisory matched to a kernel headers package, which holds the band
   at P4.
+- `↓ unimportant to Debian`: Debian's security tracker rates the CVE unimportant for the image's
+  release, which holds the band at P4.
 - `↑ floor`: the control holds the band up whatever the component declares, or `↑ converter <name>`
   where a declared converter does.
 - `↑ minimum severity high`: the control's minimum severity raised the scanner's rating.

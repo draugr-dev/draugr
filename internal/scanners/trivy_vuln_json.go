@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
@@ -117,7 +118,13 @@ type trivyPackage struct {
 	Version string `json:"Version"`
 	// SrcName is the source package an operating system package is built from, such as linux for
 	// Debian's linux-libc-dev. Empty for a language package.
-	SrcName    string `json:"SrcName"`
+	SrcName string `json:"SrcName"`
+	// SrcEpoch, SrcVersion and SrcRelease are the source package's version in Debian's three parts,
+	// 1:10.0p1-7+deb13u4 read as epoch 1, version 10.0p1 and revision 7+deb13u4. Empty for a language
+	// package.
+	SrcEpoch   int    `json:"SrcEpoch"`
+	SrcVersion string `json:"SrcVersion"`
+	SrcRelease string `json:"SrcRelease"`
 	Identifier struct {
 		UID string `json:"UID"`
 		// PURL is the package and version as a package URL, which is how dependency health asks
@@ -224,6 +231,50 @@ func (r trivyVulnResult) kernelSources() map[string]string {
 		}
 	}
 	return out
+}
+
+// trivyTypeDebian is Trivy's name for a result set read from a Debian image's package database.
+const trivyTypeDebian = "debian"
+
+// debianSource is the source package a Debian package is built from, and its version.
+type debianSource struct{ name, version string }
+
+// debianSources maps the UID of each package in a Debian image's package database to the source
+// package it is built from and that package's version, which is how Debian's security tracker lists
+// a flaw. Nil for any other result set.
+func (r trivyVulnResult) debianSources() map[string]debianSource {
+	if r.Class != trivyClassOSPkgs || r.Type != trivyTypeDebian {
+		return nil
+	}
+	out := map[string]debianSource{}
+	for _, p := range r.Packages {
+		if p.Identifier.UID == "" || p.SrcName == "" || p.SrcVersion == "" {
+			continue
+		}
+		version := p.SrcVersion
+		if p.SrcEpoch > 0 {
+			version = strconv.Itoa(p.SrcEpoch) + ":" + version
+		}
+		if p.SrcRelease != "" {
+			version += "-" + p.SrcRelease
+		}
+		out[p.Identifier.UID] = debianSource{name: p.SrcName, version: version}
+	}
+	return out
+}
+
+// withDebianSource names the source package on a finding about a Debian package, where it differs
+// from the package's own name or version.
+func withDebianSource(pkg *sarif.Package, src debianSource, ok bool) {
+	if !ok {
+		return
+	}
+	if src.name != pkg.Name {
+		pkg.Source = src.name
+	}
+	if src.version != pkg.Version {
+		pkg.SourceVersion = src.version
+	}
 }
 
 type trivyVuln struct {
@@ -413,7 +464,7 @@ func trivyVulnReport(doc trivyVulnDoc, dir string, cfg plugin.Config) sarif.Repo
 			rep.Inventory = append(rep.Inventory, res.inventory(in.Path)...)
 		}
 		known := res.packageLines()
-		dev, own, kernel := res.devPackages(), res.ownPackages(), res.kernelSources()
+		dev, own, kernel, sources := res.devPackages(), res.ownPackages(), res.kernelSources(), res.debianSources()
 		ranges := dir != "" && res.Type == trivyTypePip && readsRanges(cfg)
 		rangeOf := func(found sarif.Result) string {
 			if !ranges {
@@ -425,6 +476,8 @@ func trivyVulnReport(doc trivyVulnDoc, dir string, cfg plugin.Config) sarif.Repo
 			if upstream := kernel[v.PkgIdentifier.UID]; upstream != "" {
 				markKernelHeaders(found, upstream)
 			}
+			src, ok := sources[v.PkgIdentifier.UID]
+			withDebianSource(found.Package, src, ok)
 		}
 		for _, v := range res.Vulnerabilities {
 			found := trivyVulnResultOf(doc, res, v, layers)
