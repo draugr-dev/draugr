@@ -23,7 +23,7 @@ func TestAnEntryNamingACommitSetsTheTreeFindingAsideWhereTheHistoryIsThere(t *te
 	requireTool(t, "git", "the scan clones the repository and blames the line")
 	t.Setenv("HOME", t.TempDir())
 
-	dir := newRepo(t, map[string]string{"keys/id_rsa": fakePrivateKey, "README.md": "fixture\n"})
+	dir := newRepo(t, map[string]string{"id_rsa": fakePrivateKey, "README.md": "fixture\n"})
 	head := func() string {
 		t.Helper()
 		// #nosec G204 -- a fixed binary and literal arguments; dir is this test's own temporary directory.
@@ -34,7 +34,7 @@ func TestAnEntryNamingACommitSetsTheTreeFindingAsideWhereTheHistoryIsThere(t *te
 		return strings.TrimSpace(string(out))
 	}
 	// The fingerprint `gitleaks git` prints for the commit that added the key.
-	entry := head() + ":keys/id_rsa:private-key:1"
+	entry := head() + ":id_rsa:private-key:1"
 	commitFile(t, dir, ".gitleaksignore", entry+"\n")
 	revision := head()
 
@@ -57,8 +57,8 @@ func TestAnEntryNamingACommitSetsTheTreeFindingAsideWhereTheHistoryIsThere(t *te
 
 	t.Run("shallow clone", func(t *testing.T) {
 		report := scan(t, plugin.RepositoryTarget{URL: dir}, plugin.Config{})
-		if got := strings.Join(ruleAndPath(report), "\n"); got != "private-key keys/id_rsa" {
-			t.Errorf("reported\n%s\nwant private-key keys/id_rsa", got)
+		if got := strings.Join(ruleAndPath(report), "\n"); got != "private-key id_rsa" {
+			t.Errorf("reported\n%s\nwant private-key id_rsa", got)
 		}
 		if n := note(report); !strings.Contains(n, "no history") {
 			t.Errorf("the run says %q about .gitleaksignore, want that the clone has no history to match the entry in", n)
