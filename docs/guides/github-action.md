@@ -230,7 +230,7 @@ went, and a notice saying so.
 | The job summary, on a pull request from a fork | Anyone who can read the log | The verdict and the counts |
 | The pull-request comment, in diff mode | Anyone who can read the pull request | The gate and the count of new and fixed findings |
 | Code scanning's alerts | People with write permission: "You need write permission to view a summary of all the alerts for a repository" ([assessing alerts](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/assessing-code-scanning-alerts-for-your-repository)) | Every finding uploaded |
-| Code scanning's annotations on a pull request | "Anyone with read permission for a repository" (the same page) | The findings that pull request introduced, with `code-scanning: new` |
+| Code scanning's annotations on a pull request | Anyone who can read the pull request, which on a public repository is everyone: "Anyone with read permission for a repository can see code scanning annotations on pull requests" (the same page) | Only the findings the pull request adds, with `code-scanning: new`, in a diff that is already public; a contributor from a fork, who cannot list the alerts, sees there what to fix |
 | `report.json` and the SARIF files in `output` | Whoever the workflow hands them to | Every finding |
 
 The action reads the repository's visibility from the event, and from GitHub's API on an event
