@@ -490,6 +490,23 @@ func Subdirectory(ctx context.Context, path string) (root, rel string, ok bool) 
 	return lines[0], rel, true
 }
 
+// WorkingTreeFiles lists the files of the working tree at path, relative to it with forward
+// slashes: tracked files and untracked ones that are not ignored, `git ls-files -co
+// --exclude-standard`. An error where path is in no work tree or git cannot run.
+func WorkingTreeFiles(ctx context.Context, path string) ([]string, error) {
+	out, err := exec.CommandContext(ctx, "git", "-C", path, "ls-files", "-co", "--exclude-standard", "-z").Output() // #nosec G204 -- the descriptor's own repository path
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, rel := range strings.Split(string(out), "\x00") {
+		if rel != "" {
+			files = append(files, rel)
+		}
+	}
+	return files, nil
+}
+
 // CheckoutWorkingTree copies a local checkout. Including uncommitted work, into a temporary
 // directory and scopes it exactly as Checkout does.
 //
@@ -514,15 +531,12 @@ func CheckoutWorkingTree(ctx context.Context, path string, scope Scope) (Tree, f
 	}
 	cleanup := func() { _ = os.RemoveAll(dir) }
 
-	out, err := exec.CommandContext(ctx, "git", "-C", path, "ls-files", "-co", "--exclude-standard", "-z").Output() // #nosec G204 -- the descriptor's own repository path
+	files, err := WorkingTreeFiles(ctx, path)
 	if err != nil {
 		cleanup()
 		return Tree{}, nil, fmt.Errorf("list working tree of %s: %w", path, err)
 	}
-	for _, rel := range strings.Split(string(out), "\x00") {
-		if rel == "" {
-			continue
-		}
+	for _, rel := range files {
 		if err := copyInto(dir, path, rel); err != nil {
 			cleanup()
 			return Tree{}, nil, err

@@ -307,17 +307,95 @@ is a directory the root `package.json` names under `workspaces` (npm, Yarn, Bun)
 `packages:` in an object, or one `pnpm-workspace.yaml` names under `packages:`. A member with a
 lockfile of its own, or a dependency file of another ecosystem, is still a part.
 
+`--per-deployable` gives a public website and an internal job built from one repository their own
+exposure and criticality. It writes a component for each thing the tree builds or deploys, and
+[`draugr classify`](#draugr-classify-sagayaml--directory) asks about each one separately. A
+repository that builds one thing needs only plain `draugr init`. It reads three kinds of file:
+
+- **Dockerfiles.** The build context is the directory that holds the Dockerfile.
+- **Compose files** (`compose.yaml`, `docker-compose.yml` and their overrides). Each service with a
+  `build:` uses that build's `context` and `dockerfile`, and its `image:` names the image. The
+  Dockerfile a service builds belongs to that service and gets no component of its own. A service
+  named again in a second Compose file in the same directory, such as an override, is the same
+  service.
+- **Kubernetes manifests** outside a Helm chart. Each Deployment, StatefulSet, DaemonSet, Job and
+  CronJob contributes the images in its pod's `containers` and `initContainers`.
+
+Each component is named after what deploys it: the Compose service, the Dockerfile's directory (with
+`job` from `Dockerfile.job`), or the workload. Names that would collide gain the directory, `compose`
+or the workload's kind. The comment beside the name says what deploys the component, and
+`draugr classify` shows it when it asks; delete the comment and classify no longer shows it:
+
+```yaml
+components:
+  - name: shop   # not deployed on its own · the source no Dockerfile, Compose service or workload builds from
+    repositories:
+      - url: .
+        paths: [compose.yaml, deploy, tools]
+  - name: web   # deployed by Dockerfile cmd/web/Dockerfile · Kubernetes Deployment web
+    repositories:
+      - url: .
+        paths: [cmd/web, go.mod, internal]
+    images:             # container CVEs, with config.controls.images: {enabled: true}
+      - image: example/web:1.2
+  - name: worker   # deployed by Compose service worker
+    repositories:
+      - url: .
+        paths: [cmd/job, go.mod, internal]
+    images:             # container CVEs, with config.controls.images: {enabled: true}
+      - image: example/worker:2.0
+  - name: cache   # deployed by Kubernetes StatefulSet cache
+    images:             # container CVEs, with config.controls.images: {enabled: true}
+      - image: redis:7   # no Dockerfile in this tree builds it · add builtBy: upstream to this image if somebody else publishes it
+```
+
+What each component carries:
+
+- **`paths:`** is the build context. Where the context sits inside a module whose dependency files
+  are above it, as one `go.mod` at the root behind two Dockerfiles is, those files are listed too, so
+  each component reads the module's dependencies and ranks their findings by its own answers. A
+  Compose `dockerfile` outside the context is listed as well. A context that is the whole tree gets
+  no `paths:`.
+- **Go code the module shares**, such as `internal/` above, is listed on every component built from
+  that module, and a finding in it ranks by each component's own answers. A directory holding Go
+  code is listed whole.
+- **`images:`** lists the image by name where the tree gives one: a Compose service's `image:`, or a
+  workload's image that matches what a Dockerfile builds. An image matches a Compose service with the
+  same repository, at any tag or digest, or a Dockerfile's component whose name is the last part of
+  the image's repository. The workload then joins that component. With no name known, the image is
+  left as a commented placeholder.
+- **A workload whose image no Dockerfile in the tree builds** gets a component with that image and no
+  `repositories:`.
+
+The **root component** holds what no deployable builds from:
+
+- **What it holds.** Its `paths:` name only that source: here the Compose file, the Kubernetes
+  manifests and `tools/`. Directories of docs, examples and tests stay on it, Go code or not.
+- **When none is written.** When nothing is left, or a deployable builds from the whole tree. When
+  nothing in the tree is built, only run, it keeps the whole tree.
+- **What git lists.** In a git repository init names only files git lists, so build output and files
+  `.gitignore` names are left out. A new file no commit holds yet is named too: commit it before a
+  scan, which reads commits.
+- **What is skipped.** Descriptors and the `.draugr` directory are on no component. A Dockerfile,
+  Compose file or Kubernetes manifest under docs, examples or tests is not read for deployables.
+
+init prints a `--per-deployable:` line for each file it skipped or could not read or place, and for
+a tree with nothing to deploy, where it writes the one component plain `draugr init` writes.
+`--per-deployable` cannot be combined with `--per-directory` or `--fragment`.
+
 | Flag | Default | Description |
 |------|---------|-------------|
 | `-o, --output` | `[dir]/draugr.saga.yaml` | Path to write, relative to the working directory rather than `[dir]` (`-` for stdout). With `--fragment`, the default is `[dir]/draugr.saga-fragment.yaml` |
 | `-f, --force` | `false` | Overwrite an existing file |
 | `--per-directory` | `false` | Write a component for each directory that holds its own dependency file |
+| `--per-deployable` | `false` | Write a component for each Dockerfile, Compose service with `build:` and Kubernetes workload |
 | `--fragment` | `false` | Write a Saga fragment: one component, no release and no policy |
 
 ```bash
 draugr init                 # write draugr.saga.yaml for the current project
 draugr init -o - | less     # preview without writing
 draugr init --per-directory # one component per directory with its own dependency file
+draugr init --per-deployable # one component per Dockerfile, Compose service and workload
 draugr init services/api    # write services/api/draugr.saga.yaml
 draugr init services/payments --fragment    # a Saga fragment, component named for the directory
 ```
@@ -1820,6 +1898,15 @@ A guided wizard that sets each component's **`exposure`** and **`criticality`**,
 finding prioritization, and writes them back into the descriptor (preserving comments and
 formatting). It asks a few questions per component and derives the values. By default it asks only
 about components missing either one.
+
+Where [`draugr init --per-deployable`](#draugr-init-dir) wrote the descriptor, each question names
+what deploys the component, read from the comment beside its name:
+
+```console
+Component: web
+  Deployed by Dockerfile cmd/web/Dockerfile · Kubernetes Deployment web
+  Exposure, who can reach it?
+```
 
 Finds the descriptor the same way [`draugr scan`](#draugr-scan-sagayaml--dir) does: with no
 argument, or with a directory, it uses the `*.saga.yaml` or `*.saga.yml` there. With more than one,
