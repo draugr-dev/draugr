@@ -79,19 +79,24 @@ func renderSARIF(w io.Writer, r Result, declared sarif.Declarations) error {
 	return err
 }
 
-// View is how much of each row a listing draws, the same three names `draugr scan` takes and with
-// the same meaning, so a reader who has learned one has learned the other.
+// View is how much of each row a listing draws, the same names `draugr scan` takes and with the
+// same meaning, so a reader who has learned one has learned the other.
 type View string
 
-// The three views.
+// The views.
 const (
 	ViewFindings View = "findings"
 	ViewActions  View = "actions"
 	ViewCompact  View = "compact"
+	// ViewVerdict draws no listing: the verdict, the gate and the count of findings in each band by
+	// state, new and fixed always among them. For a console or a comment that people other than the
+	// ones who can fix the findings read, such as a public repository's CI log or pull request. JSON
+	// and SARIF ignore it.
+	ViewVerdict View = "verdict"
 )
 
 // Views lists them, sorted, for the flag's own help.
-func Views() []string { return []string{"actions", "compact", "findings"} }
+func Views() []string { return []string{"actions", "compact", "findings", "verdict"} }
 
 // Options are what the caller asked for, beyond the comparison itself.
 type Options struct {
@@ -371,12 +376,20 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 	}
 	_, _ = fmt.Fprintf(w, "%s\n\n", strings.Join(line, "  "))
 
-	writeBandRows(w, col, r)
+	if opts.View == ViewVerdict {
+		drawBandRows(w, col, verdictBandRows(r))
+	} else {
+		writeBandRows(w, col, r)
+	}
 	writeGate(w, col, r)
 	writeUnrun(w, col, r)
 	writeLeftOut(w, col, r)
 	if r.NoBase {
 		_, _ = fmt.Fprintf(w, "%s\n\n", col.Paint(tui.StyleMuted, noBaseNote+"."))
+	}
+	if opts.View == ViewVerdict {
+		writeVerdictTry(w, col, r)
+		return nil
 	}
 
 	entries := r.Changed()
@@ -878,9 +891,26 @@ func writeTry(w io.Writer, col tui.Painter, r Result, opts Options, entries []En
 	t.Render(w)
 }
 
+// writeVerdictTry is TRY under --view verdict: the view that lists what changed, where something did.
+func writeVerdictTry(w io.Writer, col tui.Painter, r Result) {
+	if len(r.Changed()) == 0 && len(r.Moved) == 0 && len(r.Reranked) == 0 && len(r.Objects) == 0 {
+		return
+	}
+	t := tui.NewTable(col).Indent("  ")
+	t.Row(tui.Styled(tui.StyleMuted, "--view findings"), tui.Styled(tui.StyleMuted, "each change, with its rule and where it is"))
+	_, _ = fmt.Fprintln(w, col.Paint(tui.StyleMuted, "TRY"))
+	t.Render(w)
+}
+
 // --- markdown ---
 
 func renderMarkdown(w io.Writer, r Result, opts Options) error {
+	if opts.View == ViewVerdict {
+		_, _ = fmt.Fprintln(w, "## Draugr diff")
+		_, _ = fmt.Fprintln(w)
+		writeMarkdownVerdictOf(w, r, verdictBandRows(r))
+		return nil
+	}
 	render := renderMarkdownTable
 	if opts.View == ViewActions {
 		render = renderMarkdownActions
@@ -967,6 +997,11 @@ func renderMarkdownActions(w io.Writer, r Result, opts Options) error {
 // The rule sits above the list rather than under it, because a change with forty rows would
 // otherwise leave the sentence explaining a FAIL somewhere a reviewer has to scroll to.
 func writeMarkdownVerdict(w io.Writer, r Result) {
+	writeMarkdownVerdictOf(w, r, bandRows(r))
+}
+
+// writeMarkdownVerdictOf is writeMarkdownVerdict with the band strips given.
+func writeMarkdownVerdictOf(w io.Writer, r Result, rows []bandRow) {
 	counts := strings.Join(headline(r, true), " · ")
 	if v, failed := verdict(r); v != "" {
 		mark := "✅"
@@ -977,7 +1012,7 @@ func writeMarkdownVerdict(w io.Writer, r Result) {
 	} else {
 		_, _ = fmt.Fprintf(w, "**%s**\n\n", counts)
 	}
-	writeMarkdownBands(w, r)
+	writeMarkdownBands(w, rows)
 	if r.Gate.Stated() {
 		_, _ = fmt.Fprintf(w, "_Gate: %s._\n\n", r.Gate.Sentence())
 		if note := r.Gate.BaseNote(); note != "" {
@@ -1003,10 +1038,10 @@ const noBaseNote = "Base: none, so every finding is new"
 
 // writeMarkdownBands is the terminal's band strips as lines of a comment, each only where it
 // has something in it. A bold count stands in for the terminal's filled chip.
-func writeMarkdownBands(w io.Writer, r Result) {
+func writeMarkdownBands(w io.Writer, rows []bandRow) {
 	var lines []string
-	for _, row := range bandRows(r) {
-		if row.counts == ([4]int{}) {
+	for _, row := range rows {
+		if row.counts == ([4]int{}) && !row.always {
 			continue
 		}
 		parts := []string{"_" + row.label + "_"}
@@ -1305,16 +1340,22 @@ func drawBandRows(w io.Writer, col tui.Painter, rows []bandRow) {
 func drawBandLines(w io.Writer, col tui.Painter, rows []bandRow) bool {
 	width := 0
 	for _, row := range rows {
-		if row.counts != ([4]int{}) {
+		if row.counts != ([4]int{}) || row.always {
 			width = max(width, len(row.label))
 		}
 	}
 	for _, row := range rows {
-		if row.counts == ([4]int{}) {
+		if row.counts == ([4]int{}) && !row.always {
 			continue
 		}
 		label := fmt.Sprintf("%-*s", width, row.label)
-		_, _ = fmt.Fprintf(w, " %s  %s\n", col.Paint(tui.StyleMuted, label), col.BandChips(row.counts))
+		chips := col.BandChips(row.counts)
+		// Fixed findings are gone from head, so their strip is not filled the way the work still
+		// there is: the count is the same, and nothing in it is anybody's to do.
+		if row.gone {
+			chips = col.Paint(tui.StyleMuted, tui.Plain().BandChips(row.counts))
+		}
+		_, _ = fmt.Fprintf(w, " %s  %s\n", col.Paint(tui.StyleMuted, label), chips)
 	}
 	return width > 0
 }
@@ -1323,6 +1364,28 @@ func drawBandLines(w io.Writer, col tui.Painter, rows []bandRow) bool {
 type bandRow struct {
 	label  string
 	counts [4]int
+	// always draws the strip at zero, where the zero is the answer the reader came for.
+	always bool
+	// gone is a strip of findings no longer in head, drawn without the fill.
+	gone bool
+}
+
+// verdictBandRows is bandRows with the fixed findings after the changes that are still in head, and
+// the new and fixed strips drawn even at zero: under --view verdict the strips are the whole report,
+// and "0 new" is what a reader of a change's log looks for first.
+func verdictBandRows(r Result) []bandRow {
+	rows := bandRows(r)
+	out := make([]bandRow, 0, len(rows)+1)
+	for _, row := range rows {
+		if row.label == string(ChangeNew) {
+			row.always = true
+		}
+		out = append(out, row)
+		if row.label == string(ChangeAccepted) {
+			out = append(out, bandRow{label: string(ChangeFixed), counts: bands(r.Fixed), always: true, gone: true})
+		}
+	}
+	return out
 }
 
 // bandRows is every state of a finding in head, in the order both reports draw them: the changes
@@ -1330,13 +1393,13 @@ type bandRow struct {
 func bandRows(r Result) []bandRow {
 	open, held := splitUnchanged(r.Unchanged)
 	return []bandRow{
-		{string(ChangeNew), bands(r.New)},
-		{string(ChangeUnaccepted), bands(r.Unaccepted)},
-		{string(ChangeAccepted), bands(r.Accepted)},
-		{"moved", bands(movedResults(r.Moved))},
-		{"reranked", bands(rerankedResults(r.Reranked))},
-		{"unchanged", bands(open)},
-		{"still accepted", bands(held)},
+		{label: string(ChangeNew), counts: bands(r.New)},
+		{label: string(ChangeUnaccepted), counts: bands(r.Unaccepted)},
+		{label: string(ChangeAccepted), counts: bands(r.Accepted)},
+		{label: "moved", counts: bands(movedResults(r.Moved))},
+		{label: "reranked", counts: bands(rerankedResults(r.Reranked))},
+		{label: "unchanged", counts: bands(open)},
+		{label: "still accepted", counts: bands(held)},
 	}
 }
 

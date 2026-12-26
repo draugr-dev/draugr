@@ -249,6 +249,8 @@ func deliverAll(ctx context.Context, publishers []saga.PublisherConfig, data rep
 			"minPriority", data.MinPriority)
 		data.MinPriority = ""
 	}
+	// The same for --view verdict, which keeps findings out of the log and not out of the record.
+	data = data.Filed()
 
 	// Build what can be built and deliver it, rather than returning on the first format that fails.
 	// One unrenderable format used to cost every report from the run, a scan that took four minutes

@@ -201,6 +201,12 @@ _Gate: fails on any P1 this change introduces._
 somebody would do. `--top` caps the listing, and is `0` by default because a diff is already only
 what one change did.
 
+`--view verdict` leaves the table out: the comment is the verdict, the gate and the count of new,
+fixed and unchanged findings in each band, and names no finding. Use it where people other than the
+ones who fix the findings can read the pull request, as on a public repository, and upload the
+SARIF to code scanning for the list. See
+[the verdict view of a diff](../reference/cli.md#the-verdict-view-of-a-diff).
+
 ### Objects in a check
 
 A check that lists the objects failing it, such as a `kubernetes` check naming every pod that runs

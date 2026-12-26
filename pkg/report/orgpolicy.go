@@ -88,6 +88,13 @@ func pad(s string, width int) string {
 // as the findings', so its verdicts replace the pre-flight's. A verdict the wait ended before, or a
 // server that could not say, is named on the heading, because neither is a pass.
 func writePolicy(w io.Writer, col tui.Painter, p *skald.PolicyCheck) {
+	writePolicyBlock(w, col, p, true)
+}
+
+// writePolicyBlock is writePolicy, with the broken items listed under the heading where items is
+// true and counted on it where it is false. An item quotes the setting it is about, and the
+// verdict view names no setting a finding could be recognized by, such as an exclusion's rule.
+func writePolicyBlock(w io.Writer, col tui.Painter, p *skald.PolicyCheck, items bool) {
 	if p == nil {
 		return
 	}
@@ -101,7 +108,7 @@ func writePolicy(w io.Writer, col tui.Painter, p *skald.PolicyCheck) {
 		shown = run
 	}
 	var rows []policyRow
-	checked := 0
+	checked, broken := 0, 0
 	for _, v := range shown.Verdicts {
 		if v.Evaluated() {
 			checked++
@@ -109,6 +116,7 @@ func writePolicy(w io.Writer, col tui.Painter, p *skald.PolicyCheck) {
 		if !v.Violates() {
 			continue
 		}
+		broken++
 		for i, item := range v.Breaking() {
 			rows = append(rows, policyRow{rule: v.Rule, item: item.String(), readAt: item.ReadAt(), verdict: v, first: i == 0})
 		}
@@ -121,9 +129,13 @@ func writePolicy(w io.Writer, col tui.Painter, p *skald.PolicyCheck) {
 		line += col.Paint(cDim, " · ") + col.Paint(cFail, "not decided within --policy-wait")
 	case shown.Checked && len(rows) == 0:
 		line += col.Paint(cDim, fmt.Sprintf(" · %s checked, none broken", english.Count(checked, "rule")))
+	case !items:
+		line += col.Paint(cDim, " · ") + col.Paint(cFail, english.Count(broken, "rule")+" broken")
 	}
 	_, _ = fmt.Fprintln(w, line)
-	writePolicyRows(w, col, rows)
+	if items {
+		writePolicyRows(w, col, rows)
+	}
 }
 
 // WritePolicyTable is doctor's POLICY section: every rule that reaches the project, passing and

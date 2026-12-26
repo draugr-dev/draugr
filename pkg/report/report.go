@@ -146,6 +146,11 @@ type Data struct {
 	// empty where it went to none. The report a server receives is rendered before it is recorded,
 	// so only what this machine shows and writes afterwards can name them.
 	Published []PublishedRun
+	// Publishing names where the run's other publishers deliver its reports, as the descriptor
+	// names each destination, and is empty where none will. They deliver once the console is
+	// printed, so the caller names them from the descriptor, and one that cannot deliver logs why.
+	// Only the verdict view prints them, as the place its findings went.
+	Publishing []string
 	// Unclassified reports that no component declares exposure or criticality.
 	//
 	// A caveat on every band in the report: with nothing declared, each component is read as public
@@ -321,11 +326,29 @@ const (
 	// For a reader who already knows what they are looking at and is asking how much there is, and
 	// for a consumer that parses rather than reads.
 	ViewCompact View = "compact"
+	// ViewVerdict is the verdict, the count in each band and where the findings went, and no
+	// finding: no rule, location, package or message.
+	//
+	// For a log somebody other than the people who can fix the findings can read, such as a public
+	// repository's CI log. It changes only what the console prints: json, sarif and every file a run
+	// writes or publishes are the findings view's, so code scanning still receives every finding.
+	ViewVerdict View = "verdict"
 )
+
+// Filed is d as a report written to a file or delivered by a publisher is rendered from: under
+// --view verdict, the findings view, and otherwise d. The verdict view keeps findings out of a log;
+// a file is read by whoever the run hands it to, and a report that left them out would read as a
+// scan that found none, which code scanning, for one, takes as every alert fixed.
+func (d Data) Filed() Data {
+	if d.View == ViewVerdict {
+		d.View = ViewFindings
+	}
+	return d
+}
 
 // Views lists every view, the default first. The one list `draugr config validate` checks
 // `output.view` against and the config schema offers, so the two cannot name different sets.
-func Views() []View { return []View{ViewFindings, ViewActions, ViewCompact} }
+func Views() []View { return []View{ViewFindings, ViewActions, ViewCompact, ViewVerdict} }
 
 // Summary is one line on what the view shows, for a schema or a list of choices. "" for a name that
 // is not a view.
@@ -337,6 +360,8 @@ func (v View) Summary() string {
 		return "A row per thing to do, each saying how many findings it clears."
 	case ViewCompact:
 		return "One line per finding."
+	case ViewVerdict:
+		return "The verdict, the count in each band and where the findings went, naming no finding."
 	}
 	return ""
 }

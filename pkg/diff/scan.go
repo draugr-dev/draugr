@@ -24,7 +24,7 @@ var _ fixlist.ChangeView = ScanView{}
 // more labeled strip with the counts in whole. No blank line follows, so the scan's report can put
 // what qualifies the counts directly beneath them.
 func (v ScanView) WriteStrips(w io.Writer, label string, whole [4]int) {
-	drawBandLines(w, tui.For(w), append(bandRows(v.Result.Counted()), bandRow{label, whole}))
+	drawBandLines(w, tui.For(w), append(bandRows(v.Result.Counted()), bandRow{label: label, counts: whole}))
 }
 
 // States sorts the comparison's findings by what happened to each, every one counted once.

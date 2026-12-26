@@ -353,14 +353,30 @@ func gitleaksBlame(ctx context.Context, dir string, lines map[string][]int) map[
 			continue
 		}
 		out[file] = gitleaksLineHistories(ctx, filepath.Join(dir, filepath.FromSlash(file)), at)
-		for l, h := range out[file] {
-			if h.Unavailable != "" && gitleaksUnavailable(h.Unavailable) == gitleaksHistoryUnread {
-				slog.WarnContext(ctx, "could not read which commit last changed a line, so a .gitleaksignore entry naming a commit sets nothing aside there",
-					"file", file, "line", l, "reason", h.Unavailable)
-			}
-		}
+		warnUnreadHistory(ctx, file, out[file])
 	}
 	return out
+}
+
+// warnUnreadHistory warns, once for the file, how many of its lines git could not say who last
+// changed. The lines asked about are where Gitleaks found a credential, and a warning reaches a CI
+// log, which on a public repository anybody signed in can read: so the warning counts them, and the
+// file, the lines and git's reason, which can quote the path, are a debug record, for a run on the
+// operator's own machine with --log-level debug.
+func warnUnreadHistory(ctx context.Context, file string, histories map[int]saga.LineHistory) {
+	unread := 0
+	for l, h := range histories {
+		if h.Unavailable == "" || gitleaksUnavailable(h.Unavailable) != gitleaksHistoryUnread {
+			continue
+		}
+		unread++
+		slog.DebugContext(ctx, "could not read which commit last changed a line",
+			"file", file, "line", l, "reason", h.Unavailable)
+	}
+	if unread > 0 {
+		slog.WarnContext(ctx, "could not read which commit last changed the lines of a secret finding, so a .gitleaksignore entry naming a commit sets nothing aside there",
+			"lines", unread, "hint", "--log-level debug names the file, the lines and why")
+	}
 }
 
 // gitleaksLineKeyOf is the file, rule and line a decoded Gitleaks result is at, the file relative

@@ -84,6 +84,14 @@ const (
 )
 
 func (r consoleReporter) Render(w io.Writer, d Data) error {
+	if d.View == ViewVerdict {
+		col := tui.For(w)
+		if r.paint != nil {
+			col = *r.paint
+		}
+		renderVerdict(w, col, d)
+		return nil
+	}
 	if d.judgedOnChange() {
 		return renderChange(w, d)
 	}

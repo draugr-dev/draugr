@@ -842,24 +842,7 @@ func writeCaveats(w io.Writer, col tui.Painter, d Data) {
 		return
 	}
 	failing, _ := splitCaveats(d)
-	note, style := "do not fail the run · config.gate.failOnCaveats lists the kinds that do", cDim
-	// A run with no descriptor has no config to set the key in.
-	if d.NoDescriptor {
-		note = "do not fail the run"
-	}
-	if len(failing) > 0 {
-		setting := caveatSetting(d)
-		verb := "fail"
-		if len(failing) == 1 {
-			verb = "fails"
-		}
-		note, style = fmt.Sprintf("%d %s the run · %s", len(failing), verb, setting), cFail
-		// Accepted, they are reported as an error accepted, which is what the verdict's own note
-		// says beside PASS.
-		if d.AcceptedErrors {
-			note, style = fmt.Sprintf("%d accepted by --allow-scan-errors · %s", len(failing), setting), cAccent
-		}
-	}
+	note, style := caveatsNote(d, len(failing))
 	// On a narrow terminal the setting goes under the count, whole, so the key a reader changes
 	// keeps its value.
 	writeHeadline(w, col, heading(col, "Caveats"), style, note, 2)
@@ -918,6 +901,31 @@ func writeCaveats(w io.Writer, col tui.Painter, d Data) {
 		_, _ = fmt.Fprintf(w, "  %s\n", col.Paint(cDim, "--top 0 lists every file"))
 	}
 	_, _ = fmt.Fprintln(w)
+}
+
+// caveatsNote is what the CAVEATS heading says beside it: that the caveats do not fail the run and
+// which setting would make them, or how many of them fail it and the setting that does, in the
+// style it is painted in.
+func caveatsNote(d Data, failing int) (string, tui.Style) {
+	note, style := "do not fail the run · config.gate.failOnCaveats lists the kinds that do", cDim
+	// A run with no descriptor has no config to set the key in.
+	if d.NoDescriptor {
+		note = "do not fail the run"
+	}
+	if failing > 0 {
+		setting := caveatSetting(d)
+		verb := "fail"
+		if failing == 1 {
+			verb = "fails"
+		}
+		note, style = fmt.Sprintf("%d %s the run · %s", failing, verb, setting), cFail
+		// Accepted, they are reported as an error accepted, which is what the verdict's own note
+		// says beside PASS.
+		if d.AcceptedErrors {
+			note, style = fmt.Sprintf("%d accepted by --allow-scan-errors · %s", failing, setting), cAccent
+		}
+	}
+	return note, style
 }
 
 // writeCaveatGroupRows draws a group's rows as a table of what and why where the table fits a
