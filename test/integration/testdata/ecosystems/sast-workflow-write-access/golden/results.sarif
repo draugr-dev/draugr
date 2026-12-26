@@ -1,0 +1,153 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "automationDetails": {
+        "id": "sast-workflow-write-access/"
+      },
+      "originalUriBaseIds": {
+        "%SRCROOT%": {
+          "description": {
+            "text": "The root of the scanned source tree."
+          }
+        }
+      },
+      "properties": {
+        "draugr/provenance": [
+          {
+            "component": "sast-workflow-write-access",
+            "fields": {
+              "controls": "[\"sast\"]",
+              "criticality": "",
+              "exposure": "",
+              "repositories": "[\"./sast-workflow-write-access\"]",
+              "repositoryScopes": "[{\"url\":\"./sast-workflow-write-access\"}]",
+              "settings": "{\"sast\":{\"semgrep\":\"80abd22c0b20997a\"}}"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "fields": {
+              "controls": "[]",
+              "exclusions": "[]",
+              "files": "[{\"kind\":\"setting\",\"path\":\"${{ DRAUGR_SEALED_SEMGREP_RULES }}\",\"digests\":[\"380115dcdc1578bb\"]}]"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "fields": {
+              "repository": "./sast-workflow-write-access",
+              "revision": "<cleared>"
+            },
+            "tool": "semgrep",
+            "version": "<cleared>"
+          }
+        ]
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/pr.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 8
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a run step inserts a ${{ }} expression into the shell script it runs"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "component": "sast-workflow-write-access",
+            "control": "sast",
+            "draugr/writeAccess": {
+              "notLowered": "the step inserts github.head_ref"
+            },
+            "fingerprint": "<cleared>",
+            "priority": "P1",
+            "repository": "./sast-workflow-write-access",
+            "scanner": "semgrep",
+            "tool": "Semgrep OSS"
+          },
+          "ruleId": "draugr-fixture-run-shell-injection"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": ".github/workflows/release.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 12
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a run step inserts a ${{ }} expression into the shell script it runs"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "aside": "write-access",
+            "component": "sast-workflow-write-access",
+            "control": "sast",
+            "draugr/writeAccess": {
+              "values": [
+                "inputs.version",
+                "github.event_name"
+              ]
+            },
+            "fingerprint": "<cleared>",
+            "priority": "P4",
+            "priorityCap": "only people with write access set the values the step inserts",
+            "repository": "./sast-workflow-write-access",
+            "scanner": "semgrep",
+            "tool": "Semgrep OSS"
+          },
+          "ruleId": "draugr-fixture-run-shell-injection"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "Draugr",
+          "rules": [
+            {
+              "fullDescription": {
+                "text": "a run step inserts a ${{ }} expression into the shell script it runs"
+              },
+              "help": {
+                "text": "a run step inserts a ${{ }} expression into the shell script it runs"
+              },
+              "id": "draugr-fixture-run-shell-injection",
+              "name": "draugr-fixture-run-shell-injection",
+              "properties": {
+                "tags": [
+                  "scanner:Semgrep OSS"
+                ]
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: draugr-fixture-run-shell-injection"
+              }
+            }
+          ],
+          "version": "<cleared>"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}
