@@ -335,9 +335,13 @@ type findingReport struct {
 	// documentation, examples or tests, or test for a Go test file: docs, example or test. Absent for
 	// a finding in shipped code and for a control that does not mark one, such as licenses.
 	NonShipping string `json:"nonShipping,omitempty"`
-	// Aside is why a counted finding is listed after the rest: generated, tooling, pinned or
-	// kernel-headers. Absent for every other finding.
+	// Aside is why a counted finding is listed after the rest: generated, tooling, pinned,
+	// kernel-headers or write-access. Absent for every other finding.
 	Aside string `json:"aside,omitempty"`
+	// WriteAccess is what Draugr read in the workflow of a GitHub Actions shell-injection finding:
+	// the values its step inserts, where only people with write access set each and the finding is
+	// held at P4, or why it keeps its band. Absent on every other finding.
+	WriteAccess *sarif.WriteAccess `json:"writeAccess,omitempty"`
 	// Scanner is the Draugr scanner that reported the finding, such as trivy-config, as `draugr
 	// controls` lists it; tool is the name the tool gives itself. Absent on a finding read from an
 	// older results.sarif.
@@ -1509,6 +1513,7 @@ func toFinding(control string, res sarif.Result) findingReport {
 		Own:           res.Package != nil && res.Package.Own,
 		NonShipping:   res.NonShipping,
 		Aside:         res.Aside,
+		WriteAccess:   res.WriteAccess,
 		Platforms:     res.Platforms,
 		Undecided:     res.Undecided,
 		PrivilegeDrop: res.PrivilegeDrop,

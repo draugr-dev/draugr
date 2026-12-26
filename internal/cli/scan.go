@@ -183,8 +183,9 @@ func newScanCommand() *cobra.Command {
 			"against, the scanned revision, and what the run cost")
 	cmd.Flags().StringVar(&opts.view, "view", string(report.ViewFindings),
 		"what the report shows: `findings` (a block each: what it is, what is known about it, and "+
-			"where), actions (a row per thing to do) or compact (one line each; in json and sarif, "+
-			"no indentation and no rule prose)")
+			"where), actions (a row per thing to do), compact (one line each; in json and sarif, "+
+			"no indentation and no rule prose) or verdict (the verdict, the count in each band and "+
+			"where the reports went, naming no finding; the console only)")
 	cmd.Flags().StringVar(&opts.group, "group", "",
 		"deprecated: --view findings or --view actions")
 	_ = cmd.Flags().MarkDeprecated("group", "use --view, which also covers what --compact did")
@@ -718,6 +719,12 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 				gateFails = true
 			}
 		}
+		// The publishers delivering after the console, named so the verdict view can say where the
+		// findings it leaves out went. Offline, the ones held say so themselves.
+		later, _ := publish.HeldOffline(publish.ExceptAPI(model.Config.Publishers))
+		for _, cfg := range later {
+			data.Publishing = append(data.Publishing, publish.Destination(cfg))
+		}
 	}
 	if format == "template" {
 		art, err := report.Build(saga.ReportConfig{
@@ -813,15 +820,17 @@ func resolveView(opts *scanOptions) error {
 	case opts.group != "":
 		return fmt.Errorf("--group %q is not action or none; --view replaces it", opts.group)
 	}
-	switch report.View(opts.view) {
 	// Empty is unset rather than mistyped: a caller building the options directly, or a test, gets
 	// the same default the flag does rather than an error about a flag it never set.
-	case "", report.ViewFindings, report.ViewActions, report.ViewCompact:
-		return nil
-	default:
-		return fmt.Errorf("--view %q is not %s, %s or %s", opts.view,
-			report.ViewFindings, report.ViewActions, report.ViewCompact)
+	var names []string
+	for _, v := range report.Views() {
+		if opts.view == "" || report.View(opts.view) == v {
+			return nil
+		}
+		names = append(names, string(v))
 	}
+	return fmt.Errorf("--view %q is not %s or %s", opts.view,
+		strings.Join(names[:len(names)-1], ", "), names[len(names)-1])
 }
 
 // topChosen reports whether --top or output.top chose how many rows to list.
@@ -966,6 +975,7 @@ func writeArtifacts(dir string, formats []string, data report.Data, release saga
 	if len(formats) == 0 {
 		formats = defaultArtifacts
 	}
+	data = data.Filed()
 
 	for _, format := range formats {
 		name := report.Filename(format)

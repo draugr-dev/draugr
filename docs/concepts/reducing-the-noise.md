@@ -158,6 +158,7 @@ defined in [Signals](prioritization.md#signals), with what it moves and the key 
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit, which holds the band at P3 |
 | `↓ kernel headers` | a kernel advisory matched to a kernel headers package in an image, such as `linux-libc-dev`, which holds the band at P4 |
+| `↓ write access only` | a workflow shell injection whose step inserts only values people with write access set, which holds the band at P4 |
 | `↑ floor` | a leaked credential, ranked at C1 whatever its component declares |
 | `↑ minimum` | a leaked credential, held at high whatever its scanner rated it |
 | `↩ history` | the finding describes a commit rather than the current tree, so its path may be gone |

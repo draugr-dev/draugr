@@ -1,0 +1,29 @@
+# Two workflows whose run: steps insert ${{ }} expressions into a shell script, which Semgrep's
+# run-shell-injection rule reports; workdir/workflow-rules.yaml carries a fixture rule of that name. The
+# release workflow is dispatched by hand and inserts only the event's name and its own input, which
+# only people with write access set, so its finding is held at P4 and marked; the pull request
+# workflow inserts the branch name, which whoever opens the pull request chooses, so its finding
+# keeps its band. The golden report holds each rank.
+proves: [semgrep.writeAccessInputs]
+
+init:
+  controls: [sca, secrets, sast]
+  components:
+    - name: sast-workflow-write-access
+      repositories: ["."]
+
+# init names no Semgrep rules, so the scan with its descriptor fetches the default pack, which an
+# offline scan refuses; the sealed fixture rule never runs there.
+initScan:
+  unreported:
+    - draugr-fixture-run-shell-injection
+
+findings:
+  - control: sast
+    tool: Semgrep OSS
+    rule: draugr-fixture-run-shell-injection
+    location: ".github/workflows/release.yml:12"
+  - control: sast
+    tool: Semgrep OSS
+    rule: draugr-fixture-run-shell-injection
+    location: ".github/workflows/pr.yml:8"

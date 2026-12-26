@@ -25,8 +25,9 @@ import (
 // semgrepDefaultRuleset is the OSS default rule pack, used when no ruleset is configured.
 const semgrepDefaultRuleset = "p/default"
 
-// semgrepConfigSchema is the JSON Schema for Semgrep's Saga config (controllers.sast.semgrep).
-// Today it exposes one option, the ruleset; additionalProperties:false rejects mistyped keys.
+// semgrepConfigSchema is the JSON Schema for Semgrep's Saga config (controllers.sast.semgrep): the
+// ruleset, and how a GitHub Actions shell-injection finding whose values only people with write
+// access set is ranked (see markWriteAccess). additionalProperties:false rejects mistyped keys.
 const semgrepConfigSchema = `{
   "type": "object",
   "additionalProperties": false,
@@ -35,6 +36,15 @@ const semgrepConfigSchema = `{
       "type": "string",
       "default": "p/default",
       "description": "Ruleset to run: a Semgrep registry ref (e.g. p/owasp-top-ten), a URL, or a rules file or directory on disk, resolved relative to where Draugr runs. Defaults to p/default."
+    },
+    "writeAccessInputs": {
+      "type": "string",
+      "default": "lower",
+      "anyOf": [
+        { "const": "lower", "description": "Rank such a finding P4 and mark it write access only. The default." },
+        { "const": "report", "description": "Keep the band its severity gives." }
+      ],
+      "description": "How a GitHub Actions run-shell-injection finding is ranked where only people with write access to the repository set every value its step inserts: the event's name, the kind of ref, and inputs of a workflow dispatched by hand."
     }
   }
 }`
@@ -307,6 +317,7 @@ func parseSemgrep(out []byte, dir string, cfg plugin.Config) (sarif.Report, erro
 	markGenerated(dir, report.Results)
 	report.Results = dropLocalActions(dir, report.Results)
 	markActions(dir, report.Results)
+	markWriteAccess(dir, report.Results, cfg)
 	return report, nil
 }
 

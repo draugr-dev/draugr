@@ -137,6 +137,7 @@ The table lists every mark a finding can carry, signals and other inputs alike.
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version | down one level | `ships: images` on the component | after every scanner finishes |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit | holds the band at P3 | an `actions.lock` in the repository | as the finding is ranked |
 | `↓ kernel headers` | a scanner matched a kernel advisory to a kernel headers package in an image, such as `linux-libc-dev`, through the kernel source it is built from | holds the band at P4 | always on, see [Kernel headers](#kernel-headers) | as the finding is ranked |
+| `↓ write access only` | a workflow shell injection whose step inserts only values people with write access to the repository set | holds the band at P4 | on by default, `config.controls.sast.semgrep.writeAccessInputs`, see [Write access only](#write-access-only) | as `semgrep` reports it |
 | `↑ floor` | a leaked credential, ranked at C1 whatever its component declares | nothing; the tier moves | always on, see [Context floor](#context-floor) | as the finding is ranked |
 | `↑ minimum` | a leaked credential, held at high whatever its scanner rated it | up to the control's minimum severity | always on, see [Where severity comes from](#where-severity-comes-from) | as the finding is ranked |
 | `↩ history` | the finding describes a commit rather than the current tree, so its path may be gone | nothing | `history: true` under `config.secrets.gitleaks` | as `gitleaks` reports it |
@@ -327,6 +328,57 @@ source, keeps its band.
 `SIGNALS` counts them, as `kernel headers  3 findings at P4`, and `report.json` marks each with
 `aside: kernel-headers` and the `priorityCap` that held it. The upgrade that clears only these
 findings is P4 work, ranked by the scanner's rating and never by KEV or EPSS.
+
+## Write access only
+
+Semgrep's `run-shell-injection` rule reports a GitHub Actions `run:` step that inserts a `${{ }}`
+expression into its shell script, because a value such as a pull request's title can carry shell
+commands. The rule matches the expression, not who sets its value. When only people with write
+access to the repository set every value a step inserts, an injection through it needs that access,
+and anyone with it can already change the workflow itself.
+
+`sast` ranks such a finding P4 and marks it `↓ write access only`. Draugr reads the workflow from the
+same checkout Semgrep scanned and lowers the finding only when all of these hold:
+
+- Every expression in the flagged step's `run:` block is `github.event_name`, `github.ref_type`,
+  `inputs.<name>` or `github.event.inputs.<name>`, or joins them to quoted strings, numbers,
+  `true`, `false` or `null` with `||` and `&&`, as `inputs.channel || 'dev'` does. GitHub sets the
+  first two from a fixed list of values, and its `||` and `&&` give one of their operands, so the
+  step inserts one of those values or a value the workflow's author wrote. A function, a comparison
+  or an index keeps the band.
+- An input comes from a workflow dispatched by hand (`workflow_dispatch`), which needs write access,
+  or from a reusable workflow (`workflow_call`) where every caller in the repository's
+  `.github/workflows` passes a value that meets these same rules, read up to four callers deep.
+  A reusable workflow with no caller in the repository keeps its band.
+- No workflow in the repository dispatches workflows, through `gh workflow run`,
+  `createWorkflowDispatch` or a `/dispatches` endpoint, and none is triggered by
+  `repository_dispatch`. GitHub runs a dispatched workflow even when a run's `GITHUB_TOKEN` sent the
+  dispatch, so a workflow a pull request starts could choose the inputs.
+
+Any other expression, such as `github.head_ref`, `env.*` or `steps.*`, a workflow that does not
+parse, a caller Draugr cannot account for, or a flagged line outside a `run:` block keeps the band
+the severity gives.
+
+```
+  P4  high      yaml.github-actions.security.run-shell-injection.run-shell-injection
+      Using variable interpolation `${{...}}` with `github` context data in a `run:` step could…
+      ↓ write access only · scanner semgrep · fix change the code
+      .github/workflows/release.yml:13 · values set only with write access
+      only people with write access set github.event_name, inputs.version
+```
+
+`SIGNALS` counts them, as `write access only  1 finding at P4`. `report.json` marks each with
+`aside: write-access`, the `priorityCap` that held it and the values under `writeAccess.values`, and
+records why every other finding of the rule kept its band under `writeAccess.notLowered`. To keep
+these findings at their band, set the scanner's `writeAccessInputs` to `report`:
+
+```yaml
+config:
+  controls:
+    sast:
+      semgrep:
+        writeAccessInputs: report
+```
 
 ## Examples
 

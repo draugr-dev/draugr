@@ -171,6 +171,60 @@ that line and Semgrep's rules do not fire. Where a `USER` comes after the `ENTRY
 and Trivy does not, so each is a finding of its own. The match uses the rule ids the registry gives
 these two rules, so a copy of them loaded from a file under other ids is counted on its own.
 
+## Workflow shell injection
+
+The rule `yaml.github-actions.security.run-shell-injection.run-shell-injection` reports a GitHub
+Actions step whose `run:` script inserts a `${{ }}` expression, under any id ending in
+`run-shell-injection`. For each such finding in a file directly under `.github/workflows`, Draugr
+reads the workflow from the checkout Semgrep scanned and finds the step whose `run:` block holds the
+flagged line. It runs no `git` command in the repository.
+
+The finding is ranked P4 and marked `↓ write access only` where all of these hold:
+
+- Every expression in the step's `run:` block is `github.event_name`, `github.ref_type`,
+  `inputs.<name>` or `github.event.inputs.<name>`, or joins them to literals (a quoted string, a
+  number, `true`, `false` or `null`) with `||` and `&&`, in parentheses or not:
+  `inputs.channel || 'dev'` qualifies. GitHub's runner evaluates `||` and `&&` to one of their
+  operands, not to a boolean. A function such as `format()`, a comparison, `!` or an index keeps
+  the band, as does an expression Draugr cannot parse.
+- For an input, each trigger in the workflow's `on:` that can supply inputs is `workflow_dispatch`,
+  or `workflow_call` where every job in the repository's workflows that calls this workflow, as
+  `uses: ./.github/workflows/<file>`, passes in its `with:` a value for each input the step uses that
+  meets these rules in turn. A value with no expression qualifies. An input a caller leaves out takes
+  the default the workflow declares, which qualifies where its only expressions are
+  `github.event_name` and `github.ref_type`. Callers are read up to four workflows deep, and
+  workflows that call each other in a cycle keep the band. In a called workflow,
+  `github.event.inputs.<name>` is read as `inputs.<name>`.
+- No workflow in the repository contains `gh workflow run`, `createWorkflowDispatch` or
+  `/dispatches`, or is triggered by `repository_dispatch`. GitHub's
+  [Triggering a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+  says events triggered by the `GITHUB_TOKEN` "will not create a new workflow run", with exceptions,
+  among them "`workflow_dispatch` and `repository_dispatch` events always create workflow runs". A
+  workflow a pull request starts could then dispatch another with inputs it chose.
+
+Everything else keeps its band: another expression, such as `github.head_ref`,
+`github.event.pull_request.title`, `env.*`, `steps.*`, `needs.*`, `matrix.*` or `vars.*`; a
+reusable workflow nothing in the repository calls; a caller passing a value Draugr cannot read, or
+one that calls a workflow of the same file name in another repository, which may be this one; a
+workflow in the repository that does not parse; a flagged line outside a `run:` block; and a file in
+a subdirectory of `.github/workflows` or a composite action, whose inputs come from whatever calls
+it. `report.json` records the values under `writeAccess.values` on a lowered finding, and on every
+other finding of the rule the reason under `writeAccess.notLowered`, such as
+`the step inserts github.head_ref`.
+
+`writeAccessInputs: report` keeps every such finding at the band its severity gives, and records
+that the setting kept it:
+
+```yaml
+config:
+  controls:
+    sast:
+      semgrep:
+        writeAccessInputs: report   # lower (the default) | report
+```
+
+[Write access only](../../docs/concepts/prioritization.md#write-access-only) shows the row.
+
 ## Data
 
 The **rule pack**, from `semgrep.dev`. `p/default` is resolved on **every** invocation: there is

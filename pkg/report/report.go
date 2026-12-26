@@ -146,6 +146,11 @@ type Data struct {
 	// empty where it went to none. The report a server receives is rendered before it is recorded,
 	// so only what this machine shows and writes afterwards can name them.
 	Published []PublishedRun
+	// Publishing names where the run's other publishers deliver its reports, as the descriptor
+	// names each destination, and is empty where none will. They deliver once the console is
+	// printed, so the caller names them from the descriptor, and one that cannot deliver logs why.
+	// Only the verdict view prints them, as the place its findings went.
+	Publishing []string
 	// Unclassified reports that no component declares exposure or criticality.
 	//
 	// A caveat on every band in the report: with nothing declared, each component is read as public
@@ -321,11 +326,29 @@ const (
 	// For a reader who already knows what they are looking at and is asking how much there is, and
 	// for a consumer that parses rather than reads.
 	ViewCompact View = "compact"
+	// ViewVerdict is the verdict, the count in each band and where the findings went, and no
+	// finding: no rule, location, package or message.
+	//
+	// For a log somebody other than the people who can fix the findings can read, such as a public
+	// repository's CI log. It changes only what the console prints: json, sarif and every file a run
+	// writes or publishes are the findings view's, so code scanning still receives every finding.
+	ViewVerdict View = "verdict"
 )
+
+// Filed is d as a report written to a file or delivered by a publisher is rendered from: under
+// --view verdict, the findings view, and otherwise d. The verdict view keeps findings out of a log;
+// a file is read by whoever the run hands it to, and a report that left them out would read as a
+// scan that found none, which code scanning, for one, takes as every alert fixed.
+func (d Data) Filed() Data {
+	if d.View == ViewVerdict {
+		d.View = ViewFindings
+	}
+	return d
+}
 
 // Views lists every view, the default first. The one list `draugr config validate` checks
 // `output.view` against and the config schema offers, so the two cannot name different sets.
-func Views() []View { return []View{ViewFindings, ViewActions, ViewCompact} }
+func Views() []View { return []View{ViewFindings, ViewActions, ViewCompact, ViewVerdict} }
 
 // Summary is one line on what the view shows, for a schema or a list of choices. "" for a name that
 // is not a view.
@@ -337,6 +360,8 @@ func (v View) Summary() string {
 		return "A row per thing to do, each saying how many findings it clears."
 	case ViewCompact:
 		return "One line per finding."
+	case ViewVerdict:
+		return "The verdict, the count in each band and where the findings went, naming no finding."
 	}
 	return ""
 }
@@ -915,9 +940,13 @@ type finding struct {
 	// it lists the finding after every one in shipped code.
 	nonShipping string
 	// aside is why a counted finding is listed after the rest though it is not under docs, examples
-	// or tests (sarif.Result.Aside): generated, tooling or pinned. Shown beside the location in the
-	// words asideNote gives it.
+	// or tests (sarif.Result.Aside): generated, tooling, pinned, kernel-headers or write-access. Shown
+	// beside the location in the words asideNote gives it.
 	aside string
+	// writeAccess is what Draugr read in the workflow of a GitHub Actions shell-injection finding
+	// (sarif.Result.WriteAccess). Its values are named under a row marked `↓ write access only`; the
+	// reason a finding kept its band is report.json's alone.
+	writeAccess *sarif.WriteAccess
 	// uses is the `uses:` reference a GitHub Actions mutable-tag finding is on (sarif.Result.Uses),
 	// which decides the finding a folded row shows (foldLead). Never printed.
 	uses string
@@ -1015,6 +1044,10 @@ type summary struct {
 	// package through its kernel source (sarif.AsideKernelHeaders), each ranked P4. Counted over every
 	// finding, for the reason bySignal is.
 	kernelHeaders int
+	// writeAccess is how many findings are workflow shell injections whose step inserts only values
+	// people with write access set (sarif.AsideWriteAccess), each ranked P4. Counted over every
+	// finding, for the reason bySignal is.
+	writeAccess int
 	// shipsUnset counts, by component, the findings `ships: images` would lower: no binary in the
 	// component's images installs their version, and the component does not declare its images are
 	// everything it ships. Counted over every finding, for the reason bySignal is.
@@ -1210,6 +1243,9 @@ func summarize(d Data) summary {
 			if res.Aside == sarif.AsideKernelHeaders {
 				s.kernelHeaders++
 			}
+			if res.Aside == sarif.AsideWriteAccess {
+				s.writeAccess++
+			}
 			if shipsWouldLower(res) {
 				s.shipsUnset = countUp(s.shipsUnset, res.Component)
 			}
@@ -1307,6 +1343,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		historical:      res.Historical,
 		nonShipping:     res.NonShipping,
 		aside:           res.Aside,
+		writeAccess:     res.WriteAccess,
 		uses:            res.Uses,
 		platforms:       res.Platforms,
 		component:       res.Component,
@@ -1344,10 +1381,11 @@ func atOrAbove(got, want string) bool {
 const maxLaterRank = 2
 
 // laterRank places a finding in the order before its band does: 0 for the rest, 1 for a finding set
-// aside (generated code, a tool's dependency, a pinned action, an image's kernel headers), 2 for one
-// under docs, examples or tests. The aside findings come before docs and tests because generated
-// code and the tools that run in CI are still part of what runs, and kernel headers ship in the
-// image; a test fixture is not.
+// aside (generated code, a tool's dependency, a pinned action, an image's kernel headers, a workflow
+// step only people with write access set the values of), 2 for one under docs, examples or tests.
+// The aside findings come before docs and tests because generated code and the tools that run in CI
+// are still part of what runs, kernel headers ship in the image, and the workflow still runs; a test
+// fixture is not.
 //
 // groupActions ranks an action by the least of its findings' ranks, so the fix lists and the findings
 // agree on what comes last.

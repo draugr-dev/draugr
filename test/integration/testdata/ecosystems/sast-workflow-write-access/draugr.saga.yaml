@@ -1,0 +1,14 @@
+project: sast-workflow-write-access
+release:
+  version: "1.0"
+config:
+  controls:
+    sast:
+      enabled: true
+      semgrep:
+        config: ./workflow-rules.yaml
+        writeAccessInputs: lower
+components:
+  - name: sast-workflow-write-access
+    repositories:
+      - url: ./sast-workflow-write-access

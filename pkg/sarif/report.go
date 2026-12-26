@@ -113,7 +113,7 @@ type Result struct {
 	NonShipping string `json:"nonShipping,omitempty"`
 	// Aside is what makes a finding in shipped code, or in a repository's own dependency files, one
 	// to fix after the rest while it still counts at its priority: AsideGenerated, AsideTooling,
-	// AsidePinned or AsideKernelHeaders. Empty for every other finding.
+	// AsidePinned, AsideKernelHeaders or AsideWriteAccess. Empty for every other finding.
 	//
 	// Apart from NonShipping because what it marks may ship, as generated code does, so no
 	// nonShippingPaths setting reaches it. A report lists these findings after the rest and names
@@ -436,6 +436,23 @@ type Result struct {
 	// A converter's properties are trusted because the descriptor declared it, and the stamp is what
 	// lets a reader see which properties rest on that trust rather than on a scanner's own output.
 	Converter *Converter `json:"converter,omitempty"`
+	// WriteAccess is what Draugr read in the workflow of a GitHub Actions shell-injection finding:
+	// the values its step inserts into the script where only people with write access to the
+	// repository set each of them, which marks the finding AsideWriteAccess, or why the finding keeps
+	// its band. Nil on every other finding.
+	WriteAccess *WriteAccess `json:"writeAccess,omitempty"`
+}
+
+// WriteAccess is how Draugr read the step a GitHub Actions shell-injection finding is on. One of
+// its fields is set: Values where the finding is marked AsideWriteAccess, NotLowered where it
+// keeps its band.
+type WriteAccess struct {
+	// Values are the `${{ }}` expressions the step inserts into its script, each once, in the order
+	// the script first inserts them, such as `github.event_name` and `inputs.version`.
+	Values []string `json:"values,omitempty"`
+	// NotLowered is why the finding keeps its band, such as "a workflow in this repository
+	// dispatches workflows: .github/workflows/bot.yml".
+	NotLowered string `json:"notLowered,omitempty"`
 }
 
 // Converter records that a declared converter wrote a finding, and what it set on it.
@@ -1138,6 +1155,11 @@ const (
 	// it is built from, which Package.Upstream names. The package holds the kernel's headers for
 	// building programs and none of the kernel's code, and a container runs its host's kernel.
 	AsideKernelHeaders = "kernel-headers"
+	// AsideWriteAccess marks a GitHub Actions shell-injection finding whose step inserts into its
+	// script only values that people with write access to the repository set, which
+	// Result.WriteAccess names: the event's name, the kind of ref, and inputs of a workflow
+	// dispatched by hand or called only by workflows that pass such values.
+	AsideWriteAccess = "write-access"
 )
 
 // JustificationNonShipping is the reason recorded on a finding that a control's nonShippingPaths

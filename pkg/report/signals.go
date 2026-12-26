@@ -191,6 +191,25 @@ var signalKinds = []signalKind{
 		},
 		did: kernelHeadersDid,
 	},
+	{
+		// Named as the mark names it, and listed for the reason kernel headers is.
+		name: "write access only",
+		moves: func(Data) signalMove {
+			return signalMove{Change: "priority to P4",
+				Condition: "for a workflow shell injection whose step inserts only values people with write access set"}
+		},
+		did: writeAccessDid,
+	},
+}
+
+// writeAccessDid is how many findings are workflow shell injections whose step inserts only values
+// people with write access set, all of them at P4. No row where there are none.
+func writeAccessDid(_ Data, s summary) ([]didLine, []string) {
+	if s.writeAccess == 0 {
+		return nil, nil
+	}
+	count := english.Count(s.writeAccess, "finding") + " at P4"
+	return []didLine{{text: count, links: []signalLink{{Text: count, Key: signalKeyWriteAccess, Title: "write access only at P4"}}}}, nil
 }
 
 // kernelHeadersDid is how many findings are kernel advisories on a kernel headers package, all of
@@ -668,6 +687,8 @@ const (
 	signalKeyNotShipped = "not-shipped"
 	// signalKeyKernelHeaders is a kernel advisory on a kernel headers package, at P4.
 	signalKeyKernelHeaders = "kernel-headers"
+	// signalKeyWriteAccess is a workflow shell injection only people with write access reach, at P4.
+	signalKeyWriteAccess = "write-access"
 )
 
 // raisedKey is the key of a finding a signal raised.
@@ -704,6 +725,9 @@ func signalKeys(f finding) []string {
 	}
 	if f.aside == sarif.AsideKernelHeaders {
 		keys = append(keys, signalKeyKernelHeaders)
+	}
+	if f.aside == sarif.AsideWriteAccess {
+		keys = append(keys, signalKeyWriteAccess)
 	}
 	if f.shipsWouldLower {
 		keys = append(keys, shipsUnsetKey(f.component))

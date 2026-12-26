@@ -1,0 +1,34 @@
+DRAUGR  FAIL  draugr-demo 0.0.0  34.5s
+
+ 3 P1 3 P2 3 P3 1 P4
+
+CONTROLS
+  iac       FAIL   1 P1 1 P3
+  licenses  pass   1 P3
+  sast      FAIL   1 P2 1 P3
+  sca       FAIL   2 P1 1 P2 1 P4 · 2 files unread
+  secrets   FAIL   1 P2
+  dast      ERROR  did not run
+
+CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that do
+  unread-files  2  in payments
+
+SIGNALS
+  KEV   not read · --kev auto reads it
+  EPSS  not read · --epss auto reads it
+
+Gate: fails on P1.
+
+REPORTS
+  out/results.sarif  what draugr explain, --base and draugr diff read
+  out/report.json    the whole run, for a script
+
+PUBLISHED
+  https://draugr.example.com/runs/run-0042  draugr-demo · run-0042
+
+PUBLISHING  delivered after this summary; one that cannot deliver says so below
+  github
+  file: evidence/
+
+TRY
+  --view findings  each finding, with its rule and where it is

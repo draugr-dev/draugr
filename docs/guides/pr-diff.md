@@ -201,6 +201,12 @@ _Gate: fails on any P1 this change introduces._
 somebody would do. `--top` caps the listing, and is `0` by default because a diff is already only
 what one change did.
 
+`--view verdict` leaves the table out: the comment is the verdict, the gate and the count of new,
+fixed and unchanged findings in each band, and names no finding. Use it where people other than the
+ones who fix the findings can read the pull request, as on a public repository, and upload the
+SARIF to code scanning for the list. See
+[the verdict view of a diff](../reference/cli.md#the-verdict-view-of-a-diff).
+
 ### Objects in a check
 
 A check that lists the objects failing it, such as a `kubernetes` check naming every pod that runs
@@ -356,6 +362,8 @@ when the id was too long for its column and moved there:
 - `↓ pinned`: a lockfile pins the reference, which holds the band at P3.
 - `↓ kernel headers`: a kernel advisory matched to a kernel headers package, which holds the band
   at P4.
+- `↓ write access only`: a workflow shell injection whose step inserts only values people with write
+  access set, which holds the band at P4.
 - `↑ floor`: the control holds the band up whatever the component declares, or `↑ converter <name>`
   where a declared converter does.
 - `↑ minimum severity high`: the control's minimum severity raised the scanner's rating.
@@ -601,6 +609,10 @@ writes no `config.gate.failOnNew`, and a diff with no threshold fails on nothing
 would do rather than listing every finding. GitLab's template takes `DRAUGR_DIFF_VIEW`, and Azure's
 takes `diffView`. It belongs in the template because which shape a team wants is a property of how
 they review rather than of the change.
+
+The GitHub Action posts this comment on a public repository by default, and `log: findings` lists
+the findings instead; see
+[what a public repository's log shows](github-action.md#what-a-public-repositorys-log-shows).
 
 See the [GitHub Action guide](github-action.md) for all inputs and modes. The rest of this page
 covers running `draugr diff` directly, for other CI systems, or to understand what the action does

@@ -1,0 +1,1 @@
+- **Keep findings out of a CI log anyone can read.** `draugr scan --view verdict` prints the verdict, the count in each band, each control's result and where the reports went, naming no rule, file or package. `draugr diff --view verdict` prints and posts the gate and the new and fixed counts. Reports, JSON, SARIF and publishers keep every finding.

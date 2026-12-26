@@ -30,6 +30,7 @@ case "$1" in
       echo "  --trust-descriptor-change digest   the descriptor to trust"
       [ -z "$STUB_DIFF_ALLOWS" ] || echo "  --allow-scan-errors   pass a diff whose head scan could not run a control"; fi
     echo "  --format string   console, markdown, json, sarif"
+    [ -z "$STUB_VERDICT" ] || echo "  --view findings   what the listing shows: findings, actions, compact or verdict"
     echo "  --repository string"
     # As long as the real help, and longer: a reader that stops at the first match closes the pipe
     # while this is still writing, which is what a check under pipefail has to survive.
@@ -41,9 +42,11 @@ case "$1" in
   scan)
     if [ "$2" = "--help" ]; then
       [ -n "$STUB_NO_CODE_SCANNING" ] || echo "  --report strings   formats to write into -o (code-scanning, console, json, sarif); default json,sarif"
+      [ -z "$STUB_VERDICT" ] || echo "      --view findings   what the report shows: findings, actions, compact or verdict"
       exit 0
     fi
     [ -z "$STUB_SCAN_ARGS" ] || echo "${*:2}" >> "$STUB_SCAN_ARGS"
+    case " ${*:2} " in *" --view verdict "*) ;; *) echo "  P1  high  draugr-fixture-eval  app/server.js:3" ;; esac
     saga="$2"; shift 2; out=""
     while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
     [ -e "$saga" ] || { echo "no descriptor at $saga" >&2; exit 1; }
@@ -55,6 +58,7 @@ case "$1" in
     if [ "$2" = "--help" ]; then exec "$0" help; fi
     echo "diff ${*:2}" >> "$STUB_LOG"
     case " ${*:2} " in *" --format markdown "*) echo "## stub markdown diff" ;; esac
+    case " ${*:2} " in *" --format "*|*" --view verdict "*) ;; *) echo "  new  P1  draugr-fixture-eval  app/server.js:3" ;; esac
     case " ${*:2} " in *" --format sarif "*) [ -n "$STUB_SARIF_EMPTY" ] || echo '{"version":"2.1.0","runs":[]}' ;; esac
     # As the real one: a tripped gate exits non-zero after writing the report, and so does a
     # comment that cannot be posted.

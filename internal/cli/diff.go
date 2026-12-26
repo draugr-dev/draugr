@@ -123,7 +123,8 @@ func newDiffCommand() *cobra.Command {
 	cmd.Flags().StringVar(&opts.format, "format", "console", "output format: "+strings.Join(diff.Formats(), ", "))
 	cmd.Flags().StringVar(&opts.view, "view", string(diff.ViewFindings),
 		"what the listing shows: `findings` (a row each, with the finding's own sentence under it), "+
-			"actions (a row per thing to do) or compact (one line each)")
+			"actions (a row per thing to do), compact (one line each) or verdict (the gate and the "+
+			"count of new and fixed findings in each band, no finding listed; console and markdown only)")
 	// Zero, where `scan` defaults to ten. A diff is already narrowed to what one change did, so
 	// truncating it silently removes the thing the command exists to show; the flag is for the
 	// dependency bump that introduces forty, and the gate counts every one either way.
@@ -555,6 +556,8 @@ func resolveDiffView(name string) (diff.View, error) {
 		return diff.ViewActions, nil
 	case diff.ViewCompact:
 		return diff.ViewCompact, nil
+	case diff.ViewVerdict:
+		return diff.ViewVerdict, nil
 	}
 	return "", fmt.Errorf("unknown view %q (available: %s)", name, strings.Join(diff.Views(), ", "))
 }
