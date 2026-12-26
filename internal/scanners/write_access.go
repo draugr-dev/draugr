@@ -189,12 +189,14 @@ func (w *workflowRepo) read(uri string, line int) ([]string, string) {
 	}
 	var inputs []string
 	for _, e := range exprs {
-		name, ok := writeAccessValue(e)
+		names, ok := writeAccessValue(e)
 		if !ok {
 			return nil, "the step inserts " + e
 		}
-		if name != "" && !slices.Contains(inputs, name) {
-			inputs = append(inputs, name)
+		for _, name := range names {
+			if !slices.Contains(inputs, name) {
+				inputs = append(inputs, name)
+			}
 		}
 	}
 	if why := w.dispatches(); why != "" {
@@ -291,7 +293,7 @@ func passed(called *yaml.Node, c workflowCaller, names []string) ([]string, stri
 		v := mapValueFold(with, name)
 		if v == nil {
 			for _, e := range expressions(inputDefault(called, name)) {
-				if input, ok := writeAccessValue(e); !ok || input != "" {
+				if names, ok := writeAccessValue(e); !ok || len(names) > 0 {
 					return nil, "a caller leaves inputs." + name + " to its default, which inserts " + e + " (" + c.file + ")"
 				}
 			}
@@ -301,12 +303,14 @@ func passed(called *yaml.Node, c workflowCaller, names []string) ([]string, stri
 			return nil, "a caller passes a value Draugr cannot read (" + c.file + ")"
 		}
 		for _, e := range expressions(v.Value) {
-			input, ok := writeAccessValue(e)
+			names, ok := writeAccessValue(e)
 			if !ok {
 				return nil, "a caller passes " + e + " (" + c.file + ")"
 			}
-			if input != "" && !slices.Contains(next, input) {
-				next = append(next, input)
+			for _, input := range names {
+				if !slices.Contains(next, input) {
+					next = append(next, input)
+				}
 			}
 		}
 	}
@@ -403,18 +407,85 @@ func expressions(s string) []string {
 	return out
 }
 
-// writeAccessValue reports whether only people with write access set the expression e, and, for an
-// input of the workflow, its name. The event's name and the kind of ref are set by GitHub from a
-// fixed list; an input is set by whoever starts the workflow, which inputsSet reads.
-func writeAccessValue(e string) (string, bool) {
-	switch e {
-	case "github.event_name", "github.ref_type":
-		return "", true
+// writeAccessValue reports whether only people with write access set the value of the expression
+// e, and the inputs of the workflow it reads, each once. The event's name and the kind of ref are
+// set by GitHub from a fixed list; an input is set by whoever starts the workflow, which inputsSet
+// reads. Such values may be joined with || and &&, in parentheses, to literals the workflow's author
+// wrote: GitHub's || and && return one of their operands, so the step can insert only one of them.
+// Any other operator, a function, a comparison or an index keeps the band, as does an expression
+// that does not parse.
+//
+// GitHub's expressions page lists || and && as "Or" and "And" and does not say what they return.
+// This rule rests on the runner's evaluator instead, which runs a step's expressions:
+// src/Sdk/Expressions/Sdk/Operators/Or.cs returns the first truthy operand's value and And.cs the
+// first falsy one's, or the last operand's, in github.com/actions/runner at b5b7986cd65e and
+// unchanged in v2.339.1. The tests hold Draugr's reading of an expression, not GitHub's, so a
+// change to those two files has to be read here.
+func writeAccessValue(e string) ([]string, bool) {
+	tokens, ok := expressionTokens(e)
+	if !ok || len(tokens) == 0 {
+		return nil, false
 	}
-	if m := inputExpression.FindStringSubmatch(e); m != nil {
-		return m[1], true
+	var inputs []string
+	operand := true // an operand or "(" comes next, rather than an operator or ")"
+	depth := 0
+	for _, tok := range tokens {
+		switch {
+		case operand && tok == "(":
+			depth++
+		case operand && literalToken(tok):
+			operand = false
+		case operand && (tok == "github.event_name" || tok == "github.ref_type"):
+			operand = false
+		case operand && inputExpression.MatchString(tok):
+			if name := inputExpression.FindStringSubmatch(tok)[1]; !slices.Contains(inputs, name) {
+				inputs = append(inputs, name)
+			}
+			operand = false
+		case !operand && (tok == "||" || tok == "&&"):
+			operand = true
+		case !operand && tok == ")" && depth > 0:
+			depth--
+		default:
+			return nil, false
+		}
 	}
-	return "", false
+	if operand || depth != 0 {
+		return nil, false
+	}
+	return inputs, true
+}
+
+// expressionToken is one token of a ${{ }} expression: a quoted string, with ” standing for a quote,
+// an operator of one or two characters, or a run of the characters a name or a number is made of.
+var expressionToken = regexp.MustCompile(`\s*('(?:[^']|'')*'|\|\||&&|==|!=|<=|>=|[()!<>\[\],]|[A-Za-z0-9_.*-]+)`)
+
+// expressionTokens splits e into its tokens, or false where something in it is none.
+func expressionTokens(e string) ([]string, bool) {
+	var out []string
+	rest := strings.TrimSpace(e)
+	for rest != "" {
+		m := expressionToken.FindStringSubmatchIndex(rest)
+		if m == nil || m[0] != 0 {
+			return nil, false
+		}
+		out = append(out, rest[m[2]:m[3]])
+		rest = strings.TrimSpace(rest[m[1]:])
+	}
+	return out, true
+}
+
+// literalToken reports whether tok is a literal: a quoted string, a number, true, false or null.
+func literalToken(tok string) bool {
+	if strings.HasPrefix(tok, "'") {
+		return len(tok) >= 2 && strings.HasSuffix(tok, "'")
+	}
+	switch tok {
+	case "true", "false", "null":
+		return true
+	}
+	_, err := strconv.ParseFloat(tok, 64)
+	return err == nil
 }
 
 // triggersOf is the events the workflow's on: names, as a scalar, a list or a mapping, or false

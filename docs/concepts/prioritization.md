@@ -341,8 +341,11 @@ and anyone with it can already change the workflow itself.
 same checkout Semgrep scanned and lowers the finding only when all of these hold:
 
 - Every expression in the flagged step's `run:` block is `github.event_name`, `github.ref_type`,
-  `inputs.<name>` or `github.event.inputs.<name>`. GitHub sets the first two from a fixed list of
-  values.
+  `inputs.<name>` or `github.event.inputs.<name>`, or joins them to quoted strings, numbers,
+  `true`, `false` or `null` with `||` and `&&`, as `inputs.channel || 'dev'` does. GitHub sets the
+  first two from a fixed list of values, and its `||` and `&&` give one of their operands, so the
+  step inserts one of those values or a value the workflow's author wrote. A function, a comparison
+  or an index keeps the band.
 - An input comes from a workflow dispatched by hand (`workflow_dispatch`), which needs write access,
   or from a reusable workflow (`workflow_call`) where every caller in the repository's
   `.github/workflows` passes a value that meets these same rules, read up to four callers deep.

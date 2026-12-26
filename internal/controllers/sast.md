@@ -66,7 +66,8 @@ The mutable-tag rule reports nothing on a `uses:` path to an action in the same 
 nothing to pin; the action's own steps are checked in its `action.yml`.
 
 A Semgrep `run-shell-injection` finding whose workflow step inserts only values people with write
-access set, such as the event's name or an input of a workflow dispatched by hand, is listed after
+access set, such as the event's name or an input of a workflow dispatched by hand, perhaps with a
+default the workflow writes (`inputs.channel || 'dev'`), is listed after
 the rest too, held at P4 and marked `↓ write access only`, with the label
 `values set only with write access`. `config.controls.sast.semgrep.writeAccessInputs: report` keeps
 it at its band. [semgrep](../scanners/semgrep.md#workflow-shell-injection) says what is read.

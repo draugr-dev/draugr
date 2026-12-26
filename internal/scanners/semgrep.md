@@ -182,7 +182,11 @@ flagged line. It runs no `git` command in the repository.
 The finding is ranked P4 and marked `↓ write access only` where all of these hold:
 
 - Every expression in the step's `run:` block is `github.event_name`, `github.ref_type`,
-  `inputs.<name>` or `github.event.inputs.<name>`.
+  `inputs.<name>` or `github.event.inputs.<name>`, or joins them to literals (a quoted string, a
+  number, `true`, `false` or `null`) with `||` and `&&`, in parentheses or not:
+  `inputs.channel || 'dev'` qualifies. GitHub's runner evaluates `||` and `&&` to one of their
+  operands, not to a boolean. A function such as `format()`, a comparison, `!` or an index keeps
+  the band, as does an expression Draugr cannot parse.
 - For an input, each trigger in the workflow's `on:` that can supply inputs is `workflow_dispatch`,
   or `workflow_call` where every job in the repository's workflows that calls this workflow, as
   `uses: ./.github/workflows/<file>`, passes in its `with:` a value for each input the step uses that

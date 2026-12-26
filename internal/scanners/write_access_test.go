@@ -281,3 +281,35 @@ func TestParseSemgrepReadsTheWorkflows(t *testing.T) {
 	}
 	wantLowered(t, report.Results[0], "github.event_name", "inputs.version")
 }
+
+// An expression that joins values only people with write access set to literals the workflow's
+// author wrote, with || and &&, can insert only one of them, so it counts as such a value. Any
+// other operator, a function, a comparison or an index keeps the band.
+func TestWriteAccessValueTakesLiteralFallbacks(t *testing.T) {
+	for _, c := range []struct {
+		expr   string
+		inputs []string
+		ok     bool
+	}{
+		{"github.event.inputs.app_channel || 'dev'", []string{"app_channel"}, true},
+		{"inputs.version || 'it''s'", []string{"version"}, true},
+		{"github.event_name == 'push' && 'release' || inputs.channel", nil, false},
+		{"(inputs.a || inputs.b) && 'x' || 'y'", []string{"a", "b"}, true},
+		{"github.ref_type && true || 1.5 || null", nil, true},
+		{"github.head_ref || 'main'", nil, false},
+		{"inputs.x || github.head_ref", nil, false},
+		{"inputs.x == 'a'", nil, false},
+		{"format('{0}', inputs.version)", nil, false},
+		{"inputs.version || 'dev", nil, false},
+		{"!inputs.flag", nil, false},
+		{"inputs.list[0]", nil, false},
+		{"(inputs.a", nil, false},
+		{"inputs.a ||", nil, false},
+		{"", nil, false},
+	} {
+		inputs, ok := writeAccessValue(c.expr)
+		if ok != c.ok || (ok && !slices.Equal(inputs, c.inputs)) {
+			t.Errorf("writeAccessValue(%q) = %v, %t; want %v, %t", c.expr, inputs, ok, c.inputs, c.ok)
+		}
+	}
+}
