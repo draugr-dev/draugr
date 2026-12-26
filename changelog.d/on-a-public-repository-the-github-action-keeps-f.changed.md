@@ -1,0 +1,1 @@
+- **On a public repository, the GitHub Action keeps findings out of its log by default.** The log, a fork's job summary and the diff-mode comment show the gate's verdict and the count in each priority band, since anyone signed in to GitHub can read them. Reports and code scanning still get every finding. Set `log: findings` for the previous output.

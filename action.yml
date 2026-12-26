@@ -135,6 +135,16 @@ inputs:
       change, so it belongs here rather than on a run.
     required: false
     default: findings
+  log:
+    description: >-
+      What the run's log shows, which on a public repository anyone signed in to GitHub can read.
+      "auto" (default): on a public repository, the gate's verdict, the count of findings in each
+      priority band and where the results went, and no finding; on a private one, the findings as
+      well. "verdict" keeps findings out of the log on any repository, and "findings" prints them on
+      any. In diff mode it sets the pull-request comment and the job summary the same way. The
+      reports in `output` and what code scanning receives are complete whichever is set.
+    required: false
+    default: auto
 
 outputs:
   sarif:
@@ -159,6 +169,11 @@ runs:
         INPUT_OUTPUT: ${{ inputs.output }}
         INPUT_WORKING_DIRECTORY: ${{ inputs.working-directory }}
         INPUT_MODE: ${{ inputs.mode }}
+        INPUT_LOG: ${{ inputs.log }}
+        # Whether the repository is private, from the event's own copy of it. Empty on an event whose
+        # payload carries no repository, a schedule's among them; the run block then asks the API.
+        EVENT_PRIVATE: ${{ github.event.repository.private }}
+        GITHUB_TOKEN: ${{ github.token }}
       run: |
         set -euo pipefail
 
@@ -171,6 +186,36 @@ runs:
           esac
         fi
         echo "mode=${mode}" >>"$GITHUB_OUTPUT"
+
+        # What the log shows. A public repository's run log is readable by anyone signed in to
+        # GitHub, so on one the findings stay in the reports and in code scanning, whose alerts only
+        # people with write access can list, and the log carries the verdict. Where the repository's
+        # visibility cannot be read, the log is treated as public: a private repository then shows
+        # less than it could, and no finding is published by mistake.
+        log="${INPUT_LOG:-auto}"
+        case "$log" in
+          verdict|findings) ;;
+          auto)
+            private="${EVENT_PRIVATE:-}"
+            if [ "$private" != "true" ] && [ "$private" != "false" ]; then
+              # GET /repos/{owner}/{repo} returns the repository's `private`, a boolean.
+              private=$(curl -fsS --retry 3 --retry-max-time 30 -H "Accept: application/vnd.github+json" \
+                ${GITHUB_TOKEN:+-H "Authorization: Bearer ${GITHUB_TOKEN}"} \
+                "${GITHUB_API_URL:-https://api.github.com}/repos/${GITHUB_REPOSITORY:-}" 2>/dev/null \
+                | grep -o '"private": *[a-z]*' | sed -n '1s/.*: *//p') || private=""
+            fi
+            case "$private" in
+              true) log=findings ;;
+              false)
+                log=verdict
+                echo "::notice title=Findings kept out of the log::This repository is public, and anyone signed in to GitHub can read this log, so it shows the gate's verdict and the count in each priority band. Every finding is in the reports in ${INPUT_OUTPUT} and in what is uploaded to code scanning. Set log: findings to print them here." ;;
+              *)
+                log=verdict
+                echo "::notice title=Findings kept out of the log::Draugr could not tell whether this repository is public, so the log shows the gate's verdict and the count in each priority band, as on a public one. Every finding is in the reports in ${INPUT_OUTPUT}. Set log: findings to print them here." ;;
+            esac ;;
+          *) echo "::error::log is ${log}; it takes auto, verdict or findings."; exit 1 ;;
+        esac
+        echo "log=${log}" >>"$GITHUB_OUTPUT"
 
         # Resolve the release tag (vX.Y.Z) to download.
         # With curl rather than the gh CLI, which a self-hosted runner need not have: the
@@ -344,6 +389,8 @@ runs:
         INPUT_MIN_PRIORITY: ${{ inputs.min-priority }}
         INPUT_CODE_SCANNING_MIN_PRIORITY: ${{ inputs.code-scanning-min-priority }}
         INPUT_CACHE_DIR: ${{ inputs.cache-dir }}
+        # verdict or findings, as the setup step resolved the log input.
+        LOG_VIEW: ${{ steps.setup.outputs.log }}
         # A pull request from another repository, a fork, runs code the base repository has not
         # reviewed. If that job can *write* a shared cache, the fork decides what the next run on
         # the default branch reads, a pass nobody earned, with nothing in the report to show for it.
@@ -372,6 +419,18 @@ runs:
         [ -n "$INPUT_CODE_SCANNING_MIN_PRIORITY" ] && scan_args+=(--artifact-min-priority "$INPUT_CODE_SCANNING_MIN_PRIORITY")
         [ -n "$INPUT_CACHE_DIR" ]        && scan_args+=(--cache-dir "$INPUT_CACHE_DIR")
         [ -n "$CACHE_READ_ONLY" ]        && scan_args+=(--cache-read-only)
+        # The verdict view prints the gate, the counts and where the results went. A release that
+        # predates it prints findings in every view, so its console stays out of the log, and its
+        # stderr, which names no finding, stays in it.
+        console=/dev/stdout
+        if [ "${LOG_VIEW:-findings}" = "verdict" ]; then
+          if draugr scan --help 2>&1 | grep -- '--view' | grep 'verdict' >/dev/null; then
+            scan_args+=(--view verdict)
+          else
+            console=/dev/null
+            echo "::notice::This Draugr release has no verdict view, so the scan's console output is left out of the log. The gate's verdict is this step's outcome, and every finding is in the reports in ${OUTPUT_PATH}."
+          fi
+        fi
         # shellcheck disable=SC2206  # intentional word-splitting of the raw args escape hatch
         [ -n "$INPUT_ARGS" ]             && scan_args+=($INPUT_ARGS)
 
@@ -396,7 +455,7 @@ runs:
         # line saying code scanning refused the upload is then somewhere in a log nobody opens.
         stderr_log=$(mktemp -p "${RUNNER_TEMP:-${TMPDIR:-/tmp}}")
         status=0
-        { draugr scan "${scan_args[@]}" 2>&1 1>&3 3>&- | tee "$stderr_log" >&2; } 3>&1 || status=$?
+        { draugr scan "${scan_args[@]}" 2>&1 1>&3 3>&- | tee "$stderr_log" >&2; } 3>"$console" || status=$?
         if [ "$status" -ne 0 ]; then
           # The CLI names each destination that failed as `publisher "<kind>": <why>`, after the
           # gate's own failure when there is one.
@@ -440,6 +499,8 @@ runs:
         INPUT_FAIL_ON_NEW_PRIORITY: ${{ inputs.fail-on-new-priority }}
         INPUT_TRUST_DESCRIPTOR_CHANGE: ${{ inputs.trust-descriptor-change }}
         INPUT_DIFF_VIEW: ${{ inputs.diff-view }}
+        # verdict or findings, as the setup step resolved the log input.
+        LOG_VIEW: ${{ steps.setup.outputs.log }}
         INPUT_CODE_SCANNING: ${{ inputs.code-scanning }}
         INPUT_CODE_SCANNING_MIN_PRIORITY: ${{ inputs.code-scanning-min-priority }}
         INPUT_ARGS: ${{ inputs.args }}
@@ -492,6 +553,21 @@ runs:
         # keeps a Saga's `github` publisher from also uploading to code scanning on the PR.
         scan_common=(--no-publish)
         [ -n "$INPUT_CACHE_DIR" ] && scan_common+=(--cache-dir "$INPUT_CACHE_DIR")
+        # With log: verdict, each scan and the diff print the verdict view, the gate and the counts,
+        # and the comment carries the same. A release that predates the view prints findings in every
+        # view, so its consoles stay out of the log and nothing is posted where anyone can read it.
+        scan_console=/dev/stdout
+        diff_console=/dev/stdout
+        verdict_only=""
+        if [ "${LOG_VIEW:-findings}" = "verdict" ]; then
+          verdict_only=1
+          if draugr scan --help 2>&1 | grep -- '--view' | grep 'verdict' >/dev/null; then
+            scan_common+=(--view verdict)
+          else
+            scan_console=/dev/null
+            echo "::notice::This Draugr release has no verdict view, so the scans' console output is left out of the log. Every finding is in the reports in ${INPUT_OUTPUT}."
+          fi
+        fi
         [ -n "$CACHE_READ_ONLY" ] && scan_common+=(--cache-read-only)
         # shellcheck disable=SC2206  # intentional word-splitting of the raw args escape hatch
         [ -n "$INPUT_ARGS" ] && scan_common+=($INPUT_ARGS)
@@ -510,7 +586,7 @@ runs:
         esac
 
         # Head = current checkout (this step's working-directory).
-        draugr scan "$INPUT_SAGA" -o "$head_out" "${scan_common[@]}" "${head_reports[@]}" || true
+        draugr scan "$INPUT_SAGA" -o "$head_out" "${scan_common[@]}" "${head_reports[@]}" >"$scan_console" || true
 
         # No descriptor at the head leaves no head report, from a pull request that deletes it or
         # from a saga input naming the wrong path. Said here, before the base is scanned, rather
@@ -556,12 +632,21 @@ runs:
             echo "::warning::This Draugr release refuses the base commit's ${INPUT_SAGA}, so the base is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the base's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
             cp "$INPUT_SAGA" "$worktree/$wd/$INPUT_SAGA"
           fi
-          ( cd "$worktree/$wd" && draugr scan "$INPUT_SAGA" -o "$base_out" "${scan_common[@]}" ) || true
+          ( cd "$worktree/$wd" && draugr scan "$INPUT_SAGA" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
         fi
         git worktree remove --force "$worktree" 2>/dev/null || true
 
         diff_args=("${base_report[@]}" "$head_out/results.sarif")
-        if [ -n "${FORK_PR:-}" ]; then
+        # Whether this release's diff has the verdict view, which the comment, the job summary and
+        # the console then use. Without it, with log: verdict, none of the three is written.
+        diff_verdict=""
+        if [ -n "$verdict_only" ] && draugr help diff 2>&1 | grep -- '--view' | grep 'verdict' >/dev/null; then
+          diff_verdict=1
+        fi
+        if [ -n "$verdict_only" ] && [ -z "$diff_verdict" ]; then
+          diff_console=/dev/null
+          echo "::warning::log is verdict, and this Draugr release's diff has no verdict view, so the diff posts no pull-request comment and its findings stay out of this log. The gate's verdict is this step's outcome. Pin a newer version to get the comment with counts only, or set log: findings."
+        elif [ -n "${FORK_PR:-}" ]; then
           echo "::notice::This pull request comes from a fork, and GitHub gives its workflow a read-only token, so the diff is not posted as a comment. It is in the job summary and this log."
         else
           diff_args+=(--publish)
@@ -598,14 +683,19 @@ runs:
         # Asked for rather than assumed, the same way --format sarif is below: `version` lets a
         # caller pin any published release, and this tag moves independently of them, so the binary
         # in front of us may predate the flag. Without it the comment is what it always was.
-        if [ -n "$INPUT_DIFF_VIEW" ] && [ "$INPUT_DIFF_VIEW" != "findings" ]; then
+        if [ -n "$diff_verdict" ]; then
+          diff_args+=(--view verdict)
+          if [ -n "$INPUT_DIFF_VIEW" ] && [ "$INPUT_DIFF_VIEW" != "findings" ]; then
+            echo "::notice::log is verdict, so the comment shows the gate and the counts, and diff-view: ${INPUT_DIFF_VIEW} does not apply."
+          fi
+        elif [ -n "$INPUT_DIFF_VIEW" ] && [ "$INPUT_DIFF_VIEW" != "findings" ]; then
           if draugr help diff 2>&1 | grep -- '--view' >/dev/null; then
             diff_args+=(--view "$INPUT_DIFF_VIEW")
           else
             echo "::warning::diff-view needs a Draugr release with 'diff --view'; this one is older, so the comment lists findings."
           fi
         fi
-        if [ -n "${FORK_PR:-}" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ]; then
+        if [ -n "${FORK_PR:-}" ] && [ -n "${GITHUB_STEP_SUMMARY:-}" ] && { [ -z "$verdict_only" ] || [ -n "$diff_verdict" ]; }; then
           # The comment's markdown, written where a fork's job can write. Its exit status is the
           # gate's, which the console diff below reports.
           draugr diff "${diff_args[@]}" --format markdown >>"$GITHUB_STEP_SUMMARY" || true
@@ -614,7 +704,7 @@ runs:
         # that trips is the case a reviewer most needs annotated, so it must not end the step
         # before the findings it tripped on are handed to code scanning below.
         gate=0
-        draugr diff "${diff_args[@]}" || gate=$?
+        draugr diff "${diff_args[@]}" >"$diff_console" || gate=$?
         if [ -n "$head_unrun" ] && [ "$gate" = 0 ]; then
           echo "::error::The head scan could not run every control, so this change was not read by them; its log above names each. This Draugr release's diff does not fail on it, so the action does. Update Draugr, or add --allow-scan-errors to args to accept partial results."
           gate=1
