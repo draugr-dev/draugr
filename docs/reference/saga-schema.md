@@ -1138,6 +1138,8 @@ beside the code if it is real. Their fix reads `rotate the credential if it is r
 | `report`, the default | Is counted, labeled with the kind of directory beside its location, and listed after the findings in shipped code, except that the console lists any finding that fails the gate first |
 | `suppress` | Stays in the report and in `report.json`, suppressed with the reason `in docs, examples or tests`, and out of the counts and the gate |
 
+Video: [Saga: what ships, development dependencies and test code](https://youtu.be/6T13kg9ezeA) (1:51).
+
 ```yaml
 config:
   controls:
