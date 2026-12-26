@@ -683,7 +683,7 @@ The flag tables below follow the groups in `draugr scan --help`.
 | `--format` | `console` | What to print: `console`, `markdown`, `json`, `sarif`, `vex`, `template` |
 | `-o, --output` | - | Directory to write reports into: `report.json` and `results.sarif` unless `--report` says otherwise, and one SBOM per target when [`config.sbom`](saga-schema.md#sbom-generation) is set |
 | `--report` | `json,sarif` | Formats to write into `-o`: `console`, `evidence`, `html`, `json`, `junit`, `markdown`, `sarif`, `code-scanning` (the `sarif` report as GitHub code scanning accepts it), `vex`, and the `gitlab-*` reports. Replaces the default rather than adding to it. See [below](#--format-prints---report-writes) |
-| `--view` | `findings` | What the report shows: `findings`, `actions` or `compact` |
+| `--view` | `findings` | What the report shows: `findings`, `actions`, `compact` or `verdict` |
 | `--group` | - | Deprecated. `--group action` is `--view actions`, `--group none` is `--view findings` |
 | `--evidence` | `false` | Console: also print what stands behind the verdict: tool provenance, what each control measured against, the scanned revision, and what the run cost. `--report evidence` writes the same content to a file |
 | `--top` | `10`, or `3` under `--view actions` | Console: how many rows to list in the ranked table. Findings of one rule at one priority in one component and repository share a row. Under `--view actions`, actions listed in each list. `0` = every finding, one row each. A shared row reads `G115 · 250 findings in 18 files` |
@@ -704,6 +704,69 @@ The flag tables below follow the groups in `draugr scan --help`.
 - `compact`: one line per finding; in `json` and `sarif` output, no indentation and no rule
   documentation. See
   [machine-readable output](../guides/reports-and-publishers.md#compact-output-for-tools-and-agents).
+- `verdict`: the verdict, the count in each band, each control's result and where the reports
+  went, and nothing that names a finding. For a log people other than the ones who fix the
+  findings can read, such as a public repository's GitHub Actions log. Only the console changes:
+  `--format json`, `--format sarif`, the `-o` files and what each publisher delivers are the
+  `findings` view's, every finding included.
+
+Under `--view verdict` the console prints:
+
+```
+DRAUGR  FAIL  draugr-demo 0.0.0  34.5s
+
+ 3 P1 3 P2 3 P3 1 P4
+
+CONTROLS
+  iac       FAIL   1 P1 1 P3
+  licenses  pass   1 P3
+  sast      FAIL   1 P2 1 P3
+  sca       FAIL   2 P1 1 P2 1 P4 · 2 files unread
+  secrets   FAIL   1 P2
+  dast      ERROR  did not run
+
+CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that do
+  unread-files  2  in payments
+
+SIGNALS
+  KEV   not read · --kev auto reads it
+  EPSS  not read · --epss auto reads it
+
+Gate: fails on P1.
+
+REPORTS
+  out/results.sarif  what draugr explain, --base and draugr diff read
+  out/report.json    the whole run, for a script
+
+PUBLISHED
+  https://draugr.example.com/runs/run-0042  draugr-demo · run-0042
+
+PUBLISHING  delivered after this summary; one that cannot deliver says so below
+  github
+  file: evidence/
+
+TRY
+  --view findings  each finding, with its rule and where it is
+```
+
+What each block holds under `--view verdict`:
+
+| Block | Holds |
+|---|---|
+| The verdict line and band counts | As in every view, with the notes under the counts, such as no component declaring exposure or criticality |
+| `CONTROLS` | Each control's result and counts, and how many files it left unread. A control that errored says `did not run`, `did not finish` or which tool is not installed, never the scanner's own message, which can quote what it read. A policy check is counted, `2 rules broken`, without the rows that quote a setting |
+| `ERRORS` | How many targets no scanner reached, not which |
+| `CAVEATS` | How many caveats of each kind, and the components they are in, not the files |
+| `SIGNALS` | Only the feeds not read, as under `--view compact` |
+| `Gate:` | Always, since the verdict means only as much as the rule it was measured against |
+| `REPORTS`, `PUBLISHED` | The files `-o` wrote and the servers the run was published to, as in every view |
+| `PUBLISHING` | The other publishers the descriptor names, which deliver after the console is printed. One that cannot deliver logs why |
+| `TRY` | `--view findings`, and `-o .draugr/out` where the run wrote its findings nowhere |
+
+It leaves out `FIX FIRST`, `WHAT TO DO`, `FOUND`, `COMPONENTS`, `MEASURED AGAINST`, `ACCEPTED`,
+`UNMATCHED` and the evidence, which name a rule, a file, a package or what a scanner recorded, and
+the closing lines' `FIX FIRST`. A run held to its base with `--base` prints its strips by state and
+the change's gate, and no `CHANGED` listing.
 
 The `-o` report files carry every finding whatever the view. The ranked table's heading says
 whether it is a shortlist or every finding, and `--top 0` also lists every row under `ERRORS` and
@@ -1378,7 +1441,7 @@ CHANGED  4, by priority
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--format` | `console` | Output format: `console`, `json`, `markdown`, `sarif`. `sarif` emits the new findings only, for code scanning on a pull request |
-| `--view` | `findings` | Console: how much of each row to show. `findings` adds the finding's own sentence under the row, `compact` is one line each, `actions` groups by the thing to do |
+| `--view` | `findings` | Console: how much of each row to show. `findings` adds the finding's own sentence under the row, `compact` is one line each, `actions` groups by the thing to do. `verdict` lists no finding: the console and the `markdown` comment print the verdict, the gate and the strips, with `new` and `fixed` drawn even at zero and `fixed` counted from `base`. `json` and `sarif` are unchanged. See [below](#the-verdict-view-of-a-diff) |
 | `--top` | `0` | Console: how many changed findings to list (`0` = all), or how many actions under `--view actions`. Also caps the moved findings whose priority changed, and the reranked findings |
 | `--min-priority` | - | Report only new findings at or above this priority band (`P1`–`P4`), plus new findings with no priority; fixed, moved, reranked and unchanged are unaffected. Narrows the diff, never the scans it was computed from |
 | `--repository` | - | Keep only new findings from this repository, plus those belonging to none (an image, a host). For a code-scanning upload, whose paths anchor to one checkout |
@@ -1396,6 +1459,43 @@ CHANGED  4, by priority
 
 The gate reads **new** only. Accepted, unaccepted, moved and reranked findings do not trip it, and
 each is reported.
+
+#### The verdict view of a diff
+
+`--view verdict` prints what the gate decided and how many findings are in each state and band,
+and lists none of them. It is for a pull request or a CI log that people other than the ones who
+fix the findings can read. The console:
+
+```console
+$ draugr diff base/results.sarif head/results.sarif --view verdict --fail-on-new P1
+DRAUGR DIFF  FAIL  10 new  3 fixed  10 unchanged
+
+ new        7 P1 3 P2 0 P3 0 P4
+ fixed      2 P1 1 P2 0 P3 0 P4
+ unchanged  5 P1 5 P2 0 P3 0 P4
+
+Gate: fails on any P1 this change introduces.
+
+TRY
+  --view findings  each change, with its rule and where it is
+```
+
+And the comment `--publish` posts, which `--format markdown` prints:
+
+```markdown
+## Draugr diff
+
+❌ **FAIL** · 🔺 10 new · ✅ 3 fixed · 10 unchanged
+
+_new_ · **7 P1** · **3 P2** · 0 P3 · 0 P4<br>
+_fixed_ · **2 P1** · **1 P2** · 0 P3 · 0 P4<br>
+_unchanged_ · **5 P1** · **5 P2** · 0 P3 · 0 P4
+
+_Gate: fails on any P1 this change introduces._
+```
+
+The notes on controls that did not run, uncommitted files and the base's declarations print as in
+every view, since they name controls, repositories and descriptors rather than findings.
 
 **The gate in the descriptor.** Without `--fail-on-new`, the gate is
 [`config.gate.failOnNew`](saga-schema.md#configgate) in the descriptor `--saga` names, or in the
@@ -2670,7 +2770,7 @@ controls:               # merged *underneath* the descriptor's own settings
 | `output.palette` | standard or light-background | standard | The colors of every command's output on a terminal that announces full color in `$COLORTERM`. Other terminals keep their own sixteen colors. |
 | `output.tips` | true or false | true | Whether a console scan prints its contextual tips and its progress line. Unset means it prints them. Overridden by `--no-tips` and `$DRAUGR_NO_TIPS`. |
 | `output.top` | a whole number of 0 or more | 10 for scan, every row for diff | How many rows a console report lists. `0` keeps the command's own default, a cap for `scan` and every row for `diff`. Overridden by `--top`. |
-| `output.view` | findings, actions or compact | findings | What a console report shows. Overridden by `--view`. |
+| `output.view` | findings, actions, compact or verdict | findings | What a console report shows. Overridden by `--view`. |
 | `publish.apiUrl` | a URL | none | Where the `draugr-api` publisher posts when `$DRAUGR_API_URL` is unset. In a project's draugr.config.yaml it is used only on the origin of `publish.apiUrl` in `~/.draugr/config.yaml`, or one `$DRAUGR_API_ORIGINS` lists. Never holds a token. |
 | `scan.jobs` | a whole number of 0 or more; 0, sized to the machine | 0 | How many scan jobs run at once. `0` means one per CPU or per 2 GiB of memory, whichever is fewer. Overridden by `--jobs`. |
 | `scan.limitToolThreads` | true or false | false | Whether each tool's threads and Go build processes are held to its job's share of half the CPUs or one per 4 GiB of memory, whichever is fewer, for less memory and a slower scan. Unset means each tool sizes itself to the machine. Overridden by `--limit-tool-threads`. |

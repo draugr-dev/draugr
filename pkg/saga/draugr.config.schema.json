@@ -1248,6 +1248,10 @@
             {
               "const": "compact",
               "description": "One line per finding."
+            },
+            {
+              "const": "verdict",
+              "description": "The verdict, the count in each band and where the findings went, naming no finding."
             }
           ],
           "description": "What a console report shows. Overridden by `--view`.",

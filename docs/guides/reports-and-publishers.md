@@ -851,6 +851,21 @@ On the console, `--view compact` is the same idea in the same word: one line per
 explanation on the row rather than under it. `markdown`, `html` and `junit` ignore it, because a
 row that has to carry its own explanation is a table cell with a paragraph in it.
 
+## A console that names no finding
+
+`--view verdict` prints the verdict, the count in each band, each control's result and where the
+reports went, and nothing that names a finding: no rule, file, package or message. A public
+repository's CI log can be read by anybody signed in, and a list of what a scan found, before
+anybody has fixed it, is a list of what is open to attack. The findings are still in the files:
+
+```bash
+draugr scan draugr.saga.yaml --view verdict -o .draugr/out
+```
+
+`report.json`, `results.sarif`, `--format json`, `--format sarif` and what every publisher delivers
+are the findings view's, so code scanning still receives each finding. Only the console changes.
+[`draugr scan --view`](../reference/cli.md#draugr-scan-sagayaml--dir) lists what each block holds.
+
 Every property a finding and a run carry, for anything reading the SARIF or `report.json`
 programmatically, is in the [report schema](../reference/report-schema.md).
 
