@@ -176,3 +176,29 @@ func TestFixedReleaseIsTheLowestThatClearsTheFinding(t *testing.T) {
 		t.Errorf("fixPhrase = %q", got)
 	}
 }
+
+// A scanner can list fixes only on release lines older than the one installed. In an ecosystem
+// Draugr orders, naming the first of them would send the reader to an older release under the word
+// upgrade, so the row names none and says none is listed above the installed version. Where the order is not known,
+// the first listed is still named, since Draugr cannot tell older from newer there.
+func TestNoReleaseIsNamedWhereEveryFixIsOlder(t *testing.T) {
+	older := versioned("pkg:npm/qs@6.7.0", "", "6.7.0", "6.5.3, 6.4.1")
+	if got := fixedRelease(older); got != "" {
+		t.Errorf("fixedRelease = %q, want none", got)
+	}
+	if name, fixed := packageFix(older, true); name != "p 6.7.0" || fixed != "" {
+		t.Errorf("packageFix = %q, %q; want the package and no release", name, fixed)
+	}
+	if got := fixPhrase(older); got != "none listed above 6.7.0" {
+		t.Errorf("fixPhrase = %q, want none listed above 6.7.0", got)
+	}
+	if got := fixedRelease(versioned("pkg:npm/qs@6.7.0", "", "6.7.0", "6.7.0")); got != "" {
+		t.Errorf("a fix at the installed version: fixedRelease = %q, want none", got)
+	}
+	if got := fixedRelease(versioned("", "", "1.0", "0.5, 0.4")); got != "0.5" {
+		t.Errorf("no order known: fixedRelease = %q, want the first listed", got)
+	}
+	if got := fixedRelease(versioned("pkg:npm/qs@not-a-version", "", "not-a-version", "6.5.3, 6.4.1")); got != "6.5.3" {
+		t.Errorf("an installed version that cannot be read: fixedRelease = %q, want the first listed", got)
+	}
+}

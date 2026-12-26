@@ -52,3 +52,25 @@ func TestClearsWithNoFixIsUndecided(t *testing.T) {
 		t.Errorf("Clears with no fixes = %v, %v, want false, false", cleared, known)
 	}
 }
+
+// Only an ecosystem Draugr orders, with every version read, can say no listed fix is newer.
+func TestNoneNewer(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		pkg  *sarif.Package
+		want bool
+	}{
+		{"every fix older", &sarif.Package{PURL: "pkg:npm/qs@6.7.0", Version: "6.7.0", FixedVersion: "6.5.3, 6.4.1"}, true},
+		{"a fix at the installed version", &sarif.Package{PURL: "pkg:npm/qs@6.7.0", Version: "6.7.0", FixedVersion: "6.7.0"}, true},
+		{"one fix newer", &sarif.Package{PURL: "pkg:npm/qs@6.7.0", Version: "6.7.0", FixedVersion: "6.5.3, 6.7.3"}, false},
+		{"no order known", &sarif.Package{Version: "1.0", FixedVersion: "0.5"}, false},
+		{"a version that cannot be read", &sarif.Package{PURL: "pkg:npm/qs@x", Version: "x", FixedVersion: "6.5.3"}, false},
+		{"no fix", &sarif.Package{PURL: "pkg:npm/qs@6.7.0", Version: "6.7.0"}, false},
+		{"no installed version", &sarif.Package{PURL: "pkg:npm/qs", FixedVersion: "6.5.3"}, false},
+		{"no package", nil, false},
+	} {
+		if got := NoneNewer(tc.pkg); got != tc.want {
+			t.Errorf("%s: NoneNewer = %v, want %v", tc.name, got, tc.want)
+		}
+	}
+}
