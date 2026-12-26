@@ -54,10 +54,11 @@ func TestInitPerDeployableWritesAComponentPerDeployable(t *testing.T) {
 		have[c.Name] = cc
 	}
 	want := map[string]component{
-		// tools/ is built by nothing, so it stays here with the rest of the tree.
-		"shop":   {ignore: "cmd/job/,cmd/web/"},
-		"web":    {paths: "cmd/web,go.mod", images: "example/web:1.2"},
-		"worker": {paths: "cmd/job,go.mod", images: "example/worker:2.0"},
+		// tools/ is built by nothing, so it stays here with what deploys the rest; the Go code
+		// outside both build contexts is the deployables'.
+		"shop":   {paths: "compose.yaml,deploy,tools"},
+		"web":    {paths: "cmd/web,go.mod,internal", images: "example/web:1.2"},
+		"worker": {paths: "cmd/job,go.mod,internal", images: "example/worker:2.0"},
 		"cache":  {images: "redis:7"},
 	}
 	if !slices.Equal(names, []string{"shop", "web", "worker", "cache"}) {
@@ -90,8 +91,9 @@ func TestInitPerDeployableWritesAComponentPerDeployable(t *testing.T) {
 	}
 }
 
-// A scan of what --per-deployable wrote checks out each component's own source: the root's tree
-// with the build contexts carved out, and each context with the go.mod it builds from.
+// A scan of what --per-deployable wrote checks out each component's own source: the root's entries
+// no deployable builds from, and each context with the go.mod and the shared Go code it builds
+// from.
 func TestInitPerDeployableScopesEachScan(t *testing.T) {
 	_, root, _ := initFrom(t, deployables, "--per-deployable")
 	descriptor := filepath.Join(root, "draugr.saga.yaml")
@@ -100,7 +102,7 @@ func TestInitPerDeployableScopesEachScan(t *testing.T) {
 	}
 	t.Chdir(root)
 	got := scanTargets(t, "draugr.saga.yaml")
-	if want := []string{"", "cmd/job,go.mod", "cmd/web,go.mod"}; len(got) != 1 || !slices.Equal(got[root], want) {
+	if want := []string{"cmd/job,go.mod,internal", "cmd/web,go.mod,internal", "compose.yaml,deploy,tools"}; len(got) != 1 || !slices.Equal(got[root], want) {
 		t.Errorf("targets = %v, want %s scoped to %v", got, root, want)
 	}
 }

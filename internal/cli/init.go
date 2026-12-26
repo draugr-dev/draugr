@@ -110,7 +110,7 @@ func runInit(dir string, opts initOptions, w io.Writer) error {
 		var found []scaffold.Deployable
 		found, deployed.notes = scaffold.ReadDeployables(dir, tree)
 		deployed.count = len(found)
-		body = scaffold.SagaDeployables(tree, found, name, at.url)
+		body = scaffold.SagaDeployables(dir, tree, found, name, at.url)
 	}
 	if opts.fragment {
 		body = scaffoldFragment(name)

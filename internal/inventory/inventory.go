@@ -93,6 +93,10 @@ const trivyPip = "requirements.txt"
 // exactly the file retire.js exists to find.
 var skipDirs = []string{".git", "node_modules", ".venv", "venv", "site-packages", "__pycache__", ".tox", ".terraform"}
 
+// Skips reports whether a walk of a tree leaves out the directory called name, because it holds
+// installed copies of other people's code or tooling state.
+func Skips(name string) bool { return slices.Contains(skipDirs, name) }
+
 // versioned matches a library file named for its release: jquery-1.8.3.js, angular.1.2.min.js.
 var versioned = regexp.MustCompile(`[-.@]v?\d+\.\d+(\.\d+)?([-.][0-9A-Za-z]+)*\.js$`)
 
@@ -126,7 +130,7 @@ func Read(root string) Tree {
 			return nil //nolint:nilerr // an unreadable subtree holds nothing init can propose for
 		}
 		if d.IsDir() {
-			if p != root && slices.Contains(skipDirs, d.Name()) {
+			if p != root && Skips(d.Name()) {
 				return filepath.SkipDir
 			}
 			if p == root {

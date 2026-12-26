@@ -13,7 +13,9 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/internal/inventory"
+	"github.com/draugr-dev/draugr/internal/manifests"
 )
 
 // Deployable is one thing a tree builds or deploys: a Dockerfile, a Compose service with a build,
@@ -29,9 +31,9 @@ type Deployable struct {
 	// Context is the directory its image is built from, "." for the whole tree, and empty for a
 	// workload whose image nothing in the tree builds.
 	Context string
-	// Paths are what its component's repository is scoped to: the context, the dependency files of a
-	// module the context sits inside, and a Dockerfile kept outside the context. Empty where the
-	// context is the whole tree or there is none.
+	// Paths are the source it builds from: the context, the dependency files of a module the context
+	// sits inside, and a Dockerfile kept outside the context. Empty where the context is the whole
+	// tree or there is none. SagaDeployables adds the Go code of the module no build context holds.
 	Paths []string
 	// Images are the images it runs, where the tree names them.
 	Images []string
@@ -426,7 +428,8 @@ func dockerfileName(f string, long bool) string {
 // The module's dependency files are what two deployables built from one go.mod share. Each names
 // them, so each component's scan reads the module's dependencies and ranks their findings by its
 // own answers, and Go analysis of the module reaches each the way it does any two components
-// naming one go.mod.
+// naming one go.mod. The module's code outside every build context is shared the same way, by
+// divide.
 func sourcePaths(root string, t inventory.Tree, ctx, dockerfile string) []string {
 	if ctx == "." {
 		return nil
@@ -496,52 +499,116 @@ func deployableNames(ds []Deployable, reserved, project string) []string {
 // them.
 type hostsFor struct{ serves, openAPI []string }
 
-// assignHosts gives each file that says something is served to one component: the deployable it
-// declares, or the component whose context holds it. root says whether the root component is
-// written; the first entry returned is the root's.
-func assignHosts(t inventory.Tree, ds []Deployable, ctxs []string, root bool) (hostsFor, []hostsFor) {
-	var rootHosts hostsFor
-	each := make([]hostsFor, len(ds))
-	byContext := func(f string) *hostsFor {
-		c := owner(f, ctxs)
-		if c == "." && root {
-			return &rootHosts
-		}
-		for i, d := range ds {
-			if d.Context == c {
+// assignHosts gives each file that says something is served to one component: the deployable that
+// declares it, or the first of comps whose scope holds it, the root's first where it is written.
+func assignHosts(t inventory.Tree, ds []Deployable, comps []scaffolded) []hostsFor {
+	each := make([]hostsFor, len(comps))
+	holder := func(f string) *hostsFor {
+		for i, c := range comps {
+			if c.owns(f) {
 				return &each[i]
 			}
 		}
-		return &rootHosts
+		return nil
 	}
 	for _, f := range t.OpenAPI {
-		h := byContext(f)
-		h.openAPI = append(h.openAPI, f)
-		h.serves = append(h.serves, f)
+		if h := holder(f); h != nil {
+			h.openAPI = append(h.openAPI, f)
+			h.serves = append(h.serves, f)
+		}
 	}
 	for _, f := range t.Serves {
-		h := (*hostsFor)(nil)
-		for i, d := range ds {
-			if slices.Contains(d.Files, f) {
+		h := holder(f)
+		for i, c := range comps {
+			if c.deployable != nil && slices.Contains(ds[*c.deployable].Files, f) {
 				h = &each[i]
 				break
 			}
 		}
-		if h == nil {
-			h = byContext(f)
+		if h != nil {
+			h.serves = append(h.serves, f)
 		}
-		h.serves = append(h.serves, f)
 	}
-	return rootHosts, each
+	return each
 }
 
-// SagaDeployables renders a starter Saga with a component for each deployable, beside a root
-// component for the source none of them builds from, with url as the repository of every component.
-// With no deployables it is the scaffold plain init writes.
+// scaffolded is one component a per-deployable scaffold writes, and what of the tree it holds.
+type scaffolded struct {
+	// deployable is the index of its deployable, nil for the root component.
+	deployable *int
+	// paths are what its repository's paths: names, none for the whole tree.
+	paths []string
+	// owns reports whether a file or directory of the tree is in its scope and in no other build
+	// context nested inside it.
+	owns func(rel string) bool
+	// near reports whether a directory of docs, examples or tests holds, or is held by, an entry of
+	// its scope, which proposes an ignore line for it. Nil for a component with no repository.
+	near func(dir string) bool
+}
+
+// scopes are the components a per-deployable scaffold writes, the root's first where it is written.
 //
-// A deployable built from the whole tree leaves nothing for a root component, so none is written,
-// and what it would carry goes on the deployables built from the root.
-func SagaDeployables(t inventory.Tree, ds []Deployable, project, url string) string {
+// The root component's paths name what no deployable builds from, and it is written only where
+// something is left. Each deployable's paths name its build context, the dependency files above it
+// and the Go code of its module no build context holds. A deployable built from the whole tree has
+// no paths and holds what no other build context does.
+func scopes(t inventory.Tree, ds []Deployable, div division, ctxs []string, whole bool) []scaffolded {
+	var out []scaffolded
+	switch {
+	case whole:
+	case len(ctxs) == 0:
+		// Nothing here is built, only run: the root component keeps the whole tree.
+		all := func(string) bool { return true }
+		out = append(out, scaffolded{owns: all, near: all})
+	case len(div.root) > 0:
+		out = append(out, scaffolded{
+			paths: div.root,
+			owns:  func(rel string) bool { return heldBy(div.root, rel) },
+			near:  func(dir string) bool { return touches(div.root, dir) },
+		})
+	}
+	for i, d := range ds {
+		// A workload no Dockerfile here builds has no repository, so it holds nothing of the tree.
+		c := scaffolded{deployable: &i, owns: func(string) bool { return false }}
+		switch d.Context {
+		case "":
+		case ".":
+			c.owns = func(rel string) bool { return owner(rel, ctxs) == "." }
+			c.near = func(dir string) bool { return !slices.Contains(ctxs, dir) && owner(dir, ctxs) == "." }
+		default:
+			var shared []string
+			if m, ok := git.InnermostModule(d.Context, t.Go); ok {
+				shared = div.shared[m]
+			}
+			c.paths = append(slices.Clone(d.Paths), shared...)
+			// What it names beside its context: the dependency files above it, a Dockerfile kept
+			// outside it, and the shared code. Its context is held apart, so a context nested
+			// inside it keeps its own.
+			ctx, beside := d.Context, slices.DeleteFunc(slices.Clone(c.paths), func(p string) bool { return p == d.Context })
+			c.owns = func(rel string) bool { return owner(rel, ctxs) == ctx || heldBy(beside, rel) }
+			c.near = func(dir string) bool {
+				return !slices.Contains(ctxs, dir) && owner(dir, ctxs) == ctx || touches(shared, dir)
+			}
+		}
+		out = append(out, c)
+	}
+	return out
+}
+
+// touches reports whether one of the paths entries holds dir or sits beneath it.
+func touches(entries []string, dir string) bool {
+	return slices.ContainsFunc(entries, func(e string) bool { return holds(e, dir) || holds(dir, e) })
+}
+
+// SagaDeployables renders a starter Saga for the tree at root with a component for each
+// deployable, beside a root component for the source none of them builds from, with url as the
+// repository of every component. With no deployables it is the scaffold plain init writes.
+//
+// The root component's paths name only what no deployable builds from, because a component's
+// paths claim every file they hold: code two deployables share, left on the root, would rank by the
+// root's answers instead of theirs. Where nothing is left, as where a deployable builds from the
+// whole tree, no root component is written.
+func SagaDeployables(root string, t inventory.Tree, ds []Deployable, project, url string) string {
 	if len(ds) == 0 {
 		return SagaAt(t, project, false, url)
 	}
@@ -561,38 +628,92 @@ func SagaDeployables(t inventory.Tree, ds []Deployable, project, url string) str
 		}
 	}
 	slices.Sort(ctxs)
+	comps := scopes(t, ds, divide(treeFiles(root), t, ds), ctxs, whole)
 	reserved := ""
-	if !whole {
+	if comps[0].deployable == nil {
 		reserved = project
 	}
 	names := deployableNames(ds, reserved, project)
-	rootHosts, hosts := assignHosts(t, ds, ctxs, !whole)
-	if !whole {
-		fmt.Fprintf(&b, "  - name: %s   # %s\n    repositories:\n      - url: %s\n", Scalar(project), rootDeployedBy, Scalar(url))
-		writeIgnore(&b, topParts(ctxs), ownedNonShipping(t.NonShipping, ".", ctxs))
-		writeUnresolvedFor(&b, t.Unresolved, ".", ctxs)
-		writeImports(&b, ownedSARIF(t.SARIF, ".", ctxs), url)
-		writeHostsStub(&b, rootHosts.serves, rootHosts.openAPI)
-	}
-	for i, d := range ds {
-		fmt.Fprintf(&b, "  - name: %s   # %s%s\n", Scalar(names[i]), deployedByPrefix, d.DeployedBy())
-		if d.Context != "" {
-			fmt.Fprintf(&b, "    repositories:\n      - url: %s\n", Scalar(url))
-			if len(d.Paths) > 0 {
-				quoted := make([]string, len(d.Paths))
-				for j, p := range d.Paths {
-					quoted[j] = Scalar(p)
-				}
-				fmt.Fprintf(&b, "        paths: [%s]\n", strings.Join(quoted, ", "))
-			}
-			writeIgnore(&b, nil, ownedNonShipping(t.NonShipping, d.Context, ctxs))
-			writeUnresolvedFor(&b, t.Unresolved, d.Context, ctxs)
-			writeImports(&b, ownedSARIF(t.SARIF, d.Context, ctxs), url)
+	hosts := assignHosts(t, ds, comps)
+	for k, c := range comps {
+		if c.deployable == nil {
+			fmt.Fprintf(&b, "  - name: %s   # %s\n", Scalar(project), rootDeployedBy)
+		} else {
+			fmt.Fprintf(&b, "  - name: %s   # %s%s\n", Scalar(names[*c.deployable]), deployedByPrefix, ds[*c.deployable].DeployedBy())
 		}
-		writeImages(&b, d, names[i])
-		writeHostsStub(&b, hosts[i].serves, hosts[i].openAPI)
+		var d Deployable
+		if c.deployable != nil {
+			d = ds[*c.deployable]
+		}
+		if c.deployable == nil || d.Context != "" {
+			fmt.Fprintf(&b, "    repositories:\n      - url: %s\n", Scalar(url))
+			writePaths(&b, c.paths)
+			writeIgnore(&b, nil, nonShippingNear(t.NonShipping, c.near))
+			writeUnresolvedComment(&b, unresolvedIn(t.Unresolved, c.owns))
+			writeImports(&b, sarifIn(t.SARIF, c.owns), url)
+		}
+		if c.deployable != nil {
+			writeImages(&b, d, names[*c.deployable])
+		}
+		writeHostsStub(&b, hosts[k].serves, hosts[k].openAPI)
 	}
 	return b.String()
+}
+
+// pathsWidth is the longest paths: line written on one line; a longer list is written one entry to
+// a line.
+const pathsWidth = 100
+
+// writePaths writes a repository's paths: list, nothing where it is empty.
+func writePaths(b *strings.Builder, paths []string) {
+	if len(paths) == 0 {
+		return
+	}
+	quoted := make([]string, len(paths))
+	for i, p := range paths {
+		quoted[i] = Scalar(p)
+	}
+	if line := "        paths: [" + strings.Join(quoted, ", ") + "]"; len(line) <= pathsWidth {
+		b.WriteString(line + "\n")
+		return
+	}
+	b.WriteString("        paths:\n")
+	for _, q := range quoted {
+		fmt.Fprintf(b, "          - %s\n", q)
+	}
+}
+
+// nonShippingNear are the directories of docs, examples and tests near says a component reaches.
+func nonShippingNear(dirs []string, near func(string) bool) []string {
+	var out []string
+	for _, d := range dirs {
+		if near(d) {
+			out = append(out, d)
+		}
+	}
+	return out
+}
+
+// unresolvedIn are the unresolved dependency files in a component's scope.
+func unresolvedIn(us []manifests.Unread, owns func(string) bool) []manifests.Unread {
+	var out []manifests.Unread
+	for _, u := range us {
+		if owns(u.Path) {
+			out = append(out, u)
+		}
+	}
+	return out
+}
+
+// sarifIn are the SARIF files in a component's scope.
+func sarifIn(files []inventory.SARIF, owns func(string) bool) []inventory.SARIF {
+	var out []inventory.SARIF
+	for _, f := range files {
+		if owns(f.Where()) {
+			out = append(out, f)
+		}
+	}
+	return out
 }
 
 // writeImages writes the images a deployable runs, where the tree names them, and otherwise the

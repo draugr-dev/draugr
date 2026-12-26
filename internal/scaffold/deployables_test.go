@@ -1,6 +1,7 @@
 package scaffold
 
 import (
+	"os/exec"
 	"slices"
 	"strings"
 	"testing"
@@ -38,7 +39,7 @@ func deployablesIn(t *testing.T, files map[string]string) (string, []string) {
 	layout(t, dir, files)
 	tree := inventory.Read(dir)
 	found, notes := ReadDeployables(dir, tree)
-	got := SagaDeployables(tree, found, "shop", Here)
+	got := SagaDeployables(dir, tree, found, "shop", Here)
 	if _, err := saga.Load([]byte(got)); err != nil {
 		t.Fatalf("the scaffold is a descriptor Draugr refuses: %v\n%s", err, got)
 	}
@@ -53,24 +54,25 @@ func components(got string) string {
 
 // One component per deployable. The Dockerfile the Compose service builds is that service's, the
 // Deployment's image names the image the other Dockerfile builds, and the go.mod both build from is
-// on both, so each ranks the module's dependency findings by its own answers. The root component
-// keeps what neither builds from.
+// on both, so each ranks the module's dependency findings by its own answers. So is the module's
+// code outside both contexts, internal/, so each ranks a finding in it by its own answers too. The
+// root component names only what neither builds from.
 func TestSagaDeployablesWritesAComponentPerDeployable(t *testing.T) {
 	t.Parallel()
 	got, notes := deployablesIn(t, deployableTree)
 	want := "components:\n" +
 		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
-		"    repositories:\n      - url: .\n" +
-		"        ignore:\n          - cmd/job/\n          - cmd/web/\n" +
+		"    repositories:\n      - url: .\n        paths: [compose.yaml, deploy, docs]\n" +
+		"        # ignore:\n" +
 		"          # Documentation, examples and tests. Their findings are labeled and listed after\n" +
 		"          # the shipped code's. Uncommenting a line stops every control reading it, secrets too.\n" +
 		"          # - docs/   # documentation\n" +
 		"  - name: web   # deployed by Dockerfile cmd/web/Dockerfile · Kubernetes Deployment web\n" +
-		"    repositories:\n      - url: .\n        paths: [cmd/web, go.mod]\n" +
+		"    repositories:\n      - url: .\n        paths: [cmd/web, go.mod, internal]\n" +
 		"    images:             # container CVEs, with config.controls.images: {enabled: true}\n" +
 		"      - image: example/web:1.2\n" +
 		"  - name: job   # deployed by Compose service job\n" +
-		"    repositories:\n      - url: .\n        paths: [cmd/job, go.mod]\n" +
+		"    repositories:\n      - url: .\n        paths: [cmd/job, go.mod, internal]\n" +
 		"    images:             # container CVEs, with config.controls.images: {enabled: true}\n" +
 		"      - image: example/job:2.0\n"
 	if c := components(got); c != want {
@@ -78,6 +80,203 @@ func TestSagaDeployablesWritesAComponentPerDeployable(t *testing.T) {
 	}
 	if len(notes) != 0 {
 		t.Errorf("notes = %q, want none", notes)
+	}
+}
+
+// Where every file is one a deployable builds from, nothing is left for a root component, and none
+// is written. The scanners' configuration at the root is kept by every checkout, and a descriptor a
+// run of init wrote before and Draugr's own output describe the tree, so they leave nothing either.
+func TestSagaDeployablesWithNothingLeftWritesNoRootComponent(t *testing.T) {
+	t.Parallel()
+	got, _ := deployablesIn(t, map[string]string{
+		"go.mod":                  "module example.com/shop\n",
+		"go.sum":                  "",
+		".gitleaks.toml":          "",
+		"draugr.saga.yaml":        "project: shop\n",
+		".draugr/out/report.json": "{}\n",
+		"main.go":                 "package main\n",
+		"cmd/web/main.go":         "package main\n",
+		"cmd/web/Dockerfile":      "FROM scratch\n",
+		"cmd/job/main.go":         "package main\n",
+		"cmd/job/Dockerfile":      "FROM scratch\n",
+		"internal/store/a.go":     "package store\n",
+	})
+	want := "components:\n" +
+		"  - name: job   # deployed by Dockerfile cmd/job/Dockerfile\n" +
+		"    repositories:\n      - url: .\n        paths: [cmd/job, go.mod, go.sum, internal, main.go]\n" + imageStub("job") +
+		"  - name: web   # deployed by Dockerfile cmd/web/Dockerfile\n" +
+		"    repositories:\n      - url: .\n        paths: [cmd/web, go.mod, go.sum, internal, main.go]\n" + imageStub("web")
+	if c := components(got); c != want {
+		t.Errorf("components =\n%s\nwant\n%s", c, want)
+	}
+}
+
+// Directories are shared out whole where they can be, and opened where they hold something of
+// another unit: a nested module no deployable builds stays on the root while the module's own
+// package beside it goes to the deployable; tests stay on the root though they hold Go code; a
+// Dockerfile kept outside its context is the deployable's and the file beside it the root's. What a
+// directory holds follows it: the fixtures inside a shared package are proposed for ignore on the
+// deployable, and an unread dependency file and a served spec go where their directory went.
+func TestSagaDeployablesSharesOutDirectoriesWhole(t *testing.T) {
+	t.Parallel()
+	got, _ := deployablesIn(t, map[string]string{
+		"go.mod":                              "module example.com/shop\n",
+		"api/main.go":                         "package main\n",
+		"build/api.Dockerfile":                "FROM scratch\n",
+		"build/README.md":                     "# build\n",
+		"compose.yaml":                        "services:\n  api:\n    build:\n      context: api\n      dockerfile: ../build/api.Dockerfile\n",
+		"internal/store/a.go":                 "package store\n",
+		"internal/store/testdata/fixture.txt": "x\n",
+		"internal/api/openapi.yaml":           "openapi: 3.0.0\n",
+		"internal/api/handler.go":             "package api\n",
+		"internal/plugin/go.mod":              "module example.com/plugin\n",
+		"internal/plugin/p.go":                "package plugin\n",
+		"test/e2e_test.go":                    "package test\n",
+		"tools/package.json":                  `{"dependencies": {"left-pad": "1.0.0"}}`,
+	})
+	want := "components:\n" +
+		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
+		"    repositories:\n      - url: .\n        paths: [build/README.md, compose.yaml, internal/plugin, test, tools]\n" +
+		"        # ignore:\n" +
+		"          # Documentation, examples and tests. Their findings are labeled and listed after\n" +
+		"          # the shipped code's. Uncommenting a line stops every control reading it, secrets too.\n" +
+		"          # - test/   # tests\n" +
+		"    # Unread · tools/package.json no lockfile · its packages are not checked\n" +
+		"  - name: api   # deployed by Compose service api\n" +
+		"    repositories:\n      - url: .\n" +
+		"        paths: [api, go.mod, build/api.Dockerfile, internal/api, internal/store]\n" +
+		"        # ignore:\n" +
+		"          # Documentation, examples and tests. Their findings are labeled and listed after\n" +
+		"          # the shipped code's. Uncommenting a line stops every control reading it, secrets too.\n" +
+		"          # - internal/store/testdata/   # tests\n" +
+		imageStub("api") +
+		"    # hosts:            # for the headers/DAST controls · something is served, per internal/api/openapi.yaml\n" +
+		"    #   - name: api\n    #     url: https://api.example.com\n    #     type: api\n" +
+		"    #     spec:\n    #       path: ./internal/api/openapi.yaml\n"
+	if c := components(got); c != want {
+		t.Errorf("components =\n%s\nwant\n%s", c, want)
+	}
+}
+
+// A Node package at the root behind two Dockerfiles: its dependency files are on both deployables,
+// and so is the note that one of them cannot be read. Code beside it that neither build context
+// holds stays on the root, because only Go code is shared out.
+func TestSagaDeployablesWithARootPackageNamesItOnEachDeployable(t *testing.T) {
+	t.Parallel()
+	got, _ := deployablesIn(t, map[string]string{
+		"package.json":      `{"dependencies": {"left-pad": "1.0.0"}}`,
+		"web/Dockerfile":    "FROM node:22\n",
+		"web/server.js":     "require('../lib/db')\n",
+		"worker/Dockerfile": "FROM node:22\n",
+		"worker/job.js":     "require('../lib/db')\n",
+		"lib/db.js":         "module.exports = {}\n",
+	})
+	unread := "    # Unread · package.json no lockfile · its packages are not checked\n"
+	want := "components:\n" +
+		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
+		"    repositories:\n      - url: .\n        paths: [lib]\n" +
+		"  - name: web   # deployed by Dockerfile web/Dockerfile\n" +
+		"    repositories:\n      - url: .\n        paths: [web, package.json]\n" + unread + imageStub("web") +
+		"  - name: worker   # deployed by Dockerfile worker/Dockerfile\n" +
+		"    repositories:\n      - url: .\n        paths: [worker, package.json]\n" + unread + imageStub("worker")
+	if c := components(got); c != want {
+		t.Errorf("components =\n%s\nwant\n%s", c, want)
+	}
+}
+
+// A SARIF file another tool wrote is offered for import on the component whose paths hold it: in
+// shared Go code, the deployable's; anywhere else, the root's.
+func TestSagaDeployablesOffersEachSARIFFileWhereItsDirectoryWent(t *testing.T) {
+	t.Parallel()
+	got, _ := deployablesIn(t, map[string]string{
+		"go.mod":                "module example.com/shop\n",
+		"web/main.go":           "package main\n",
+		"web/Dockerfile":        "FROM scratch\n",
+		"internal/x.go":         "package internal\n",
+		"internal/gosec.sarif":  sarifBy("gosec"),
+		"reports/semgrep.sarif": sarifBy("Semgrep OSS"),
+	})
+	web := strings.Index(got, "  - name: web")
+	if web < 0 {
+		t.Fatalf("no web component:\n%s", got)
+	}
+	if i := strings.Index(got, "internal/gosec.sarif"); i < web {
+		t.Errorf("the SARIF file in shared code is not offered on web:\n%s", got)
+	}
+	if i := strings.Index(got, "reports/semgrep.sarif"); i < 0 || i > web {
+		t.Errorf("the SARIF file outside every build is not offered on the root:\n%s", got)
+	}
+}
+
+// A tree that only runs images others build keeps all of itself on the root component, as plain
+// init writes it.
+func TestSagaDeployablesWithNothingBuiltKeepsTheTreeOnTheRoot(t *testing.T) {
+	t.Parallel()
+	got, _ := deployablesIn(t, map[string]string{
+		"README.md":         "# shop\n",
+		"deploy/cache.yaml": deployment("StatefulSet", "cache", "redis:7"),
+	})
+	if !strings.Contains(got, "  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n"+
+		"    repositories:\n      - url: .\n  - name: cache") {
+		t.Errorf("the root component is not the whole tree:\n%s", got)
+	}
+}
+
+// A deployable built from the whole tree leaves no root component, and a deployable beside it built
+// from a subdirectory still names the module's code it builds from.
+func TestSagaDeployablesSharesCodeBesideAWholeTreeBuild(t *testing.T) {
+	t.Parallel()
+	got, _ := deployablesIn(t, map[string]string{
+		"go.mod":              "module example.com/shop\n",
+		"Dockerfile":          "FROM scratch\n",
+		"main.go":             "package main\n",
+		"cmd/job/main.go":     "package main\n",
+		"cmd/job/Dockerfile":  "FROM scratch\n",
+		"internal/store/a.go": "package store\n",
+	})
+	want := "components:\n" +
+		"  - name: shop   # deployed by Dockerfile Dockerfile\n" +
+		"    repositories:\n      - url: .\n" + imageStub("shop") +
+		"  - name: job   # deployed by Dockerfile cmd/job/Dockerfile\n" +
+		"    repositories:\n      - url: .\n        paths: [cmd/job, go.mod, internal, main.go]\n" + imageStub("job")
+	if c := components(got); c != want {
+		t.Errorf("components =\n%s\nwant\n%s", c, want)
+	}
+}
+
+// A paths: list too long for one line is written an entry to a line.
+func TestSagaDeployablesWritesALongPathsListOneEntryToALine(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{"web/Dockerfile": "FROM scratch\n"}
+	for _, d := range []string{"alpha", "bravo", "charlie", "delta", "echo", "foxtrot", "golf", "hotel", "india", "juliett", "kilo", "lima", "mike"} {
+		files[d+"/notes.txt"] = "x\n"
+	}
+	got, _ := deployablesIn(t, files)
+	if !strings.Contains(got, "        paths:\n          - alpha\n          - bravo\n") || !strings.Contains(got, "          - mike\n  - name: web") {
+		t.Errorf("the root's long paths: list is not one entry to a line:\n%s", got)
+	}
+}
+
+// In a git work tree the root component names only what git lists: build output and local files
+// git ignores are not there for a scan to check out, and a paths: entry naming one fails the scan.
+func TestSagaDeployablesNamesOnlyWhatGitLists(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	layout(t, dir, map[string]string{
+		".gitignore":     "bin/\n.env\n",
+		".env":           "TOKEN=x\n",
+		"bin/web":        "binary\n",
+		"README.md":      "# shop\n",
+		"web/Dockerfile": "FROM scratch\n",
+	})
+	if out, err := exec.Command("git", "-C", dir, "init", "-q").CombinedOutput(); err != nil { // #nosec G204 -- test fixture
+		t.Fatalf("git init: %v\n%s", err, out)
+	}
+	tree := inventory.Read(dir)
+	found, _ := ReadDeployables(dir, tree)
+	got := SagaDeployables(dir, tree, found, "shop", Here)
+	if !strings.Contains(got, "        paths: [.gitignore, README.md]\n") {
+		t.Errorf("the root's paths are not git's list:\n%s", got)
 	}
 }
 
@@ -126,8 +325,8 @@ func cronJob(name, image string) string {
 		"          containers:\n            - name: main\n              image: " + image + "\n"
 }
 
-// Source no deployable builds from stays on the root component, which carves out only what the
-// deployables build from.
+// Source no deployable builds from stays on the root component, whose paths name it and nothing a
+// deployable builds from. A separate dependency file, the tools package, is a unit of its own.
 func TestSagaDeployablesLeavesUnbuiltSourceOnTheRoot(t *testing.T) {
 	t.Parallel()
 	lock := `{"lockfileVersion": 3, "packages": {}}`
@@ -141,7 +340,7 @@ func TestSagaDeployablesLeavesUnbuiltSourceOnTheRoot(t *testing.T) {
 	got, _ := deployablesIn(t, files)
 	want := "components:\n" +
 		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
-		"    repositories:\n      - url: .\n        ignore: [web/]\n" +
+		"    repositories:\n      - url: .\n        paths: [tools]\n" +
 		"  - name: web   # deployed by Dockerfile web/Dockerfile\n" +
 		"    repositories:\n      - url: .\n        paths: [web]\n" + imageStub("web")
 	if c := components(got); c != want {
