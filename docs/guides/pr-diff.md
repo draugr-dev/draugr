@@ -608,9 +608,8 @@ would do rather than listing every finding. GitLab's template takes `DRAUGR_DIFF
 takes `diffView`. It belongs in the template because which shape a team wants is a property of how
 they review rather than of the change.
 
-On a public repository the action's comment shows the gate and the count of new and fixed findings
-in each band, with no finding rows, because anyone who can read the pull request can read the
-comment. Set `log: findings` to list them; see
+The GitHub Action posts this comment on a public repository by default, and `log: findings` lists
+the findings instead; see
 [what a public repository's log shows](github-action.md#what-a-public-repositorys-log-shows).
 
 See the [GitHub Action guide](github-action.md) for all inputs and modes. The rest of this page
