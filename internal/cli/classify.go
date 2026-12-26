@@ -14,6 +14,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/scaffold"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/tui"
 )
@@ -86,6 +87,14 @@ func runClassify(target string, opts classifyOptions, in io.Reader, out io.Write
 	if err != nil {
 		return err
 	}
+	data, err := os.ReadFile(path) // #nosec G304 -- operator-provided path
+	if err != nil {
+		return err
+	}
+	// What deploys each component, where `draugr init --per-deployable` wrote it beside the name.
+	// Two components built from one repository read alike by name alone, and the answer depends on
+	// which is the public website and which the internal job.
+	deployedBy := scaffold.DeployedBy(data)
 
 	sc := bufio.NewScanner(br)
 	class := map[string]saga.Classification{}
@@ -101,6 +110,9 @@ func runClassify(target string, opts classifyOptions, in io.Reader, out io.Write
 			continue
 		}
 		_, _ = fmt.Fprintf(out, "\nComponent: %s\n", comp.Name)
+		if by := deployedBy[comp.Name]; by != "" {
+			_, _ = fmt.Fprintf(out, "  %s\n", strings.ToUpper(by[:1])+by[1:])
+		}
 		exposure, choseExposure := askExposure(sc, out)
 		criticality, choseCriticality := askCriticality(sc, out)
 		class[comp.Name] = saga.Classification{Exposure: exposure, Criticality: criticality}
@@ -120,10 +132,6 @@ func runClassify(target string, opts classifyOptions, in io.Reader, out io.Write
 		return nil
 	}
 
-	data, err := os.ReadFile(path) // #nosec G304 -- operator-provided path
-	if err != nil {
-		return err
-	}
 	updated, err := saga.WriteClassifications(data, class)
 	if err != nil {
 		return err

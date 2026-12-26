@@ -22,6 +22,9 @@ type initOptions struct {
 	force    bool
 	// perDirectory writes a component for each directory holding its own dependency file.
 	perDirectory bool
+	// perDeployable writes a component for each Dockerfile, Compose service with a build and
+	// Kubernetes workload.
+	perDeployable bool
 }
 
 func newInitCommand() *cobra.Command {
@@ -41,6 +44,10 @@ func newInitCommand() *cobra.Command {
 			"--per-directory writes a component for each directory that holds its own dependency file,\n" +
 			"scoped with paths: and carved out of the root component with ignore:. A JavaScript workspace\n" +
 			"member stays with the workspace root, whose lockfile resolves it.\n\n" +
+			"--per-deployable writes a component for each Dockerfile, each Compose service with a build:\n" +
+			"and each Kubernetes workload, so `draugr classify` asks about each on its own. Each is scoped\n" +
+			"with paths: to the source it builds from and lists the image it runs where the tree names it.\n" +
+			"A root component keeps the source none of them builds from.\n\n" +
 			"--fragment writes a Saga fragment instead: one component, no release and no policy,\n" +
 			"for a descriptor assembled from several files. The component is named after the\n" +
 			"directory; fragments naming the same component merge into one.\n\n" +
@@ -51,6 +58,15 @@ func newInitCommand() *cobra.Command {
 			dir := "."
 			if len(args) == 1 {
 				dir = args[0]
+			}
+			// Each splits the tree its own way, or writes one component, so combined one would win
+			// without saying so.
+			if opts.perDeployable && (opts.perDirectory || opts.fragment) {
+				other := "--per-directory"
+				if opts.fragment {
+					other = "--fragment"
+				}
+				return fmt.Errorf("--per-deployable and %s write different components; choose one", other)
 			}
 			if !cmd.Flags().Changed("output") {
 				name := "draugr.saga.yaml"
@@ -67,6 +83,8 @@ func newInitCommand() *cobra.Command {
 	cmd.Flags().BoolVarP(&opts.force, "force", "f", false, "overwrite an existing file")
 	cmd.Flags().BoolVar(&opts.perDirectory, "per-directory", false,
 		"write a component for each directory that holds its own dependency file, scoped by paths:")
+	cmd.Flags().BoolVar(&opts.perDeployable, "per-deployable", false,
+		"write a component for each Dockerfile, Compose service with build: and Kubernetes workload")
 	cmd.Flags().BoolVar(&opts.fragment, "fragment", false,
 		"write a Saga fragment (a component, no release or policy) instead of a Saga")
 	return cmd
@@ -87,6 +105,13 @@ func runInit(dir string, opts initOptions, w io.Writer) error {
 	tree := inventory.Read(dir)
 	at := sagaPlace(dir, opts.output)
 	body := scaffold.SagaAt(tree, name, opts.perDirectory, at.url)
+	var deployed deployedSummary
+	if opts.perDeployable {
+		var found []scaffold.Deployable
+		found, deployed.notes = scaffold.ReadDeployables(dir, tree)
+		deployed.count = len(found)
+		body = scaffold.SagaDeployables(tree, found, name, at.url)
+	}
 	if opts.fragment {
 		body = scaffoldFragment(name)
 	}
@@ -113,8 +138,14 @@ func runInit(dir string, opts initOptions, w io.Writer) error {
 			opts.output, filepath.Base(opts.output))
 		return nil
 	}
-	writeInitSummary(w, tui.For(w), tree, opts, at)
+	writeInitSummary(w, tui.For(w), tree, opts, at, deployed)
 	return nil
+}
+
+// deployedSummary is what --per-deployable found: how many deployables, and what it left out.
+type deployedSummary struct {
+	count int
+	notes []string
 }
 
 // place is where a scaffolded Saga's repository url points and where its next commands run.

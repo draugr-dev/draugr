@@ -1,0 +1,411 @@
+package scaffold
+
+import (
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/draugr-dev/draugr/internal/inventory"
+	"github.com/draugr-dev/draugr/internal/sagatest"
+	"github.com/draugr-dev/draugr/pkg/saga"
+)
+
+// deployableTree is one Go module behind two Dockerfiles, a Compose service that builds one of
+// them, and a Kubernetes Deployment running the image the other builds.
+var deployableTree = map[string]string{
+	"go.mod":                  "module example.com/shop\n\nrequire golang.org/x/text v0.3.0\n",
+	"cmd/web/main.go":         "package main\n",
+	"cmd/web/Dockerfile":      "FROM scratch\n",
+	"cmd/job/main.go":         "package main\n",
+	"cmd/job/Dockerfile":      "FROM scratch\n",
+	"internal/store/a.go":     "package store\n",
+	"compose.yaml":            "services:\n  job:\n    build:\n      context: cmd/job\n    image: example/job:2.0\n  db:\n    image: postgres:16\n",
+	"deploy/web.yaml":         deployment("Deployment", "web", "example/web:1.2"),
+	"docs/getting-started.md": "# Shop\n",
+}
+
+// deployment is a Kubernetes workload of kind running one container of image.
+func deployment(kind, name, image string) string {
+	return "apiVersion: apps/v1\nkind: " + kind + "\nmetadata:\n  name: " + name + "\n" +
+		"spec:\n  template:\n    spec:\n      containers:\n        - name: main\n          image: " + image + "\n"
+}
+
+// deployablesIn renders the per-deployable scaffold for a fresh tree, having checked it is a
+// descriptor Draugr loads and an editor accepts, and returns it with the notes on what was left out.
+func deployablesIn(t *testing.T, files map[string]string) (string, []string) {
+	t.Helper()
+	dir := t.TempDir()
+	layout(t, dir, files)
+	tree := inventory.Read(dir)
+	found, notes := ReadDeployables(dir, tree)
+	got := SagaDeployables(tree, found, "shop", Here)
+	if _, err := saga.Load([]byte(got)); err != nil {
+		t.Fatalf("the scaffold is a descriptor Draugr refuses: %v\n%s", err, got)
+	}
+	sagatest.EditorAccepts(t, []byte(got), false)
+	return got, notes
+}
+
+// components is the descriptor from its components: key on.
+func components(got string) string {
+	return got[strings.Index(got, "components:"):]
+}
+
+// One component per deployable. The Dockerfile the Compose service builds is that service's, the
+// Deployment's image names the image the other Dockerfile builds, and the go.mod both build from is
+// on both, so each ranks the module's dependency findings by its own answers. The root component
+// keeps what neither builds from.
+func TestSagaDeployablesWritesAComponentPerDeployable(t *testing.T) {
+	t.Parallel()
+	got, notes := deployablesIn(t, deployableTree)
+	want := "components:\n" +
+		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
+		"    repositories:\n      - url: .\n" +
+		"        ignore:\n          - cmd/job/\n          - cmd/web/\n" +
+		"          # Documentation, examples and tests. Their findings are labeled and listed after\n" +
+		"          # the shipped code's. Uncommenting a line stops every control reading it, secrets too.\n" +
+		"          # - docs/   # documentation\n" +
+		"  - name: web   # deployed by Dockerfile cmd/web/Dockerfile · Kubernetes Deployment web\n" +
+		"    repositories:\n      - url: .\n        paths: [cmd/web, go.mod]\n" +
+		"    images:             # container CVEs, with config.controls.images: {enabled: true}\n" +
+		"      - image: example/web:1.2\n" +
+		"  - name: job   # deployed by Compose service job\n" +
+		"    repositories:\n      - url: .\n        paths: [cmd/job, go.mod]\n" +
+		"    images:             # container CVEs, with config.controls.images: {enabled: true}\n" +
+		"      - image: example/job:2.0\n"
+	if c := components(got); c != want {
+		t.Errorf("components =\n%s\nwant\n%s", c, want)
+	}
+	if len(notes) != 0 {
+		t.Errorf("notes = %q, want none", notes)
+	}
+}
+
+// A workload whose image no Dockerfile in the tree builds still runs, and still has its own answer
+// to who reaches it: a component with that image and no source.
+func TestSagaDeployablesGivesAWorkloadNoDockerfileBuildsItsOwnComponent(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"go.mod":             "module example.com/shop\n",
+		"api/Dockerfile":     "FROM scratch\n",
+		"deploy/cache.yaml":  deployment("StatefulSet", "cache", "redis:7"),
+		"deploy/report.yaml": cronJob("nightly-report", "example/report:3"),
+	}
+	got, _ := deployablesIn(t, files)
+	for _, want := range []string{
+		"  - name: cache   # deployed by Kubernetes StatefulSet cache\n" +
+			"    images:             # container CVEs, with config.controls.images: {enabled: true}\n" +
+			"      - image: redis:7   # no Dockerfile in this tree builds it · add builtBy: upstream if somebody else publishes it\n",
+		"  - name: nightly-report   # deployed by Kubernetes CronJob nightly-report\n" +
+			"    images:             # container CVEs, with config.controls.images: {enabled: true}\n" +
+			"      - image: example/report:3   # no Dockerfile in this tree builds it · add builtBy: upstream if somebody else publishes it\n",
+		// A Dockerfile no workload runs keeps the commented stub: nothing names its image.
+		"  - name: api   # deployed by Dockerfile api/Dockerfile\n" +
+			"    repositories:\n      - url: .\n        paths: [api, go.mod]\n" + imageStub("api"),
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing\n%s\nin:\n%s", want, got)
+		}
+	}
+	m, err := saga.Load([]byte(got))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range m.Components {
+		if c.Name == "cache" && len(c.Repositories) != 0 {
+			t.Errorf("cache has repositories %+v, want none", c.Repositories)
+		}
+	}
+}
+
+// cronJob is a CronJob whose pod runs image, two levels deeper than a Deployment's.
+func cronJob(name, image string) string {
+	return "apiVersion: batch/v1\nkind: CronJob\nmetadata:\n  name: " + name + "\n" +
+		"spec:\n  schedule: \"0 2 * * *\"\n  jobTemplate:\n    spec:\n      template:\n        spec:\n" +
+		"          initContainers:\n            - name: migrate\n              image: " + image + "\n" +
+		"          containers:\n            - name: main\n              image: " + image + "\n"
+}
+
+// Source no deployable builds from stays on the root component, which carves out only what the
+// deployables build from.
+func TestSagaDeployablesLeavesUnbuiltSourceOnTheRoot(t *testing.T) {
+	t.Parallel()
+	lock := `{"lockfileVersion": 3, "packages": {}}`
+	files := map[string]string{
+		"web/package.json":        `{"dependencies": {"left-pad": "1.0.0"}}`,
+		"web/package-lock.json":   lock,
+		"web/Dockerfile":          "FROM node:22\n",
+		"tools/package.json":      `{"dependencies": {"left-pad": "1.0.0"}}`,
+		"tools/package-lock.json": lock,
+	}
+	got, _ := deployablesIn(t, files)
+	want := "components:\n" +
+		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
+		"    repositories:\n      - url: .\n        ignore: [web/]\n" +
+		"  - name: web   # deployed by Dockerfile web/Dockerfile\n" +
+		"    repositories:\n      - url: .\n        paths: [web]\n" + imageStub("web")
+	if c := components(got); c != want {
+		t.Errorf("components =\n%s\nwant\n%s", c, want)
+	}
+}
+
+// A Dockerfile at the root builds from the whole tree, so nothing is left for a root component, and
+// what the root component would carry goes on the deployable that builds from the root.
+func TestSagaDeployablesWithARootContextWritesNoRootComponent(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"go.mod":           "module example.com/shop\n",
+		"Dockerfile":       "FROM scratch\nEXPOSE 8080\n",
+		"Dockerfile.job":   "FROM scratch\n",
+		"api/openapi.yaml": "openapi: 3.0.0\n",
+	}
+	got, _ := deployablesIn(t, files)
+	want := "components:\n" +
+		"  - name: shop   # deployed by Dockerfile Dockerfile\n" +
+		"    repositories:\n      - url: .\n" + imageStub("shop") +
+		"    # hosts:            # for the headers/DAST controls · something is served, per api/openapi.yaml · Dockerfile\n" +
+		"    #   - name: api\n    #     url: https://api.example.com\n    #     type: api\n" +
+		"    #     spec:\n    #       path: ./api/openapi.yaml\n" +
+		"  - name: job   # deployed by Dockerfile Dockerfile.job\n" +
+		"    repositories:\n      - url: .\n" + imageStub("job")
+	if c := components(got); c != want {
+		t.Errorf("components =\n%s\nwant\n%s", c, want)
+	}
+}
+
+// Names come from what deploys each component, and two that would collide are told apart by where
+// they are, the same way on every run.
+func TestSagaDeployablesNamesNeverCollide(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"apps/web/Dockerfile":  "FROM scratch\n",
+		"tools/web/Dockerfile": "FROM scratch\n",
+		"shop/Dockerfile":      "FROM scratch\n",
+		"compose.yaml":         "services:\n  WEB:\n    build: tools/web\n",
+		"k8s/web.yaml":         deployment("Deployment", "web", "\"{{ .Values.image }}\""),
+	}
+	first, _ := deployablesIn(t, files)
+	again, _ := deployablesIn(t, files)
+	if first != again {
+		t.Errorf("two runs over one tree wrote different descriptors:\n%s\n---\n%s", first, again)
+	}
+	m, err := saga.Load([]byte(first))
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, c := range m.Components {
+		if slices.Contains(names, c.Name) {
+			t.Errorf("two components named %q:\n%s", c.Name, first)
+		}
+		names = append(names, c.Name)
+	}
+	// The project's name is the root component's, and a long name that still collides is numbered
+	// in the order the deployables are listed.
+	want := []string{"shop", "apps-web", "compose-web", "shop-2"}
+	if !slices.Equal(names, want) {
+		t.Errorf("names = %q, want %q\n%s", names, want, first)
+	}
+}
+
+// Compose's forms: a build given as a string, a context with its own dockerfile, an image named
+// with a variable, which is no name init can write, and a context outside the tree, which is left
+// out and said so.
+func TestReadDeployablesReadsComposeBuilds(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		"services/api/Dockerfile":     "FROM scratch\n",
+		"services/api/Dockerfile.dev": "FROM scratch\n",
+		"deploy/compose.yml": "services:\n" +
+			"  api:\n    build:\n      context: ../services/api\n      dockerfile: Dockerfile.dev\n" +
+			"    image: ${REGISTRY}/api:latest\n" +
+			"  web:\n    build: ../services/api\n    image: example/web:1\n" +
+			"  remote:\n    build: https://github.com/example/remote.git\n" +
+			"  outside:\n    build: ../../elsewhere\n",
+	}
+	got, notes := deployablesIn(t, files)
+	for _, want := range []string{
+		"  - name: api   # deployed by Compose service api\n" +
+			"    repositories:\n      - url: .\n        paths: [services/api]\n" + imageStub("api"),
+		"  - name: web   # deployed by Compose service web\n" +
+			"    repositories:\n      - url: .\n        paths: [services/api]\n" +
+			"    images:             # container CVEs, with config.controls.images: {enabled: true}\n" +
+			"      - image: example/web:1\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing\n%s\nin:\n%s", want, got)
+		}
+	}
+	// Both Dockerfiles are built by a service, so neither is a component of its own.
+	if strings.Contains(got, "deployed by Dockerfile") {
+		t.Errorf("a Dockerfile a Compose service builds got its own component:\n%s", got)
+	}
+	wantNotes := []string{
+		"deploy/compose.yml service outside builds from outside this tree · left out",
+		"deploy/compose.yml service remote builds from https://github.com/example/remote.git, not this tree · left out",
+	}
+	if !slices.Equal(notes, wantNotes) {
+		t.Errorf("notes = %q, want %q", notes, wantNotes)
+	}
+}
+
+// Every workload kind, in a file of several documents, and a document init cannot read.
+func TestReadDeployablesReadsEveryWorkloadKind(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	layout(t, dir, map[string]string{
+		"k8s/all.yaml": deployment("Deployment", "a", "example/a:1") + "---\n" +
+			deployment("StatefulSet", "b", "example/b:1") + "---\n" +
+			deployment("DaemonSet", "c", "example/c:1") + "---\n" +
+			"apiVersion: batch/v1\nkind: Job\nmetadata:\n  name: d\nspec:\n  template:\n    spec:\n      containers:\n        - image: example/d:1\n" +
+			"---\napiVersion: v1\nkind: Service\nmetadata:\n  name: a\n" +
+			"---\n" + cronJob("e", "example/e:1") +
+			"---\n" + deployment("Deployment", "templated", "\"{{ .Values.image }}\""),
+		"k8s/broken.yaml": "apiVersion: apps/v1\nkind: Deployment\nmetadata: [\n",
+	})
+	tree := inventory.Read(dir)
+	found, notes := ReadDeployables(dir, tree)
+	var got []string
+	for _, d := range found {
+		got = append(got, d.DeployedBy()+" "+strings.Join(d.Images, ","))
+	}
+	want := []string{
+		"Kubernetes Deployment a example/a:1",
+		"Kubernetes StatefulSet b example/b:1",
+		"Kubernetes DaemonSet c example/c:1",
+		"Kubernetes Job d example/d:1",
+		"Kubernetes CronJob e example/e:1",
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("deployables = %q, want %q", got, want)
+	}
+	wantNotes := []string{
+		"k8s/all.yaml Deployment templated names no image init can read · left out",
+		"k8s/broken.yaml is not YAML init can read · its workloads are left out",
+	}
+	if !slices.Equal(notes, wantNotes) {
+		t.Errorf("notes = %q, want %q", notes, wantNotes)
+	}
+}
+
+// A workload joins the Compose service whose image it runs, at any tag or digest; a Dockerfile
+// kept outside its context and a module's go.sum are on the service's paths; and what init cannot
+// place is said rather than skipped.
+func TestReadDeployablesPlacesEachFileItReads(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	layout(t, dir, map[string]string{
+		"go.mod":                 "module example.com/shop\n",
+		"go.sum":                 "",
+		"api/main.go":            "package main\n",
+		"build/api.Dockerfile":   "FROM scratch\n",
+		"compose.yaml":           "services:\n  api:\n    build:\n      context: api\n      dockerfile: ../build/api.Dockerfile\n    image: registry.example.com:5000/team/api:1\n  gone:\n    build: missing\n",
+		"deploy/api.yaml":        deployment("Deployment", "api", "registry.example.com:5000/team/api@sha256:"+strings.Repeat("a", 64)),
+		"examples/Dockerfile":    "FROM scratch\n",
+		"examples/k8s/demo.yaml": deployment("Deployment", "demo", "example/demo:1"),
+		"bad/compose.yaml":       "services: [\n",
+	})
+	tree := inventory.Read(dir)
+	found, notes := ReadDeployables(dir, tree)
+	if len(found) != 1 {
+		t.Fatalf("deployables = %+v, want the api service alone", found)
+	}
+	api := found[0]
+	if got, want := api.DeployedBy(), "Compose service api · Kubernetes Deployment api"; got != want {
+		t.Errorf("DeployedBy = %q, want %q", got, want)
+	}
+	if got, want := strings.Join(api.Paths, ","), "api,go.mod,go.sum,build/api.Dockerfile"; got != want {
+		t.Errorf("paths = %q, want %q", got, want)
+	}
+	if len(api.Images) != 2 {
+		t.Errorf("images = %q, want the tag and the digest", api.Images)
+	}
+	wantNotes := []string{
+		"2 Dockerfile, Compose or Kubernetes files under docs, examples or tests · left out",
+		"bad/compose.yaml is not YAML init can read · its services are left out",
+		"compose.yaml service gone builds from missing, which this tree does not hold · left out",
+	}
+	if !slices.Equal(notes, wantNotes) {
+		t.Errorf("notes = %q, want %q", notes, wantNotes)
+	}
+	if got := repository("api"); got != "api" {
+		t.Errorf("repository(api) = %q", got)
+	}
+	if got := dockerfileName("svc/Containerfile.worker", true); got != "svc-worker" {
+		t.Errorf("dockerfileName = %q, want svc-worker", got)
+	}
+}
+
+// A Compose override that names the same service again describes the same service, not a second
+// one, and gives it the image the base file leaves unnamed.
+func TestReadDeployablesReadsAnOverrideAsTheSameService(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	layout(t, dir, map[string]string{
+		"web/Dockerfile":       "FROM scratch\n",
+		"compose.yaml":         "services:\n  web:\n    build: web\n",
+		"compose.override.yml": "services:\n  web:\n    build: web\n    image: example/web:dev\n",
+	})
+	found, _ := ReadDeployables(dir, inventory.Read(dir))
+	if len(found) != 1 || found[0].DeployedBy() != "Compose service web" || !slices.Equal(found[0].Images, []string{"example/web:dev"}) {
+		t.Errorf("deployables = %+v, want the one web service with the override's image", found)
+	}
+}
+
+// With nothing deployed, the descriptor is the one plain init writes.
+func TestSagaDeployablesWithNoneIsThePlainScaffold(t *testing.T) {
+	t.Parallel()
+	got, notes := deployablesIn(t, shopWithoutDockerfile())
+	dir := t.TempDir()
+	layout(t, dir, shopWithoutDockerfile())
+	if want := Saga(inventory.Read(dir), "shop", false); got != want {
+		t.Errorf("with no deployable the scaffold differs from plain init's:\n%s\n---\n%s", got, want)
+	}
+	if len(notes) != 0 {
+		t.Errorf("notes = %q", notes)
+	}
+}
+
+// shopWithoutDockerfile is shop with nothing that builds or deploys.
+func shopWithoutDockerfile() map[string]string {
+	out := map[string]string{}
+	for k, v := range shop {
+		if k != "Dockerfile" {
+			out[k] = v
+		}
+	}
+	return out
+}
+
+// classify reads back what deploys each component from the descriptor init wrote, and nothing from
+// a line comment somebody else wrote.
+func TestDeployedByReadsWhatInitWrote(t *testing.T) {
+	t.Parallel()
+	got, _ := deployablesIn(t, deployableTree)
+	by := DeployedBy([]byte(got))
+	want := map[string]string{
+		"shop": "deployed by nothing init found · the source no deployable here builds from",
+		"web":  "deployed by Dockerfile cmd/web/Dockerfile · Kubernetes Deployment web",
+		"job":  "deployed by Compose service job",
+	}
+	if len(by) != len(want) {
+		t.Errorf("DeployedBy = %q, want %q", by, want)
+	}
+	for k, v := range want {
+		if by[k] != v {
+			t.Errorf("DeployedBy[%q] = %q, want %q", k, by[k], v)
+		}
+	}
+	hand := "project: p\ncomponents:\n  - name: pricing   # a library checkout imports\n  - {name: flow}\n"
+	if by := DeployedBy([]byte(hand)); len(by) != 0 {
+		t.Errorf("DeployedBy read %q from a descriptor init did not write", by)
+	}
+	for _, unreadable := range []string{"components: [\n", "", "components: none\n"} {
+		if by := DeployedBy([]byte(unreadable)); len(by) != 0 {
+			t.Errorf("DeployedBy(%q) = %q, want none", unreadable, by)
+		}
+	}
+	if by := DeployedBy([]byte("project: p\ncomponents:\n  - name: a   # deployed by Dockerfile Dockerfile\n  - plain\n")); by["a"] != "deployed by Dockerfile Dockerfile" {
+		t.Errorf("DeployedBy = %q", by)
+	}
+}

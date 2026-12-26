@@ -61,6 +61,9 @@ type Tree struct {
 	// Serves are the files that say the tree runs something reached over a network: a Dockerfile
 	// that exposes a port, a Kubernetes Service or Ingress, and a Compose file that publishes ports.
 	Serves []string
+	// Compose are the files Docker Compose reads by default name: compose.yaml, docker-compose.yml
+	// and their overrides. Listed by name only; `draugr init --per-deployable` reads their services.
+	Compose []string
 	// Parts are the directories below the root that hold their own dependency file or go.mod, the
 	// units a monorepo is made of. A JavaScript workspace member, a directory the root package.json
 	// or pnpm-workspace.yaml names, is not one by its package.json alone: the lockfile at the
@@ -233,6 +236,9 @@ func Read(root string) Tree {
 		if !strings.HasSuffix(rel, ".json") && (declaresService(data) || isCompose(path.Base(rel)) && publishesPorts(data)) {
 			t.Serves = append(t.Serves, rel)
 		}
+		if isCompose(path.Base(rel)) {
+			t.Compose = append(t.Compose, rel)
+		}
 	}
 	slices.Sort(t.Dockerfiles)
 	slices.Sort(t.CloudFormation)
@@ -243,6 +249,7 @@ func Read(root string) Tree {
 	slices.Sort(t.VendoredJS)
 	slices.Sort(t.OpenAPI)
 	slices.Sort(t.Kubernetes)
+	slices.Sort(t.Compose)
 
 	var workflows []string
 	for _, rel := range yamls {
