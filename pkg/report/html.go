@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/upgrade"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -411,7 +412,10 @@ func fixPhrase(f finding) string {
 	}
 	if f.pkg != nil && f.pkg.Name != "" {
 		if f.pkg.FixedVersion != "" {
-			return "upgrade to " + fixedRelease(f)
+			if r := fixedRelease(f); r != "" {
+				return "upgrade to " + r
+			}
+			return "none listed above " + f.pkg.Version
 		}
 		if f.builtUpstream {
 			return "somebody else publishes it"
@@ -483,9 +487,16 @@ func provenanceFix(rule string) string {
 // A scanner may list one fix per maintained release line, as Trivy's "2.3.2, 2.2.5" does for Flask,
 // and the first it lists is not the lowest. From 2.0.1, 2.2.5 is the smaller upgrade. Where the
 // ecosystem cannot be ordered, the first listed is named. results.sarif keeps the whole list.
+//
+// Empty where every release listed is at or below the one installed: none of them is an upgrade, and
+// fixPhrase says none is listed above it. A newer release may still fix the flaw unlisted, so the
+// phrase says what the scanner listed rather than that nothing fixes it.
 func fixedRelease(f finding) string {
 	if v := upgradeTarget([]finding{f}); v != "" {
 		return v
+	}
+	if upgrade.NoneNewer(f.pkg) {
+		return ""
 	}
 	if fixes := fixesOf(f); len(fixes) > 0 {
 		return fixes[0]

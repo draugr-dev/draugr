@@ -112,6 +112,28 @@ func Fixes(fixed string) []string {
 	return out
 }
 
+// NoneNewer reports whether every release pkg's fixed version names is at or below the installed
+// version, by the order of the package's own ecosystem. A scanner can list fixes only on release
+// lines older than the one installed, and none of them is a release to move to. False where any
+// version cannot be read, where the ecosystem is not one Draugr orders, and where no fix is named.
+func NoneNewer(pkg *sarif.Package) bool {
+	if pkg == nil || pkg.Version == "" {
+		return false
+	}
+	fixes := Fixes(pkg.FixedVersion)
+	ecosystem := versionorder.Ecosystem(pkg.PURL, pkg.Ecosystem)
+	if len(fixes) == 0 || ecosystem == "" {
+		return false
+	}
+	vs := NewVersions(ecosystem)
+	for _, fix := range fixes {
+		if order, ok := vs.compare(fix, pkg.Version); !ok || order > 0 {
+			return false
+		}
+	}
+	return true
+}
+
 // Versions orders the versions of one ecosystem, parsing each string and comparing each pair once
 // for the length of one call. Working out a target compares a handful of versions many times over,
 // and some ecosystems' comparisons, Debian's among them, allocate on every call.
