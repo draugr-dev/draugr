@@ -92,6 +92,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "java-archive",
+              "fixedRelease": "2.15.0",
               "fixedVersion": "2.15.0",
               "name": "log4j-core",
               "provided": true,
@@ -144,6 +145,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "java-archive",
+              "fixedRelease": "2.15.0",
               "fixedVersion": "2.15.0",
               "name": "log4j-core",
               "provided": true,

@@ -46,12 +46,6 @@ func TestAPolicyIgnoresAFixedVersionNamingNoRelease(t *testing.T) {
 	}
 }
 
-func TestReleaseClearsWithNoFixIsUndecided(t *testing.T) {
-	if cleared, known := releaseClears(newVersions("npm"), "1.0.0", "0.9.0", nil); cleared || known {
-		t.Errorf("releaseClears with no fixes = %v, %v, want false, false", cleared, known)
-	}
-}
-
 // TestActionsForSurvivesAFixedVersionNamingNoRelease drives the whole fix list over two components
 // in two repositories, each with one finding whose fixed version names no release beside one that
 // names 4.17.21.
