@@ -25,7 +25,7 @@ func initSays(r chosen.Row, named bool) string {
 		return "ignore lines, commented"
 	}
 	if named && r.Commented == "images" {
-		return dotJoin(r.On, r.Commented, ", named or commented")
+		return dotJoin(r.On, r.Commented, ", written where the tree names them")
 	}
 	return dotJoin(r.On, r.Commented, ", commented")
 }

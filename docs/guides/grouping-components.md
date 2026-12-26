@@ -29,10 +29,8 @@ regroup until every component answers the two questions:
 - `draugr init --per-directory` writes a component for each of those directories, and a root
   component that leaves them out.
 - `draugr init --per-deployable` writes a component for each Dockerfile, each Compose service with a
-  `build:` and each Kubernetes workload. Each has the source it builds from and the image it runs,
-  and a root component keeps the source none of them builds from. This is the
-  [by deployment](#by-deployment) shape below, and `draugr classify` names what deploys each
-  component when it asks.
+  `build:` and each Kubernetes workload, with the source it builds from and the image it runs, and a
+  root component for the rest. This is the [by deployment](#by-deployment) shape below.
 - `draugr survey github repos`, `gitlab projects` and `azure repos` write one component per
   repository.
 - `draugr survey k8s images --namespace <ns>` writes one component per namespace, with its running

@@ -44,9 +44,8 @@ Component: web
   → web: exposure=public, criticality=critical
 ```
 
-On a descriptor written by `draugr init --per-deployable`, a line under the component's name says
-what deploys it, such as `Deployed by Compose service worker`. Two components built from one
-repository are then easy to tell apart when you answer.
+On a descriptor written by `draugr init --per-deployable`, a line under each component's name says
+what deploys it, such as `Deployed by Compose service worker`.
 
 ## The ladders
 

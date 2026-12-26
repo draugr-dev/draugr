@@ -82,7 +82,7 @@ func TestInitPerDeployableWritesAComponentPerDeployable(t *testing.T) {
 		t.Errorf("init printed a note for a tree it read whole:\n%s", console)
 	}
 	// FOUND says an image entry is live where the tree named the image.
-	if !strings.Contains(console, "iac · images, named or commented") {
+	if !strings.Contains(console, "iac · images, written where the tree names them") {
 		t.Errorf("FOUND does not say images are named:\n%s", console)
 	}
 	_, plain := runInitIn(t, deployables, initOptions{})
@@ -118,7 +118,7 @@ func TestClassifyNamesWhatDeploysEachComponent(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"\nComponent: shop\n  Deployed by nothing init found · the source no deployable here builds from\n  Exposure, who can reach it?\n",
+		"\nComponent: shop\n  Not deployed on its own · the source no Dockerfile, Compose service or workload builds from\n  Exposure, who can reach it?\n",
 		"\nComponent: web\n  Deployed by Dockerfile cmd/web/Dockerfile · Kubernetes Deployment web\n  Exposure, who can reach it?\n",
 		"\nComponent: worker\n  Deployed by Compose service worker\n  Exposure, who can reach it?\n",
 		"\nComponent: cache\n  Deployed by Kubernetes StatefulSet cache\n  Exposure, who can reach it?\n",
@@ -178,7 +178,7 @@ func TestInitPerDeployableSaysWhatItLeftOut(t *testing.T) {
 		"compose.yaml": "services:\n  remote:\n    build: https://github.com/example/remote.git\n",
 	}
 	_, console := runInitIn(t, files, initOptions{perDeployable: true})
-	if !strings.Contains(console, "  --per-deployable: compose.yaml service remote builds from https://github.com/example/remote.git, not this tree · left out\n") {
+	if !strings.Contains(console, "  --per-deployable: compose.yaml service remote builds from https://github.com/example/remote.git, not this tree · no component written; scan that repository on its own\n") {
 		t.Errorf("init did not say what it left out:\n%s", console)
 	}
 }

@@ -307,10 +307,10 @@ is a directory the root `package.json` names under `workspaces` (npm, Yarn, Bun)
 `packages:` in an object, or one `pnpm-workspace.yaml` names under `packages:`. A member with a
 lockfile of its own, or a dependency file of another ecosystem, is still a part.
 
-`--per-deployable` writes a component for each thing the tree builds or deploys, so
-[`draugr classify`](#draugr-classify-sagayaml--directory) asks about each one separately. A public
-website and an internal job built from one repository then get their own exposure and criticality.
-It reads three kinds of file:
+`--per-deployable` gives a public website and an internal job built from one repository their own
+exposure and criticality. It writes a component for each thing the tree builds or deploys, and
+[`draugr classify`](#draugr-classify-sagayaml--directory) asks about each one separately. A
+repository that builds one thing needs only plain `draugr init`. It reads three kinds of file:
 
 - **Dockerfiles.** The build context is the directory that holds the Dockerfile.
 - **Compose files** (`compose.yaml`, `docker-compose.yml` and their overrides). Each service with a
@@ -322,14 +322,13 @@ It reads three kinds of file:
   CronJob contributes the images in its pod's `containers` and `initContainers`.
 
 Each component is named after what deploys it: the Compose service, the Dockerfile's directory (with
-`job` from `Dockerfile.job`), or the workload. Where two names would collide, each takes a longer
-form that adds the directory, the word `compose` or the workload's kind, and a number where those
-still collide. The comment beside the name says what deploys the
-component, and `draugr classify` shows it when it asks:
+`job` from `Dockerfile.job`), or the workload. Names that would collide gain the directory, `compose`
+or the workload's kind. The comment beside the name says what deploys the component, and
+`draugr classify` shows it when it asks; delete the comment and classify no longer shows it:
 
 ```yaml
 components:
-  - name: shop   # deployed by nothing init found · the source no deployable here builds from
+  - name: shop   # not deployed on its own · the source no Dockerfile, Compose service or workload builds from
     repositories:
       - url: .
         paths: [compose.yaml, deploy, tools]
@@ -347,7 +346,7 @@ components:
       - image: example/worker:2.0
   - name: cache   # deployed by Kubernetes StatefulSet cache
     images:             # container CVEs, with config.controls.images: {enabled: true}
-      - image: redis:7   # no Dockerfile in this tree builds it · add builtBy: upstream if somebody else publishes it
+      - image: redis:7   # no Dockerfile in this tree builds it · add builtBy: upstream to this image if somebody else publishes it
 ```
 
 What each component carries:
@@ -358,9 +357,8 @@ What each component carries:
   Compose `dockerfile` outside the context is listed as well. A context that is the whole tree gets
   no `paths:`.
 - **Go code the module shares**, such as `internal/` above, is listed on every component built from
-  that module. Without reading imports, init cannot tell which of them uses it, so each one gets it,
-  and a finding in it ranks by each component's own answers. A directory holding Go code is listed
-  whole, with everything in it.
+  that module, and a finding in it ranks by each component's own answers. A directory holding Go
+  code is listed whole.
 - **`images:`** lists the image by name where the tree gives one: a Compose service's `image:`, or a
   workload's image that matches what a Dockerfile builds. An image matches a Compose service with the
   same repository, at any tag or digest, or a Dockerfile's component whose name is the last part of
@@ -369,21 +367,21 @@ What each component carries:
 - **A workload whose image no Dockerfile in the tree builds** gets a component with that image and no
   `repositories:`.
 
-A root component keeps what no deployable builds from, and its `paths:` name only that: here the
-Compose file, the Kubernetes manifests and `tools/`, whose `package.json` no deployable builds from.
-A component's `paths:` claim every file they hold, so a root component holding the whole tree would
-take the findings in shared code and rank them by its answer instead of the deployables'.
-Directories of docs, examples and tests stay on the root, Go code or not. In a git repository, init
-lists only the files git does, so build output and files `.gitignore` names are left out, and so
-are descriptors and the `.draugr` directory, which describe the tree rather than build it. A new
-file git lists but no commit holds is named too, so commit it before a scan, which reads commits. When
-nothing is left, or a deployable builds from the whole tree, no root component is written. When
-nothing in the tree is built, only run, the root component keeps the whole tree. A Dockerfile,
-Compose file or Kubernetes manifest under a directory of docs, examples or tests is not read for
-deployables, since nothing there is deployed. init prints a `--per-deployable:` line for each service or manifest it could not
-read or place, and for a tree with nothing to deploy, where it writes the one component plain
-`draugr init` writes. The default stays one component; `--per-deployable` cannot be combined with
-`--per-directory` or `--fragment`.
+The **root component** holds what no deployable builds from:
+
+- **What it holds.** Its `paths:` name only that source: here the Compose file, the Kubernetes
+  manifests and `tools/`. Directories of docs, examples and tests stay on it, Go code or not.
+- **When none is written.** When nothing is left, or a deployable builds from the whole tree. When
+  nothing in the tree is built, only run, it keeps the whole tree.
+- **What git lists.** In a git repository init names only files git lists, so build output and files
+  `.gitignore` names are left out. A new file no commit holds yet is named too: commit it before a
+  scan, which reads commits.
+- **What is skipped.** Descriptors and the `.draugr` directory are on no component. A Dockerfile,
+  Compose file or Kubernetes manifest under docs, examples or tests is not read for deployables.
+
+init prints a `--per-deployable:` line for each file it skipped or could not read or place, and for
+a tree with nothing to deploy, where it writes the one component plain `draugr init` writes.
+`--per-deployable` cannot be combined with `--per-directory` or `--fragment`.
 
 | Flag | Default | Description |
 |------|---------|-------------|

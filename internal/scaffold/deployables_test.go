@@ -61,7 +61,7 @@ func TestSagaDeployablesWritesAComponentPerDeployable(t *testing.T) {
 	t.Parallel()
 	got, notes := deployablesIn(t, deployableTree)
 	want := "components:\n" +
-		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
+		"  - name: shop   # not deployed on its own · the source no Dockerfile, Compose service or workload builds from\n" +
 		"    repositories:\n      - url: .\n        paths: [compose.yaml, deploy, docs]\n" +
 		"        # ignore:\n" +
 		"          # Documentation, examples and tests. Their findings are labeled and listed after\n" +
@@ -135,7 +135,7 @@ func TestSagaDeployablesSharesOutDirectoriesWhole(t *testing.T) {
 		"tools/package.json":                  `{"dependencies": {"left-pad": "1.0.0"}}`,
 	})
 	want := "components:\n" +
-		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
+		"  - name: shop   # not deployed on its own · the source no Dockerfile, Compose service or workload builds from\n" +
 		"    repositories:\n      - url: .\n        paths: [build/README.md, compose.yaml, internal/plugin, test, tools]\n" +
 		"        # ignore:\n" +
 		"          # Documentation, examples and tests. Their findings are labeled and listed after\n" +
@@ -173,7 +173,7 @@ func TestSagaDeployablesWithARootPackageNamesItOnEachDeployable(t *testing.T) {
 	})
 	unread := "    # Unread · package.json no lockfile · its packages are not checked\n"
 	want := "components:\n" +
-		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
+		"  - name: shop   # not deployed on its own · the source no Dockerfile, Compose service or workload builds from\n" +
 		"    repositories:\n      - url: .\n        paths: [lib]\n" +
 		"  - name: web   # deployed by Dockerfile web/Dockerfile\n" +
 		"    repositories:\n      - url: .\n        paths: [web, package.json]\n" + unread + imageStub("web") +
@@ -216,7 +216,7 @@ func TestSagaDeployablesWithNothingBuiltKeepsTheTreeOnTheRoot(t *testing.T) {
 		"README.md":         "# shop\n",
 		"deploy/cache.yaml": deployment("StatefulSet", "cache", "redis:7"),
 	})
-	if !strings.Contains(got, "  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n"+
+	if !strings.Contains(got, "  - name: shop   # not deployed on its own · the source no Dockerfile, Compose service or workload builds from\n"+
 		"    repositories:\n      - url: .\n  - name: cache") {
 		t.Errorf("the root component is not the whole tree:\n%s", got)
 	}
@@ -294,10 +294,10 @@ func TestSagaDeployablesGivesAWorkloadNoDockerfileBuildsItsOwnComponent(t *testi
 	for _, want := range []string{
 		"  - name: cache   # deployed by Kubernetes StatefulSet cache\n" +
 			"    images:             # container CVEs, with config.controls.images: {enabled: true}\n" +
-			"      - image: redis:7   # no Dockerfile in this tree builds it · add builtBy: upstream if somebody else publishes it\n",
+			"      - image: redis:7   # no Dockerfile in this tree builds it · add builtBy: upstream to this image if somebody else publishes it\n",
 		"  - name: nightly-report   # deployed by Kubernetes CronJob nightly-report\n" +
 			"    images:             # container CVEs, with config.controls.images: {enabled: true}\n" +
-			"      - image: example/report:3   # no Dockerfile in this tree builds it · add builtBy: upstream if somebody else publishes it\n",
+			"      - image: example/report:3   # no Dockerfile in this tree builds it · add builtBy: upstream to this image if somebody else publishes it\n",
 		// A Dockerfile no workload runs keeps the commented stub: nothing names its image.
 		"  - name: api   # deployed by Dockerfile api/Dockerfile\n" +
 			"    repositories:\n      - url: .\n        paths: [api, go.mod]\n" + imageStub("api"),
@@ -339,7 +339,7 @@ func TestSagaDeployablesLeavesUnbuiltSourceOnTheRoot(t *testing.T) {
 	}
 	got, _ := deployablesIn(t, files)
 	want := "components:\n" +
-		"  - name: shop   # deployed by nothing init found · the source no deployable here builds from\n" +
+		"  - name: shop   # not deployed on its own · the source no Dockerfile, Compose service or workload builds from\n" +
 		"    repositories:\n      - url: .\n        paths: [tools]\n" +
 		"  - name: web   # deployed by Dockerfile web/Dockerfile\n" +
 		"    repositories:\n      - url: .\n        paths: [web]\n" + imageStub("web")
@@ -440,8 +440,8 @@ func TestReadDeployablesReadsComposeBuilds(t *testing.T) {
 		t.Errorf("a Dockerfile a Compose service builds got its own component:\n%s", got)
 	}
 	wantNotes := []string{
-		"deploy/compose.yml service outside builds from outside this tree · left out",
-		"deploy/compose.yml service remote builds from https://github.com/example/remote.git, not this tree · left out",
+		"deploy/compose.yml service outside builds from outside this tree · no component written; scan that repository on its own",
+		"deploy/compose.yml service remote builds from https://github.com/example/remote.git, not this tree · no component written; scan that repository on its own",
 	}
 	if !slices.Equal(notes, wantNotes) {
 		t.Errorf("notes = %q, want %q", notes, wantNotes)
@@ -480,7 +480,7 @@ func TestReadDeployablesReadsEveryWorkloadKind(t *testing.T) {
 	}
 	wantNotes := []string{
 		"k8s/all.yaml Deployment templated names no image init can read · left out",
-		"k8s/broken.yaml is not YAML init can read · its workloads are left out",
+		"k8s/broken.yaml could not be parsed as YAML · its workloads are left out; fix the file and run init again",
 	}
 	if !slices.Equal(notes, wantNotes) {
 		t.Errorf("notes = %q, want %q", notes, wantNotes)
@@ -520,9 +520,9 @@ func TestReadDeployablesPlacesEachFileItReads(t *testing.T) {
 		t.Errorf("images = %q, want the tag and the digest", api.Images)
 	}
 	wantNotes := []string{
-		"2 Dockerfile, Compose or Kubernetes files under docs, examples or tests · left out",
-		"bad/compose.yaml is not YAML init can read · its services are left out",
-		"compose.yaml service gone builds from missing, which this tree does not hold · left out",
+		"bad/compose.yaml could not be parsed as YAML · its services are left out; fix the file and run init again",
+		"compose.yaml service gone builds from missing, which this tree does not hold · no component written",
+		"skipped examples/Dockerfile, examples/k8s/demo.yaml · files under docs, examples or tests are not deployed",
 	}
 	if !slices.Equal(notes, wantNotes) {
 		t.Errorf("notes = %q, want %q", notes, wantNotes)
@@ -583,7 +583,7 @@ func TestDeployedByReadsWhatInitWrote(t *testing.T) {
 	got, _ := deployablesIn(t, deployableTree)
 	by := DeployedBy([]byte(got))
 	want := map[string]string{
-		"shop": "deployed by nothing init found · the source no deployable here builds from",
+		"shop": "not deployed on its own · the source no Dockerfile, Compose service or workload builds from",
 		"web":  "deployed by Dockerfile cmd/web/Dockerfile · Kubernetes Deployment web",
 		"job":  "deployed by Compose service job",
 	}

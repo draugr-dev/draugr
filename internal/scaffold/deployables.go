@@ -56,10 +56,10 @@ func (d Deployable) DeployedBy() string {
 const deployedByPrefix = "deployed by "
 
 // rootDeployedBy is the comment on the root component of a per-deployable scaffold.
-const rootDeployedBy = deployedByPrefix + "nothing init found · the source no deployable here builds from"
+const rootDeployedBy = "not deployed on its own · the source no Dockerfile, Compose service or workload builds from"
 
 // externalImage is the comment on an image no Dockerfile in the tree builds.
-const externalImage = "no Dockerfile in this tree builds it · add builtBy: upstream if somebody else publishes it"
+const externalImage = "no Dockerfile in this tree builds it · add builtBy: upstream to this image if somebody else publishes it"
 
 // workloadKinds are the Kubernetes kinds that run a pod template.
 var workloadKinds = []string{"Deployment", "StatefulSet", "DaemonSet", "Job", "CronJob"}
@@ -84,10 +84,10 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 	// one service: the first file read describes it, and a later one names its image where the
 	// first does not.
 	service := map[string]int{}
-	skipped := 0
+	var skipped []string
 	for _, f := range t.Compose {
 		if insideAny(f, t.NonShipping) {
-			skipped++
+			skipped = append(skipped, f)
 			continue
 		}
 		services, note := composeDeployables(root, t, f)
@@ -107,7 +107,7 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 	}
 	for _, f := range t.Dockerfiles {
 		if insideAny(f, t.NonShipping) {
-			skipped++
+			skipped = append(skipped, f)
 			continue
 		}
 		if fromDockerfile[f] {
@@ -129,7 +129,7 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 	var running []Deployable
 	for _, f := range t.Kubernetes {
 		if insideAny(f, t.NonShipping) {
-			skipped++
+			skipped = append(skipped, f)
 			continue
 		}
 		workloads, note := readWorkloads(filepath.Join(root, filepath.FromSlash(f)), f)
@@ -158,8 +158,8 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 			})
 		}
 	}
-	if skipped > 0 {
-		notes = append(notes, fmt.Sprintf("%d Dockerfile, Compose or Kubernetes files under docs, examples or tests · left out", skipped))
+	if len(skipped) > 0 {
+		notes = append(notes, "skipped "+skippedList(skipped)+" · files under docs, examples or tests are not deployed")
 	}
 	out := append(built, running...)
 	slices.SortStableFunc(out, func(a, b Deployable) int { return strings.Compare(a.Source, b.Source) })
@@ -205,7 +205,7 @@ func composeDeployables(root string, t inventory.Tree, rel string) ([]builtServi
 		err = yaml.Unmarshal(data, &doc)
 	}
 	if err != nil {
-		return nil, []string{OneLine(rel) + " is not YAML init can read · its services are left out"}
+		return nil, []string{OneLine(rel) + " could not be parsed as YAML · its services are left out; fix the file and run init again"}
 	}
 	var out []builtService
 	var notes []string
@@ -227,16 +227,16 @@ func composeDeployables(root string, t inventory.Tree, rel string) ([]builtServi
 			b.Context = "."
 		}
 		if strings.Contains(b.Context, "://") || strings.HasPrefix(b.Context, "git@") {
-			notes = append(notes, where+" builds from "+OneLine(b.Context)+", not this tree · left out")
+			notes = append(notes, where+" builds from "+OneLine(b.Context)+", not this tree · no component written; scan that repository on its own")
 			continue
 		}
 		ctx := path.Clean(path.Join(path.Dir(rel), filepath.ToSlash(b.Context)))
 		if path.IsAbs(b.Context) || ctx == ".." || strings.HasPrefix(ctx, "../") {
-			notes = append(notes, where+" builds from outside this tree · left out")
+			notes = append(notes, where+" builds from outside this tree · no component written; scan that repository on its own")
 			continue
 		}
 		if info, err := os.Stat(filepath.Join(root, filepath.FromSlash(ctx))); err != nil || !info.IsDir() {
-			notes = append(notes, where+" builds from "+OneLine(ctx)+", which this tree does not hold · left out")
+			notes = append(notes, where+" builds from "+OneLine(ctx)+", which this tree does not hold · no component written")
 			continue
 		}
 		if b.Dockerfile == "" {
@@ -313,7 +313,7 @@ func (s workloadSpec) pod() podSpec {
 func readWorkloads(file, rel string) ([]workload, []string) {
 	data, err := os.ReadFile(file) // #nosec G304 -- a file the walk of the tree found
 	if err != nil {
-		return nil, []string{OneLine(rel) + " is not YAML init can read · its workloads are left out"}
+		return nil, []string{OneLine(rel) + " could not be parsed as YAML · its workloads are left out; fix the file and run init again"}
 	}
 	var out []workload
 	var notes []string
@@ -331,7 +331,7 @@ func readWorkloads(file, rel string) ([]workload, []string) {
 			break
 		}
 		if err != nil {
-			notes = append(notes, OneLine(rel)+" is not YAML init can read · its workloads are left out")
+			notes = append(notes, OneLine(rel)+" could not be parsed as YAML · its workloads are left out; fix the file and run init again")
 			break
 		}
 		if !slices.Contains(workloadKinds, obj.Kind) {
@@ -752,11 +752,26 @@ func DeployedBy(data []byte) map[string]string {
 			continue
 		}
 		comment := strings.TrimSpace(strings.TrimPrefix(name.LineComment, "#"))
-		if strings.HasPrefix(comment, deployedByPrefix) {
+		if strings.HasPrefix(comment, deployedByPrefix) || comment == rootDeployedBy {
 			out[name.Value] = comment
 		}
 	}
 	return out
+}
+
+// skippedList names the files init skipped, the first three in full and the rest as a count.
+func skippedList(files []string) string {
+	const shown = 3
+	sorted := slices.Sorted(slices.Values(files))
+	names := make([]string, 0, shown)
+	for _, f := range sorted[:min(shown, len(sorted))] {
+		names = append(names, OneLine(f))
+	}
+	list := strings.Join(names, ", ")
+	if rest := len(sorted) - shown; rest > 0 {
+		list += fmt.Sprintf(" and %d more", rest)
+	}
+	return list
 }
 
 // mappingEntry is the value under key in a mapping node, or nil.

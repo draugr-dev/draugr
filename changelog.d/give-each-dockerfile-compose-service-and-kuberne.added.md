@@ -1,0 +1,1 @@
+- **Classify each Dockerfile, Compose service and Kubernetes workload on its own.** `draugr init --per-deployable` writes a component for each, with the source it builds from and the image it runs, plus a root component for the rest. Go code two deployables share is on both. `draugr classify` shows what deploys each component when it asks about exposure and criticality.
