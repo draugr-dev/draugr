@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/upgrade"
 	"github.com/draugr-dev/draugr/internal/versionorder"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -213,22 +214,22 @@ func lowestWithin(ecosystem, installed string, findings []finding, policy saga.U
 		}
 		candidates = append(candidates, distinct[i].allowed...)
 	}
-	vs := newVersions(ecosystem)
-	sorted, ok := sortVersions(vs, candidates)
+	vs := upgrade.NewVersions(ecosystem)
+	sorted, ok := vs.Sort(candidates)
 	if !ok {
 		return ""
 	}
 	for _, c := range sorted {
 		all := true
 		for _, n := range distinct {
-			cleared, known := releaseClears(vs, c, installed, n.fixes)
+			cleared, known := vs.Clears(c, installed, n.fixes)
 			if !known || !cleared {
 				all = false
 				break
 			}
 		}
 		if all {
-			return spelledLike(ecosystem, c, findings)
+			return upgrade.Spelled(ecosystem, c, packagesOf(findings))
 		}
 	}
 	return ""

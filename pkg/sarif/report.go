@@ -605,6 +605,12 @@ type Package struct {
 	// a different and more alarming answer than "unknown", and the reason this is reported rather
 	// than inferred from the absence of a fix.
 	FixedVersion string `json:"fixedVersion,omitempty"`
+	// FixedRelease is the one release to move to: of the releases FixedVersion names, one per release
+	// line where a scanner lists several, the lowest that clears the finding by the package's own
+	// ecosystem's order. A scan sets it. Empty where there is no fix, where FixedVersion names several
+	// releases for an ecosystem Draugr does not order, and, in one it does, where a version cannot be
+	// read or none is newer than Version, so a reader can tell a chosen release from the first of a list.
+	FixedRelease string `json:"fixedRelease,omitempty"`
 	// PURL is the package URL, e.g. "pkg:pypi/flask@0.12.2". The one identifier that is portable
 	// across ecosystems and the one every consumer of this asked for first.
 	PURL string `json:"purl,omitempty"`

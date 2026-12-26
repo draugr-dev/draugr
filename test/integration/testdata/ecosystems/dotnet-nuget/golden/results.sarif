@@ -70,6 +70,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "nuget",
+              "fixedRelease": "13.0.1",
               "fixedVersion": "13.0.1",
               "name": "Newtonsoft.Json",
               "purl": "pkg:nuget/Newtonsoft.Json@12.0.1",

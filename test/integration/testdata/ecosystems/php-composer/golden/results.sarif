@@ -70,6 +70,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "composer",
+              "fixedRelease": "7.4.3",
               "fixedVersion": "7.4.3",
               "name": "guzzlehttp/guzzle",
               "purl": "pkg:composer/guzzlehttp/guzzle@7.4.0",

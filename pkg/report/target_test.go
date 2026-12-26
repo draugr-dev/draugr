@@ -135,22 +135,6 @@ func TestUpgradeTargetIsTheLowestReleaseThatClearsEveryFinding(t *testing.T) {
 	}
 }
 
-func TestReleaseLine(t *testing.T) {
-	for v, want := range map[string]string{
-		"2.2.5":            "2.2",
-		"1.12.2":           "1.12",
-		"3.0.22-1~deb12u1": "3.0",
-		"1:2.3.4-1":        "2.3",
-		"v0.3.8":           "0.3",
-		"5":                "5",
-		"6-r1":             "6",
-	} {
-		if got := releaseLine(v); got != want {
-			t.Errorf("releaseLine(%q) = %q, want %q", v, got, want)
-		}
-	}
-}
-
 // Only an upgrade is ordered. An image's findings are in many packages, and the highest of their
 // releases is no package's fix, so any other action names a release only when all agree.
 func TestOnlyAnUpgradeIsOrdered(t *testing.T) {

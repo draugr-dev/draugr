@@ -150,6 +150,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "gomod",
+              "fixedRelease": "v0.3.7",
               "fixedVersion": "v0.3.7",
               "name": "golang.org/x/text",
               "purl": "pkg:golang/golang.org/x/text@v0.3.6",
@@ -220,6 +221,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "gomod",
+              "fixedRelease": "v0.3.8",
               "fixedVersion": "v0.3.8",
               "name": "golang.org/x/text",
               "purl": "pkg:golang/golang.org/x/text@v0.3.6",

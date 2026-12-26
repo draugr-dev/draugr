@@ -1,0 +1,1 @@
+- **A report names the one release that clears a finding.** A package finding in `results.sarif` and `report.json` now carries `fixedRelease`, chosen by the ecosystem's own version order, so a tool reading the report no longer has to order the scanner's list. Absent where there is no fix or Draugr cannot choose.

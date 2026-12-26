@@ -331,6 +331,9 @@ type findingReport struct {
 	// Own says the finding's package is the project itself, as the dependency file it was found in
 	// records it, rather than a dependency. Absent on every package fetched from somewhere else.
 	Own bool `json:"own,omitempty"`
+	// FixedRelease is the release that clears the finding, absent wherever Draugr chose none
+	// (sarif.Package.FixedRelease).
+	FixedRelease string `json:"fixedRelease,omitempty"`
 	// NonShipping is the kind of directory the finding's file sits under where it holds
 	// documentation, examples or tests, or test for a Go test file: docs, example or test. Absent for
 	// a finding in shipped code and for a control that does not mark one, such as licenses.
@@ -1511,6 +1514,7 @@ func toFinding(control string, res sarif.Result) findingReport {
 		Provided:      res.Package != nil && res.Package.Provided,
 		CPEMatch:      res.Package != nil && res.Package.CPEMatch,
 		Own:           res.Package != nil && res.Package.Own,
+		FixedRelease:  fixedReleaseOf(res),
 		NonShipping:   res.NonShipping,
 		Aside:         res.Aside,
 		WriteAccess:   res.WriteAccess,
@@ -1520,6 +1524,14 @@ func toFinding(control string, res sarif.Result) findingReport {
 		CWE:           res.CWE,
 		Converter:     res.Converter,
 	}
+}
+
+// fixedReleaseOf is the release that clears a finding, or "" where its package names none.
+func fixedReleaseOf(res sarif.Result) string {
+	if res.Package == nil {
+		return ""
+	}
+	return res.Package.FixedRelease
 }
 
 // sortFindings orders most-urgent first: by priority, then numeric score, then SARIF level,

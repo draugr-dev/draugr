@@ -72,6 +72,7 @@
             "package": {
               "dev": true,
               "ecosystem": "npm",
+              "fixedRelease": "1.2.6",
               "fixedVersion": "1.2.6",
               "name": "minimist",
               "purl": "pkg:npm/minimist@1.2.5",
