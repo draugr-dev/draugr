@@ -22,7 +22,7 @@
               "exposure": "",
               "repositories": "[\"./sast-workflow-write-access\"]",
               "repositoryScopes": "[{\"url\":\"./sast-workflow-write-access\"}]",
-              "settings": "{\"sast\":{\"semgrep\":\"80abd22c0b20997a\"}}"
+              "settings": "{\"sast\":{\"semgrep\":\"e821d64f1ecb2b66\"}}"
             },
             "tool": "draugr/declared"
           },
@@ -30,7 +30,7 @@
             "fields": {
               "controls": "[]",
               "exclusions": "[]",
-              "files": "[{\"kind\":\"setting\",\"path\":\"${{ DRAUGR_SEALED_SEMGREP_RULES }}\",\"digests\":[\"380115dcdc1578bb\"]}]"
+              "files": "[{\"kind\":\"setting\",\"path\":\"./workflow-rules.yaml\",\"digests\":[\"f4e02cfe1ac8b7ef\"]}]"
             },
             "tool": "draugr/declared"
           },

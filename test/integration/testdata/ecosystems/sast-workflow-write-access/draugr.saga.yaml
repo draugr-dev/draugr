@@ -6,7 +6,7 @@ config:
     sast:
       enabled: true
       semgrep:
-        config: ${{ DRAUGR_SEALED_SEMGREP_RULES }}
+        config: ./workflow-rules.yaml
         writeAccessInputs: lower
 components:
   - name: sast-workflow-write-access

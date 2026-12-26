@@ -74,7 +74,7 @@
     "effective": "<cleared>",
     "sources": [
       {
-        "digest": "sha256:43546bf061afde87daab035b5f7bd080c3b85aca69dfc22da7bed719de11e099",
+        "digest": "sha256:1b469d43412a383db7934b210fefd7b5b8e7d3dbd397f7d36eeba81e34cc335b",
         "path": "draugr.saga.yaml",
         "root": true
       }

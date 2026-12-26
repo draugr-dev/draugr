@@ -37,9 +37,3 @@ rules:
       - pattern-not-inside: |
           USER $NAME
           ...
-
-  - id: draugr-fixture-run-shell-injection
-    languages: [regex]
-    severity: ERROR
-    message: a run step inserts a ${{ }} expression into the shell script it runs
-    pattern-regex: 'run:.*\$\{\{'
