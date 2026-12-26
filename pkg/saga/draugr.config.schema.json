@@ -708,6 +708,21 @@
             "enabled": {
               "description": "Run this scanner. It is a default for this control, so it runs unless set to false.",
               "type": "boolean"
+            },
+            "writeAccessInputs": {
+              "anyOf": [
+                {
+                  "const": "lower",
+                  "description": "Rank such a finding P4 and mark it write access only. The default."
+                },
+                {
+                  "const": "report",
+                  "description": "Keep the band its severity gives."
+                }
+              ],
+              "default": "lower",
+              "description": "How a GitHub Actions run-shell-injection finding is ranked where only people with write access to the repository set every value its step inserts: the event's name, the kind of ref, and inputs of a workflow dispatched by hand.",
+              "type": "string"
             }
           },
           "type": "object"

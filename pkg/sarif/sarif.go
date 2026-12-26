@@ -391,6 +391,11 @@ type sarifProperties struct {
 	// finding's band and its package, and a reader of the file should see whose word they are.
 	// Namespaced, as Rating is, because this bag is also read from other tools' files.
 	Converter *Converter `json:"draugr/converter,omitempty"`
+	// WriteAccess is Result.WriteAccess: the values that held a shell-injection finding at P4, or why
+	// it kept its band. It survives the file for the reason Reachability does, since it is the
+	// evidence for a band it moved. Namespaced, as Rating is, because this bag is also read from other
+	// tools' files.
+	WriteAccess *WriteAccess `json:"draugr/writeAccess,omitempty"`
 	// Tags are rule-level labels. Draugr tags each rule with "scanner:<name>" so consumers
 	// (e.g. GitHub code scanning) surface which underlying scanner produced a finding.
 	Tags []string `json:"tags,omitempty"`
@@ -622,7 +627,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 			res.Priority != "" || res.Image != "" || res.Correlation != nil ||
 			res.OperatingSystem != "" || res.Layer != nil || res.OSEndOfLife ||
 			res.ProviderOperated || res.BuiltUpstream || res.Historical || res.NonShipping != "" || res.Aside != "" || res.Scanner != "" || len(res.Platforms) > 0 || res.DetectSecretsBaseline || res.Undecided || len(res.Labels) > 0 || len(res.Objects) > 0 ||
-			res.Module != nil || res.PrivilegeDrop != nil || len(res.CWE) > 0 || res.Converter != nil {
+			res.Module != nil || res.PrivilegeDrop != nil || len(res.CWE) > 0 || res.Converter != nil || res.WriteAccess != nil {
 			sr.Properties = &sarifProperties{
 				Tool: tool, Control: res.Control, Priority: res.Priority, Component: res.Component, Detail: res.Detail,
 				Title:    title,
@@ -656,6 +661,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 				Objects:               res.Objects,
 				CWE:                   res.CWE,
 				Converter:             res.Converter,
+				WriteAccess:           res.WriteAccess,
 			}
 			if res.HasScore {
 				sr.Properties.SecuritySeverity = strconv.FormatFloat(res.Score, 'f', -1, 64)
@@ -1063,6 +1069,7 @@ func (rr runReader) result(sr sarifResult) Result {
 		res.SeverityFloor = sr.Properties.SeverityFloor
 		res.CWE = sr.Properties.CWE
 		res.Converter = sr.Properties.Converter
+		res.WriteAccess = sr.Properties.WriteAccess
 	}
 	res.Suppression = readSuppression(sr.Suppressions)
 	return res

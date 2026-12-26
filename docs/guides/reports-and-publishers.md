@@ -937,6 +937,7 @@ is kept for the next report opened in the same browser.
 | `lowered as not shipped` | no Go binary in the component's images installs its version |
 | `held at P3, pinned by actions.lock` | a GitHub Actions reference the repository's `actions.lock` pins to a commit |
 | `held at P4, kernel headers with no kernel code` | a kernel advisory matched to a kernel headers package in an image, such as `linux-libc-dev` |
+| `held at P4, write access only` | a workflow shell injection whose step inserts only values people with write access set |
 | `raised to a minimum severity` | a leaked credential, held at high whatever its scanner rated it |
 | `ranked from severity alone` | none of the others |
 

@@ -31,6 +31,10 @@ const PinnedCap = "pinned to a commit by .github/workflows/actions.lock"
 // as the report prints it.
 const KernelHeadersCap = "kernel headers, which hold no kernel code"
 
+// WriteAccessCap is the reason a GitHub Actions shell-injection finding whose step inserts only
+// values people with write access set is held at P4, as the report prints it.
+const WriteAccessCap = "only people with write access set the values the step inserts"
+
 // PrioritizerWith is DefaultPrioritizer plus the dependency-health signal, which is off unless a
 // descriptor asked for it.
 //
@@ -184,6 +188,13 @@ func bandOf(matrices prioritization.Matrices, control string, exposure saga.Expo
 	// counted and listed, so the reader sees it was judged and why.
 	if res.Aside == sarif.AsideKernelHeaders && band.Rank() > prioritization.P4.Rank() {
 		band, capped = prioritization.P4, KernelHeadersCap
+	}
+	// A shell injection in a workflow step whose every inserted value is the event's name, the kind
+	// of ref, or an input only somebody with write access chooses is held at P4: whoever could inject
+	// through it can already change the workflow. Still counted and listed, and a descriptor keeps
+	// the band with config.controls.sast.semgrep.writeAccessInputs: report, which leaves the mark off.
+	if res.Aside == sarif.AsideWriteAccess && band.Rank() > prioritization.P4.Rank() {
+		band, capped = prioritization.P4, WriteAccessCap
 	}
 	// A declared converter's raise, last, so it is a floor under everything above: it moves a band
 	// up to the one it names and never down. The engine keeps a stamp only on a finding read from

@@ -804,6 +804,7 @@ func lastKinds(fs []finding) []string {
 		{aside: sarif.AsideTooling, word: "developer tools"},
 		{aside: sarif.AsidePinned, word: "pinned actions"},
 		{aside: sarif.AsideKernelHeaders, word: "kernel headers"},
+		{aside: sarif.AsideWriteAccess, word: "write-access-only workflow steps"},
 		{nonShipping: "docs", word: "docs"},
 		{nonShipping: "example", word: "examples"},
 		{nonShipping: "test", word: "tests"},
@@ -832,8 +833,27 @@ func asideNote(aside string) string {
 		return "pinned by actions.lock"
 	case sarif.AsideKernelHeaders:
 		return "kernel headers: no kernel code in this package"
+	case sarif.AsideWriteAccess:
+		return "values set only with write access"
 	}
 	return aside
+}
+
+// writeAccessNote names the values a workflow step inserts into its script, for the line under a row
+// marked `↓ write access only`: "only people with write access set github.event_name,
+// inputs.version". "" for every other finding, a finding that kept its band among them.
+func writeAccessNote(f finding) string {
+	if f.aside != sarif.AsideWriteAccess || f.writeAccess == nil || len(f.writeAccess.Values) == 0 {
+		return ""
+	}
+	return "only people with write access set " + strings.Join(f.writeAccess.Values, ", ")
+}
+
+// heldAsWriteAccess reports whether the band was held at P4 because only people with write access
+// set the values the finding's workflow step inserts. Not where it was at P4 already, which nothing
+// moved.
+func heldAsWriteAccess(f finding) bool {
+	return f.priorityCap == scanpolicy.WriteAccessCap
 }
 
 // kernelHeadersNote names the kernel headers package and the kernel source a scanner matched the
@@ -1019,6 +1039,7 @@ func reasoning(col tui.Painter, f finding) []notePart {
 		// lowered twice, and a long path would push the reason for its mark past the terminal's edge.
 		shippedEvidence(f.shipped),
 		kernelHeadersNote(f),
+		writeAccessNote(f),
 		reachabilityPath(f.reachability),
 		notBuiltEvidence(f.reachability),
 		unreachableCredit(f.reachability),
@@ -1242,6 +1263,7 @@ const (
 	moveNotShipped    = "not-shipped"
 	movePinned        = "pinned"
 	moveKernelHeaders = "kernel-headers"
+	moveWriteAccess   = "write-access"
 	moveMinimum       = "minimum"
 	moveHistory       = "history"
 	moveListed        = "listed"
@@ -1268,6 +1290,7 @@ var consoleMarks = []movement{
 	{key: moveUnreachable, glyph: "↓", label: "unreachable", style: cInfo},
 	{key: moveNotShipped, glyph: "↓", label: "not shipped", style: cInfo},
 	{key: moveKernelHeaders, glyph: "↓", label: "kernel headers", style: cInfo},
+	{key: moveWriteAccess, glyph: "↓", label: "write access only", style: cInfo},
 	{key: movePinned, glyph: "↓", label: "pinned", style: cInfo},
 	{key: moveMinimum, glyph: "↑", label: "minimum", style: cHigh},
 	{key: moveHistory, glyph: "↩", label: "history", style: cAccent},
@@ -1320,8 +1343,8 @@ func marks(f finding) []movement {
 	unreachable := loweredAsUnreachable(f)
 	// A kernel headers match held at P4 counts as lowered too: whatever raised the kernel advisory's
 	// severity, the band beside the mark is the cap's, and `↑ KEV` beside a P4 would name a raise the
-	// row does not show.
-	lowered := unreachable || loweredAsNotShipped(f) || heldAsKernelHeaders(f)
+	// row does not show. A write-access-only finding held at P4 is lowered for the same reason.
+	lowered := unreachable || loweredAsNotShipped(f) || heldAsKernelHeaders(f) || heldAsWriteAccess(f)
 	if e := f.escalation; e != nil && !lowered {
 		out = append(out, escalationMark(e))
 	}
@@ -1347,6 +1370,9 @@ func marks(f finding) []movement {
 	// Held at P4 because the package holds the kernel's headers and none of its code.
 	if heldAsKernelHeaders(f) {
 		out = append(out, consoleMark(moveKernelHeaders, ""))
+	} else if heldAsWriteAccess(f) {
+		// Held at P4 because only people with write access set the values the workflow step inserts.
+		out = append(out, consoleMark(moveWriteAccess, ""))
 	} else if f.priorityCap != "" {
 		// Held at P3 because the repository's lockfile pins the reference the finding is about.
 		out = append(out, consoleMark(movePinned, ""))
