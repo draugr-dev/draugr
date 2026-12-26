@@ -161,8 +161,9 @@ What each scanner accepts in its Saga block:
     no options, configured by choosing it; any other key is an error
 
   semgrep
-    Option  Type    What it does
-    config  string  Ruleset to run: a Semgrep registry ref (e.g. p/owasp-top-ten), a URL, or a rules file or directory on disk, resolved relative to where Draugr runs. Defaults to p/default.
+    Option             Type    What it does
+    config             string  Ruleset to run: a Semgrep registry ref (e.g. p/owasp-top-ten), a URL, or a rules file or directory on disk, resolved relative to where Draugr runs. Defaults to p/default.
+    writeAccessInputs  string  How a GitHub Actions run-shell-injection finding is ranked where only people with write access to the repository set every value its step inserts: the event's name, the kind of ref, and inputs of a workflow dispatched by hand. One of: lower, report.
 
   trivy
     Option        Type   What it does

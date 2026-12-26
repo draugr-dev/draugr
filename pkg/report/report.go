@@ -915,9 +915,13 @@ type finding struct {
 	// it lists the finding after every one in shipped code.
 	nonShipping string
 	// aside is why a counted finding is listed after the rest though it is not under docs, examples
-	// or tests (sarif.Result.Aside): generated, tooling or pinned. Shown beside the location in the
-	// words asideNote gives it.
+	// or tests (sarif.Result.Aside): generated, tooling, pinned, kernel-headers or write-access. Shown
+	// beside the location in the words asideNote gives it.
 	aside string
+	// writeAccess is what Draugr read in the workflow of a GitHub Actions shell-injection finding
+	// (sarif.Result.WriteAccess). Its values are named under a row marked `↓ write access only`; the
+	// reason a finding kept its band is report.json's alone.
+	writeAccess *sarif.WriteAccess
 	// uses is the `uses:` reference a GitHub Actions mutable-tag finding is on (sarif.Result.Uses),
 	// which decides the finding a folded row shows (foldLead). Never printed.
 	uses string
@@ -1015,6 +1019,10 @@ type summary struct {
 	// package through its kernel source (sarif.AsideKernelHeaders), each ranked P4. Counted over every
 	// finding, for the reason bySignal is.
 	kernelHeaders int
+	// writeAccess is how many findings are workflow shell injections whose step inserts only values
+	// people with write access set (sarif.AsideWriteAccess), each ranked P4. Counted over every
+	// finding, for the reason bySignal is.
+	writeAccess int
 	// shipsUnset counts, by component, the findings `ships: images` would lower: no binary in the
 	// component's images installs their version, and the component does not declare its images are
 	// everything it ships. Counted over every finding, for the reason bySignal is.
@@ -1210,6 +1218,9 @@ func summarize(d Data) summary {
 			if res.Aside == sarif.AsideKernelHeaders {
 				s.kernelHeaders++
 			}
+			if res.Aside == sarif.AsideWriteAccess {
+				s.writeAccess++
+			}
 			if shipsWouldLower(res) {
 				s.shipsUnset = countUp(s.shipsUnset, res.Component)
 			}
@@ -1307,6 +1318,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		historical:      res.Historical,
 		nonShipping:     res.NonShipping,
 		aside:           res.Aside,
+		writeAccess:     res.WriteAccess,
 		uses:            res.Uses,
 		platforms:       res.Platforms,
 		component:       res.Component,
@@ -1344,10 +1356,11 @@ func atOrAbove(got, want string) bool {
 const maxLaterRank = 2
 
 // laterRank places a finding in the order before its band does: 0 for the rest, 1 for a finding set
-// aside (generated code, a tool's dependency, a pinned action, an image's kernel headers), 2 for one
-// under docs, examples or tests. The aside findings come before docs and tests because generated
-// code and the tools that run in CI are still part of what runs, and kernel headers ship in the
-// image; a test fixture is not.
+// aside (generated code, a tool's dependency, a pinned action, an image's kernel headers, a workflow
+// step only people with write access set the values of), 2 for one under docs, examples or tests.
+// The aside findings come before docs and tests because generated code and the tools that run in CI
+// are still part of what runs, kernel headers ship in the image, and the workflow still runs; a test
+// fixture is not.
 //
 // groupActions ranks an action by the least of its findings' ranks, so the fix lists and the findings
 // agree on what comes last.

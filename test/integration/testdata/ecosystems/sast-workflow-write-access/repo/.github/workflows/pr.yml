@@ -1,0 +1,8 @@
+name: Label
+on:
+  pull_request_target:
+jobs:
+  label:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "checking ${{ github.head_ref }}"

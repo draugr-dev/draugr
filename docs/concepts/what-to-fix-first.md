@@ -152,8 +152,9 @@ To order two rows in one list, compare them key by key from the top. The first k
 
 1. **Where its findings sit.** An action clearing any finding in shipped code comes first. Next
    comes one whose findings are all in generated code, developer tools or pinned actions, which
-   still run in a build or in CI, or in an image's kernel headers, which hold none of the kernel's
-   code. Last comes one whose findings are all under docs, examples or
+   still run in a build or in CI, in an image's kernel headers, which hold none of the kernel's
+   code, or in workflow steps whose inserted values only people with write access set. Last comes
+   one whose findings are all under docs, examples or
    tests, whatever their bands. A band reads the component's exposure and criticality, which
    describe what it ships, so a P1 in a test fixture is ranked for a place it does not run.
 2. **Priority.** The highest band among the findings the action clears. An action clearing one P1
