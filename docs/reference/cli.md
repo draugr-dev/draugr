@@ -2357,7 +2357,28 @@ draugr: denied · ABCD-EFGH · nothing stored
 draugr: expired · ABCD-EFGH · not approved within 15m · run `draugr login https://draugr.example` again
 ```
 
-The server defaults to `$DRAUGR_API_URL`. It must be `https`, or `http` to this machine.
+With no server given, `draugr login` uses the first of these that is set:
+
+1. `$DRAUGR_API_URL`
+2. `publish.apiUrl` in this machine's configuration, `~/.draugr/config.yaml`, or in the file
+   `--config` or `$DRAUGR_CONFIG` names
+3. `https://app.draugr.dev`, the server Draugr hosts
+
+A `publish.apiUrl` in a project's own `draugr.config.yaml` is ignored here. The server must be
+`https`, or `http` to this machine.
+
+Login prints the server's address before sending anything to it. When it falls back to
+`https://app.draugr.dev`, it says so and sends the device name `unnamed`. For a server named by
+argument, variable or configuration, it sends this machine's hostname, which whoever approves sees.
+
+```console
+$ draugr login
+LOGIN  https://app.draugr.dev
+  default  for your own server, run `draugr login <server>` or set $DRAUGR_API_URL
+  code     ABCD-EFGH
+  open     https://app.draugr.dev/#/device
+  expires  15m
+```
 
 **The token checks policy and nothing else.** It carries only the `check` scope, lasts until the
 server's expiry with no refresh, and the [`draugr-api`](saga-schema.md#configpublishers) publisher
@@ -2384,7 +2405,7 @@ $ draugr logout https://draugr.example
 logged out · https://draugr.example · ana@acme.com · acme · token revoked
 ```
 
-The server defaults to `$DRAUGR_API_URL`. Where the server cannot be reached, or under
+With no server given, it uses the one [`draugr login`](#draugr-login-server) would. Where the server cannot be reached, or under
 `--offline`, logout still removes the login and exits non-zero, because the token stays valid on
 the server until it expires. With no login for the server, it prints `not logged in` and exits
 zero.

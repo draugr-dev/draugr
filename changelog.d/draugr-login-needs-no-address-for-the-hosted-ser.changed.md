@@ -1,0 +1,1 @@
+- **`draugr login` needs no address for the hosted server.** With none given, `draugr login` and `draugr logout` use `$DRAUGR_API_URL`, then `publish.apiUrl` in your machine's configuration, then `https://app.draugr.dev`. Login prints the server first, and sends the hosted server no hostname unless you name it. Other commands never fall back to it.

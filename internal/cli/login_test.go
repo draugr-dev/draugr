@@ -5,10 +5,12 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
 	"os"
+	"path/filepath"
 	"strings"
 	"sync"
 	"testing"
@@ -126,7 +128,7 @@ func TestLoginApproved(t *testing.T) {
 	store := &memoryLogins{}
 	useLogins(t, store)
 	var out bytes.Buffer
-	if err := runLogin(context.Background(), &out, "https://draugr.example"); err != nil {
+	if err := runLogin(context.Background(), &out, "https://draugr.example", false); err != nil {
 		t.Fatal(err)
 	}
 	if out.String() != loginOutput {
@@ -152,7 +154,7 @@ func TestLoginNotApproved(t *testing.T) {
 			store := &memoryLogins{}
 			useLogins(t, store)
 			var out bytes.Buffer
-			err := runLogin(context.Background(), &out, "https://draugr.example")
+			err := runLogin(context.Background(), &out, "https://draugr.example", false)
 			if err == nil || err.Error() != want {
 				t.Errorf("err = %v, want %q", err, want)
 			}
@@ -169,7 +171,7 @@ func TestALoginTheKeychainWillNotKeepIsRevoked(t *testing.T) {
 	s := loginAt(t, "approved")
 	useLogins(t, &memoryLogins{setErr: &login.KeychainError{Err: errors.New("no secret service")}})
 	var out bytes.Buffer
-	err := runLogin(context.Background(), &out, "https://draugr.example")
+	err := runLogin(context.Background(), &out, "https://draugr.example", false)
 	if !errors.Is(err, login.ErrNoKeychain) || !strings.Contains(err.Error(), "not stored · token revoked") {
 		t.Errorf("err = %v", err)
 	}
@@ -182,7 +184,7 @@ func TestALoginTheKeychainWillNotKeepIsRevoked(t *testing.T) {
 
 	s.outcome = "revoke-fails"
 	s.polls = 0
-	err = runLogin(context.Background(), &out, "https://draugr.example")
+	err = runLogin(context.Background(), &out, "https://draugr.example", false)
 	if !errors.Is(err, login.ErrNoKeychain) || !strings.Contains(err.Error(), "revoke") {
 		t.Errorf("a failed revocation is said too: %v", err)
 	}
@@ -192,7 +194,7 @@ func TestLoginOffline(t *testing.T) {
 	netpolicy.SetOffline(true)
 	t.Cleanup(func() { netpolicy.SetOffline(false) })
 	var out bytes.Buffer
-	err := runLogin(context.Background(), &out, "https://draugr.example")
+	err := runLogin(context.Background(), &out, "https://draugr.example", false)
 	var refused *netpolicy.RefusedError
 	if !errors.As(err, &refused) {
 		t.Errorf("err = %v", err)
@@ -200,7 +202,7 @@ func TestLoginOffline(t *testing.T) {
 }
 
 func TestLoginRefusesPlainHTTP(t *testing.T) {
-	err := runLogin(context.Background(), &bytes.Buffer{}, "http://draugr.example")
+	err := runLogin(context.Background(), &bytes.Buffer{}, "http://draugr.example", false)
 	if err == nil || !strings.Contains(err.Error(), "not https") {
 		t.Errorf("err = %v", err)
 	}
@@ -272,19 +274,84 @@ func TestLogout(t *testing.T) {
 }
 
 func TestServerArg(t *testing.T) {
+	loginConfig(t, "", "")
 	t.Setenv("DRAUGR_API_URL", "")
-	if _, err := serverArg(nil); err == nil || !strings.Contains(err.Error(), "$DRAUGR_API_URL") {
-		t.Errorf("err = %v", err)
+	if s, _, err := serverArg(nil); err != nil || s != hostedServer {
+		t.Errorf("nothing names a server: %q, %v", s, err)
 	}
-	if _, err := serverArg([]string{"draugr.example"}); err == nil {
+	// A script's unset variable is not a request for the hosted server.
+	for _, empty := range []string{"", "  "} {
+		if s, _, err := serverArg([]string{empty}); err == nil {
+			t.Errorf("an empty argument signs in to %q", s)
+		}
+	}
+	if _, _, err := serverArg([]string{"draugr.example"}); err == nil {
 		t.Error("an address with no scheme")
 	}
 	t.Setenv("DRAUGR_API_URL", "https://env.example/")
-	if s, err := serverArg(nil); err != nil || s != "https://env.example" {
+	if s, _, err := serverArg(nil); err != nil || s != "https://env.example" {
 		t.Errorf("%q, %v", s, err)
 	}
-	if s, err := serverArg([]string{"https://draugr.example"}); err != nil || s != "https://draugr.example" {
+	if s, _, err := serverArg([]string{"https://draugr.example"}); err != nil || s != "https://draugr.example" {
 		t.Errorf("%q, %v", s, err)
+	}
+}
+
+// loginConfig writes the machine's and the project's configuration for one test, each where its text
+// is not empty, and puts the test in the project's directory.
+func loginConfig(t *testing.T, machine, project string) {
+	t.Helper()
+	home, wd := t.TempDir(), t.TempDir()
+	t.Setenv("HOME", home)
+	t.Setenv("USERPROFILE", home)
+	t.Setenv("DRAUGR_CONFIG", "")
+	t.Chdir(wd)
+	for path, text := range map[string]string{
+		filepath.Join(home, ".draugr", "config.yaml"): machine,
+		filepath.Join(wd, "draugr.config.yaml"):       project,
+	} {
+		if text == "" {
+			continue
+		}
+		if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, []byte(text), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+func TestAMachinesConfigurationNamesTheServerToSignInTo(t *testing.T) {
+	t.Setenv("DRAUGR_API_URL", "")
+	loginConfig(t, "publish:\n  apiUrl: https://machine.example/\n", "publish:\n  apiUrl: https://project.example\n")
+	if s, _, err := serverArg(nil); err != nil || s != "https://machine.example" {
+		t.Errorf("%q, %v; want the machine's server", s, err)
+	}
+	t.Setenv("DRAUGR_API_URL", "https://env.example")
+	if s, _, err := serverArg(nil); err != nil || s != "https://env.example" {
+		t.Errorf("%q, %v; want the environment's", s, err)
+	}
+	if s, _, err := serverArg([]string{"https://named.example"}); err != nil || s != "https://named.example" {
+		t.Errorf("%q, %v; want the argument", s, err)
+	}
+}
+
+func TestARepositoryDoesNotChooseWhereAPersonSignsIn(t *testing.T) {
+	t.Setenv("DRAUGR_API_URL", "")
+	loginConfig(t, "", "publish:\n  apiUrl: https://project.example\n")
+	if s, _, err := serverArg(nil); err != nil || s != hostedServer {
+		t.Errorf("%q, %v; want %s", s, err, hostedServer)
+	}
+}
+
+func TestAConfigurationThatCannotBeReadStopsTheLogin(t *testing.T) {
+	// It may name the organization's own server, so signing in to the hosted one instead would be a
+	// guess.
+	t.Setenv("DRAUGR_API_URL", "")
+	loginConfig(t, "publish: [\n", "")
+	if s, _, err := serverArg(nil); err == nil {
+		t.Errorf("signs in to %q with a configuration it could not read", s)
 	}
 }
 
@@ -311,13 +378,128 @@ func TestLoginCommandsAreWired(t *testing.T) {
 	if err := root.ExecuteContext(context.Background()); err != nil || len(store.held) != 0 {
 		t.Errorf("logout: %v, held %v", err, store.held)
 	}
-	for _, args := range [][]string{{"login"}, {"logout"}} {
+	// With no server named anywhere, both commands act on the hosted one.
+	loginConfig(t, "", "")
+	for i, args := range [][]string{{"login"}, {"logout"}} {
 		root = newRootCommand()
+		out.Reset()
 		root.SetOut(&out)
 		root.SetErr(&out)
 		root.SetArgs(args)
-		if err := root.ExecuteContext(context.Background()); err == nil {
-			t.Errorf("%v with no server and no $DRAUGR_API_URL", args)
+		if err := root.ExecuteContext(context.Background()); err != nil {
+			t.Errorf("%v: %v", args, err)
+		}
+		if _, held := store.held[hostedServer]; held != (i == 0) || len(store.held) != 1-i {
+			t.Errorf("after %v, held %v", args, store.held)
+		}
+		if i == 0 && !strings.HasPrefix(out.String(), loginDefaultOutput) {
+			t.Errorf("a bare login does not say it took the default:\n%s", out.String())
+		}
+	}
+}
+
+// loginDefaultOutput is what a bare `draugr login` prints. The reference quotes it.
+const loginDefaultOutput = "LOGIN  https://app.draugr.dev\n" +
+	"  default  for your own server, run `draugr login <server>` or set $DRAUGR_API_URL\n"
+
+// requestSeen records what was on the screen, and the device name sent, when a login's first request
+// went out.
+type requestSeen struct {
+	next    http.RoundTripper
+	out     *bytes.Buffer
+	printed string
+	device  string
+}
+
+func (r *requestSeen) RoundTrip(req *http.Request) (*http.Response, error) {
+	if req.URL.Path == "/v1/device/code" {
+		r.printed = r.out.String()
+		body, err := req.GetBody()
+		if err != nil {
+			return nil, err
+		}
+		raw, err := io.ReadAll(body)
+		if err != nil {
+			return nil, err
+		}
+		form, err := url.ParseQuery(string(raw))
+		if err != nil {
+			return nil, err
+		}
+		r.device = form.Get("device_name")
+	}
+	return r.next.RoundTrip(req)
+}
+
+// The server is on the screen before anything is sent to it. Where nobody named it, the line says
+// how to choose another and the request leaves the machine's hostname out.
+func TestTheServerIsNamedBeforeItIsContacted(t *testing.T) {
+	for _, tc := range []struct {
+		server    string
+		byDefault bool
+		printed   string
+		device    string
+	}{
+		{hostedServer, true, loginDefaultOutput, "unnamed"},
+		{hostedServer, false, "LOGIN  https://app.draugr.dev\n", "build-01.corp.example"},
+		{"https://draugr.example", false, "LOGIN  https://draugr.example\n", "build-01.corp.example"},
+	} {
+		loginAt(t, "approved")
+		useLogins(t, &memoryLogins{})
+		var out bytes.Buffer
+		seen := &requestSeen{out: &out}
+		inner := loginClient
+		loginClient = func(server string) (login.Client, error) {
+			c, err := inner(server)
+			if err == nil {
+				seen.next, c.HTTP.Transport = c.HTTP.Transport, seen
+			}
+			return c, err
+		}
+		if err := runLogin(context.Background(), &out, tc.server, tc.byDefault); err != nil {
+			t.Fatal(err)
+		}
+		if seen.printed != tc.printed {
+			t.Errorf("%s by default %v: printed before the first request:\n%s\nwant:\n%s", tc.server, tc.byDefault, seen.printed, tc.printed)
+		}
+		if seen.device != tc.device {
+			t.Errorf("%s by default %v: sent the device name %q, want %q", tc.server, tc.byDefault, seen.device, tc.device)
+		}
+	}
+}
+
+// A login held for the hosted server stays unused where the descriptor names no server, and is sent
+// where the descriptor names that one.
+func TestALoginToTheHostedServerIsSentOnlyWhereTheDescriptorNamesIt(t *testing.T) {
+	loginConfig(t, "", "")
+	t.Setenv("DRAUGR_API_URL", "")
+	t.Setenv("DRAUGR_API_TOKEN", "")
+	useLogins(t, &memoryLogins{held: map[string]login.Login{hostedServer: {
+		Server: hostedServer, Token: "drgl_secret", Expires: time.Now().Add(time.Hour)}}})
+	var sent []string
+	prev := policyChecker
+	policyChecker = func(_ context.Context, dest publish.APIDestination, _ string) (skald.PolicyOutcome, error) {
+		sent = append(sent, dest.Endpoint)
+		return skald.PolicyOutcome{Schema: 1, Outcome: "none"}, nil
+	}
+	t.Cleanup(func() { policyChecker = prev })
+	for _, tc := range []struct {
+		url  string
+		want int
+	}{{"", 0}, {"https://draugr.example", 0}, {hostedServer, 1}} {
+		sent = nil
+		m, err := saga.Load([]byte(publishingSaga))
+		if err != nil {
+			t.Fatal(err)
+		}
+		for i := range m.Config.Publishers {
+			m.Config.Publishers[i].URL = tc.url
+		}
+		if _, err := checkOrgPolicy(context.Background(), m, "", ""); err != nil {
+			t.Fatal(err)
+		}
+		if len(sent) != tc.want {
+			t.Errorf("descriptor url %q: sent to %v, want %d", tc.url, sent, tc.want)
 		}
 	}
 }
@@ -409,6 +591,7 @@ func TestTheReferenceQuotesTheLoginOutput(t *testing.T) {
 	}
 	for _, want := range []string{
 		"$ draugr login https://draugr.example\n" + loginOutput,
+		"$ draugr login\n" + loginDefaultOutput,
 		doctorLoginOutput,
 		"denied · ABCD-EFGH · nothing stored",
 		"expired · ABCD-EFGH · not approved within 15m · run `draugr login https://draugr.example` again",
