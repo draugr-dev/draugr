@@ -18,39 +18,27 @@ _Nothing yet._
 
 - **A report names the one release that clears a finding.** A package finding in `results.sarif` now carries `fixedRelease`, and so does each finding `report.json` lists with `--min-priority`. It is chosen by the ecosystem's own version order, so a tool reading the report no longer has to order the scanner's list. Absent where there is no fix or Draugr cannot choose.
 
-- **A `snyk-json` Go finding is named by the module the checkout's `go.mod` requires**, such as `golang.org/x/text`, rather than the package Snyk names, so it merges with Trivy's and govulncheck's copy of the advisory and takes govulncheck's reachability. Snyk's package stays in the detail.
-
 - **Each release attaches the demo scan's Markdown report and SARIF**, as `draugr-demo-report.md` and `draugr-demo-results.sarif`, beside `draugr-demo-report.html`. All three come from one scan by the release's own binary.
 
-- **Classify each Dockerfile, Compose service and Kubernetes workload on its own.** `draugr init --per-deployable` writes a component for each, with the source it builds from and the image it runs, plus a root component for the rest. Go code two deployables share is on both. `draugr classify` shows what deploys each component when it asks about exposure and criticality.
+- **`draugr init --per-deployable` writes a component for each Dockerfile, Compose service and Kubernetes workload**, with the source it builds from and the image it runs, plus a root component for the rest. Go code two deployables share is on both. When `draugr classify` asks about a component's exposure and criticality, it shows what deploys it.
 
-- **Import Snyk Open Source's JSON with `format: snyk-json`.** Each finding gets the versions that fix it, the dependency that brings it in, and its CVE, so KEV and EPSS reach it. Snyk's policy ignores are honored as the tool's suppressions, and any imported tool's suppression counts again once its expiry has passed.
+- **Import Snyk Open Source's JSON with `format: snyk-json`.** Each finding gets the versions that fix it, the dependency that brings it in, and its CVE, so KEV and EPSS reach it. Snyk's policy ignores are honored as the tool's suppressions, and a suppression from any imported tool stops applying once its expiry date passes.
+
+- **A `snyk-json` Go finding is named by the module the checkout's `go.mod` requires**, such as `golang.org/x/text`, rather than the package Snyk names, so it merges with Trivy's and govulncheck's copy of the advisory and takes govulncheck's reachability. Snyk's package stays in the detail.
 
 - **Keep findings out of a CI log anyone can read.** `draugr scan --view verdict` prints the verdict, the count in each band, each control's result and where the reports went, naming no rule, file or package. `draugr diff --view verdict` prints and posts the gate and the new and fixed counts. Reports, JSON, SARIF and publishers keep every finding.
 
 ### Changed
 
-- **A GitHub Actions shell injection only people with write access can reach now ranks P4.** Where a workflow step inserts only the event's name, the kind of ref, or a hand-dispatched workflow's inputs, with written defaults such as `inputs.channel || 'dev'`, and no workflow dispatches others, Semgrep's `run-shell-injection` finding is marked `↓ write access only`. `config.controls.sast.semgrep.writeAccessInputs: report` keeps its band.
+- **A GitHub Actions shell injection only people with write access can reach now ranks P4.** Semgrep's `run-shell-injection` finding is marked `↓ write access only` where the step inserts only the event's name, the kind of ref, or a hand-dispatched workflow's inputs with written defaults such as `inputs.channel || 'dev'`, and no workflow in the repository dispatches others. `config.controls.sast.semgrep.writeAccessInputs: report` keeps the finding in its original band.
 
-- **A run gated with `failOnCaveats: [unread-files]` now fails where a `.gitleaksignore` entry that names a commit cannot apply**, as in a shallow clone of a remote, which has no history to match it in. Add the entry again without its commit, as the run says, or scan with `history: true`.
+- **A run gated with `failOnCaveats: [unread-files]` now fails where a `.gitleaksignore` entry that names a commit cannot apply**, as in a shallow clone of a remote, which has no history to match it in. Add a copy of the entry without its commit beside the original, as the run says, or scan with `history: true`.
 
-- **`draugr login` needs no address for the hosted server.** With none given, `draugr login` and `draugr logout` use `$DRAUGR_API_URL`, then `publish.apiUrl` in your machine's configuration, then `https://app.draugr.dev`. Login prints the server first, and sends the hosted server no hostname unless you name it. Other commands never fall back to it.
+- **`draugr login` needs no address for the hosted server.** With none given, `draugr login` and `draugr logout` use `$DRAUGR_API_URL`, then `publish.apiUrl` in your machine's configuration, then `https://app.draugr.dev`. Login prints which server it uses before anything else, and sends the hosted server no hostname unless you give one. Other commands never fall back to it.
 
-- **`draugr tools install` fetches cosign 3.1.7**, which was pinned at 3.1.6.
-
-- **`draugr tools install` fetches grype 0.124.0**, which was pinned at 0.122.1.
-
-- **`draugr tools install` fetches osv-scanner 2.8.0**, which was pinned at 2.7.1.
-
-- **`draugr tools install` fetches retire 6.1.3**, which was pinned at 6.1.2.
-
-- **`draugr tools install` fetches semgrep 1.190.0**, which was pinned at 1.189.0.
-
-- **`draugr tools install` fetches syft 1.58.0**, which was pinned at 1.57.2.
+- **`draugr tools install` fetches newer scanners**: cosign 3.1.7 (was 3.1.6), grype 0.124.0 (was 0.122.1), osv-scanner 2.8.0 (was 2.7.1), retire 6.1.3 (was 6.1.2), semgrep 1.190.0 (was 1.189.0) and syft 1.58.0 (was 1.57.2). The `kics` scanner runs KICS 2.2.3 (was 2.2.1).
 
 - **On a public repository, the GitHub Action keeps findings out of its log by default.** The log, a fork's job summary and the diff-mode comment show the gate's verdict and the count in each priority band, since anyone signed in to GitHub can read them. Reports and code scanning still get every finding. Set `log: findings` for the previous output.
-
-- **The `kics` scanner runs KICS 2.2.3**, which was pinned at 2.2.1.
 
 ### Fixed
 
@@ -60,9 +48,9 @@ _Nothing yet._
 
 - **A KICS finding is no longer counted under Trivy's finding about another container.** Where KICS reports a setting at a line inside a neighboring Pod, Draugr pairs the two only when both name the same Pod and container, so "also found by KICS" is about that row's own container. A finding that names neither is still matched by its line.
 
-- **An image scan ranks a kernel advisory on a kernel headers package, such as `linux-libc-dev`, at P4 whichever scanner found it, since the package holds no kernel code.** The row is marked `↓ kernel headers` and names the kernel source it was matched through, Signals counts these findings, and Grype's copies are listed rather than left out.
+- **An image scan ranks a kernel advisory on a kernel headers package, such as `linux-libc-dev`, at P4 whichever scanner found it.** The package holds no kernel code. The row is marked `↓ kernel headers` and names the kernel source it was matched through, These findings are counted under Signals, and Grype's copies are now listed instead of dropped.
 
-- **An imported SARIF file with a run per repository counts each repository's findings.** Where one file's runs name different repositories of a component, a result reported in both is a finding in each, rather than one finding with the other stated as a repeat. Findings from a file about one repository keep their fingerprints.
+- **An imported SARIF file with a run per repository counts each repository's findings.** Where one file's runs name different repositories of a component, a result reported in both is now a finding in each, instead of one finding that lists the other as a repeat. Findings from a file about one repository keep their fingerprints.
 
 - **Snyk Open Source findings imported from SARIF are checked against KEV and EPSS.** Draugr reads the CVEs Snyk states in each rule's description, so a Snyk finding whose CVE is on the KEV catalog is escalated to critical, and the import no longer reports every Snyk finding as naming no CVE.
 
