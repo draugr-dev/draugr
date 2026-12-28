@@ -43,6 +43,9 @@ type draugrTLSScanner struct {
 	// probeSuites performs one handshake from TLS 1.0 to maxVer offering only the given suites, to ask
 	// whether the server accepts any of them. Injected for the same reason as probe.
 	probeSuites func(ctx context.Context, addr string, serverName string, maxVer uint16, suites []uint16) (tls.ConnectionState, error)
+	// probeTLS13Classic performs one TLS 1.3 handshake offering no post-quantum key share, for a server
+	// or middlebox that drops a handshake carrying one. Injected for the same reason as probe.
+	probeTLS13Classic func(ctx context.Context, addr string, serverName string) (tls.ConnectionState, error)
 	// now supplies the current time (certificate expiry math); injected for deterministic tests.
 	now func() time.Time
 	// verify verifies a chain the handshakes received, at a time. verifyChain, against the system's
@@ -123,8 +126,8 @@ func NewTLSProbe() plugin.Scanner {
 			ConfigSchema: json.RawMessage(draugrTLSConfigSchema),
 			Effects: []plugin.Effect{{
 				Kind: plugin.EffectNetwork,
-				Detail: "opens TLS connections to the endpoint, one handshake per protocol version tested, one at " +
-					"TLS 1.2 alone when the first fails and an older version answers, one per " +
+				Detail: "opens TLS connections to the endpoint, one handshake per protocol version tested, " +
+					"retries without a post-quantum key exchange when one offering TLS 1.3 fails, one per " +
 					"weak cipher-suite family (RC4, 3DES, RSA key exchange, CBC), plus one offering insecure cipher " +
 					"suites if the endpoint refuses the current ones",
 			}},
@@ -132,10 +135,11 @@ func NewTLSProbe() plugin.Scanner {
 		probe:             dialTLS,
 		probeLegacySuites: dialTLSLegacySuites,
 		probeSuites: func(ctx context.Context, addr, serverName string, maxVer uint16, suites []uint16) (tls.ConnectionState, error) {
-			return dialTLSWith(ctx, addr, serverName, tls.VersionTLS10, maxVer, suites)
+			return dialTLSWith(ctx, addr, serverName, tls.VersionTLS10, maxVer, suites, nil)
 		},
-		now:    time.Now,
-		verify: verifyChain,
+		probeTLS13Classic: dialTLS13Classic,
+		now:               time.Now,
+		verify:            verifyChain,
 	}
 }
 
@@ -195,7 +199,23 @@ func (s draugrTLSScanner) Scan(ctx context.Context, target plugin.Target, cfg pl
 	state, err := s.probe(ctx, addr, serverName, tls.VersionTLS12, tls.VersionTLS13)
 	keep(state)
 	var results []sarif.Result
+	modernAnswered := err == nil
 	if err != nil {
+		// One failure is not a refusal. A reset or a timeout says nothing about the protocols the server
+		// speaks, and Go offers a post-quantum key share with TLS 1.3 that some servers or middleboxes
+		// drop. So ask again without it: capped at TLS 1.2, then at TLS 1.3 for a server speaking only that.
+		retryState, retryErr := s.probe(ctx, addr, serverName, tls.VersionTLS12, tls.VersionTLS12)
+		keep(retryState)
+		if unreachable(err) && unreachable(retryErr) {
+			return sarif.Report{}, fmt.Errorf("draugr-tls: connect %s: %w", addr, err)
+		}
+		if retryErr != nil {
+			retryState, retryErr = s.probeTLS13Classic(ctx, addr, serverName)
+			keep(retryState)
+		}
+		modernAnswered = retryErr == nil
+	}
+	if !modernAnswered {
 		// The server may refuse TLS 1.2+ because it only speaks deprecated versions, the worst case, and
 		// a finding rather than an error. Retry on the legacy range before giving up.
 		legacyState, legacyErr := s.probe(ctx, addr, serverName, tls.VersionTLS10, tls.VersionTLS11)
@@ -223,14 +243,7 @@ func (s draugrTLSScanner) Scan(ctx context.Context, target plugin.Target, cfg pl
 			}
 			return sarif.Report{}, fmt.Errorf("draugr-tls: connect %s: %w", addr, err)
 		}
-		// The baseline's failure is a refusal only if a second, smaller handshake fails too. A reset or a
-		// timeout on one connection says nothing about the protocols the server speaks, and a handshake
-		// capped at TLS 1.2 is also one without the post-quantum key share, which Go offers only in
-		// TLS 1.3 and which some servers or middleboxes drop. The server that answers it speaks TLS 1.2.
-		retryState, retryErr := s.probe(ctx, addr, serverName, tls.VersionTLS12, tls.VersionTLS12)
-		keep(retryState)
 		switch {
-		case retryErr == nil:
 		case chain != nil && weakSignature(chain[0].SignatureAlgorithm):
 			modernRefusedOnSignature = true
 		default:
@@ -281,9 +294,12 @@ func (s draugrTLSScanner) Scan(ctx context.Context, target plugin.Target, cfg pl
 	}) || modernRefusedOnSignature
 	results = append(results, s.familyFindings(ctx, addr, serverName, host.URL, acceptedOld)...)
 
-	// TLS 1.3 support is a positive signal; note (not a failure) when it's absent.
+	// TLS 1.3 support is a positive signal; note (not a failure) when it's absent, which takes two
+	// failures: a server can drop the post-quantum key share and speak TLS 1.3 without it.
 	if _, err := s.probe(ctx, addr, serverName, tls.VersionTLS13, tls.VersionTLS13); err != nil {
-		results = append(results, noTLS13Finding(host.URL))
+		if _, err := s.probeTLS13Classic(ctx, addr, serverName); err != nil {
+			results = append(results, noTLS13Finding(host.URL))
+		}
 	}
 
 	return report(results), nil
@@ -675,7 +691,7 @@ func tlsAddress(raw string) (addr, serverName string, err error) {
 // dialTLS performs a handshake constrained to [minVer,maxVer] and returns the connection state.
 // Verification is left on: a certificate error is a finding, and the caller classifies it.
 func dialTLS(ctx context.Context, addr, serverName string, minVer, maxVer uint16) (tls.ConnectionState, error) {
-	return dialTLSWith(ctx, addr, serverName, minVer, maxVer, nil)
+	return dialTLSWith(ctx, addr, serverName, minVer, maxVer, nil, nil)
 }
 
 // dialTLSLegacySuites performs a handshake from TLS 1.0 to 1.2 offering every cipher suite Go
@@ -688,11 +704,25 @@ func dialTLSLegacySuites(ctx context.Context, addr, serverName string) (tls.Conn
 			suites = append(suites, cs.ID)
 		}
 	}
-	return dialTLSWith(ctx, addr, serverName, tls.VersionTLS10, tls.VersionTLS12, suites)
+	return dialTLSWith(ctx, addr, serverName, tls.VersionTLS10, tls.VersionTLS12, suites, nil)
 }
 
-// dialTLSWith is dialTLS offering the given cipher suites, or Go's defaults where suites is nil.
-func dialTLSWith(ctx context.Context, addr, serverName string, minVer, maxVer uint16, suites []uint16) (tls.ConnectionState, error) {
+// dialTLS13Classic performs a TLS 1.3 handshake offering only the elliptic-curve key exchanges, and so
+// none of the post-quantum ones Go adds by default.
+func dialTLS13Classic(ctx context.Context, addr, serverName string) (tls.ConnectionState, error) {
+	return dialTLSWith(ctx, addr, serverName, tls.VersionTLS13, tls.VersionTLS13, nil,
+		[]tls.CurveID{tls.X25519, tls.CurveP256, tls.CurveP384, tls.CurveP521})
+}
+
+// unreachable reports whether a probe failed before any handshake, in opening the TCP connection.
+func unreachable(err error) bool {
+	var op *net.OpError
+	return errors.As(err, &op) && op.Op == "dial"
+}
+
+// dialTLSWith is dialTLS offering the given cipher suites and key exchanges, or Go's defaults where
+// either is nil.
+func dialTLSWith(ctx context.Context, addr, serverName string, minVer, maxVer uint16, suites []uint16, curves []tls.CurveID) (tls.ConnectionState, error) {
 	// The chain the server sent, kept even when the handshake fails after it: a key Go refuses to
 	// use fails the handshake once the certificate has arrived, and the certificate is the finding.
 	var received []*x509.Certificate
@@ -701,10 +731,11 @@ func dialTLSWith(ctx context.Context, addr, serverName string, minVer, maxVer ui
 		// The probe does not verify the chain in the handshake; verifyChain verifies it apart.
 		// nosemgrep: problem-based-packs.insecure-transport.go-stdlib.bypass-tls-verification.bypass-tls-verification
 		Config: &tls.Config{ // MinVersion is set per probe: we must attempt old versions to detect them
-			ServerName:   serverName,
-			MinVersion:   minVer,
-			MaxVersion:   maxVer,
-			CipherSuites: suites, // #nosec G402 -- offering insecure suites is how a server accepting only them is found
+			ServerName:       serverName,
+			MinVersion:       minVer,
+			MaxVersion:       maxVer,
+			CipherSuites:     suites, // #nosec G402 -- offering insecure suites is how a server accepting only them is found
+			CurvePreferences: curves,
 			// Nothing is sent over these connections, and the chain is verified apart, in
 			// chainFindings, so a host whose certificate fails still has its protocols tested.
 			InsecureSkipVerify: true, // #nosec G402 -- a probe, not a client: the chain is verified by verifyChain

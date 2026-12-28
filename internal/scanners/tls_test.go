@@ -11,7 +11,10 @@ import (
 	"crypto/x509/pkix"
 	"errors"
 	"math/big"
+	"net"
+	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -90,6 +93,9 @@ func newTestScanner(probe func(context.Context, string, string, uint16, uint16) 
 	// sets its own.
 	s.verify = func([]*x509.Certificate, time.Time) error { return nil }
 	s.probeSuites = func(context.Context, string, string, uint16, []uint16) (tls.ConnectionState, error) {
+		return tls.ConnectionState{}, refusal()
+	}
+	s.probeTLS13Classic = func(context.Context, string, string) (tls.ConnectionState, error) {
 		return tls.ConnectionState{}, refusal()
 	}
 	return s
@@ -236,6 +242,106 @@ func TestTLSProbeRetriesAModernHandshakeBeforeCallingItRefused(t *testing.T) {
 	}
 	if !hasRule(rep, "tls-deprecated-protocol") {
 		t.Errorf("want the deprecated versions it accepts still reported, got %v", ruleIDs(rep))
+	}
+}
+
+// Some servers and middleboxes reset a handshake carrying a post-quantum key share and serve the same
+// protocol versions without it. Such a server is scanned like any other: its certificate is read, and
+// no version it speaks is reported as missing.
+func TestTLSProbeReadsAServerThatResetsAPostQuantumHandshake(t *testing.T) {
+	for _, tc := range []struct {
+		name           string
+		minVer, maxVer uint16
+		want, not      []string
+	}{
+		{"TLS 1.2 and 1.3", tls.VersionTLS12, tls.VersionTLS13,
+			[]string{"tls-cert-expiring"}, []string{"tls-no-tls13", "tls-modern-unsupported", "tls-deprecated-protocol"}},
+		{"TLS 1.3 alone", tls.VersionTLS13, tls.VersionTLS13,
+			[]string{"tls-cert-expiring"}, []string{"tls-no-tls13", "tls-modern-unsupported", "tls-deprecated-protocol"}},
+		{"TLS 1.0 to 1.3", tls.VersionTLS10, tls.VersionTLS13,
+			[]string{"tls-cert-expiring", "tls-deprecated-protocol"}, []string{"tls-no-tls13", "tls-modern-unsupported"}},
+		{"TLS 1.0 and 1.1", tls.VersionTLS10, tls.VersionTLS11,
+			[]string{"tls-cert-expiring", "tls-modern-unsupported", "tls-no-tls13"}, nil},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			addr, resets := postQuantumResetter(t, tc.minVer, tc.maxVer)
+			s := NewTLSProbe().(draugrTLSScanner)
+			s.now = func() time.Time { return testNow }
+			s.verify = func([]*x509.Certificate, time.Time) error { return nil }
+
+			rep, err := s.Scan(context.Background(), plugin.HostTarget{URL: "https://" + addr}, nil)
+			if err != nil {
+				t.Fatalf("scan: %v", err)
+			}
+			if resets.Load() == 0 {
+				t.Fatal("no handshake carried a post-quantum key share, so the server reset nothing")
+			}
+			for _, id := range tc.want {
+				if !hasRule(rep, id) {
+					t.Errorf("want %s, got %v", id, ruleIDs(rep))
+				}
+			}
+			for _, id := range tc.not {
+				if hasRule(rep, id) {
+					t.Errorf("%s is false of this server: %v", id, ruleIDs(rep))
+				}
+			}
+		})
+	}
+}
+
+// postQuantumResetter serves TLS on loopback between the two versions and resets any handshake that
+// offers X25519MLKEM768. It returns its address and how many handshakes it has reset.
+func postQuantumResetter(t *testing.T, minVer, maxVer uint16) (string, *atomic.Int32) {
+	t.Helper()
+	key := rsaKey(t, 2048)
+	cert := makeCert(t, testNow.Add(20*24*time.Hour), x509.SHA256WithRSA, key)
+	cfg := &tls.Config{MinVersion: minVer, MaxVersion: maxVer,
+		Certificates: []tls.Certificate{{Certificate: [][]byte{cert.Raw}, PrivateKey: key}}}
+	ln, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = ln.Close() })
+	var resets atomic.Int32
+	cfg.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
+		if !slices.Contains(hello.SupportedCurves, tls.X25519MLKEM768) {
+			return nil, nil
+		}
+		resets.Add(1)
+		if c, ok := hello.Conn.(*net.TCPConn); ok {
+			_ = c.SetLinger(0)
+		}
+		_ = hello.Conn.Close()
+		return nil, errors.New("reset")
+	}
+	go func() {
+		for {
+			c, err := ln.Accept()
+			if err != nil {
+				return
+			}
+			go func() {
+				defer func() { _ = c.Close() }()
+				_ = tls.Server(c, cfg).Handshake()
+			}()
+		}
+	}()
+	return ln.Addr().String(), &resets
+}
+
+// A host nothing connects to fails before any handshake, so no protocol version is tried on it twice.
+func TestTLSProbeStopsWhenNothingConnects(t *testing.T) {
+	probes := 0
+	s := newTestScanner(func(context.Context, string, string, uint16, uint16) (tls.ConnectionState, error) {
+		probes++
+		return tls.ConnectionState{}, &net.OpError{Op: "dial", Err: errors.New("connection refused")}
+	})
+	if _, err := s.Scan(context.Background(), plugin.HostTarget{URL: "https://example.test"}, nil); err == nil {
+		t.Error("an unreachable host should be a scan error")
+	}
+	if probes != 2 {
+		t.Errorf("opened %d connections to a host nothing connects to, want 2", probes)
 	}
 }
 
