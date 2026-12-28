@@ -269,7 +269,7 @@ func newToolsInstallCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&opts.force, "force", false,
 		"reinstall even when the pinned version is already present (repairs a modified binary)")
 	cmd.Flags().StringVar(&opts.saga, "saga", "",
-		"a descriptor, or a directory read as `draugr scan` reads it; install only the tools that scan will run")
+		"a descriptor, or a directory read as draugr scan reads it; install only the tools that scan will run")
 	cmd.Flags().BoolVar(&opts.all, "all", false,
 		"install every tool Draugr can provision, rather than what a descriptor here needs")
 	return cmd
