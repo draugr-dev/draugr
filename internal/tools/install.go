@@ -252,32 +252,32 @@ var installable = map[string]InstallSpec{
 
 	"gosec": {
 		Binary:  "gosec",
-		Version: "2.30.0",
+		Version: "2.31.0",
 		// gosec signs with a key-based (not keyless) cosign bundle, which the identity-based
 		// CosignSpec doesn't cover, SHA-256 pin only for now.
 		Assets: map[string]Asset{
 			"linux/amd64": {
-				URL:             "https://github.com/securego/gosec/releases/download/v2.30.0/gosec_2.30.0_linux_amd64.tar.gz",
+				URL:             "https://github.com/securego/gosec/releases/download/v2.31.0/gosec_2.31.0_linux_amd64.tar.gz",
 				URLTemplate:     "https://github.com/securego/gosec/releases/download/v{version}/gosec_{version}_linux_amd64.tar.gz",
-				SHA256:          "3fcce2c4e802ff4169217874602a7df355e9a37bcb6ffaa34b08f3d5f336cdfb",
+				SHA256:          "2b7a0a078ae4a524459181d8eec8fb993a171c6038ffc9c0b3e8d2223f0e5cf0",
 				BinaryInArchive: "gosec",
 			},
 			"linux/arm64": {
-				URL:             "https://github.com/securego/gosec/releases/download/v2.30.0/gosec_2.30.0_linux_arm64.tar.gz",
+				URL:             "https://github.com/securego/gosec/releases/download/v2.31.0/gosec_2.31.0_linux_arm64.tar.gz",
 				URLTemplate:     "https://github.com/securego/gosec/releases/download/v{version}/gosec_{version}_linux_arm64.tar.gz",
-				SHA256:          "0867994920453070a5d6a713e35921a3058473e5c3bf777fdd5a2d6f95313fda",
+				SHA256:          "719f8c98eebda2107dcf1a4f8140468f59e50dee786bd2d0c919b58d7784078f",
 				BinaryInArchive: "gosec",
 			},
 			"darwin/amd64": {
-				URL:             "https://github.com/securego/gosec/releases/download/v2.30.0/gosec_2.30.0_darwin_amd64.tar.gz",
+				URL:             "https://github.com/securego/gosec/releases/download/v2.31.0/gosec_2.31.0_darwin_amd64.tar.gz",
 				URLTemplate:     "https://github.com/securego/gosec/releases/download/v{version}/gosec_{version}_darwin_amd64.tar.gz",
-				SHA256:          "1b10b496954791f4b57448722f0cb93c0fa4aba24e9d286c0459dfde593e0898",
+				SHA256:          "648ffc2c2686776619991c4eff244188501f1a037255f6ed0fcc9d026d7ae667",
 				BinaryInArchive: "gosec",
 			},
 			"darwin/arm64": {
-				URL:             "https://github.com/securego/gosec/releases/download/v2.30.0/gosec_2.30.0_darwin_arm64.tar.gz",
+				URL:             "https://github.com/securego/gosec/releases/download/v2.31.0/gosec_2.31.0_darwin_arm64.tar.gz",
 				URLTemplate:     "https://github.com/securego/gosec/releases/download/v{version}/gosec_{version}_darwin_arm64.tar.gz",
-				SHA256:          "cac8c480673fc179798402b6d86efc12b6bcf11c18bcf377fda02cc55846dd97",
+				SHA256:          "7204ae488d15f537045421cf8b89b19d3fcdb72f1b1bf7d8c566cd11e1b32a1e",
 				BinaryInArchive: "gosec",
 			},
 		},
@@ -397,28 +397,28 @@ var installable = map[string]InstallSpec{
 	// same release. The checksums file is what checks a version other than the pinned one.
 	"osv-scanner": {
 		Binary:               "osv-scanner",
-		Version:              "2.8.0",
+		Version:              "2.8.1",
 		ChecksumsURLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_SHA256SUMS",
 		Assets: map[string]Asset{
 			"linux/amd64": {
-				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_amd64",
+				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_amd64",
 				URLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_linux_amd64",
-				SHA256:      "8ef2f8645e489d8801cfa658c6e7baca2a51e8972170a09e80bedd4ccb768494",
+				SHA256:      "57f5f728d1d2e5fe74c38e9e900d3ce707316b206360cfc3a798eb997d183b1f",
 			},
 			"linux/arm64": {
-				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_linux_arm64",
+				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_linux_arm64",
 				URLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_linux_arm64",
-				SHA256:      "ec0fa80a543d7d932b9dbc2e8dab5ccf683a10ca236dde51070509bb04a43f63",
+				SHA256:      "883a9bd165b837e92a745ec87d7a307d663420009f553d1a78415a399a7d63fc",
 			},
 			"darwin/amd64": {
-				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_darwin_amd64",
+				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_darwin_amd64",
 				URLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_darwin_amd64",
-				SHA256:      "50661472be93586c427e9bcb285663570e1498f1fa6524e3de539cf6fe23b784",
+				SHA256:      "a4c9f489224ef5e0696fb7bb4d85bacdf24b668107af0c072f91298d68662c45",
 			},
 			"darwin/arm64": {
-				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.0/osv-scanner_darwin_arm64",
+				URL:         "https://github.com/google/osv-scanner/releases/download/v2.8.1/osv-scanner_darwin_arm64",
 				URLTemplate: "https://github.com/google/osv-scanner/releases/download/v{version}/osv-scanner_darwin_arm64",
-				SHA256:      "43dae2cfd45e3ccddeef50218a098a89b35e6f72aad500b94095cea58fad3ee8",
+				SHA256:      "93c32a5854767fe0d99a5065ee082d9d9f62a20499b3dae2d0d7d21e62d84fe5",
 			},
 		},
 	},
