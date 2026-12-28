@@ -1,1 +1,0 @@
-- **The `kics` scanner runs KICS 2.2.3**, which was pinned at 2.2.1.

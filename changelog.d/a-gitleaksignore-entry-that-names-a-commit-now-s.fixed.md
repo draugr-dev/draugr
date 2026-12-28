@@ -1,1 +1,0 @@
-- **A `.gitleaksignore` entry that names a commit now sets aside the tree finding it was written for.** It applies where `git blame` shows the line last changed in that commit, fetching a local repository's history first. Elsewhere the run says how many entries set nothing aside, why, and the line to add beside each.
