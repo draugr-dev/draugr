@@ -56,3 +56,15 @@ func TestOtherSignersKeepTheirOwnWords(t *testing.T) {
 		t.Error("another rule's message was read as an unexpected signer")
 	}
 }
+
+// A signature from another issuer carries the identity the signer declares, so its row gives the two
+// issuers as the message does, and never names the signer as the one it is not.
+func TestAnotherIssuersRowNamesTheIssuers(t *testing.T) {
+	f := finding{priority: "P1", severity: "critical", ruleID: "provenance-unexpected-identity",
+		message: "Signer our-ci, wrong issuer: accounts.google.com, not token.actions.githubusercontent.com."}
+	var b bytes.Buffer
+	writeBlockHead(&b, tui.Plain(), f, 120)
+	if got := b.String(); strings.Contains(got, "· not ") || !strings.Contains(got, f.message) {
+		t.Errorf("the row reads:\n%s\nwant the message whole", got)
+	}
+}

@@ -58,7 +58,8 @@ no signer from that identity.
 
 Each value is read only from a refusal about its own field. cosign refuses an identity and an
 issuer in sentences of the same shape, `expected SAN value "…", got "…"` and `expected issuer value
-"…", got "…"`, and a finding names the identity found, never an issuer in its place.
+"…", got "…"`, and a finding never gives an issuer in the identity's place. Where the
+identity is the one the signer names and only the issuer differs, the finding gives both issuers.
 
 ### What the exit code means
 

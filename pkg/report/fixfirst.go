@@ -114,6 +114,8 @@ func writeBlockHead(w io.Writer, col tui.Painter, f finding, width int) {
 	switch {
 	case f.detail != "" && f.detail == f.message:
 		_, _ = fmt.Fprintln(w, "      "+elide(f.detail, room))
+	case anotherIssuer(f):
+		_, _ = fmt.Fprintln(w, "      "+elide(f.message, room))
 	case findingTitle(f) != "":
 		_, _ = fmt.Fprintln(w, "      "+elide(findingTitle(f), min(room, messageWidth)))
 	}
@@ -324,6 +326,14 @@ func unexpectedSigner(f finding) (who, expected string, ok bool) {
 		return "", "", false
 	}
 	return rest[:i], strings.TrimSuffix(rest[i+len(", not "):], "."), true
+}
+
+// anotherIssuer reports a provenance-unexpected-identity finding whose signature carries the declared
+// identity from another issuer, as the cosign scanner writes it. The two issuers are what the reader
+// compares and the expected one comes last, so the sentence takes the row's whole width.
+func anotherIssuer(f finding) bool {
+	return f.ruleID == "provenance-unexpected-identity" && strings.HasPrefix(f.message, "Signer ") &&
+		strings.Contains(f.message, ", wrong issuer: ")
 }
 
 // signingIdentity is a signing identity in width columns, under the keys a descriptor's GitHub signer

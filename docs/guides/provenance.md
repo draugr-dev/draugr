@@ -285,6 +285,14 @@ Where the line has no room for that, at 80 columns, it gives the workflow's file
 branch alone, `workflow release.yml · ref main`. An identity that is not a GitHub workflow's is
 printed as it is.
 
+Where the identity is the one the signer names and only the issuer differs, the message gives both
+issuers instead:
+
+    Signer our-ci, wrong issuer: accounts.google.com, not token.actions.githubusercontent.com.
+
+The same identity from another issuer is a different signer. Correct `issuer:` if you wrote the wrong
+one. Otherwise do not run the image until you know why another platform vouched for that identity.
+
 An image a signer covers and that carries no signature at all reports `provenance-unsigned`.
 
 Both land at the band the component earns. On a component declared public and critical that is P1;
