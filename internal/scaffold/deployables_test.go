@@ -760,3 +760,28 @@ func TestOtherRuntimeImageNeedsEveryStageToBeAnotherLanguage(t *testing.T) {
 		t.Errorf("no Dockerfile = %q, want \"\"", got)
 	}
 }
+
+// A Compose service assigned a profile is started only when the profile is active, so a plain
+// `docker compose up` leaves it out. It keeps its component, since a real service can carry a
+// profile too, and the comment beside its name says why it may not be deployed.
+func TestReadDeployablesFlagsAComposeServiceUnderAProfile(t *testing.T) {
+	t.Parallel()
+	got, _ := deployablesIn(t, map[string]string{
+		"web/Dockerfile":     "FROM scratch\n",
+		"fixture/Dockerfile": "FROM scratch\n",
+		"index/Dockerfile":   "FROM scratch\n",
+		"docker-compose.yml": "services:\n" +
+			"  web:\n    build: web\n" +
+			"  test-site:\n    build: fixture\n    profiles: [fixture]\n" +
+			"  semantic:\n    build: index\n    profiles: [indexing, pgvector-only]\n",
+	})
+	for _, want := range []string{
+		"# deployed by Compose service web\n",
+		"# deployed by Compose service test-site · may not be deployed: docker compose up starts it only with profile fixture · delete this component if nothing deploys it\n",
+		"# deployed by Compose service semantic · may not be deployed: docker compose up starts it only with one of profiles indexing, pgvector-only · delete this component if nothing deploys it\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+}
