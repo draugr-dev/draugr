@@ -47,8 +47,8 @@ firewalls and load balancers in front of them, drop a handshake that offers TLS 
 key exchange and accept one that does not, and a TLS 1.2 handshake does not offer it. A handshake
 that fails on the certificate is not sent again this way; the next section covers it, and the second
 request follows the same rule. When the second request fails too, the control ends in `ERROR` with
-that request's error. The second request can add up to 15 seconds, or 30 when the certificate
-fallback also runs.
+both requests' errors, the second after `retried at TLS 1.2`. The second request can add up to 15
+seconds, or 30 when the certificate fallback also runs.
 
 ### A certificate that fails verification
 
