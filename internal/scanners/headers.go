@@ -59,7 +59,7 @@ func NewHTTPHeaders() plugin.Scanner {
 			ConfigSchema: json.RawMessage(noScannerOptions),
 			Effects: []plugin.Effect{{
 				Kind:   plugin.EffectNetwork,
-				Detail: "sends an HTTP GET to the endpoint and follows its redirects, and sends it again at TLS 1.2 alone when the TLS handshake fails",
+				Detail: "sends an HTTP GET to the endpoint and follows its redirects, and sends it again at TLS 1.2 alone when the TLS handshake is reset, closed or times out",
 			}},
 		},
 		fetch:                 httpFetchHeaders,

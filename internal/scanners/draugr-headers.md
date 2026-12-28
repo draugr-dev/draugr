@@ -12,7 +12,7 @@ order: 10
   its response headers against the OWASP Secure Headers guidance.
 - **Status:** ✅ implemented
 - **Target:** a running endpoint (`HostTarget`), a component's `hosts:`
-- **Effects:** `network` (sends an HTTP GET to the endpoint and follows its redirects, and sends it again at TLS 1.2 alone when the TLS handshake fails)
+- **Effects:** `network` (sends an HTTP GET to the endpoint and follows its redirects, and sends it again at TLS 1.2 alone when the TLS handshake is reset, closed or times out)
 - **License / terms:** native Draugr code (Apache-2.0). [OWASP Secure Headers
   Project](https://owasp.org/www-project-secure-headers/) is a **reference only**, no code or
   data is bundled.
@@ -45,9 +45,10 @@ When the TLS handshake is reset, closed or times out, the scanner sends the requ
 TLS 1.2 as the highest version it offers, and judges the headers it gets back. Some servers, and the
 firewalls and load balancers in front of them, drop a handshake that offers TLS 1.3's post-quantum
 key exchange and accept one that does not, and a TLS 1.2 handshake does not offer it. A handshake
-that fails on the certificate is not sent again this way; the next section covers it. When the
-second request fails too, the control ends in `ERROR` with that request's error. The second request
-can add up to 15 seconds, the time one request is allowed.
+that fails on the certificate is not sent again this way; the next section covers it, and the second
+request follows the same rule. When the second request fails too, the control ends in `ERROR` with
+that request's error. The second request can add up to 15 seconds, or 30 when the certificate
+fallback also runs.
 
 ### A certificate that fails verification
 

@@ -552,7 +552,7 @@ The block below is from a run whose descriptor declares `allowEffects: [mutate]`
   "used": [
     {
       "kind": "network",
-      "detail": "sends an HTTP GET to the endpoint and follows its redirects, and sends it again at TLS 1.2 alone when the TLS handshake fails"
+      "detail": "sends an HTTP GET to the endpoint and follows its redirects, and sends it again at TLS 1.2 alone when the TLS handshake is reset, closed or times out"
     }
   ]
 }
