@@ -1,1 +1,0 @@
-- **The GitHub Action runs on a repository with no descriptor.** Leave out `saga`, or name a directory, and it scans zero-config, as `draugr scan` does. `tools: true` installs the scanners that scan runs, and `draugr tools install --saga <dir>` does the same on the command line.
