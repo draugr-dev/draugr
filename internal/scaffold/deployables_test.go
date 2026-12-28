@@ -1,7 +1,9 @@
 package scaffold
 
 import (
+	"os"
 	"os/exec"
+	"path/filepath"
 	"slices"
 	"strings"
 	"testing"
@@ -693,5 +695,66 @@ func TestNotDeployedReadsWholeWords(t *testing.T) {
 		if got := notDeployed(rel); got != want {
 			t.Errorf("notDeployed(%q) = %q, want %q", rel, got, want)
 		}
+	}
+}
+
+// A context inside a Go module lists the module's shared code, since a Go binary is often built from
+// the whole module outside Docker and copied into an image that shows no Go. Where every stage of the
+// Dockerfile starts from another language's runtime or a web server, a comment beside paths says the
+// code may not belong there; the code is listed either way, so no finding in it is lost.
+func TestSagaDeployablesSaysWhenAnImageBuildsFromAnotherLanguage(t *testing.T) {
+	t.Parallel()
+	got, _ := deployablesIn(t, map[string]string{
+		"go.mod":              "module example.com/shop\n",
+		"main.go":             "package main\n",
+		"internal/store/a.go": "package store\n",
+		"cmd/web/main.go":     "package main\n",
+		"cmd/web/Dockerfile":  "FROM scratch\nCOPY web /web\n",
+		"fake/app.py":         "print(1)\n",
+		"fake/Dockerfile":     "FROM python:3.13-slim\nCOPY app.py /\n",
+		"ui/index.html":       "<p>\n",
+		"ui/Dockerfile":       "FROM node:22 AS build\nRUN npm ci\nFROM nginx:1.27\nCOPY --from=build /out /usr/share/nginx/html\n",
+	})
+	for _, want := range []string{
+		"      - url: .\n        # internal, main.go: the Go module's shared code, but fake/Dockerfile builds from python:3.13-slim · delete them from paths if this image runs no Go\n        paths: [fake, go.mod, internal, main.go]\n",
+		"      - url: .\n        # internal, main.go: the Go module's shared code, but ui/Dockerfile builds from node:22 · delete them from paths if this image runs no Go\n        paths: [ui, go.mod, internal, main.go]\n",
+		"      - url: .\n        paths: [cmd/web, go.mod, internal, main.go]\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing\n%s\nin:\n%s", want, got)
+		}
+	}
+}
+
+// Which Dockerfiles count as building from another language: every stage, stages built on an
+// earlier stage aside, and nothing that cannot be read or that runs go.
+func TestOtherRuntimeImageNeedsEveryStageToBeAnotherLanguage(t *testing.T) {
+	t.Parallel()
+	dir := t.TempDir()
+	for name, tc := range map[string]struct{ body, want string }{
+		"scratch":  {"FROM scratch\nCOPY app /app\n", ""},
+		"alpine":   {"FROM alpine:3.20\nCOPY app /app\n", ""},
+		"python":   {"FROM --platform=linux/amd64 docker.io/library/python:3.13\n", "docker.io/library/python:3.13"},
+		"go-build": {"FROM golang:1.27 AS build\nRUN go build ./...\nFROM python:3.13\n", ""},
+		"runs-go":  {"FROM python:3.13\nRUN apt-get install -y golang && \\\n    go build -o /x ./cmd/x\n", ""},
+		"argument": {"ARG BASE=python:3.13\nFROM ${BASE}\n", ""},
+		"stages":   {"FROM node:22 AS deps\nFROM deps AS build\nRUN npm run build\nFROM nginx@sha256:abc\n", "node:22"},
+		// Any RUN naming a go command counts, an echo too: silence is the side to err on.
+		"go-tool":   {"FROM python:3.13\nRUN echo go build is not run here\n", ""},
+		"no-from":   {"# empty\n", ""},
+		"ignore-go": {"FROM node:22\nRUN cargo build\n", "node:22"},
+	} {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(tc.body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if got := otherRuntimeImage(dir, name); got != tc.want {
+			t.Errorf("%s: otherRuntimeImage = %q, want %q", name, got, tc.want)
+		}
+	}
+	if got := otherRuntimeImage(dir, "missing"); got != "" {
+		t.Errorf("an unreadable Dockerfile = %q, want \"\"", got)
+	}
+	if got := otherRuntimeImage(dir, ""); got != "" {
+		t.Errorf("no Dockerfile = %q, want \"\"", got)
 	}
 }
