@@ -1,0 +1,1 @@
+- **`draugr survey` enables controls only for what it finds.** A survey into an existing descriptor also turned on controls for components it had not found. `draugr survey provenance`, which finds no component, now enables `provenance` alone.

@@ -1574,7 +1574,7 @@ func SurveyTool(reg *surveyor.Registry) mcp.ToolHandlerFor[SurveyInput, SurveyOu
 		// Without this the descriptor declares images and enables nothing to look at them, a scan that
 		// examines nothing and passes, which is the verdict this project is otherwise careful never to
 		// produce.
-		out.Controls = surfaces.EnableControls(&model)
+		out.Controls = surfaces.EnableControls(&model, frag.Components)
 
 		data, err := saga.Marshal(&model)
 		if err != nil {
