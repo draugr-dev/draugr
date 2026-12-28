@@ -1,0 +1,1 @@
+- **Findings under `docs`, `examples` or `tests` keep their label with `draugr init --per-deployable`.** Its root component lists such a directory among its paths, and the scan read what was in it as shipped code, so a documentation site's lockfile could rank first. A component rooted at `examples/demo` is still shipped code.
