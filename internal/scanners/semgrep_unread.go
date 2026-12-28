@@ -247,7 +247,7 @@ func semgrepTimeoutReason(rules []string) string {
 // semgrepFixpointReason is the reason a file whose taint analysis stopped at Semgrep's time limit is
 // unread in part. Semgrep keeps the findings it made before stopping, so the reason says they may
 // be incomplete rather than that the file was not checked.
-const semgrepFixpointReason = "taint analysis stopped at its time limit, findings may be missing"
+const semgrepFixpointReason = "taint analysis hit Semgrep's time limit, findings may be missing"
 
 // shortSemgrepRule is a rule id with the first of prefixes it carries removed, the id the
 // findings report the rule under (see renameSemgrepRules).

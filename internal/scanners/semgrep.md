@@ -82,8 +82,8 @@ gaps from the JSON report and lists each file as an `unread-files` caveat:
   not checked: "x"`. When three rules time out on one file, Semgrep runs no further rule on it, and
   the reason reads `3 rules timed out, other rules not run`.
 - **A file where taint analysis stopped at Semgrep's time limit for one function**, an entry under
-  `time.fixpoint_timeouts`, which Semgrep writes when Draugr passes `--time`: `taint analysis
-  stopped at its time limit, findings may be missing`. The limit is wall-clock time and no flag sets
+  `time.fixpoint_timeouts`, which Semgrep writes when Draugr passes `--time`: `taint analysis hit
+  Semgrep's time limit, findings may be missing`. The limit is wall-clock time and no flag sets
   it, so a busier machine finishes less, and two runs of one commit can list different files. A file
   listed may have lost no finding; one not listed lost none to this limit.
 
