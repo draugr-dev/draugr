@@ -22,19 +22,19 @@ _Nothing yet._
 
 ### Fixed
 
-- **A Semgrep scan now lists each file where Semgrep ran out of time tracing data through a function.** Semgrep drops the findings it had not yet made, so Draugr lists the file as an `unread-files` caveat saying findings may be missing.
+- **A Semgrep scan now lists each file where Semgrep ran out of time tracing data through a function.** Semgrep keeps only the findings it made before stopping, so Draugr lists the file as an `unread-files` caveat saying findings may be missing.
 
 - **`draugr init --per-deployable` notes when a Compose service may not be deployed because it has `profiles:`.** A plain `docker compose up` does not start such a service, so the comment beside its component says so, for you to judge before classifying it.
 
 - **`draugr init --per-deployable` says when a component may not run the Go code it lists.** Where a Dockerfile builds only from another language's runtime or a web server, such as `python` or `nginx`, a comment above `paths:` names the Go module's shared code and says to delete it if the image runs no Go.
 
-- **`draugr init --per-deployable` writes no component for a development container or a file named for CI, tests or evaluations**, and notes beside any other component that it may not be deployed: it sits in a dot-directory or is named as a base image. `draugr classify` shows the note when it asks.
+- **`draugr init --per-deployable` writes no component for a development container, or for a Dockerfile or Compose file named for CI, tests or evaluations.** It keeps the component for a file in a dot-directory, or a Dockerfile named as a base image, with a comment saying it may not be deployed. `draugr classify` shows the comment when it asks.
 
-- **Findings under `docs`, `examples` or `tests` keep their label with `draugr init --per-deployable`.** Its root component lists such a directory among its paths, and the scan read what was in it as shipped code, so a documentation site's lockfile could rank first. A component rooted at `examples/demo` is still shipped code.
+- **Findings under `docs`, `examples` or `tests` are labeled when that directory is one of a component's `paths`**, as on the root component `draugr init --per-deployable` writes. They were counted as shipped code, so a documentation site's lockfile could rank first. A component rooted at `examples/demo` is still shipped code.
 
-- **The `headers` check tries once more at TLS 1.2 when the TLS handshake fails.** A server that resets a handshake offering TLS 1.3's post-quantum key exchange used to leave `headers` in `ERROR`; its headers are now read on the second request. When both requests fail, the error holds both messages, so you can tell the retry ran.
+- **The `headers` check tries once more at TLS 1.2 when the TLS handshake is reset, closed or times out.** A server that resets a handshake offering TLS 1.3's post-quantum key exchange used to leave `headers` in `ERROR`; its headers are now read on the second request. When both requests fail, the error holds both messages.
 
-- **The TLS check no longer reports a false `tls-modern-unsupported` P1.** A connection reset, a timeout, or a server or firewall that rejects the post-quantum key exchange Go's client offers with TLS 1.3 made a server that accepts TLS 1.2 look as if it refused it. The check now retries at TLS 1.2 alone before reporting.
+- **The TLS check retries at TLS 1.2 alone before reporting `tls-modern-unsupported`.** A connection reset, a timeout, or a rejected post-quantum key exchange, which Go's client offers with TLS 1.3, could get a server that accepts TLS 1.2 reported as refusing it.
 
 ## [0.206.0] - 2026-12-28
 
