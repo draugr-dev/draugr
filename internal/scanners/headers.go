@@ -10,8 +10,10 @@ import (
 	"io"
 	"net"
 	"net/http"
+	"net/http/httptrace"
 	"net/url"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -28,6 +30,9 @@ type draugrHeadersScanner struct {
 	// fetchUnverified is fetch reading the declared host without verifying its certificate, every
 	// other host a redirect reaches still verified. Nil never reads past a certificate.
 	fetchUnverified func(ctx context.Context, url string, browser bool) (response, error)
+	// fetchCapped and fetchCappedUnverified are fetch and fetchUnverified with TLS capped at 1.2,
+	// for a second attempt after a TLS handshake fails. Nil makes no second attempt.
+	fetchCapped, fetchCappedUnverified func(ctx context.Context, url string, browser bool) (response, error)
 }
 
 // response is what a fetch of the host returned, including the page for a browser host so the
@@ -54,11 +59,13 @@ func NewHTTPHeaders() plugin.Scanner {
 			ConfigSchema: json.RawMessage(noScannerOptions),
 			Effects: []plugin.Effect{{
 				Kind:   plugin.EffectNetwork,
-				Detail: "sends an HTTP GET to the endpoint and follows its redirects",
+				Detail: "sends an HTTP GET to the endpoint and follows its redirects, and sends it again at TLS 1.2 alone when the TLS handshake is reset, closed or times out",
 			}},
 		},
-		fetch:           httpFetchHeaders,
-		fetchUnverified: httpFetchHeadersUnverified,
+		fetch:                 httpFetchHeaders,
+		fetchUnverified:       httpFetchHeadersUnverified,
+		fetchCapped:           httpFetchHeadersCapped,
+		fetchCappedUnverified: httpFetchHeadersCappedUnverified,
 	}
 }
 
@@ -83,9 +90,9 @@ func (s draugrHeadersScanner) Scan(ctx context.Context, target plugin.Target, _ 
 		return sarif.Report{}, errors.New("draugr-headers: host target has no url")
 	}
 	browser := !strings.EqualFold(host.Type, "api")
-	resp, err := s.fetch(ctx, host.URL, browser)
-	if err != nil && s.readsPastCertificate(host, err) {
-		resp, err = s.fetchUnverified(ctx, host.URL, browser)
+	resp, err := s.attempt(ctx, host, browser, s.fetch, s.fetchUnverified)
+	if err != nil && s.fetchCapped != nil && handshakeFailed(err) && ctx.Err() == nil {
+		resp, err = s.attempt(ctx, host, browser, s.fetchCapped, s.fetchCappedUnverified)
 	}
 	if err != nil {
 		return sarif.Report{}, fmt.Errorf("draugr-headers: fetch %s: %w", host.URL, err)
@@ -105,6 +112,24 @@ func (s draugrHeadersScanner) Scan(ctx context.Context, target plugin.Target, _ 
 		}}
 	}
 	return report, nil
+}
+
+// attempt fetches the host through verified, and through unverified where the fetch failed on a
+// certificate the run reports.
+//
+// Scan makes a second attempt, with TLS capped at 1.2, when the first ends in a failed TLS
+// handshake. Some servers and the middleboxes in front of them reset or drop a handshake that offers
+// TLS 1.3's post-quantum key exchange, and Go leaves that key share out of a handshake capped at
+// TLS 1.2, so the second attempt reaches a host the first could not. The second error is the one
+// reported when both fail.
+func (s draugrHeadersScanner) attempt(ctx context.Context, host plugin.HostTarget, browser bool,
+	verified, unverified func(context.Context, string, bool) (response, error),
+) (response, error) {
+	resp, err := verified(ctx, host.URL, browser)
+	if err != nil && unverified != nil && s.readsPastCertificate(host, err) {
+		resp, err = unverified(ctx, host.URL, browser)
+	}
+	return resp, err
 }
 
 // readsPastCertificate reports whether a fetch that failed on the host's certificate is repeated
@@ -277,24 +302,58 @@ const headersTimeout = 15 * time.Second
 // verifying it. Only that endpoint, its host and port: a redirect to any other is verified as usual,
 // since nothing in the run reports that one's certificate.
 func httpFetchHeadersUnverified(ctx context.Context, target string, browser bool) (response, error) {
+	return fetchUnverifiedThrough(ctx, target, browser, unverifiedTransport(), http.DefaultTransport)
+}
+
+// httpFetchHeadersCapped is httpFetchHeaders with TLS capped at 1.2, redirects included.
+func httpFetchHeadersCapped(ctx context.Context, target string, browser bool) (response, error) {
+	client := &http.Client{Timeout: headersTimeout, Transport: cappedAtTLS12(defaultTransport())}
+	return fetchHeadersWith(ctx, client, target, browser)
+}
+
+// httpFetchHeadersCappedUnverified is httpFetchHeadersUnverified with TLS capped at 1.2, redirects
+// included.
+func httpFetchHeadersCappedUnverified(ctx context.Context, target string, browser bool) (response, error) {
+	return fetchUnverifiedThrough(ctx, target, browser,
+		cappedAtTLS12(unverifiedTransport()), cappedAtTLS12(defaultTransport()))
+}
+
+// fetchUnverifiedThrough fetches target through unverified for its own endpoint and through verified
+// for every other one a redirect reaches.
+func fetchUnverifiedThrough(ctx context.Context, target string, browser bool, unverified, verified http.RoundTripper) (response, error) {
 	u, err := url.Parse(target)
 	if err != nil {
 		return response{}, err
 	}
-	unverified := unverifiedTransport()
 	client := &http.Client{Timeout: headersTimeout, Transport: endpointTrust{
-		endpoint: endpointOf(u), unverified: unverified, verified: http.DefaultTransport,
+		endpoint: endpointOf(u), unverified: unverified, verified: verified,
 	}}
 	return fetchHeadersWith(ctx, client, target, browser)
+}
+
+// defaultTransport is a copy of the default transport.
+func defaultTransport() *http.Transport {
+	if def, ok := http.DefaultTransport.(*http.Transport); ok {
+		return def.Clone()
+	}
+	return &http.Transport{Proxy: http.ProxyFromEnvironment}
+}
+
+// cappedAtTLS12 is t offering no TLS version above 1.2, and so no TLS 1.3 key share.
+func cappedAtTLS12(t *http.Transport) *http.Transport {
+	cfg := &tls.Config{MinVersion: tls.VersionTLS12}
+	if t.TLSClientConfig != nil {
+		cfg = t.TLSClientConfig.Clone()
+	}
+	cfg.MaxVersion = tls.VersionTLS12 // #nosec G402 -- only a second attempt after a failed handshake; 1.2 is still the floor
+	t.TLSClientConfig = cfg
+	return t
 }
 
 // unverifiedTransport is the transport the declared endpoint is read through when its certificate
 // failed: the default one, without verifying the certificate and without a proxy.
 func unverifiedTransport() *http.Transport {
-	unverified := &http.Transport{Proxy: http.ProxyFromEnvironment}
-	if def, ok := http.DefaultTransport.(*http.Transport); ok {
-		unverified = def.Clone()
-	}
+	unverified := defaultTransport()
 	// Straight to the host, as the tls control dials it. Through a proxy that inspects TLS, the
 	// certificate this fetch rejected would be the proxy's, which the tls control never sees.
 	unverified.Proxy = nil
@@ -345,8 +404,20 @@ func fetchHeadersWith(ctx context.Context, client *http.Client, target string, b
 	if browser {
 		req.Header.Set("Accept", "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8")
 	}
+	var started, completed atomic.Int32
+	req = req.WithContext(httptrace.WithClientTrace(req.Context(), &httptrace.ClientTrace{
+		TLSHandshakeStart: func() { started.Add(1) },
+		TLSHandshakeDone: func(_ tls.ConnectionState, err error) {
+			if err == nil {
+				completed.Add(1)
+			}
+		},
+	}))
 	resp, err := client.Do(req)
 	if err != nil {
+		if started.Load() > completed.Load() && !certificateRejected(err) {
+			return response{}, handshakeError{err}
+		}
 		return response{}, err
 	}
 	defer func() { _ = resp.Body.Close() }()
@@ -356,4 +427,18 @@ func fetchHeadersWith(ctx context.Context, client *http.Client, target string, b
 		out.body, _ = io.ReadAll(io.LimitReader(resp.Body, maxPage))
 	}
 	return out, nil
+}
+
+// handshakeError is a fetch that failed in a TLS handshake for a reason other than the
+// certificate: reset, closed or timed out.
+type handshakeError struct{ err error }
+
+func (e handshakeError) Error() string { return e.err.Error() }
+func (e handshakeError) Unwrap() error { return e.err }
+
+// handshakeFailed reports whether a fetch failed in a TLS handshake for a reason other than the
+// certificate.
+func handshakeFailed(err error) bool {
+	var h handshakeError
+	return errors.As(err, &h)
 }

@@ -1,0 +1,1 @@
+- **The `headers` check tries once more at TLS 1.2 when the TLS handshake fails.** A server that resets a handshake offering TLS 1.3's post-quantum key exchange used to leave `headers` in `ERROR`; its headers are now read on the second request.
