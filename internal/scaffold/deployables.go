@@ -41,14 +41,69 @@ type Deployable struct {
 	Files []string
 	// external marks a workload whose image no Dockerfile in the tree builds.
 	external bool
+	// caution says why it may not be deployed, where the file declaring it is named for CI, tests or
+	// a base image, or sits in a tool's dot-directory. Empty where nothing suggests it.
+	caution string
 	// short and long are the names its component may take: short where no other component wants
 	// it, long where one does.
 	short, long string
 }
 
-// DeployedBy is what deploys it, as `draugr classify` names it.
+// DeployedBy is what deploys it, as `draugr classify` names it, and why it may not be deployed at
+// all where its file suggests so.
 func (d Deployable) DeployedBy() string {
-	return strings.Join(d.By, " · ")
+	by := strings.Join(d.By, " · ")
+	if d.caution != "" {
+		by += " · " + d.caution + " · delete this component if nothing deploys it"
+	}
+	return by
+}
+
+// devContainer is the directory a development container is declared in, by the Development
+// Containers specification. Nothing in it is deployed: an editor or a CI job opens the tree in it.
+const devContainer = ".devcontainer"
+
+// mayNotDeploy says why the deployable declared in the file at rel may not be deployed, or "" where
+// nothing in its path suggests so. A guess from names, so it is written beside the component for the
+// reader to judge rather than acted on: a Dockerfile in `.docker/` is often the production one.
+func mayNotDeploy(rel string) string {
+	for _, seg := range strings.Split(path.Dir(rel), "/") {
+		if strings.HasPrefix(seg, ".") && seg != "." && seg != ".." {
+			return "may not be deployed: " + OneLine(seg) + "/ is a dot-directory, where a tool keeps its own files"
+		}
+	}
+	base := path.Base(rel)
+	if slices.Contains(nameWords(base), "base") && strings.Contains(strings.ToLower(base), "dockerfile") {
+		return "may not be deployed: " + OneLine(base) + " is named as a base image that other Dockerfiles build FROM"
+	}
+	return ""
+}
+
+// notDeployedWords are the words in a Dockerfile's or Compose file's name that say what it builds is
+// run by CI, tests or evaluations, as a directory of tests says of what is in it.
+var notDeployedWords = []string{"ci", "test", "tests", "e2e", "eval", "evals"}
+
+// nameWords are the words of a file name, split at dots, dashes and underscores, in lower case.
+func nameWords(name string) []string {
+	return strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
+		return r == '.' || r == '-' || r == '_'
+	})
+}
+
+// notDeployed says why the Dockerfile or Compose file at rel declares nothing deployed, or "" where
+// it may: a file under .devcontainer declares a development container, and one named for CI, tests
+// or evaluations builds what they run. Its build context is then on no deployable, so the root
+// component keeps it and no finding in it is lost.
+func notDeployed(rel string) string {
+	if slices.Contains(strings.Split(path.Dir(rel), "/"), devContainer) {
+		return "a development container is not deployed"
+	}
+	for _, word := range nameWords(path.Base(rel)) {
+		if slices.Contains(notDeployedWords, word) {
+			return "files named for CI, tests or evaluations are not deployed"
+		}
+	}
+	return ""
 }
 
 // deployedByPrefix opens the comment init writes beside a component's name, which DeployedBy reads
@@ -85,9 +140,15 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 	// first does not.
 	service := map[string]int{}
 	var skipped []string
+	// The files read and left out, by why.
+	leftOut := map[string][]string{}
 	for _, f := range t.Compose {
 		if insideAny(f, t.NonShipping) {
 			skipped = append(skipped, f)
+			continue
+		}
+		if why := notDeployed(f); why != "" {
+			leftOut[why] = append(leftOut[why], f)
 			continue
 		}
 		services, note := composeDeployables(root, t, f)
@@ -108,6 +169,10 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 	for _, f := range t.Dockerfiles {
 		if insideAny(f, t.NonShipping) {
 			skipped = append(skipped, f)
+			continue
+		}
+		if why := notDeployed(f); why != "" {
+			leftOut[why] = append(leftOut[why], f)
 			continue
 		}
 		if fromDockerfile[f] {
@@ -160,6 +225,12 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 	}
 	if len(skipped) > 0 {
 		notes = append(notes, "skipped "+skippedList(skipped)+" · files under docs, examples or tests are not deployed")
+	}
+	for why, files := range leftOut {
+		notes = append(notes, "skipped "+skippedList(files)+" · "+why)
+	}
+	for i := range built {
+		built[i].caution = mayNotDeploy(built[i].Source)
 	}
 	out := append(built, running...)
 	slices.SortStableFunc(out, func(a, b Deployable) int { return strings.Compare(a.Source, b.Source) })

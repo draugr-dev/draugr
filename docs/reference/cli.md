@@ -366,6 +366,10 @@ What each component carries:
   left as a commented placeholder.
 - **A workload whose image no Dockerfile in the tree builds** gets a component with that image and no
   `repositories:`.
+- **A deployable that may not be deployed** keeps its component, and the comment beside its name says
+  why and ends `delete this component if nothing deploys it`, for you to judge before classifying it.
+  It is written for a Dockerfile or Compose file in a dot-directory such as `.oss-scanner/`, and a
+  Dockerfile named as a base image, such as `Dockerfile.base`.
 
 The **root component** holds what no deployable builds from:
 
@@ -378,6 +382,9 @@ The **root component** holds what no deployable builds from:
   scan, which reads commits.
 - **What is skipped.** Descriptors and the `.draugr` directory are on no component. A Dockerfile,
   Compose file or Kubernetes manifest under docs, examples or tests is not read for deployables.
+  Neither is a Dockerfile or Compose file under `.devcontainer`, which declares a development
+  container, or one whose name holds `ci`, `test`, `tests`, `e2e`, `eval` or `evals` as a word, such
+  as `docker-compose.ci.yml` or `Dockerfile.test`. What it builds from stays on the root component.
 
 init prints a `--per-deployable:` line for each file it skipped or could not read or place, and for
 a tree with nothing to deploy, where it writes the one component plain `draugr init` writes.
