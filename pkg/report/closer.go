@@ -9,6 +9,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -61,10 +62,10 @@ func writeCloser(e *endWriter, col tui.Painter, s summary, d Data, first *findin
 		line += "no findings"
 	case s.prioritized:
 		line += strings.TrimSpace(bandChips(col, s))
-		// Where components share a file, each counts that file's findings for itself, at its own band,
-		// so the bands can add up to many times the number of things to fix.
-		if n := len(s.distinct); n < s.p1+s.p2+s.p3+s.p4 {
-			line += col.Paint(cDim, fmt.Sprintf(" · %d distinct findings", n))
+		// Where several components report one finding, each counts it for itself, at its own band, so
+		// the bands can add up to many times the number of things to fix.
+		if n := engine.DistinctFindings(d.Run.Controls); n < s.p1+s.p2+s.p3+s.p4 {
+			line += col.Paint(cDim, " · "+english.Count(n, "distinct finding"))
 		}
 	default:
 		line += english.Count(len(s.findings), "finding")
