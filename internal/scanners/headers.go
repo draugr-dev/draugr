@@ -345,7 +345,7 @@ func cappedAtTLS12(t *http.Transport) *http.Transport {
 	if t.TLSClientConfig != nil {
 		cfg = t.TLSClientConfig.Clone()
 	}
-	cfg.MaxVersion = tls.VersionTLS12
+	cfg.MaxVersion = tls.VersionTLS12 // #nosec G402 -- only a second attempt after a failed handshake; 1.2 is still the floor
 	t.TLSClientConfig = cfg
 	return t
 }
