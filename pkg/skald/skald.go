@@ -266,6 +266,9 @@ type priorityCounts struct {
 	P2 int `json:"p2"`
 	P3 int `json:"p3"`
 	P4 int `json:"p4"`
+	// Distinct is how many distinct findings the bands count, present only where it is fewer: a file
+	// several components share has its findings counted once in each, at each component's band.
+	Distinct int `json:"distinct,omitempty"`
 }
 
 // findingReport is one ranked finding, emitted when a minimum priority filter is set.
@@ -1437,6 +1440,7 @@ func summarizePriorities(run engine.Result, minPriority string) (*priorityCounts
 	var counts priorityCounts
 	var excused suppressedCounts
 	var findings []findingReport
+	distinct := map[string]struct{}{}
 	prioritized := false
 	minRank := prioritization.Priority(minPriority).Rank()
 
@@ -1457,6 +1461,8 @@ func summarizePriorities(run engine.Result, minPriority string) (*priorityCounts
 			if res.Suppressed() {
 				into = &excused.priorityCounts
 				excused.Total++
+			} else {
+				distinct[res.DistinctKey()] = struct{}{}
 			}
 			switch prioritization.Priority(res.Priority) {
 			case prioritization.P1:
@@ -1477,6 +1483,9 @@ func summarizePriorities(run engine.Result, minPriority string) (*priorityCounts
 		return nil, nil, nil
 	}
 	sortFindings(findings)
+	if n := len(distinct); n < counts.P1+counts.P2+counts.P3+counts.P4 {
+		counts.Distinct = n
+	}
 	if excused.Total == 0 {
 		return &counts, nil, findings
 	}

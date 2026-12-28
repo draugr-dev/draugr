@@ -1261,3 +1261,28 @@ func TestReportJSONRecordsALookupThatFailed(t *testing.T) {
 		t.Error("a run that consulted nothing writes a consulted key")
 	}
 }
+
+// Where components share a file, priorities keeps each component's copy in its band and says how
+// many distinct findings they are. A suppressed copy is in neither.
+func TestSummarizePrioritiesCountsDistinctFindingsWhereFilesAreShared(t *testing.T) {
+	var results []sarif.Result
+	for _, c := range []struct{ component, priority string }{{"api", "P1"}, {"worker", "P3"}} {
+		for _, line := range []int{3, 9} {
+			results = append(results, sarif.Result{Tool: "gosec", RuleID: "G115", Level: sarif.LevelWarning,
+				Component: c.component, Priority: c.priority, Location: sarif.Location{URI: "shared/conv.go", StartLine: line}})
+		}
+	}
+	results = append(results, sarif.Result{Tool: "gosec", RuleID: "G115", Level: sarif.LevelWarning, Component: "cron",
+		Priority: "P2", Location: sarif.Location{URI: "shared/conv.go", StartLine: 20},
+		Suppression: &sarif.Suppression{Justification: "test"}})
+	run := engine.Result{Controls: map[string]plugin.ControlResult{"sast": {Report: sarif.Report{Results: results}}}}
+	counts, _, _ := summarizePriorities(run, "")
+	if counts == nil || counts.P1 != 2 || counts.P3 != 2 || counts.Distinct != 2 {
+		t.Fatalf("priorities = %+v, want 2 P1, 2 P3 and 2 distinct", counts)
+	}
+
+	single := engine.Result{Controls: map[string]plugin.ControlResult{"sast": {Report: sarif.Report{Results: results[:1]}}}}
+	if counts, _, _ := summarizePriorities(single, ""); counts == nil || counts.Distinct != 0 {
+		t.Errorf("priorities = %+v, want distinct left out where nothing is counted twice", counts)
+	}
+}
