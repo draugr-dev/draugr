@@ -1,0 +1,1 @@
+- **`draugr init --per-deployable` writes no component for a development container or a file named for CI, tests or evaluations**, and notes beside any other component that it may not be deployed: it sits in a dot-directory or is named as a base image. `draugr classify` shows the note when it asks.

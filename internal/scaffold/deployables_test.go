@@ -608,3 +608,90 @@ func TestDeployedByReadsWhatInitWrote(t *testing.T) {
 		t.Errorf("DeployedBy = %q", by)
 	}
 }
+
+// A development container, and a Dockerfile or Compose file named for CI, tests or evaluations, is
+// skipped with a note, as a file under a directory of tests is. A file whose directory or name only
+// suggests it is not deployed keeps its component, with the reason written beside the name for
+// whoever classifies it, since .docker/ and Dockerfile.base are sometimes what production runs. A
+// Dockerfile named for nothing in particular carries no reason.
+func TestReadDeployablesSkipsWhatIsNotDeployedAndFlagsWhatMayNotBe(t *testing.T) {
+	t.Parallel()
+	files := map[string]string{
+		".devcontainer/Dockerfile":         "FROM scratch\n",
+		".devcontainer/docker-compose.yml": "services:\n  dev:\n    build: .\n",
+		".oss-scanner/Dockerfile":          "FROM scratch\n",
+		"Dockerfile.base":                  "FROM scratch\n",
+		"Dockerfile.test":                  "FROM scratch\n",
+		"app/Dockerfile":                   "FROM scratch\n",
+		"fixture/Dockerfile":               "FROM scratch\n",
+		"docker-compose.ci.yml":            "services:\n  probe:\n    build: fixture\n",
+		"compose.answer-evals.yml":         "services:\n  judge:\n    build: fixture\n",
+	}
+	got, notes := deployablesIn(t, files)
+	for _, want := range []string{
+		"# deployed by Dockerfile .oss-scanner/Dockerfile · may not be deployed: .oss-scanner/ is a dot-directory, where a tool keeps its own files · delete this component if nothing deploys it\n",
+		"# deployed by Dockerfile Dockerfile.base · may not be deployed: Dockerfile.base is named as a base image that other Dockerfiles build FROM · delete this component if nothing deploys it\n",
+		"# deployed by Dockerfile app/Dockerfile\n",
+		// No Compose service builds fixture/ any more, so its Dockerfile is a deployable of its own.
+		"# deployed by Dockerfile fixture/Dockerfile\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	for _, gone := range []string{
+		"deployed by Dockerfile .devcontainer/Dockerfile",
+		"deployed by Compose service dev",
+		"deployed by Compose service probe",
+		"deployed by Compose service judge",
+		"deployed by Dockerfile Dockerfile.test",
+	} {
+		if strings.Contains(got, gone) {
+			t.Errorf("a component is %q:\n%s", gone, got)
+		}
+	}
+	for _, want := range []string{
+		"skipped .devcontainer/Dockerfile, .devcontainer/docker-compose.yml · a development container is not deployed",
+		"skipped Dockerfile.test, compose.answer-evals.yml, docker-compose.ci.yml · files named for CI, tests or evaluations are not deployed",
+	} {
+		if !slices.Contains(notes, want) {
+			t.Errorf("notes = %q, want one %q", notes, want)
+		}
+	}
+}
+
+// What each path suggests about a deployable, word by word.
+func TestMayNotDeployReadsWholeWords(t *testing.T) {
+	t.Parallel()
+	for rel, want := range map[string]string{
+		"Dockerfile":              "",
+		"services/api/Dockerfile": "",
+		"Dockerfile.database":     "",
+		"compose.base.yml":        "",
+		"base.Dockerfile":         "may not be deployed: base.Dockerfile is named as a base image that other Dockerfiles build FROM",
+		".docker/prod/Dockerfile": "may not be deployed: .docker/ is a dot-directory, where a tool keeps its own files",
+	} {
+		if got := mayNotDeploy(rel); got != want {
+			t.Errorf("mayNotDeploy(%q) = %q, want %q", rel, got, want)
+		}
+	}
+}
+
+// Which files declare nothing deployed, word by word: "citadel" holds "ci" and "contest" holds
+// "test", and neither is named for them.
+func TestNotDeployedReadsWholeWords(t *testing.T) {
+	t.Parallel()
+	for rel, want := range map[string]string{
+		"compose.citadel.yml":           "",
+		"contest/Dockerfile":            "",
+		"Dockerfile.contest":            "",
+		"compose.answer-evals.yml":      "files named for CI, tests or evaluations are not deployed",
+		"deploy/docker-compose.e2e.yml": "files named for CI, tests or evaluations are not deployed",
+		"Dockerfile_ci":                 "files named for CI, tests or evaluations are not deployed",
+		"a/.devcontainer/b/Dockerfile":  "a development container is not deployed",
+	} {
+		if got := notDeployed(rel); got != want {
+			t.Errorf("notDeployed(%q) = %q, want %q", rel, got, want)
+		}
+	}
+}
