@@ -269,7 +269,7 @@ func newToolsInstallCommand() *cobra.Command {
 	cmd.Flags().BoolVar(&opts.force, "force", false,
 		"reinstall even when the pinned version is already present (repairs a modified binary)")
 	cmd.Flags().StringVar(&opts.saga, "saga", "",
-		"install only the tools this descriptor's scan will run")
+		"a descriptor, or a directory read as `draugr scan` reads it; install only the tools that scan will run")
 	cmd.Flags().BoolVar(&opts.all, "all", false,
 		"install every tool Draugr can provision, rather than what a descriptor here needs")
 	return cmd
@@ -304,24 +304,39 @@ func installNames(w io.Writer, args []string, opts toolsInstallOptions) ([]strin
 		}
 		return nil, true, nil
 	}
-	if opts.saga == "" {
-		if len(args) > 0 {
-			return args, false, nil
-		}
+	if opts.saga == "" && len(args) > 0 {
+		return args, false, nil
+	}
+	if opts.saga == "" || isDirectory(opts.saga) {
 		// The directory answers which scanners this machine needs, the same way `draugr scan` reads
-		// it: the descriptor here, or with none, the model a scan here synthesizes from the tree. Named
-		// out loud, because a command that reads a file nobody pointed it at has to say which one.
-		path, found, err := resolveDescriptor(".", "tools install --saga")
+		// it: the descriptor there, or with none, the model a scan there synthesizes from the tree.
+		// Named out loud, because a command that reads a file nobody pointed it at has to say which
+		// one. A directory given to --saga is read the same way, so a pipeline with no descriptor
+		// installs what `draugr scan <dir>` will run.
+		dir := opts.saga
+		if dir == "" {
+			dir = "."
+		}
+		path, found, err := resolveDescriptor(dir, "tools install --saga")
 		if err != nil {
 			return nil, false, err
 		}
 		if !found {
-			model, err := syntheticSaga(".")
+			if len(args) > 0 {
+				return nil, false, fmt.Errorf(
+					"--saga and an explicit tool list ask for different things: one installs what a scan of %s runs, "+
+						"the other installs %s. Pick one", dir, strings.Join(quoteAll(args), ", "))
+			}
+			model, err := syntheticSaga(dir)
 			if err != nil {
 				return nil, false, err
 			}
-			_, _ = fmt.Fprint(w, "No *.saga.yaml here, installing what `draugr scan` runs without one, "+
-				"the scanners `draugr init` would enable for this tree. `--all` for every tool Draugr provisions.\n\n")
+			if dir == "." {
+				_, _ = fmt.Fprint(w, "No *.saga.yaml here, installing what `draugr scan` runs without one, ")
+			} else {
+				_, _ = fmt.Fprintf(w, "No *.saga.yaml in %s, installing what `draugr scan %s` runs without one, ", dir, dir)
+			}
+			_, _ = fmt.Fprint(w, "the scanners `draugr init` would enable for this tree. `--all` for every tool Draugr provisions.\n\n")
 			return provisionable(needs.Tools(builtins.Registry(), model)), false, nil
 		}
 		_, _ = fmt.Fprintf(w, "Installing what %s runs. `--all` for every tool Draugr provisions.\n\n", path)
@@ -363,6 +378,13 @@ func installNames(w io.Writer, args []string, opts toolsInstallOptions) ([]strin
 		_, _ = fmt.Fprintf(w, "Nothing to install: %s needs no tool Draugr provisions.\n", opts.saga)
 	}
 	return names, false, nil
+}
+
+// isDirectory reports whether path names a directory. A path that does not exist is not one, and
+// is left to the descriptor loader to report.
+func isDirectory(path string) bool {
+	info, err := os.Stat(path)
+	return err == nil && info.IsDir()
 }
 
 // provisionable is the tools in required that `draugr tools install` fetches, sorted, each once.

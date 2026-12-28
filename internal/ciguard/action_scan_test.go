@@ -245,3 +245,17 @@ func TestTheActionDiffUploadsTheCodeScanningReportForAll(t *testing.T) {
 		})
 	}
 }
+
+// With no saga input, the scan step scans the working directory, which the CLI reads zero-config
+// when it holds no descriptor, as `draugr scan .` does. A blank first argument would leave the
+// target to however the binary reads an empty string.
+func TestTheActionScansTheWorkingDirectoryWithNoSaga(t *testing.T) {
+	t.Parallel()
+	run := runActionScan(t, "INPUT_SAGA=")
+	if run.exit != 0 {
+		t.Fatalf("exit %d:\n%s", run.exit, run.out)
+	}
+	if !strings.HasPrefix(run.args, ". --output ") {
+		t.Errorf("scan args = %q, want the working directory first", run.args)
+	}
+}

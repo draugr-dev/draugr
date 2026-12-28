@@ -1,0 +1,34 @@
+# Example GitHub Actions workflow for a repository with no descriptor yet.
+#
+# With no `saga` input, the action scans the repository zero-config, with the descriptor
+# `draugr init` would write for it, as `draugr scan` does on the command line. It provisions the
+# scanners that scan runs, and the findings and their order are the ones `draugr scan .` prints on
+# the same commit. On a pull request it scans the base and the head, posts one comment with what
+# the change adds and fixes, and fails on a new P1 finding. On a push it runs the full scan and
+# fails on any P1 finding.
+#
+# `fail-on-new` is set here because the descriptor a zero-config scan uses sets no
+# config.gate.failOnNew, and a diff with no threshold fails on nothing.
+#
+# docs/guides/github-action.md pastes everything below this comment, and a test fails until they
+# match it.
+
+name: Security
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write          # the pull-request comment
+jobs:
+  draugr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the comparison needs the base commit
+      - uses: draugr-dev/draugr@v0
+        with:
+          tools: true             # provision the scanners the zero-config scan runs
+          fail-on-new: P1         # fail a pull request on a new P1 finding

@@ -71,6 +71,44 @@ doctor saga.yaml --fail-on-uncovered` makes that a failing step instead of a not
 
 To scan an image before pushing it, see [Scanning an image before it is pushed](../../internal/controllers/images.md#scanning-an-image-before-it-is-pushed).
 
+## Without a descriptor
+
+A repository with no descriptor can run the action before it has one. With no `saga` input, the
+action scans the working directory, and with no descriptor in it, the scan builds one from the files
+it finds, the one `draugr init` would write (a zero-config scan). The log says so (`No *.saga.yaml
+here, scanning <dir>.`). `tools: true` provisions the scanners that scan runs. The findings, their
+priorities and their order are the ones `draugr scan .` gives on the same commit with the same
+release.
+
+```yaml
+name: Security
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write          # the pull-request comment
+jobs:
+  draugr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the comparison needs the base commit
+      - uses: draugr-dev/draugr@v0
+        with:
+          tools: true             # provision the scanners the zero-config scan runs
+          fail-on-new: P1         # fail a pull request on a new P1 finding
+```
+
+This is [`examples/github-actions-zero-config.yml`](../../examples/github-actions-zero-config.yml).
+On a pull request, the base and the head are each scanned zero-config from their own tree. The
+descriptor `draugr init` writes sets no `config.gate.failOnNew`, so the workflow sets `fail-on-new`;
+without it the comparison fails on nothing. A push fails on a P1 finding by default (`fail-on`). Run
+`draugr init` and commit its descriptor to choose the controls, declare exposure and criticality,
+and set the gate.
+
 ## Modes
 
 | `mode` | On | What it does | Needs |
@@ -134,7 +172,7 @@ scanning](code-scanning.md) for each mode in depth.
 
 | Input | Default | Description |
 |---|---|---|
-| `saga` |, (required) | Path to the Saga descriptor to scan. |
+| `saga` | | Path to the Saga descriptor to scan, or a directory. Empty scans the working directory. With no descriptor in it, the scan builds one from the files it finds (the one `draugr init` would write), as `draugr scan <dir>` does: see [without a descriptor](#without-a-descriptor). |
 | `mode` | `auto` | `auto` (diff on PRs, scan otherwise), `scan`, or `diff`. |
 | `version` | `latest` | Draugr release to use (with or without a leading `v`). Pin for reproducibility. |
 | `fail-on` | `P1` | (scan) What fails the gate: a priority band (`P1`–`P4`), which folds in what the descriptor declares about the component, or a severity (`critical`, `high`, `medium`, `low`). |
@@ -150,7 +188,7 @@ scanning](code-scanning.md) for each mode in depth.
 | `working-directory` | `.` | Directory to run Draugr in. |
 | `args` |, | Extra raw arguments appended to `draugr scan` (escape hatch). |
 | `verify` | `true` | Cosign-verify the release signature (the checksum is always verified). A failed cosign installation is tried once more before the job fails. |
-| `tools` | `false` | Provision the external scanners with `draugr tools install --saga`, which fetches the ones this descriptor's controls will run and leaves the rest. Set `true` when the runner doesn't already have them. |
+| `tools` | `false` | Provision the external scanners with `draugr tools install --saga`, which fetches the ones this descriptor's controls will run and leaves the rest. With no descriptor, it fetches the ones a zero-config scan runs. Set `true` when the runner doesn't already have them. |
 | `feeds` | `false` | Fetch the exploitability datasets (KEV, EPSS) into the runner's cache before scanning. Set `true` when the Saga's `config.exploitability` reads them with `cache`. |
 
 ### Ranking by real-world exploitability

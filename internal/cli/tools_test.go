@@ -593,6 +593,52 @@ func TestInstallNamesReadsTheDirectoryAsScanDoes(t *testing.T) {
 	}
 }
 
+// A directory given to --saga is read as `draugr scan <dir>` reads it, so a pipeline with no
+// descriptor installs what the scan of that directory runs, without changing directory first. The
+// tree calls for scanners the base does not run, so a plan made from the working directory, or
+// from the base alone, would not pass.
+func TestInstallNamesReadsADirectoryGivenToSaga(t *testing.T) {
+	t.Chdir(t.TempDir())
+	dir := t.TempDir()
+	layout(t, dir, goAndCopiedJS)
+
+	var out bytes.Buffer
+	names, all, err := installNames(&out, nil, toolsInstallOptions{saga: dir})
+	if err != nil || all {
+		t.Fatalf("names=%v all=%v err=%v", names, all, err)
+	}
+	want := provisionable(needs.Tools(builtins.Registry(), zeroConfigModel(t, dir)))
+	if !slices.Equal(names, want) || slices.Equal(want, provisionable(needs.Tools(builtins.Registry(), zeroConfigModel(t, ".")))) {
+		t.Errorf("names = %v, want what a zero-config scan of %s runs, %v", names, dir, want)
+	}
+	if !strings.Contains(out.String(), "No *.saga.yaml in "+dir+", installing what `draugr scan "+dir+"` runs without one") {
+		t.Errorf("the install does not name the directory it read:\n%s", out.String())
+	}
+
+	if _, _, err := installNames(&bytes.Buffer{}, []string{"trivy"}, toolsInstallOptions{saga: dir}); err == nil ||
+		!strings.Contains(err.Error(), "Pick one") {
+		t.Errorf("a directory and a tool list: err = %v, want them refused together", err)
+	}
+
+	// A descriptor in the directory is what it means, as it is to a scan.
+	sagaPath := filepath.Join(dir, "acme.saga.yaml")
+	if err := os.WriteFile(sagaPath, []byte(toolsSagaTwoControls), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out.Reset()
+	names, _, err = installNames(&out, nil, toolsInstallOptions{saga: dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+	viaFile, _, err := installNames(&bytes.Buffer{}, nil, toolsInstallOptions{saga: sagaPath})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !slices.Equal(names, viaFile) || !strings.Contains(out.String(), "Installing what "+sagaPath+" runs") {
+		t.Errorf("a descriptor in the directory: names = %v (%q), want its own %v, named", names, out.String(), viaFile)
+	}
+}
+
 // A descriptor that does not load is reported as such, with the command that says why, rather than
 // read as a directory that says nothing.
 func TestInstallNamesReportsABrokenDescriptor(t *testing.T) {
