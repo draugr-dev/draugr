@@ -11,6 +11,7 @@ import (
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/draugr-dev/draugr/pkg/plugin"
 )
@@ -109,8 +110,9 @@ func TestHeadersRetryPastACertificateAtTLS12(t *testing.T) {
 	}
 }
 
-// resetFirst is a listener that resets the first connection it accepts, before any TLS is spoken,
-// and serves every later one.
+// resetFirst is a listener that resets the first connection it accepts once the client's first
+// handshake bytes arrive, so the reset lands inside the handshake rather than in the connect, and
+// serves every later one.
 type resetFirst struct {
 	net.Listener
 	once sync.Once
@@ -127,10 +129,14 @@ func (l *resetFirst) Accept() (net.Conn, error) {
 		if !reset {
 			return c, nil
 		}
-		if tcp, ok := c.(*net.TCPConn); ok {
-			_ = tcp.SetLinger(0) // close with a reset, not a graceful FIN
-		}
-		_ = c.Close()
+		go func() {
+			_ = c.SetReadDeadline(time.Now().Add(5 * time.Second))
+			_, _ = c.Read(make([]byte, 1)) // the ClientHello has started to arrive
+			if tcp, ok := c.(*net.TCPConn); ok {
+				_ = tcp.SetLinger(0) // close with a reset, not a graceful FIN
+			}
+			_ = c.Close()
+		}()
 	}
 }
 
