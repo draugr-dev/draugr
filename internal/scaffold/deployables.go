@@ -44,6 +44,9 @@ type Deployable struct {
 	external bool
 	// dockerfile is the Dockerfile that builds it, empty for a workload nothing here builds.
 	dockerfile string
+	// profiles are the Compose profiles its service is assigned, which a plain docker compose up
+	// leaves out.
+	profiles []string
 	// caution says why it may not be deployed, where the file declaring it is named for CI, tests or
 	// a base image, or sits in a tool's dot-directory. Empty where nothing suggests it.
 	caution string
@@ -80,6 +83,16 @@ func mayNotDeploy(rel string) string {
 		return "may not be deployed: " + OneLine(base) + " is named as a base image that other Dockerfiles build FROM"
 	}
 	return ""
+}
+
+// profileCaution says why a Compose service assigned profiles may not be deployed: Compose starts
+// it only when one of them is active, which a plain docker compose up leaves out.
+func profileCaution(profiles []string) string {
+	which := "profile " + OneLine(profiles[0])
+	if len(profiles) > 1 {
+		which = "one of profiles " + OneLine(strings.Join(profiles, ", "))
+	}
+	return "may not be deployed: docker compose up skips it unless " + which + " is active"
 }
 
 // notDeployedWords are the words in a Dockerfile's or Compose file's name that say what it builds is
@@ -235,6 +248,9 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 	}
 	for i := range built {
 		built[i].caution = mayNotDeploy(built[i].Source)
+		if built[i].caution == "" && len(built[i].profiles) > 0 {
+			built[i].caution = profileCaution(built[i].profiles)
+		}
 	}
 	out := append(built, running...)
 	slices.SortStableFunc(out, func(a, b Deployable) int { return strings.Compare(a.Source, b.Source) })
@@ -256,6 +272,9 @@ func insideAny(rel string, dirs []string) bool {
 type composeService struct {
 	Build yaml.Node `yaml:"build"`
 	Image string    `yaml:"image"`
+	// Profiles are the profiles the service is assigned. Compose starts such a service only when one
+	// of them is active, and a service without any always.
+	Profiles []string `yaml:"profiles"`
 }
 
 // composeBuild is a service's build in its long form.
@@ -341,6 +360,7 @@ func composeDeployables(root string, t inventory.Tree, rel string) ([]builtServi
 				Images:     images,
 				Files:      files,
 				dockerfile: dockerfile,
+				profiles:   svc.Profiles,
 				short:      ProjectName(name),
 				long:       ProjectName(long),
 			},
