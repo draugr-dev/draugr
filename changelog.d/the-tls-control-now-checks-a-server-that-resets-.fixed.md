@@ -1,0 +1,1 @@
+- **The `tls` control now checks a server that speaks only TLS 1.2 or newer and resets post-quantum handshakes.** It failed with `connection reset by peer`, leaving the certificate and cipher suites unchecked. `tls-no-tls13` is also no longer reported when TLS 1.3 works without the post-quantum key exchange.
