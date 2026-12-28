@@ -1,1 +1,0 @@
-- **A dependency finding no longer tells you to upgrade to a release older than the one you have.** Where the scanner lists fixes only for older versions, such as `6.5.3` for `qs` 6.7.0, the console and the HTML report now say `none listed above 6.7.0`.

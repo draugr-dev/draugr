@@ -1,1 +1,0 @@
-- **A report names the one release that clears a finding.** A package finding in `results.sarif` now carries `fixedRelease`, and so does each finding `report.json` lists with `--min-priority`. It is chosen by the ecosystem's own version order, so a tool reading the report no longer has to order the scanner's list. Absent where there is no fix or Draugr cannot choose.
