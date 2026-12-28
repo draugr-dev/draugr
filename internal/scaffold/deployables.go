@@ -8,6 +8,7 @@ import (
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strings"
 
@@ -41,6 +42,8 @@ type Deployable struct {
 	Files []string
 	// external marks a workload whose image no Dockerfile in the tree builds.
 	external bool
+	// dockerfile is the Dockerfile that builds it, empty for a workload nothing here builds.
+	dockerfile string
 	// caution says why it may not be deployed, where the file declaring it is named for CI, tests or
 	// a base image, or sits in a tool's dot-directory. Empty where nothing suggests it.
 	caution string
@@ -180,13 +183,14 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 		}
 		ctx := path.Dir(f)
 		built = append(built, Deployable{
-			By:      []string{"Dockerfile " + OneLine(f)},
-			Source:  f,
-			Context: ctx,
-			Paths:   sourcePaths(root, t, ctx, f),
-			Files:   []string{f},
-			short:   dockerfileName(f, false),
-			long:    dockerfileName(f, true),
+			By:         []string{"Dockerfile " + OneLine(f)},
+			Source:     f,
+			Context:    ctx,
+			Paths:      sourcePaths(root, t, ctx, f),
+			Files:      []string{f},
+			dockerfile: f,
+			short:      dockerfileName(f, false),
+			long:       dockerfileName(f, true),
 		})
 	}
 	slices.SortStableFunc(built, func(a, b Deployable) int { return strings.Compare(a.Source, b.Source) })
@@ -330,14 +334,15 @@ func composeDeployables(root string, t inventory.Tree, rel string) ([]builtServi
 		}
 		out = append(out, builtService{
 			Deployable: Deployable{
-				By:      []string{"Compose service " + OneLine(name)},
-				Source:  rel,
-				Context: ctx,
-				Paths:   sourcePaths(root, t, ctx, dockerfile),
-				Images:  images,
-				Files:   files,
-				short:   ProjectName(name),
-				long:    ProjectName(long),
+				By:         []string{"Compose service " + OneLine(name)},
+				Source:     rel,
+				Context:    ctx,
+				Paths:      sourcePaths(root, t, ctx, dockerfile),
+				Images:     images,
+				Files:      files,
+				dockerfile: dockerfile,
+				short:      ProjectName(name),
+				long:       ProjectName(long),
 			},
 			name:       name,
 			dockerfile: dockerfile,
@@ -609,6 +614,9 @@ type scaffolded struct {
 	deployable *int
 	// paths are what its repository's paths: names, none for the whole tree.
 	paths []string
+	// shared are the Go module's shared code among paths, listed because its build context sits
+	// inside the module.
+	shared []string
 	// owns reports whether a file or directory of the tree is in its scope and in no other build
 	// context nested inside it.
 	owns func(rel string) bool
@@ -652,6 +660,7 @@ func scopes(t inventory.Tree, ds []Deployable, div division, ctxs []string, whol
 				shared = div.shared[m]
 			}
 			c.paths = append(slices.Clone(d.Paths), shared...)
+			c.shared = shared
 			// What it names beside its context: the dependency files above it, a Dockerfile kept
 			// outside it, and the shared code. Its context is held apart, so a context nested
 			// inside it keeps its own.
@@ -718,6 +727,12 @@ func SagaDeployables(root string, t inventory.Tree, ds []Deployable, project, ur
 		}
 		if c.deployable == nil || d.Context != "" {
 			fmt.Fprintf(&b, "    repositories:\n      - url: %s\n", Scalar(url))
+			if image := otherRuntimeImage(root, d.dockerfile); len(c.shared) > 0 && image != "" {
+				fmt.Fprintf(&b, "        # %s: the Go module's shared code, listed because this build context sits inside the module.\n",
+					OneLine(strings.Join(c.shared, ", ")))
+				fmt.Fprintf(&b, "        # %s builds only from %s: delete them from paths if this image runs no Go.\n",
+					OneLine(d.dockerfile), OneLine(image))
+			}
 			writePaths(&b, c.paths)
 			writeIgnore(&b, nil, nonShippingNear(t.NonShipping, c.near))
 			writeUnresolvedComment(&b, unresolvedIn(t.Unresolved, c.owns))
@@ -729,6 +744,66 @@ func SagaDeployables(root string, t inventory.Tree, ds []Deployable, project, ur
 		writeHostsStub(&b, hosts[k].serves, hosts[k].openAPI)
 	}
 	return b.String()
+}
+
+// goCommand is a go command a Dockerfile's RUN runs to build or fetch Go code.
+var goCommand = regexp.MustCompile(`(^|[\s;&|(])go\s+(build|install|run|mod|generate|get|test)\b`)
+
+// otherRuntimes are the official images of another language's runtime or of a web server, by the
+// last element of the image's repository. An image built only from these runs that language or
+// serves files. scratch, alpine and distroless are not among them: a Go binary built outside Docker
+// and copied in usually runs on one of those.
+var otherRuntimes = []string{
+	"python", "node", "ruby", "php", "perl", "openjdk", "eclipse-temurin", "amazoncorretto", "maven",
+	"gradle", "sdk", "aspnet", "runtime", "rust", "bun", "deno", "nginx", "httpd",
+}
+
+// otherRuntimeImage is the image every stage of the Dockerfile at rel starts from where each is
+// another language's runtime or a web server and no RUN runs a go command, and "" otherwise: a file
+// it cannot read, a FROM naming its image by a build argument, or a stage starting from anything
+// else, since a binary built from the module outside Docker shows no Go in its Dockerfile.
+func otherRuntimeImage(root, rel string) string {
+	if rel == "" {
+		return ""
+	}
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) // #nosec G304 -- a file the walk of root found
+	if err != nil {
+		return ""
+	}
+	first := ""
+	stages := map[string]bool{}
+	for _, line := range strings.Split(strings.ReplaceAll(string(data), "\\\n", " "), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) < 2 {
+			continue
+		}
+		switch strings.ToUpper(fields[0]) {
+		case "FROM":
+			args := slices.DeleteFunc(slices.Clone(fields[1:]), func(f string) bool { return strings.HasPrefix(f, "--") })
+			if len(args) == 0 || strings.Contains(args[0], "$") {
+				return ""
+			}
+			// A stage starting from an earlier stage adds no image of its own.
+			if !stages[strings.ToLower(args[0])] {
+				name := path.Base(strings.SplitN(args[0], "@", 2)[0])
+				name, _, _ = strings.Cut(name, ":")
+				if !slices.Contains(otherRuntimes, strings.ToLower(name)) {
+					return ""
+				}
+				if first == "" {
+					first = args[0]
+				}
+			}
+			if len(args) >= 3 && strings.EqualFold(args[1], "as") {
+				stages[strings.ToLower(args[2])] = true
+			}
+		case "RUN":
+			if goCommand.MatchString(strings.Join(fields[1:], " ")) {
+				return ""
+			}
+		}
+	}
+	return first
 }
 
 // pathsWidth is the longest paths: line written on one line; a longer list is written one entry to

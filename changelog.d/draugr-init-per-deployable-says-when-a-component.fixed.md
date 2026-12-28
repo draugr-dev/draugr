@@ -1,0 +1,1 @@
+- **`draugr init --per-deployable` says when a component may not run the Go code it lists.** Where a Dockerfile builds only from another language's runtime or a web server, such as `python` or `nginx`, a comment above `paths:` names the Go module's shared code and says to delete it if the image runs no Go.
