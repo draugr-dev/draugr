@@ -190,19 +190,21 @@ func sortedKeys[V any](m map[string][]V) []string {
 	return out
 }
 
-// EnableControls turns on the controls the discovered components can be checked with.
+// EnableControls turns on the controls that check the surfaces a survey found, given the components
+// it found. A component the descriptor holds and the survey did not find brings none: a control left
+// out for it may have been left out on purpose.
 //
 // Only controls the descriptor says nothing about are touched. A control someone set, including
-// one they set to `enabled: false`. Is left exactly as it is, because `--merge` runs against a
+// one they set to `enabled: false`, is left exactly as it is, because `--merge` runs against a
 // descriptor people edit, and a survey that re-enabled something you had switched off would be a
 // worse failure than the one this fixes.
 //
 // Returns the controls it added, so the command can say what it did rather than changing the
 // descriptor silently.
-func EnableControls(model *saga.Model) []string {
+func EnableControls(model *saga.Model, found []saga.Component) []string {
 	wanted := map[string]bool{}
-	for i := range model.Components {
-		c := &model.Components[i]
+	for i := range found {
+		c := &found[i]
 		for surface, controls := range Controls {
 			if !ComponentHas(c, surface) {
 				continue

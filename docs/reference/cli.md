@@ -1884,7 +1884,9 @@ repositories enable `sca`, `secrets`, `sast` and `iac`; images enable `images`; 
 `headers` and `tls`; clusters enable `kubernetes`. `dast` is never enabled this way, because it
 sends attack traffic at a live service.
 
-**A control already configured is never touched**, including one set to `enabled: false`.
+**A control already configured is never touched**, including one set to `enabled: false`. A component
+the survey does not find enables nothing, even if the descriptor holds it: `survey provenance`, which
+finds no component, enables only `provenance`.
 
 **Several surveys can write one descriptor**: each folds into the descriptor already at `--output`,
 which is also how discovery is added to a descriptor maintained by hand.
