@@ -1,0 +1,1 @@
+- **A Semgrep scan now names each file where its taint analysis stopped early.** Semgrep stops analyzing a function at a fixed time limit and drops the findings it would have made, so such a file is listed as an `unread-files` caveat saying its findings may be missing.

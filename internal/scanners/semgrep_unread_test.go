@@ -409,3 +409,23 @@ func TestSemgrepUnreadRecordsAnEarlierRunsReportAsItsOwn(t *testing.T) {
 		t.Errorf("inputs\n%+v\nwant\n%+v", got, want)
 	}
 }
+
+// A file where taint analysis stopped at the time limit is read in part. The entries are Semgrep
+// 1.190.0's own, from a scan of a public repository: one file listed twice, once at line 1 for its
+// top-level code, is one file with one reason, which joins any other reason the file has.
+func TestSemgrepUnreadNamesAFileWhoseTaintAnalysisStopped(t *testing.T) {
+	doc := `{"errors":[{"type":"Timeout","rule_id":"x.r1","path":"/work/server/index.js"}],
+		"time":{"fixpoint_timeouts":[
+			{"error_type": "Fixpoint timeout", "severity": "warn", "message": "Fixpoint timeout while performing taint analysis at server/routes/sync.js:140:9 [rules: 1, first: javascript.express.security.injection.raw-html-format.raw-html-format]", "location": {"path": "/work/server/routes/sync.js", "start": {"line": 140, "col": 10, "offset": 7497}, "end": {"line": 140, "col": 24, "offset": 7511}}},
+			{"error_type": "Fixpoint timeout", "severity": "warn", "message": "Fixpoint timeout while performing taint analysis at server/routes/sync.js:1:0 [rules: 7, first: javascript.express.security.x-frame-options-misconfiguration.x-frame-options-misconfiguration]", "location": {"path": "/work/server/routes/sync.js", "start": {"line": 1, "col": 1, "offset": 0}, "end": {"line": 1, "col": 1, "offset": 0}}},
+			{"error_type": "Fixpoint timeout", "severity": "warn", "message": "at server/index.js:219:15", "location": {"path": "/work/server/index.js", "start": {"line": 219, "col": 16, "offset": 10598}, "end": {"line": 219, "col": 20, "offset": 10602}}},
+			{"error_type": "Fixpoint timeout", "severity": "warn", "message": "no location"}]}}`
+	got := semgrepUnread(semgrepJSONOf(t, doc), "/work", semgrepLanguages{all: true}, []string{"x."})
+	want := []sarif.Input{
+		{Path: "server/index.js", Unread: `1 rule timed out, not checked: "r1", ` + semgrepFixpointReason},
+		{Path: "server/routes/sync.js", Unread: semgrepFixpointReason},
+	}
+	if !slices.Equal(got, want) {
+		t.Errorf("inputs\n%+v\nwant\n%+v", got, want)
+	}
+}

@@ -20,13 +20,16 @@ import (
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
 
-// Semgrep finishes a scan, exits 0 and reports findings only from what it checked. Two gaps leave
-// no mark among those findings: a file over its size limit, which it leaves out of the scan, and a
-// file a rule ran out of time on. The first is listed only under paths.skipped in its JSON, which
-// it writes only with --verbose; the second is an entry in errors at level warn. Read from the
-// findings alone, a file Semgrep never opened looks the same as one with nothing wrong in it.
+// Semgrep finishes a scan, exits 0 and reports findings only from what it checked. Three gaps leave
+// no mark among those findings: a file over its size limit, which it leaves out of the scan, a file
+// a rule ran out of time on, and a function whose dataflow analysis stopped at Semgrep's time limit
+// for one function, a wall-clock limit no flag reaches, so a busier machine finishes fewer. The
+// first is listed only under paths.skipped in its JSON, which it writes only with --verbose; the
+// second is an entry in errors at level warn; the third is listed only under time.fixpoint_timeouts,
+// which it writes only with --time. Read from the findings alone, a file Semgrep never opened, or
+// finished early, looks the same as one with nothing wrong in it.
 //
-// So both are read from the JSON report, and each such file is reported unread, the way a
+// So all three are read from the JSON report, and each such file is reported unread, the way a
 // dependency file no scanner took packages from is, which gate.failOnCaveats can fail the run on.
 
 // semgrepMaxTargetBytes is the size over which Semgrep leaves a file out of the scan. Semgrep's
@@ -81,6 +84,17 @@ type semgrepCoverage struct {
 			Reason string `json:"reason"`
 		} `json:"skipped"`
 	} `json:"paths"`
+	// Time is the profile --time writes. Only where taint analysis stopped at the time limit is read,
+	// and only the file: an entry may sit at a function or at line 1 for the file's top-level code,
+	// and it carries no rule_id, the rules being counted in its message. An entry means findings in
+	// the file may be missing, not that they are.
+	Time struct {
+		FixpointTimeouts []struct {
+			Location struct {
+				Path string `json:"path"`
+			} `json:"location"`
+		} `json:"fixpoint_timeouts"`
+	} `json:"time"`
 }
 
 // semgrepJSON is what a scan reads from the JSON report Semgrep writes beside its SARIF: each
@@ -180,6 +194,16 @@ func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixe
 	for p, rules := range timedOut {
 		reasons[p] = append(reasons[p], semgrepTimeoutReason(rules))
 	}
+	// A file with several places the analysis stopped is one file, with one reason.
+	stopped := map[string]bool{}
+	for _, f := range cov.Time.FixpointTimeouts {
+		if f.Location.Path != "" {
+			stopped[repoRelPath(dir, f.Location.Path)] = true
+		}
+	}
+	for p := range stopped {
+		reasons[p] = append(reasons[p], semgrepFixpointReason)
+	}
 	paths := make([]string, 0, len(reasons)+len(own))
 	for p := range reasons {
 		paths = append(paths, p)
@@ -219,6 +243,11 @@ func semgrepTimeoutReason(rules []string) string {
 	}
 	return reason + ": " + strings.Join(quoted, ", ")
 }
+
+// semgrepFixpointReason is the reason a file whose taint analysis stopped at Semgrep's time limit is
+// unread in part. Semgrep keeps the findings it made before stopping, so the reason says they may
+// be incomplete rather than that the file was not checked.
+const semgrepFixpointReason = "taint analysis stopped at its time limit, findings may be missing"
 
 // shortSemgrepRule is a rule id with the first of prefixes it carries removed, the id the
 // findings report the rule under (see renameSemgrepRules).
