@@ -1,1 +1,0 @@
-- **A scan says how many distinct findings it has where several components report the same finding.** Each component still counts it at its own band, so the counts can run above the work to do. The closing line adds `· N distinct findings`, and `report.json` adds `priorities.distinct`; a script adding up `priorities` should add only `p1` to `p4`.

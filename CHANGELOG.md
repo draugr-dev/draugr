@@ -12,6 +12,30 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.207.0] - 2026-12-28
+
+### Added
+
+- **A scan says how many distinct findings it has where several components report the same finding.** Each component still counts it at its own band, so the counts can run above the work to do. The closing line adds `· N distinct findings`, and `report.json` adds `priorities.distinct`; a script adding up `priorities` should add only `p1` to `p4`.
+
+- **The GitHub Action runs on a repository with no descriptor.** Leave out `saga`, or name a directory, and it scans zero-config, as `draugr scan` does. `tools: true` installs the scanners that scan runs, and `draugr tools install --saga <dir>` does the same on the command line.
+
+### Fixed
+
+- **A Semgrep scan now lists each file where Semgrep ran out of time tracing data through a function.** Semgrep drops the findings it had not yet made, so Draugr lists the file as an `unread-files` caveat saying findings may be missing.
+
+- **`draugr init --per-deployable` notes when a Compose service may not be deployed because it has `profiles:`.** A plain `docker compose up` does not start such a service, so the comment beside its component says so, for you to judge before classifying it.
+
+- **`draugr init --per-deployable` says when a component may not run the Go code it lists.** Where a Dockerfile builds only from another language's runtime or a web server, such as `python` or `nginx`, a comment above `paths:` names the Go module's shared code and says to delete it if the image runs no Go.
+
+- **`draugr init --per-deployable` writes no component for a development container or a file named for CI, tests or evaluations**, and notes beside any other component that it may not be deployed: it sits in a dot-directory or is named as a base image. `draugr classify` shows the note when it asks.
+
+- **Findings under `docs`, `examples` or `tests` keep their label with `draugr init --per-deployable`.** Its root component lists such a directory among its paths, and the scan read what was in it as shipped code, so a documentation site's lockfile could rank first. A component rooted at `examples/demo` is still shipped code.
+
+- **The `headers` check tries once more at TLS 1.2 when the TLS handshake fails.** A server that resets a handshake offering TLS 1.3's post-quantum key exchange used to leave `headers` in `ERROR`; its headers are now read on the second request. When both requests fail, the error holds both messages, so you can tell the retry ran.
+
+- **The TLS check no longer reports a false `tls-modern-unsupported` P1.** A connection reset, a timeout, or a server or firewall that rejects the post-quantum key exchange Go's client offers with TLS 1.3 made a server that accepts TLS 1.2 look as if it refused it. The check now retries at TLS 1.2 alone before reporting.
+
 ## [0.206.0] - 2026-12-28
 
 ### Added
@@ -8035,7 +8059,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.206.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.207.0...HEAD
+[0.207.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.207.0
 [0.206.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.206.0
 [0.205.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.205.1
 [0.205.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.205.0

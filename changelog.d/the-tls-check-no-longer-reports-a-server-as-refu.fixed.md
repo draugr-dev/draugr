@@ -1,1 +1,0 @@
-- **The TLS check no longer reports a false `tls-modern-unsupported` P1.** A connection reset, a timeout, or a server or firewall that rejects the post-quantum key exchange Go's client offers with TLS 1.3 made a server that accepts TLS 1.2 look as if it refused it. The check now retries at TLS 1.2 alone before reporting.

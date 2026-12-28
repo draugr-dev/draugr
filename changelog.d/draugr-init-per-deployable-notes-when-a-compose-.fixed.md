@@ -1,1 +1,0 @@
-- **`draugr init --per-deployable` notes when a Compose service may not be deployed because it has `profiles:`.** A plain `docker compose up` does not start such a service, so the comment beside its component says so, for you to judge before classifying it.
