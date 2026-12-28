@@ -6,7 +6,7 @@
       "tool": {
         "driver": {
           "name": "Draugr",
-          "version": "0.205.1",
+          "version": "0.206.0",
           "rules": [
             {
               "id": "draugr-fixture-os-popen",
@@ -114,6 +114,7 @@
               "name": "Flask",
               "version": "0.12.2",
               "fixedVersion": "0.12.3",
+              "fixedRelease": "0.12.3",
               "purl": "pkg:pypi/flask@0.12.2",
               "ecosystem": "pip"
             },
@@ -132,7 +133,7 @@
         "draugr/provenance": [
           {
             "tool": "semgrep",
-            "version": "1.189.0",
+            "version": "1.190.0",
             "fields": {
               "repository": "./diff-across-releases",
               "revision": "<commit:0>"
