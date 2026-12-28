@@ -26,11 +26,13 @@ const (
 // on a caveat the gate fails on, and --allow-scan-errors does not lower it: accepting a shortfall
 // passes the run and does not make it complete.
 func notifications(d Data) []sarif.Notification {
-	out := cutToLimit(scanErrorNotifications(d))
+	out := cutToLimit(scanErrorNotifications(d), nil)
 	cs := caveats(d)
 	slices.SortStableFunc(cs, compareGroups)
 	ns := make([]sarif.Notification, 0, len(cs))
+	causes := make([]cause, 0, len(cs))
 	for _, c := range cs {
+		causes = append(causes, cause{c.component, c.reason()})
 		level := sarif.LevelWarning
 		if c.fails(d) {
 			level = sarif.LevelError
@@ -44,7 +46,7 @@ func notifications(d Data) []sarif.Notification {
 			Component: c.component, Controls: c.controls, Locations: c.locations,
 		})
 	}
-	return scrubbedNotifications(append(out, cutToLimit(ns)...))
+	return scrubbedNotifications(append(out, cutToLimit(ns, causes)...))
 }
 
 // urlUserinfo and credentialShaped match what a tool's message can quote that must not reach an
@@ -88,18 +90,34 @@ func scanErrorNotifications(d Data) []sarif.Notification {
 	return out
 }
 
-// cutToLimit keeps the first notificationsPerKind of each run of one kind, and closes a kind it cut
-// with a notification saying how many it left out. report.json lists every scan error and every
+// cause is what makes two caveats of a kind say the same thing about different files: the component
+// and the reason.
+type cause struct{ component, reason string }
+
+// cutToLimit keeps notificationsPerKind of each run of one kind, in their order, and closes a kind it
+// cut with a notification saying how many it left out. report.json lists every scan error and every
 // caveat of every kind on every run, so the closing notification sends a reader there.
-func cutToLimit(ns []sarif.Notification) []sarif.Notification {
+//
+// causes holds each notification's cause, or is nil where each stands for itself.
+func cutToLimit(ns []sarif.Notification, causes []cause) []sarif.Notification {
 	out := make([]sarif.Notification, 0, len(ns))
 	for i := 0; i < len(ns); {
 		j := i
 		for j < len(ns) && ns[j].Kind == ns[i].Kind {
 			j++
 		}
-		out = append(out, ns[i:min(j, i+notificationsPerKind)]...)
-		if left := j - i - notificationsPerKind; left > 0 {
+		left := j - i - notificationsPerKind
+		switch {
+		case left <= 0:
+			out = append(out, ns[i:j]...)
+		case causes == nil:
+			out = append(out, ns[i:i+notificationsPerKind]...)
+		default:
+			for _, k := range keptOfEachCause(causes[i:j], notificationsPerKind) {
+				out = append(out, ns[i+k])
+			}
+		}
+		if left > 0 {
 			out = append(out, sarif.Notification{
 				Kind: ns[i].Kind, Level: ns[i].Level, LeftOut: left,
 				Message: fmt.Sprintf("%s left out of this file · report.json lists every one",
@@ -109,6 +127,30 @@ func cutToLimit(ns []sarif.Notification) []sarif.Notification {
 		i = j
 	}
 	return out
+}
+
+// keptOfEachCause is the indexes of the limit causes a cut keeps, in order. Each distinct cause gets
+// one place at a time, so the most common one gives up the most: a reason that covers hundreds of
+// files does not leave out the one file with another reason. limit is below len(causes).
+func keptOfEachCause(causes []cause, limit int) []int {
+	var order []cause
+	byCause := map[cause][]int{}
+	for i, c := range causes {
+		if byCause[c] == nil {
+			order = append(order, c)
+		}
+		byCause[c] = append(byCause[c], i)
+	}
+	kept := make([]int, 0, limit)
+	for turn := 0; len(kept) < limit; turn++ {
+		for _, c := range order {
+			if turn < len(byCause[c]) && len(kept) < limit {
+				kept = append(kept, byCause[c][turn])
+			}
+		}
+	}
+	slices.Sort(kept)
+	return kept
 }
 
 // cutNoun is what a notification of a kind is called in the line counting the ones left out.
