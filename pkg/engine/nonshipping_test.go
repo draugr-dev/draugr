@@ -234,6 +234,36 @@ func TestMarkNonShippingReadsBelowTheDeclaredRoot(t *testing.T) {
 	}
 }
 
+// A declared path that is itself a directory of documentation, examples or tests names that
+// directory, not a root inside it. A root component `draugr init --per-deployable` writes lists every
+// directory no deployable builds from, `docs` among them, and a lockfile under it stays a docs
+// finding rather than one that ships. A directory beneath another declared path is still matched
+// below it.
+func TestMarkNonShippingKeepsTheLabelOfADeclaredListedDirectory(t *testing.T) {
+	reg := NewRegistry()
+	reg.RegisterController(nonShippingController{jobPerRepo: jobPerRepo{name: "sca"}})
+	e := New(reg)
+	m := saga.Model{Components: []saga.Component{
+		{Name: "root", Repositories: []saga.Repository{{URL: "one", Paths: []string{"docs", "src/", "scripts/**"}}}},
+		{Name: "suite", Repositories: []saga.Repository{{URL: "one", Paths: []string{"e2e/tests"}}}},
+	}}
+	results := []sarif.Result{
+		{Component: "root", Location: sarif.Location{URI: "docs/package-lock.json"}},
+		{Component: "root", Location: sarif.Location{URI: "src/package-lock.json"}},
+		{Component: "root", Location: sarif.Location{URI: "src/test/package-lock.json"}},
+		{Component: "root", Location: sarif.Location{URI: "scripts/requirements.txt"}},
+		{Component: "suite", Location: sarif.Location{URI: "e2e/tests/package-lock.json"}},
+	}
+	controls := map[string]plugin.ControlResult{"sca": {Report: sarif.Report{Results: results}}}
+	e.markNonShipping(controls, m)
+	got := controls["sca"].Report.Results
+	for i, want := range []string{"docs", "", "test", "", "test"} {
+		if got[i].NonShipping != want {
+			t.Errorf("%s %s: mark %q, want %q", got[i].Component, got[i].Location.URI, got[i].NonShipping, want)
+		}
+	}
+}
+
 // A control the registry does not know is left alone.
 func TestMarkNonShippingSkipsAnUnknownControl(t *testing.T) {
 	e := New(NewRegistry())

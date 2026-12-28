@@ -1176,7 +1176,10 @@ its own, builds no program either, so a dependency finding in its `go.mod` or `g
 labeled where a file can't be read or the repository's `paths` or `ignore` could leave one out.
 
 The path is read below the repository's [`paths`](#scoping-a-repository), so a component scoped to
-`examples/demo` is shipped code, and only a directory beneath it is matched. For `sca` the location
+`examples/demo` is shipped code, and only a directory beneath it is matched. A path that is itself
+one of these directories, such as `docs` or `e2e/tests`, names that directory, and what it holds is
+labeled: the root component `draugr init --per-deployable` writes lists `docs` beside the source no
+deployable builds from, and its documentation stays documentation. For `sca` the location
 is the dependency file, so a `tests/go.mod` for a module only the tests build is marked. A flaw
 another manifest that ships also holds is counted under that manifest's copy.
 

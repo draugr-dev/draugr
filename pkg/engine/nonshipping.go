@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"path"
 	"strings"
 
 	"github.com/draugr-dev/draugr/internal/nonshipping"
@@ -42,7 +43,8 @@ var nonShippingSetting = settingPolicy{
 //
 // The path is read below the repository path the component declares, so a component a descriptor
 // roots at `examples/demo` on purpose is scanned as the shipped code it says it is. Only what lies
-// beneath that root is matched.
+// beneath that root is matched. A declared path that is itself a listed directory, such as `docs`,
+// names that directory rather than a root inside it, and the label it gives stands.
 func (e *Engine) markNonShipping(controls map[string]plugin.ControlResult, model saga.Model) {
 	for name, cr := range controls {
 		ctrl, ok := e.reg.Controller(name)
@@ -71,6 +73,12 @@ func (e *Engine) markNonShipping(controls map[string]plugin.ControlResult, model
 // belowDeclaredRoot is uri with the longest repository path the component declares removed from
 // its front, or uri unchanged where no declared path holds it.
 //
+// A path whose last directory is on the non-shipping list is not a root to read below. `docs` among
+// a component's paths says the component holds the documentation, as a root component `draugr init
+// --per-deployable` writes for everything no deployable builds from does, and removing it would
+// read `docs/package-lock.json` as a `package-lock.json` that ships. `examples/demo` is different:
+// the application is `demo`, which the list does not name.
+//
 // Every repository of the component is consulted rather than the one the finding names, because a
 // finding names its repository by where the checkout came from, which for a local path is the
 // remote it resolved to rather than the URL the descriptor wrote.
@@ -84,7 +92,7 @@ func belowDeclaredRoot(model saga.Model, component, uri string) string {
 		for _, repo := range comp.Repositories {
 			for _, p := range repo.Paths {
 				p = strings.Trim(strings.TrimSuffix(strings.TrimSuffix(strings.TrimSpace(p), "/**"), "/*"), "/")
-				if p == "" || p == "." {
+				if p == "" || p == "." || nonshipping.DirKind(path.Base(p)) != "" {
 					continue
 				}
 				if strings.HasPrefix(uri, p+"/") && len(p) > len(best) {
