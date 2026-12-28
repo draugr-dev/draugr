@@ -92,7 +92,13 @@ func (s draugrHeadersScanner) Scan(ctx context.Context, target plugin.Target, _ 
 	browser := !strings.EqualFold(host.Type, "api")
 	resp, err := s.attempt(ctx, host, browser, s.fetch, s.fetchUnverified)
 	if err != nil && s.fetchCapped != nil && handshakeFailed(err) && ctx.Err() == nil {
+		first := err
 		resp, err = s.attempt(ctx, host, browser, s.fetchCapped, s.fetchCappedUnverified)
+		if err != nil {
+			// Both errors, so a reader can tell the retry ran and how each attempt ended: a timeout
+			// reads the same from either attempt.
+			err = fmt.Errorf("%v; again at TLS 1.2: %w", first, err)
+		}
 	}
 	if err != nil {
 		return sarif.Report{}, fmt.Errorf("draugr-headers: fetch %s: %w", host.URL, err)

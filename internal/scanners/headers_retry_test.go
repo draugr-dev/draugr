@@ -70,7 +70,8 @@ func TestHeadersDoNotRetryAFailureOutsideTheHandshake(t *testing.T) {
 	}
 }
 
-// When the second attempt fails too, the control ends in an error, and it is the second attempt's.
+// When the second attempt fails too, the control ends in an error that holds both attempts' errors,
+// the second named as the retry, since a timeout reads the same from either.
 func TestHeadersReportTheSecondErrorWhenBothAttemptsFail(t *testing.T) {
 	t.Parallel()
 	s := draugrHeadersScanner{
@@ -81,8 +82,8 @@ func TestHeadersReportTheSecondErrorWhenBothAttemptsFail(t *testing.T) {
 		},
 	}
 	_, err := s.Scan(context.Background(), plugin.HostTarget{URL: "https://example.test/"}, nil)
-	if err == nil || !strings.Contains(err.Error(), "handshake failure at 1.2") {
-		t.Errorf("Scan = %v, want the second attempt's error", err)
+	if err == nil || !strings.Contains(err.Error(), "connection reset by peer; again at TLS 1.2: tls: handshake failure at 1.2") {
+		t.Errorf("Scan = %v, want the first error, then the retry's", err)
 	}
 }
 
