@@ -1,0 +1,1 @@
+- **A Semgrep scan now lists each file where Semgrep ran out of time tracing data through a function.** Semgrep drops the findings it had not yet made, so Draugr lists the file as an `unread-files` caveat saying findings may be missing.
