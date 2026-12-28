@@ -17,7 +17,7 @@ vulnerable shop, in four steps:
 
 Video: [Draugr: from a first scan to a pull-request gate](https://youtu.be/TamJZNOjIag) (3:50).
 
-Every block of output comes from Draugr 0.196.0 on demo commit `bb729745`, run on 2026-11-29. A
+Every block of output comes from Draugr 0.206.0 on demo commit `bb729745`, run on 2026-12-28. A
 newer release or commit prints different counts, and so can a later day, because the scanners read
 advisory databases that change over time. A line reading `…` stands for lines cut from the output.
 
@@ -27,14 +27,14 @@ advisory databases that change over time. A line reading `…` stands for lines 
 
 ## 1. Scan with nothing declared
 
-Install Draugr 0.196.0 into `~/.local/bin`, which [install](install.md) covers in full, and check
+Install Draugr 0.206.0 into `~/.local/bin`, which [install](install.md) covers in full, and check
 the version.
 
 ```console
-$ curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.196.0 sh
+$ curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.206.0 sh
 …
 $ draugr version
-draugr 0.196.0 (commit …)
+draugr 0.206.0 (commit …)
 ```
 
 Clone the demo at the commit this page was written against.
@@ -71,25 +71,25 @@ The demo is deliberately vulnerable, so this scan fails. That is the expected re
 ```console
 $ draugr scan .
 …
-DRAUGR  FAIL  draugr-demo  11.295s
+DRAUGR  FAIL  draugr-demo  17.889s
 
- 37 P1 28 P2 18 P3 0 P4
+ 37 P1 29 P2 22 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
  `draugr classify` asks how exposed and critical each one is.
 
 CONTROLS
   iac      FAIL   4 P1 5 P2 12 P3
-  sast     FAIL   14 P1 6 P2 5 P3 · 2 files unread
-  sca      FAIL   18 P1 17 P2 1 P3
+  sast     FAIL   14 P1 6 P2 4 P3
+  sca      FAIL   18 P1 18 P2 6 P3
   secrets  FAIL   1 P1
 …
 SIGNALS
   KEV           not read · --kev auto reads it
   EPSS          not read · --epss auto reads it
   floor         nothing raised
-  reachability  govulncheck · 2 reachable, 3 unreachable
+  reachability  govulncheck · 3 reachable, 8 unreachable (6 findings only it reported)
 …
-DRAUGR  FAIL  37 P1 28 P2 18 P3 0 P4
+DRAUGR  FAIL  37 P1 29 P2 22 P3 0 P4
   iac, sast, sca and secrets fail
   FIX FIRST  CVE-2021-38561 · golang.org/x/text v0.3.0 → v0.3.7 · checkout/go.mod:5
 draugr: policy verdict: fail
@@ -177,9 +177,9 @@ still written.
 ```console
 $ draugr scan --no-publish --report sarif -o before
 …
-DRAUGR  FAIL  draugr-demo 1.0  9.816s
+DRAUGR  FAIL  draugr-demo 1.0  11.757s
 
- 307 P1 715 P2 255 P3 0 P4
+ 346 P1 757 P2 264 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
  `draugr classify` asks how exposed and critical each one is.
 …
@@ -189,7 +189,7 @@ CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
       2 uncommitted files  not in commit bb729745 · --working-tree reads them
 
 COMPONENTS
-  api         FAIL   292 P1 705 P2 244 P3
+  api         FAIL   331 P1 747 P2 253 P3
   platform    FAIL   3 P1 7 P2 11 P3
   storefront  FAIL   8 P1 1 P2
   worker      FAIL   4 P1 2 P2
@@ -219,9 +219,9 @@ Scan again.
 ```console
 $ draugr scan --no-publish --report sarif -o after --top 1
 …
-DRAUGR  FAIL  draugr-demo 1.0  10.817s
+DRAUGR  FAIL  draugr-demo 1.0  14.936s
 
- 300 P1 707 P2 250 P3 20 P4
+ 339 P1 749 P2 259 P3 20 P4
 …
 CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
   ✗ unread-files · licenses · api
@@ -230,7 +230,7 @@ CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
       web/package-lock.json  records no license for 1 package
 …
 COMPONENTS
-  api         FAIL   292 P1 705 P2 244 P3
+  api         FAIL   331 P1 747 P2 253 P3
   storefront  FAIL   8 P1 1 P2
   platform    pass   3 P3 18 P4
   worker      pass   1 P2 3 P3 2 P4
@@ -241,15 +241,15 @@ SIGNALS
   malicious     nothing raised
   deprecated    12 findings raised
   floor         nothing raised
-  reachability  govulncheck · 2 reachable, 3 unreachable
+  reachability  govulncheck · 3 reachable, 8 unreachable (6 findings only it reported)
 …
-FIX FIRST  1 of 1277 findings, by priority
+FIX FIRST  1 of 1367 findings, gate failures first, then by priority
   P1  critical  CVE-2020-11023
       Untrusted code execution via <option> tag in HTML passed to DOM manipulation methods
       ↑ KEV · scanner trivy · jquery 1.8.3 → 3.5.0
       web/package-lock.json:12 · and 1 more · also found by retirejs
 …
-DRAUGR  FAIL  300 P1 707 P2 250 P3 20 P4
+DRAUGR  FAIL  339 P1 749 P2 259 P3 20 P4
   iac, images, licenses, sast, sca and secrets fail · unread-files in api and storefront fail the run
   FIX FIRST  CVE-2020-11023 · jquery 1.8.3 → 3.5.0 · web/package-lock.json:12
 ```
@@ -270,10 +270,10 @@ DRAUGR  FAIL  300 P1 707 P2 250 P3 20 P4
 
 ```console
 $ draugr diff before/results.sarif after/results.sarif
-DRAUGR DIFF  pass  27 reranked (27 lowered)  1252 unchanged
+DRAUGR DIFF  pass  27 reranked (27 lowered)  1342 unchanged
 
  reranked        0 P1 1 P2 6 P3 20 P4
- unchanged       300 P1 706 P2 244 P3 0 P4
+ unchanged       339 P1 748 P2 253 P3 0 P4
  still accepted  2 P1 0 P2 0 P3 0 P4
 
 Gate: fails on any P1 this change introduces.
@@ -311,7 +311,7 @@ Every finding is in both runs, so the declarations moved bands and fixed nothing
 critical Draugr assumed to the internal and supporting the descriptor declares. The worker's
 critical lodash flaw went from P1 to P2, its highs to P3 and its mediums to P4. The rows cut here
 are more worker and platform findings that moved the same way. The diff's unchanged count includes
-the two findings the descriptor accepts, which the scan's `1 of 1277` leaves out. Both runs read KEV
+the two findings the descriptor accepts, which the scan's `1 of 1367` leaves out. Both runs read KEV
 and EPSS, so the diff shows only what the declarations did.
 [Reranked findings](../guides/pr-diff.md#reranked-findings) covers the table, and
 [classify components](../guides/classify-components.md) helps you choose the two values for your
@@ -348,10 +348,10 @@ The comment is the diff in Markdown. Render it from the two runs of step 2.
 $ draugr diff before/results.sarif after/results.sarif --format markdown
 ## Draugr diff
 
-✅ **pass** · ↕️ 27 reranked (27 lowered) · 1252 unchanged
+✅ **pass** · ↕️ 27 reranked (27 lowered) · 1342 unchanged
 
 _reranked_ · 0 P1 · **1 P2** · **6 P3** · **20 P4**<br>
-_unchanged_ · **300 P1** · **706 P2** · **244 P3** · 0 P4<br>
+_unchanged_ · **339 P1** · **748 P2** · **253 P3** · 0 P4<br>
 _still accepted_ · **2 P1** · 0 P2 · 0 P3 · 0 P4
 
 _Gate: fails on any P1 this change introduces._
@@ -364,10 +364,10 @@ Run the gate itself, and read its exit code.
 
 ```console
 $ draugr diff before/results.sarif after/results.sarif --fail-on-new P1 --view compact --top 1
-DRAUGR DIFF  pass  27 reranked (27 lowered)  1252 unchanged
+DRAUGR DIFF  pass  27 reranked (27 lowered)  1342 unchanged
 
  reranked        0 P1 1 P2 6 P3 20 P4
- unchanged       300 P1 706 P2 244 P3 0 P4
+ unchanged       339 P1 748 P2 253 P3 0 P4
  still accepted  2 P1 0 P2 0 P3 0 P4
 
 Gate: fails on any P1 this change introduces.
