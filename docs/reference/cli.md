@@ -359,10 +359,9 @@ What each component carries:
 - **Go code the module shares**, such as `internal/` above, is listed on every component built from
   that module, and a finding in it ranks by each component's own answers. A directory holding Go
   code is listed whole. A Dockerfile that shows no Go may still package a binary built from the
-  module outside Docker, so the code is listed either way. Where every stage of the Dockerfile
-  starts from another language's runtime or a web server, such as `python`, `node` or `nginx`, and
-  none runs `go`, a comment above `paths:` names the shared code and says to delete it if the image
-  runs no Go.
+  module outside Docker, so the code stays listed. Where every stage of the Dockerfile starts from
+  another language's runtime or a web server (`python`, `node`, `nginx`) and none runs `go`, a
+  comment above `paths:` names the shared code and says to delete it if the image runs no Go.
 - **`images:`** lists the image by name where the tree gives one: a Compose service's `image:`, or a
   workload's image that matches what a Dockerfile builds. An image matches a Compose service with the
   same repository, at any tag or digest, or a Dockerfile's component whose name is the last part of

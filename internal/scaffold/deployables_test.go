@@ -716,8 +716,10 @@ func TestSagaDeployablesSaysWhenAnImageBuildsFromAnotherLanguage(t *testing.T) {
 		"ui/Dockerfile":       "FROM node:22 AS build\nRUN npm ci\nFROM nginx:1.27\nCOPY --from=build /out /usr/share/nginx/html\n",
 	})
 	for _, want := range []string{
-		"      - url: .\n        # internal, main.go: the Go module's shared code, but fake/Dockerfile builds from python:3.13-slim · delete them from paths if this image runs no Go\n        paths: [fake, go.mod, internal, main.go]\n",
-		"      - url: .\n        # internal, main.go: the Go module's shared code, but ui/Dockerfile builds from node:22 · delete them from paths if this image runs no Go\n        paths: [ui, go.mod, internal, main.go]\n",
+		"      - url: .\n        # internal, main.go: the Go module's shared code, listed because this build context sits inside the module.\n" +
+			"        # fake/Dockerfile builds only from python:3.13-slim: delete them from paths if this image runs no Go.\n        paths: [fake, go.mod, internal, main.go]\n",
+		"      - url: .\n        # internal, main.go: the Go module's shared code, listed because this build context sits inside the module.\n" +
+			"        # ui/Dockerfile builds only from node:22: delete them from paths if this image runs no Go.\n        paths: [ui, go.mod, internal, main.go]\n",
 		"      - url: .\n        paths: [cmd/web, go.mod, internal, main.go]\n",
 	} {
 		if !strings.Contains(got, want) {

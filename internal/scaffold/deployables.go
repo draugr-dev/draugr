@@ -728,8 +728,10 @@ func SagaDeployables(root string, t inventory.Tree, ds []Deployable, project, ur
 		if c.deployable == nil || d.Context != "" {
 			fmt.Fprintf(&b, "    repositories:\n      - url: %s\n", Scalar(url))
 			if image := otherRuntimeImage(root, d.dockerfile); len(c.shared) > 0 && image != "" {
-				fmt.Fprintf(&b, "        # %s: the Go module's shared code, but %s builds from %s · delete them from paths if this image runs no Go\n",
-					OneLine(strings.Join(c.shared, ", ")), OneLine(d.dockerfile), OneLine(image))
+				fmt.Fprintf(&b, "        # %s: the Go module's shared code, listed because this build context sits inside the module.\n",
+					OneLine(strings.Join(c.shared, ", ")))
+				fmt.Fprintf(&b, "        # %s builds only from %s: delete them from paths if this image runs no Go.\n",
+					OneLine(d.dockerfile), OneLine(image))
 			}
 			writePaths(&b, c.paths)
 			writeIgnore(&b, nil, nonShippingNear(t.NonShipping, c.near))
