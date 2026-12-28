@@ -92,7 +92,7 @@ func profileCaution(profiles []string) string {
 	if len(profiles) > 1 {
 		which = "one of profiles " + OneLine(strings.Join(profiles, ", "))
 	}
-	return "may not be deployed: docker compose up starts it only with " + which
+	return "may not be deployed: docker compose up skips it unless " + which + " is active"
 }
 
 // notDeployedWords are the words in a Dockerfile's or Compose file's name that say what it builds is

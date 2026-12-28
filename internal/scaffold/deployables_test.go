@@ -777,8 +777,8 @@ func TestReadDeployablesFlagsAComposeServiceUnderAProfile(t *testing.T) {
 	})
 	for _, want := range []string{
 		"# deployed by Compose service web\n",
-		"# deployed by Compose service test-site · may not be deployed: docker compose up starts it only with profile fixture · delete this component if nothing deploys it\n",
-		"# deployed by Compose service semantic · may not be deployed: docker compose up starts it only with one of profiles indexing, pgvector-only · delete this component if nothing deploys it\n",
+		"# deployed by Compose service test-site · may not be deployed: docker compose up skips it unless profile fixture is active · delete this component if nothing deploys it\n",
+		"# deployed by Compose service semantic · may not be deployed: docker compose up skips it unless one of profiles indexing, pgvector-only is active · delete this component if nothing deploys it\n",
 	} {
 		if !strings.Contains(got, want) {
 			t.Errorf("missing %q in:\n%s", want, got)
