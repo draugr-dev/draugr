@@ -6,6 +6,7 @@ import (
 	"errors"
 	"fmt"
 	"os/exec"
+	"regexp"
 	"strings"
 
 	"github.com/draugr-dev/draugr/internal/netpolicy"
@@ -313,11 +314,11 @@ func (s *cosignVerifier) check(ctx context.Context, ref string, expect expectati
 	// attestation takes, which makes it the common path rather than the exotic one.
 	if code == 1 && attestationIdentityFailed(string(stderr)) {
 		found := sanFrom(string(stderr))
-		if found == "" {
-			// Refused on the issuer: the identity was the one declared, or matched its pattern, and
-			// the refusal names the issuer instead. Who signed is then asked, as it is for an image
-			// no signer covers, so the message never carries an issuer where the identity goes.
-			found, _ = s.attestedBy(ctx, ref, expect)
+		message := fmt.Sprintf("Signed by %s, not %s.", withoutHost(found), expect.Signer)
+		// cosign checks the identity first, so a refusal naming only an issuer is about a signature
+		// carrying the declared identity.
+		if issuer := issuerFrom(string(stderr)); found == "" && issuer != "" {
+			message = wrongIssuer(issuer, expect)
 		}
 		return &sarif.Result{
 			Tool:     cosignScannerName,
@@ -325,7 +326,7 @@ func (s *cosignVerifier) check(ctx context.Context, ref string, expect expectati
 			Level:    sarif.LevelError,
 			Score:    9.0,
 			HasScore: true,
-			Message:  fmt.Sprintf("Signed by %s, not %s.", withoutHost(found), expect.Signer),
+			Message:  message,
 		}, "", nil
 	}
 	// The declared signer's attestation verified, and cosign refused it only for not being a
@@ -357,16 +358,19 @@ func (s *cosignVerifier) check(ctx context.Context, ref string, expect expectati
 		// characters and the console gives a finding ninety-six, so whatever comes first is what
 		// a reader gets. The whole of it travels in the report document.
 		observed, _, _, _ := s.identityOf(ctx, ref, expect)
+		// What was found leads, what was expected closes. Both have to survive a console
+		// message budget of ninety-six characters, and the identity is seventy of them.
+		message := fmt.Sprintf("Signed by %s, not %s.", describeObserved(observed), expect.Signer)
+		if got := observed.Optional; got.Issuer != "" && got.Issuer != expect.Issuer && expect.names(got.Subject) {
+			message = wrongIssuer(got.Issuer, expect)
+		}
 		return &sarif.Result{
 			Tool:     cosignScannerName,
 			RuleID:   "provenance-unexpected-identity",
 			Level:    sarif.LevelError,
 			Score:    9.0,
 			HasScore: true,
-			// What was found leads, what was expected closes. Both have to survive a console
-			// message budget of ninety-six characters, and the identity is seventy of them.
-			Message: fmt.Sprintf("Signed by %s, not %s.",
-				describeObserved(observed), expect.Signer),
+			Message:  message,
 		}, "", nil
 	case cosignExitNoSignature, cosignExitNonExistent:
 		return &sarif.Result{
@@ -380,6 +384,24 @@ func (s *cosignVerifier) check(ctx context.Context, ref string, expect expectati
 		}, "", nil
 	}
 	return nil, "", fmt.Errorf("cosign: verifying %s: %w", ref, err)
+}
+
+// names reports whether a signature's identity is the one the signer declares, or matches its
+// pattern as cosign matches it.
+func (e expectation) names(subject string) bool {
+	if e.Identity != "" {
+		return subject == e.Identity
+	}
+	matched, err := regexp.MatchString(e.Regexp, subject)
+	return e.Regexp != "" && err == nil && matched
+}
+
+// wrongIssuer is the message of a signature that carries the declared identity from another issuer.
+// It gives the two issuers rather than the identity, which is the one the signer declares and would
+// read as the signer refusing itself. Without their scheme, for the console's ninety-six characters.
+func wrongIssuer(found string, expect expectation) string {
+	host := func(issuer string) string { return strings.TrimPrefix(issuer, "https://") }
+	return fmt.Sprintf("Signer %s, wrong issuer: %s, not %s.", expect.Signer, host(found), host(expect.Issuer))
 }
 
 // Signature is who a registry says signed an image.

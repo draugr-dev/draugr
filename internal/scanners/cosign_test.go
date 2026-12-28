@@ -615,25 +615,42 @@ func TestDiscoveryReadsTheIssuerOfABundleSignature(t *testing.T) {
 	}
 }
 
-// The right identity under the wrong issuer is refused, and the refusal names the issuer. The
-// finding names the identity found all the same: an issuer in that place reads as the identity of
-// whoever signed.
-func TestAnIssuerMismatchNamesTheIdentityNotTheIssuer(t *testing.T) {
-	const account = "keyless@acme-release.iam.gserviceaccount.com"
-	s := bundleCosign(t, bundleCert{account, "https://accounts.google.com"})
-	rep, err := s.Scan(context.Background(), plugin.ImageTarget{Ref: "ghcr.io/acme/tool@sha256:aaaa"}, plugin.Config{
-		"signer": "our-ci", "identity": account,
-		"issuer": "https://token.actions.githubusercontent.com", "unmatched": "observe",
-	})
-	if err != nil {
-		t.Fatal(err)
+// The declared identity from another issuer is refused, and the finding names both issuers: naming the
+// identity, which is the one the signer declares, would read as the signer refusing itself. A
+// different identity is named whatever its issuer.
+func TestASignatureFromAnotherIssuerNamesBothIssuers(t *testing.T) {
+	const (
+		account = "keyless@acme-release.iam.gserviceaccount.com"
+		google  = "https://accounts.google.com"
+		github  = "https://token.actions.githubusercontent.com"
+		issuers = "Signer our-ci, wrong issuer: accounts.google.com, not token.actions.githubusercontent.com."
+	)
+	bare := func(subject, issuer string) *cosignVerifier {
+		s, _ := stubCosign(t, exits(cosignExitNoMatch), ok(fmt.Sprintf(
+			`[{"critical":{"type":%q},"optional":{"Issuer":%q,"Subject":%q}}]`, cosignSignatureType, issuer, subject)))
+		return s
 	}
-	if len(rep.Results) != 1 || rep.Results[0].RuleID != "provenance-unexpected-identity" {
-		t.Fatalf("results = %v, want one provenance-unexpected-identity", rep.Results)
-	}
-	msg := rep.Results[0].Message
-	if strings.Contains(msg, "accounts.google.com") || !strings.Contains(msg, account) {
-		t.Errorf("message = %q, want the identity found and no issuer in its place", msg)
+	exact := plugin.Config{"signer": "our-ci", "identity": account, "issuer": github, "unmatched": "observe"}
+	pattern := plugin.Config{"signer": "our-ci", "identityRegexp": `^keyless@acme-.*$`, "issuer": github, "unmatched": "observe"}
+	for name, c := range map[string]struct {
+		s    *cosignVerifier
+		cfg  plugin.Config
+		want string
+	}{
+		"attestation, another issuer":             {bundleCosign(t, bundleCert{account, google}), exact, issuers},
+		"attestation, another identity":           {bundleCosign(t, bundleCert{"x@acme.dev", google}), exact, "Signed by x@acme.dev, not our-ci."},
+		"signature, another issuer":               {bare(account, google), exact, issuers},
+		"signature, another issuer, by a pattern": {bare(account, google), pattern, issuers},
+		"signature, another identity":             {bare("x@acme.dev", google), exact, "Signed by x@acme.dev, not our-ci."},
+		"signature, no pattern match":             {bare("x@acme.dev", google), pattern, "Signed by x@acme.dev, not our-ci."},
+		"signature, issuer not read":              {bare(account, ""), exact, "Signed by " + account + ", not our-ci."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rep := scan(t, c.s, c.cfg)
+			if len(rep.Results) != 1 || rep.Results[0].RuleID != "provenance-unexpected-identity" || rep.Results[0].Message != c.want {
+				t.Errorf("results = %+v, want one provenance-unexpected-identity saying %q", rep.Results, c.want)
+			}
+		})
 	}
 }
 
