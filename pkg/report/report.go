@@ -1017,10 +1017,7 @@ type summary struct {
 	verdict        norn.Verdict
 	prioritized    bool
 	p1, p2, p3, p4 int
-	// distinct holds the DistinctKey of every finding counted in p1 to p4. Fewer keys than findings
-	// means some finding is counted once in each of several components that share its file.
-	distinct map[string]struct{}
-	bands    map[string]sevCounts // per-control severity counts, for a run nothing ranked
+	bands          map[string]sevCounts // per-control severity counts, for a run nothing ranked
 	// controlBands is the same breakdown in the vocabulary the rest of the report speaks: how many
 	// of each band a control accounts for. The verdict, the components and the gate all talk about
 	// bands, and the control rows were the one place still answering in what a scanner called the
@@ -1179,10 +1176,6 @@ func summarize(d Data) summary {
 			}
 			if res.Priority != "" {
 				s.prioritized = true
-				if s.distinct == nil {
-					s.distinct = map[string]struct{}{}
-				}
-				s.distinct[res.DistinctKey()] = struct{}{}
 				at := s.controlBands[name]
 				switch prioritization.Priority(res.Priority) {
 				case prioritization.P1:

@@ -1243,16 +1243,7 @@ func (r Result) Imported() bool {
 
 // Fingerprint is a stable identifier for deduplication: two results with the same
 // fingerprint are considered the same finding.
-func (r Result) Fingerprint() string { return r.identity(r.Component) }
-
-// DistinctKey is Fingerprint without the component: the results of one flaw at one place that
-// several components report, each with its own band, share it. It counts how many distinct things
-// there are to fix where a file belongs to several components, and never merges their results.
-func (r Result) DistinctKey() string { return r.identity("") }
-
-// identity is the hash Fingerprint and DistinctKey are made of, with component in the place the
-// result's own component takes.
-func (r Result) identity(component string) string {
+func (r Result) Fingerprint() string {
 	parts := []string{
 		r.Tool, r.RuleID, string(r.Level), r.Message,
 		r.Location.URI, strconv.Itoa(r.Location.StartLine),
@@ -1261,7 +1252,7 @@ func (r Result) identity(component string) string {
 		// component's exposure and criticality, so one can be P1 and the other P4. Collapsing them keeps
 		// whichever merged first and silently discards the other. Which can be the urgent one, and
 		// contradicts the whole claim that context decides priority.
-		component,
+		r.Component,
 		// And the repository, for the same reason one level down: a component may hold several, and a
 		// fragment may contribute one from another project entirely. Two of them with the same file at
 		// the same line are two findings, one leaked credential per repository, not one between them.

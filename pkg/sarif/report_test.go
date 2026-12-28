@@ -596,22 +596,3 @@ func TestDetectSecretsBaselineSurvivesTheFile(t *testing.T) {
 		t.Fatalf("read back %+v, %v; want the mark", out.Results, err)
 	}
 }
-
-// DistinctKey is one flaw at one place whichever component reports it, and still two where the
-// repository differs, as Fingerprint is.
-func TestDistinctKeyLeavesOutTheComponentOnly(t *testing.T) {
-	a := Result{Tool: "gosec", RuleID: "G115", Location: Location{URI: "x.go", StartLine: 3}, Component: "api", Repository: "r1"}
-	b := a
-	b.Component = "worker"
-	if a.Fingerprint() == b.Fingerprint() {
-		t.Error("two components' copies share a fingerprint")
-	}
-	if a.DistinctKey() != b.DistinctKey() {
-		t.Error("two components' copies of one flaw have different distinct keys")
-	}
-	c := a
-	c.Repository = "r2"
-	if a.DistinctKey() == c.DistinctKey() {
-		t.Error("one file in two repositories shares a distinct key")
-	}
-}

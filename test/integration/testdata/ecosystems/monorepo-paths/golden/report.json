@@ -228,6 +228,7 @@
     "failOnPriority": "P1"
   },
   "priorities": {
+    "distinct": 5,
     "p1": 6,
     "p2": 0,
     "p3": 0,

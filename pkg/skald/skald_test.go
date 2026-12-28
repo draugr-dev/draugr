@@ -1286,3 +1286,19 @@ func TestSummarizePrioritiesCountsDistinctFindingsWhereFilesAreShared(t *testing
 		t.Errorf("priorities = %+v, want distinct left out where nothing is counted twice", counts)
 	}
 }
+
+// One advisory two components reach by two call paths, which govulncheck's message ends with, is one
+// distinct finding.
+func TestSummarizePrioritiesCountsOneAdvisoryWithTwoCallPathsOnce(t *testing.T) {
+	var results []sarif.Result
+	for component, path := range map[string]string{"scheduler": "main.main → http.Get", "admission": "webhook.serve → http.Do"} {
+		results = append(results, sarif.Result{Tool: "govulncheck", RuleID: "CVE-2025-22870", Level: sarif.LevelWarning, Priority: "P2",
+			Message:   "golang.org/x/net: proxy bypass (GO-2025-3503), reachable: " + path,
+			Component: component, Location: sarif.Location{URI: "go.mod", StartLine: 12},
+			Package: &sarif.Package{Name: "golang.org/x/net", Version: "v0.30.0", PURL: "pkg:golang/golang.org/x/net@v0.30.0"}})
+	}
+	run := engine.Result{Controls: map[string]plugin.ControlResult{"sca": {Report: sarif.Report{Results: results}}}}
+	if counts, _, _ := summarizePriorities(run, ""); counts == nil || counts.P2 != 2 || counts.Distinct != 1 {
+		t.Errorf("priorities = %+v, want 2 P2 and 1 distinct", counts)
+	}
+}

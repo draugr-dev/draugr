@@ -531,7 +531,7 @@ DRAUGR  FAIL  3 P1 3 P2 3 P3 1 P4
 
 | Line | Shown when |
 |---|---|
-| The verdict and counts | Always. A clean run reads `no findings`, and a scoped or partial run adds what it covered, such as `scoped to 1 of 3 components and the sast control`. Where components share a file, each counts that file's findings at its own band, so the bands can add up to more than there is to fix; the line then adds `· 373 distinct findings`, the count with each finding once |
+| The verdict and counts | Always. A clean run reads `no findings`, and a scoped or partial run adds what it covered, such as `scoped to 1 of 3 components and the sast control`. Where several components report one finding (from a file they share, or the same advisory against the same package version in their lockfiles), each counts it at its own band, so the bands can add up to more than there is to fix. The line then adds `· 373 distinct findings`, the count with each finding once. Findings in different repositories or images stay separate |
 | What fails the run | A control fails (`sca fails`), a control shows `ERROR` under `CONTROLS` because its scanner hit a scan error (`dast errored`), or a caveat fails the run, named by kind and component (`unread-files in api and storefront fail the run`) or, where that would pass the terminal's width, by kind alone or counted (`2 caveats fail the run`) |
 | `FIX FIRST` | The run listed `FIX FIRST`, in the findings view and `--view compact`. The rule id and location are printed whole; where the line would pass the terminal's width or 96 columns, the location goes on the line under the rule, and the fix with it where the rule and the fix alone would pass it |
 
