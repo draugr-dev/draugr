@@ -7,8 +7,12 @@ branding:
 
 inputs:
   saga:
-    description: Path to the Saga descriptor to scan (e.g. draugr.saga.yaml).
-    required: true
+    description: >-
+      Path to the Saga descriptor to scan (e.g. draugr.saga.yaml), or a directory. Empty scans the
+      working directory. With no descriptor in it, the scan builds one from the files it finds (the
+      one `draugr init` would write), as `draugr scan <dir>` does.
+    required: false
+    default: ""
   version:
     description: >-
       Draugr release version to use (with or without a leading "v"), or "latest" for the
@@ -81,7 +85,8 @@ inputs:
   tools:
     description: >-
       Provision the external scanners before scanning, with `draugr tools install --saga`, which
-      fetches the ones this descriptor's controls will run and leaves the rest. Set "true" when
+      fetches the ones this descriptor's controls will run and leaves the rest. With no descriptor, it
+      fetches the ones a zero-config scan of the directory will run. Set "true" when
       the runner doesn't already have them (e.g. the code-scanning starter workflow).
     required: false
     default: "false"
@@ -364,7 +369,10 @@ runs:
         # Semgrep arrives this way too when the descriptor asks for it: it publishes no release
         # binary, so Draugr installs it from PyPI into an environment it owns and puts a launcher
         # there with the rest.
-        draugr tools install -y --saga "$INPUT_SAGA"
+        #
+        # With no descriptor, `--saga` takes the directory and installs what the zero-config scan of
+        # it runs, which the scan below then finds.
+        draugr tools install -y --saga "${INPUT_SAGA:-.}"
 
     - name: Fetch exploitability feeds
       if: inputs.feeds == 'true'
@@ -412,7 +420,8 @@ runs:
         set -euo pipefail
         draugr version
 
-        scan_args=("$INPUT_SAGA" --output "$INPUT_OUTPUT")
+        # Empty is the working directory, which a scan with no descriptor reads zero-config and says so.
+        scan_args=("${INPUT_SAGA:-.}" --output "$INPUT_OUTPUT")
         [ -n "$INPUT_FAIL_ON" ]          && scan_args+=(--fail-on "$INPUT_FAIL_ON")
         [ -n "$INPUT_FAIL_ON_PRIORITY" ] && scan_args+=(--fail-on-priority "$INPUT_FAIL_ON_PRIORITY")
         [ -n "$INPUT_MIN_PRIORITY" ]     && scan_args+=(--min-priority "$INPUT_MIN_PRIORITY")
@@ -546,6 +555,22 @@ runs:
         # genuinely throwaway.
         base_out="${RUNNER_TEMP}/draugr-base"
         head_out="${INPUT_OUTPUT}"
+
+        # The descriptor, as a scan resolves it: a file as given, a directory by the one descriptor
+        # in it. A directory with none is scanned zero-config on each side, each from its own tree,
+        # and the gate is a zero-config one: what `draugr init` writes sets no config.gate.failOnNew,
+        # so only fail-on-new trips it. Several descriptors in it are left to the scan to refuse.
+        saga="${INPUT_SAGA:-.}"
+        zero_config=""
+        if [ -d "$saga" ]; then
+          descriptors=()
+          while IFS= read -r -d '' d; do descriptors+=("$d"); done < <(
+            find "$saga" -maxdepth 1 -type f \( -name '*.saga.yaml' -o -name '*.saga.yml' \) -print0 | sort -z)
+          case "${#descriptors[@]}" in
+            0) zero_config=1 ;;
+            1) saga="${descriptors[0]#./}" ;;
+          esac
+        fi
         worktree="${RUNNER_TEMP}/draugr-base-src"
         wd="${INPUT_WORKING_DIRECTORY:-.}"
 
@@ -586,13 +611,13 @@ runs:
         esac
 
         # Head = current checkout (this step's working-directory).
-        draugr scan "$INPUT_SAGA" -o "$head_out" "${scan_common[@]}" "${head_reports[@]}" >"$scan_console" || true
+        draugr scan "$saga" -o "$head_out" "${scan_common[@]}" "${head_reports[@]}" >"$scan_console" || true
 
         # No descriptor at the head leaves no head report, from a pull request that deletes it or
         # from a saga input naming the wrong path. Said here, before the base is scanned, rather
         # than left to the diff failing to open a file that does not exist.
-        if [ ! -e "$head_out/results.sarif" ] && [ ! -e "$INPUT_SAGA" ]; then
-          echo "::error::${INPUT_SAGA} is missing at the head, so there is nothing to scan or diff. If this pull request deletes it, remove the Draugr step in the same change; otherwise check the saga and working-directory inputs."
+        if [ ! -e "$head_out/results.sarif" ] && [ ! -e "$saga" ]; then
+          echo "::error::${saga} is missing at the head, so there is nothing to scan or diff. If this pull request deletes it, remove the Draugr step in the same change; otherwise check the saga and working-directory inputs."
           exit 1
         fi
 
@@ -609,18 +634,18 @@ runs:
         # on is the one place the gate cannot run, because there is no base report to open.
         base_report=("$base_out/results.sarif")
         no_base=""
-        if [ ! -e "$worktree/$wd/$INPUT_SAGA" ]; then
+        if [ ! -e "$worktree/$wd/$saga" ]; then
           # Asked for rather than assumed, like the flags below: the binary may predate a diff of the
           # head alone.
           # `grep >/dev/null`, never `grep -q`, after a pipe: -q exits at the first match, the writer
           # then gets SIGPIPE, and under pipefail the test reads as false on a binary that has the
           # feature. TestNoTemplateEndsAPipeInGrepQ holds this.
           if draugr help diff 2>&1 | grep -F '[base.sarif]' >/dev/null; then
-            echo "::notice::The base commit has no ${INPUT_SAGA}, so every finding at the head is new."
+            echo "::notice::The base commit has no ${saga}, so every finding at the head is new."
             no_base=1
             base_report=()
           else
-            echo "::warning::The base commit has no ${INPUT_SAGA}. Comparing against no base needs a Draugr release whose diff takes the head report alone; this one is older, so the diff has no base report to read."
+            echo "::warning::The base commit has no ${saga}. Comparing against no base needs a Draugr release whose diff takes the head report alone; this one is older, so the diff has no base report to read."
           fi
         fi
         if [ -z "$no_base" ]; then
@@ -628,11 +653,13 @@ runs:
           # removed, writes no base report, and the diff then fails on every pull request until the
           # base changes, the one correcting the descriptor included. The base is scanned with this
           # pull request's copy instead, which compares the two trees under one descriptor.
-          if ! refusal=$( cd "$worktree/$wd" && draugr validate "$INPUT_SAGA" 2>&1 >/dev/null ); then
-            echo "::warning::This Draugr release refuses the base commit's ${INPUT_SAGA}, so the base is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the base's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
-            cp "$INPUT_SAGA" "$worktree/$wd/$INPUT_SAGA"
+          # Only a descriptor file is validated: a zero-config base is synthesized from its own tree,
+          # with nothing to refuse.
+          if [ -f "$worktree/$wd/$saga" ] && ! refusal=$( cd "$worktree/$wd" && draugr validate "$saga" 2>&1 >/dev/null ); then
+            echo "::warning::This Draugr release refuses the base commit's ${saga}, so the base is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the base's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
+            cp "$saga" "$worktree/$wd/$saga"
           fi
-          ( cd "$worktree/$wd" && draugr scan "$INPUT_SAGA" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
+          ( cd "$worktree/$wd" && draugr scan "$saga" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
         fi
         git worktree remove --force "$worktree" 2>/dev/null || true
 
@@ -677,8 +704,9 @@ runs:
         # The descriptor the head was scanned with, so its config.gate.failOnNew is the gate when
         # neither input sets one. Asked for, as --view is below, because a pinned release may
         # predate the flag, and diff then reads only a descriptor alone in this directory.
-        if draugr help diff 2>&1 | grep -- '--saga' >/dev/null; then
-          diff_args+=(--saga "$INPUT_SAGA")
+        # A zero-config head has no descriptor to name, and its gate is the zero-config one.
+        if [ -z "$zero_config" ] && draugr help diff 2>&1 | grep -- '--saga' >/dev/null; then
+          diff_args+=(--saga "$saga")
         fi
         # Asked for rather than assumed, the same way --format sarif is below: `version` lets a
         # caller pin any published release, and this tag moves independently of them, so the binary
@@ -731,8 +759,8 @@ runs:
             # The descriptor the head was scanned with, as the diff above is given it: a new finding
             # on an image goes on the line of it that declares the image, which code scanning can
             # show, and the gate this diff applies is the one above. Asked for, as there.
-            if printf '%s' "$diff_help" | grep -- '--saga' >/dev/null; then
-              new_args+=(--saga "$INPUT_SAGA")
+            if [ -z "$zero_config" ] && printf '%s' "$diff_help" | grep -- '--saga' >/dev/null; then
+              new_args+=(--saga "$saga")
             fi
             # Only what this repository's checkout can anchor. A Saga may describe several
             # repositories, its own components, or ones a `fragments:` entry contributes from

@@ -266,6 +266,61 @@ func TestTheActionDiffsTwoScansWhenBothSidesHaveTheDescriptor(t *testing.T) {
 	}
 }
 
+// With no saga input and no descriptor on either side, the base and the head are each scanned
+// zero-config from their own tree, as `draugr scan .` scans them, and compared. Nothing is
+// validated, since a synthesized descriptor has nothing to refuse, and the diff is named no
+// descriptor, so its gate is the zero-config one: fail-on-new alone.
+func TestTheActionDiffsTwoZeroConfigScansWhenNeitherSideHasADescriptor(t *testing.T) {
+	t.Parallel()
+	r := newDiffRepo(t)
+	base := r.commit([]string{"app.js"})
+	r.commit([]string{"app.js", "lib.js"})
+	args := filepath.Join(r.root, "scan-args.log")
+	out, diffs, ok := r.run(base, "INPUT_SAGA=", "STUB_SCAN_ARGS="+args)
+	if !ok {
+		t.Fatalf("the step failed:\n%s", out)
+	}
+	if strings.Count(diffs, "draugr-base/results.sarif") != 2 {
+		t.Errorf("not a diff of two scans:\n%s", diffs)
+	}
+	if strings.Contains(diffs, "--saga") {
+		t.Errorf("a zero-config diff was named a descriptor:\n%s", diffs)
+	}
+	if strings.Contains(out, "refuses the base") || strings.Contains(out, "has no ") {
+		t.Errorf("a zero-config base was read as a missing or refused descriptor:\n%s", out)
+	}
+	scans, _ := os.ReadFile(args) // #nosec G304 -- written by the stub under t.TempDir()
+	lines := strings.Split(strings.TrimSpace(string(scans)), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("scans = %q, want the head and the base", scans)
+	}
+	for _, l := range lines {
+		if !strings.HasPrefix(l, ". ") {
+			t.Errorf("a scan was not of the working directory: %q", l)
+		}
+	}
+	if got := r.scanned(); len(got) != 2 || got[0] == got[1] || got[1] != base {
+		t.Errorf("scanned commits = %v, want the head and then the base %s", got, base)
+	}
+}
+
+// A directory given as saga that holds one descriptor is that descriptor, as it is to a scan: it is
+// validated on the base and named to the diff, whose gate is then the descriptor's.
+func TestTheActionReadsADirectoryAsTheDescriptorInIt(t *testing.T) {
+	t.Parallel()
+	out, diffs, ok := runActionDiff(t, []string{"draugr.saga.yaml"}, []string{"draugr.saga.yaml", "app.js"}, "INPUT_SAGA=.")
+	if !ok {
+		t.Fatalf("the step failed:\n%s", out)
+	}
+	if !strings.Contains(diffs, "--saga draugr.saga.yaml") {
+		t.Errorf("the diff was not given the descriptor in the directory:\n%s", diffs)
+	}
+	out, _, ok = runActionDiff(t, []string{"draugr.saga.yaml=acceptedBy: someone"}, []string{"draugr.saga.yaml", "app.js"}, "INPUT_SAGA=.")
+	if !ok || !strings.Contains(out, "refuses the base commit's draugr.saga.yaml") {
+		t.Errorf("the base's descriptor in the directory was not validated:\n%s", out)
+	}
+}
+
 // A base descriptor the running release refuses is scanned with the head's copy, and the step says
 // so with the refusal's reason. Otherwise the base writes no report and every pull request fails,
 // the one that corrects the descriptor included.

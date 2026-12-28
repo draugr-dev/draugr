@@ -2514,8 +2514,10 @@ is `can't write` and names each cache that fails with the variable that moves it
 **What gets installed.** `--saga` installs the tools that descriptor's scan will run and nothing
 else. With no arguments it reads the current directory the way `draugr scan` does: it installs what
 the descriptor there runs, or, with no descriptor, what a zero-config scan runs, which is what
-`draugr init` would enable for the tree, and says which on its first line. With more than one
-descriptor it asks which on a terminal and otherwise exits naming them. `--all` installs everything
+`draugr init` would enable for the tree, and says which on its first line. `--saga` given a
+directory reads that directory the same way, so `draugr tools install --saga ./service` installs
+what `draugr scan ./service` runs. With more than one descriptor it asks which on a terminal and
+otherwise exits naming them. `--all` installs everything
 this host can have. `--all`, `--saga` and a tool list are refused in combination.
 
 **Some are built from a package, not downloaded as a binary.** `govulncheck` needs Go 1.21 or newer,
@@ -2547,7 +2549,7 @@ a Go older than the pin is not current, so the next install replaces it.
 | `--dry-run` | `false` | Print the install plan and exit |
 | `--force` | `false` | Reinstall even when the pinned build is already present, which also repairs a modified binary |
 | `--version` | - | Install this version instead of the one Draugr ships. Takes exactly one named tool |
-| `--saga` | - | Install only the tools that descriptor's scan will run |
+| `--saga` | - | Install only the tools that descriptor's scan will run. A directory is read as `draugr scan <dir>` reads it: the descriptor in it, or with none, what its zero-config scan runs |
 | `--all` | `false` | Install every tool Draugr can provision |
 
 ```bash
