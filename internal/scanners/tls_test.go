@@ -204,6 +204,41 @@ func TestTLSProbeOnlyLegacyProtocols(t *testing.T) {
 	}
 }
 
+// A connection reset on the first modern handshake is not the server refusing TLS 1.2. The scanner
+// asks again at TLS 1.2 alone, which carries no post-quantum key share, and a server that answers it
+// gets no P1, though it still accepts the deprecated versions it accepts.
+func TestTLSProbeRetriesAModernHandshakeBeforeCallingItRefused(t *testing.T) {
+	cert := makeCert(t, testNow.Add(90*24*time.Hour), x509.SHA256WithRSA, rsaKey(t, 2048))
+	state := tls.ConnectionState{PeerCertificates: []*x509.Certificate{cert}, Version: tls.VersionTLS12}
+	var retried bool
+	s := newTestScanner(func(_ context.Context, _, _ string, minVer, maxVer uint16) (tls.ConnectionState, error) {
+		switch {
+		case minVer == tls.VersionTLS12 && maxVer == tls.VersionTLS13:
+			return tls.ConnectionState{}, errors.New("read tcp: connection reset by peer")
+		case minVer == tls.VersionTLS12 && maxVer == tls.VersionTLS12:
+			retried = true
+			return state, nil
+		case maxVer <= tls.VersionTLS11:
+			return state, nil
+		}
+		return tls.ConnectionState{}, errors.New("protocol not supported")
+	})
+
+	rep, err := s.Scan(context.Background(), plugin.HostTarget{URL: "https://example.test"}, nil)
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if !retried {
+		t.Fatal("the scanner did not retry at TLS 1.2 alone")
+	}
+	if hasRule(rep, "tls-modern-unsupported") {
+		t.Errorf("a reset first handshake was reported as the server refusing TLS 1.2: %v", ruleIDs(rep))
+	}
+	if !hasRule(rep, "tls-deprecated-protocol") {
+		t.Errorf("want the deprecated versions it accepts still reported, got %v", ruleIDs(rep))
+	}
+}
+
 func TestTLSProbeUnreachableIsError(t *testing.T) {
 	s := newTestScanner(probeFunc(tls.ConnectionState{})) // every version fails
 	if _, err := s.Scan(context.Background(), plugin.HostTarget{URL: "https://example.test"}, nil); err == nil {

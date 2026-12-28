@@ -123,7 +123,8 @@ func NewTLSProbe() plugin.Scanner {
 			ConfigSchema: json.RawMessage(draugrTLSConfigSchema),
 			Effects: []plugin.Effect{{
 				Kind: plugin.EffectNetwork,
-				Detail: "opens TLS connections to the endpoint, one handshake per protocol version tested, one per " +
+				Detail: "opens TLS connections to the endpoint, one handshake per protocol version tested, one at " +
+					"TLS 1.2 alone when the first fails and an older version answers, one per " +
 					"weak cipher-suite family (RC4, 3DES, RSA key exchange, CBC), plus one offering insecure cipher " +
 					"suites if the endpoint refuses the current ones",
 			}},
@@ -222,9 +223,17 @@ func (s draugrTLSScanner) Scan(ctx context.Context, target plugin.Target, cfg pl
 			}
 			return sarif.Report{}, fmt.Errorf("draugr-tls: connect %s: %w", addr, err)
 		}
-		if chain != nil && weakSignature(chain[0].SignatureAlgorithm) {
+		// The baseline's failure is a refusal only if a second, smaller handshake fails too. A reset or a
+		// timeout on one connection says nothing about the protocols the server speaks, and a handshake
+		// capped at TLS 1.2 is also one without the post-quantum key share, which Go offers only in
+		// TLS 1.3 and which some servers or middleboxes drop. The server that answers it speaks TLS 1.2.
+		retryState, retryErr := s.probe(ctx, addr, serverName, tls.VersionTLS12, tls.VersionTLS12)
+		keep(retryState)
+		switch {
+		case retryErr == nil:
+		case chain != nil && weakSignature(chain[0].SignatureAlgorithm):
 			modernRefusedOnSignature = true
-		} else {
+		default:
 			results = append(results, sarif.Result{
 				Tool:     s.info.Name,
 				RuleID:   "tls-modern-unsupported",
