@@ -27,8 +27,8 @@ the [SAST glossary entry](../../docs/reference/glossary.md#sast-static-applicati
   Semgrep 1.70.0 or later; an earlier Semgrep refuses the option and the scan reports the error.
 - `--verbose` makes the JSON report list the files Semgrep skipped, with the reason, which it
   leaves out otherwise. Draugr reads the list for [unread files](#unread).
-- `--time` makes the JSON report list where taint analysis stopped at its time limit (see
-  [Unread](#unread)). The SARIF is the same.
+- `--time` makes the JSON report list where Semgrep ran out of time tracing data through the code
+  (see [Unread](#unread)). Draugr reads the list from the JSON report only.
 - `--max-target-bytes 1000000` skips files over 1 MB. `--timeout-threshold 3` stops running rules
   on a file after three timeouts.
 - `--no-error` keeps the process successful when findings exist (findings live in the SARIF
@@ -82,10 +82,11 @@ gaps from the JSON report and lists each file as an `unread-files` caveat:
   not checked: "x"`. When three rules time out on one file, Semgrep runs no further rule on it, and
   the reason reads `3 rules timed out, other rules not run`.
 - **A file where taint analysis stopped at Semgrep's time limit for one function**, an entry under
-  `time.fixpoint_timeouts`, which Semgrep writes when Draugr passes `--time`: `taint analysis hit
-  Semgrep's time limit, findings may be missing`. The limit is wall-clock time and no flag sets
-  it, so a busier machine finishes less, and two runs of one commit can list different files. A file
-  listed may have lost no finding; one not listed lost none to this limit.
+  `time.fixpoint_timeouts`, which Semgrep writes when Draugr passes `--time`: `Semgrep ran out of
+  time tracing data through the code, so findings may be missing`. The limit is wall-clock time and
+  no flag sets it, so a busier machine gets through less before the limit, and two runs of one
+  commit can list different files. A listed file may have lost nothing; a file not listed lost
+  nothing to this limit in that run.
 
 A file Semgrep was told to skip, by `.semgrepignore`, `.gitignore` or a component's `ignore:`, is
 not listed. [`sast`](../controllers/sast.md#unread) has what to do about each and how to fail the
