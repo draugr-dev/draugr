@@ -1,0 +1,1 @@
+- **The TLS check no longer reports a server as refusing TLS 1.2 after one failed handshake.** A reset or timeout, or a dropped post-quantum key share, made `tls-modern-unsupported` a false P1 on servers that also accept TLS 1.0. It now asks again at TLS 1.2 alone first.
