@@ -24,7 +24,7 @@ func sharedFile() []sarif.Result {
 // how many distinct findings they are.
 func TestTheCloserSaysHowManyDistinctFindingsSharedFilesHold(t *testing.T) {
 	got := closer(t, renderConsole(t, sastData(sharedFile()...)))
-	if got[0] != "DRAUGR  PASS  2 P1 0 P2 2 P3 0 P4 · 2 distinct" {
+	if got[0] != "DRAUGR  PASS  2 P1 0 P2 2 P3 0 P4 · 2 distinct findings" {
 		t.Errorf("closer = %q, want the bands and the distinct count", got[0])
 	}
 }

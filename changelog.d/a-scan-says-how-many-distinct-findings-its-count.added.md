@@ -1,1 +1,0 @@
-- **A scan says how many distinct findings its counts hold where components share a file.** Each component still counts a shared file's findings at its own band, so the counts can run far above the work to do. The closing line adds `· N distinct`, and `report.json` adds `priorities.distinct`.

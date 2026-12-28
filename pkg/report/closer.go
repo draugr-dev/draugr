@@ -64,7 +64,7 @@ func writeCloser(e *endWriter, col tui.Painter, s summary, d Data, first *findin
 		// Where components share a file, each counts that file's findings for itself, at its own band,
 		// so the bands can add up to many times the number of things to fix.
 		if n := len(s.distinct); n < s.p1+s.p2+s.p3+s.p4 {
-			line += col.Paint(cDim, fmt.Sprintf(" · %d distinct", n))
+			line += col.Paint(cDim, fmt.Sprintf(" · %d distinct findings", n))
 		}
 	default:
 		line += english.Count(len(s.findings), "finding")
