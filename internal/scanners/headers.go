@@ -97,7 +97,7 @@ func (s draugrHeadersScanner) Scan(ctx context.Context, target plugin.Target, _ 
 		if err != nil {
 			// Both errors, so a reader can tell the retry ran and how each attempt ended: a timeout
 			// reads the same from either attempt.
-			err = fmt.Errorf("%v; again at TLS 1.2: %w", first, err)
+			err = fmt.Errorf("%v; retried at TLS 1.2: %w", first, err)
 		}
 	}
 	if err != nil {
