@@ -123,8 +123,8 @@ func NewTLSProbe() plugin.Scanner {
 			ConfigSchema: json.RawMessage(draugrTLSConfigSchema),
 			Effects: []plugin.Effect{{
 				Kind: plugin.EffectNetwork,
-				Detail: "opens TLS connections to the endpoint, one handshake per protocol version tested, a second at " +
-					"TLS 1.2 alone when the first fails, one per " +
+				Detail: "opens TLS connections to the endpoint, one handshake per protocol version tested, one at " +
+					"TLS 1.2 alone when the first fails and an older version answers, one per " +
 					"weak cipher-suite family (RC4, 3DES, RSA key exchange, CBC), plus one offering insecure cipher " +
 					"suites if the endpoint refuses the current ones",
 			}},

@@ -10,7 +10,7 @@ order: 30
 - **Control:** [`tls`](../controllers/tls.md)
 - **Tool:** none, implemented natively in Go (`crypto/tls`, `crypto/x509`)
 - **Target:** host (`hosts:` entries with an `https://` URL)
-- **Effects:** `network` (opens TLS connections to the endpoint, one handshake per protocol version tested, a second at TLS 1.2 alone when the first fails, one per weak cipher-suite family (RC4, 3DES, RSA key exchange, CBC), plus one offering insecure cipher suites if the endpoint refuses the current ones)
+- **Effects:** `network` (opens TLS connections to the endpoint, one handshake per protocol version tested, one at TLS 1.2 alone when the first fails and an older version answers, one per weak cipher-suite family (RC4, 3DES, RSA key exchange, CBC), plus one offering insecure cipher suites if the endpoint refuses the current ones)
 - **Status:** ✅ implemented
 - **Video:** [Saga: TLS and certificates, what your server really offers](https://youtu.be/eghj5cwXg9Q) (1:38)
 
@@ -33,11 +33,13 @@ current client's TLS 1.2 handshake while speaking TLS 1.2 to others, because the
 signature scheme for that certificate; the signature finding then says so, in place of
 `tls-modern-unsupported`.
 
-`tls-modern-unsupported` is reported only after two handshakes fail: the first, from TLS 1.2 to 1.3
-as a current client offers it, and a second at TLS 1.2 alone. A connection reset or a timeout on one
-connection says nothing about the protocols a server speaks. The second also carries no
-post-quantum key share, which Go offers only in TLS 1.3 and which some servers, or something on the
-path to them, drop. A server that answers the second speaks TLS 1.2 and gets no such finding.
+`tls-modern-unsupported` is reported only when a handshake allowing TLS 1.2 through 1.3 fails, a
+second handshake allowing only TLS 1.2 fails too, and the server then accepts TLS 1.0 or 1.1. One
+failure is not enough: a connection reset or a timeout says nothing about which protocols the server
+speaks. The first handshake also offers a post-quantum key exchange, an extra key-agreement option
+Go's client adds when it offers TLS 1.3, and some servers, or firewalls and load balancers in front
+of them, break on it. The second leaves it out. A server that completes the TLS 1.2-only handshake
+supports TLS 1.2 and gets no such finding.
 
 Each weak cipher-suite family is asked about on every endpoint, with a handshake offering only that
 family's suites, so a server that accepts RC4 beside current suites is reported though no current
