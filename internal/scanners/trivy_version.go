@@ -4,10 +4,16 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"log/slog"
 	"os"
+	"path/filepath"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
+
+	"github.com/draugr-dev/draugr/internal/filelock"
+	"github.com/draugr-dev/draugr/internal/tools"
 )
 
 // trivyVersionProbe derives a cache-version string for the Trivy-backed scanners that changes
@@ -143,6 +149,8 @@ type trivyDBWarmer struct {
 	// refreshed reads the version again after a download, so its db@ date is the database the run
 	// reads rather than the one the download replaced. Nil leaves the probe as it is.
 	refreshed func(ctx context.Context)
+	// lock keeps other Draugr processes out of Trivy's cache during the download. Nil takes none.
+	lock func(ctx context.Context) (release func())
 }
 
 // warm runs `trivy image --download-db-only` at most once and returns any error (best-effort:
@@ -150,6 +158,7 @@ type trivyDBWarmer struct {
 func (w *trivyDBWarmer) warm(ctx context.Context) error {
 	w.once.Do(func() {
 		resolveTrivyVersion(ctx, w.version)
+		defer holdTrivyCache(ctx, w.lock)()
 		argv := append([]string{"trivy", "image", "--download-db-only"}, trivyNoticeArgs()...)
 		if _, w.err = w.run(ctx, argv); w.err == nil && w.refreshed != nil {
 			w.refreshed(ctx)
@@ -170,6 +179,49 @@ func resolveTrivyVersion(ctx context.Context, version func(context.Context) stri
 // share Trivy's on-disk cache), so one download serves image, fs, and config scans.
 var sharedTrivyDB = &trivyDBWarmer{
 	run: execArgv, version: sharedTrivyVersion.cacheVersion, refreshed: sharedTrivyVersion.reprobe,
+	lock: lockTrivyCache,
+}
+
+// trivyCacheWait bounds how long a warm waits for another process's download. Past it the warm runs
+// without the lock, so a download that hangs elsewhere delays this run rather than stopping it.
+const trivyCacheWait = 10 * time.Minute
+
+// lockTrivyCache holds a lock on Trivy's cache across Draugr processes, and returns what lets it go.
+//
+// Trivy unpacks a database straight into the cache, and its own lock covers one process. Two
+// downloads at once can leave metadata that says the database is complete beside a file still being
+// written, and a Trivy that opens that file dies of a memory fault. With the lock, the second
+// process waits, and its Trivy finds the database fresh and downloads nothing.
+//
+// Best-effort, like the warm it covers: a cache that takes no lock is still warmed and scanned.
+// None is taken where Trivy did not answer its version probe, so a machine without Trivy gets no
+// cache directory for it.
+func lockTrivyCache(ctx context.Context) func() {
+	dir := tools.TrivyCacheDir()
+	if dir == "" || sharedTrivyVersion.get() == "" {
+		return func() {}
+	}
+	return lockCache(ctx, dir, trivyCacheWait)
+}
+
+// lockCache is lockTrivyCache for one directory and one wait.
+func lockCache(ctx context.Context, dir string, wait time.Duration) func() {
+	ctx, cancel := context.WithTimeout(ctx, wait)
+	defer cancel()
+	release, err := filelock.Acquire(ctx, filepath.Join(dir, "draugr.lock"))
+	if err != nil {
+		slog.DebugContext(ctx, "warming Trivy's cache without a lock on it", "error", err.Error())
+		return func() {}
+	}
+	return release
+}
+
+// holdTrivyCache takes lock, when there is one, and returns what releases it.
+func holdTrivyCache(ctx context.Context, lock func(context.Context) func()) func() {
+	if lock == nil {
+		return func() {}
+	}
+	return lock(ctx)
 }
 
 // trivyChecksWarmer fetches Trivy's checks bundle once, before a run's concurrent config scans
@@ -192,6 +244,8 @@ type trivyChecksWarmer struct {
 	dir func() (string, func(), error)
 	// version resolves the shared probe first, as trivyDBWarmer's does.
 	version func(ctx context.Context) string
+	// lock is trivyDBWarmer's, because the bundle lands in the same cache.
+	lock func(ctx context.Context) (release func())
 }
 
 // warm fetches the checks bundle at most once. Best-effort, like the database: a real problem
@@ -205,6 +259,7 @@ func (w *trivyChecksWarmer) warm(ctx context.Context) error {
 		}
 		defer cleanup()
 		resolveTrivyVersion(ctx, w.version)
+		defer holdTrivyCache(ctx, w.lock)()
 		argv := append(append([]string{"trivy", "config", "--quiet"}, trivyNoticeArgs()...), dir)
 		_, w.err = w.run(ctx, argv)
 	})
@@ -222,4 +277,6 @@ func emptyDir() (string, func(), error) {
 
 // sharedTrivyChecks pre-warms the checks bundle once per process, for the one scanner that reads
 // it.
-var sharedTrivyChecks = &trivyChecksWarmer{run: execArgv, dir: emptyDir, version: sharedTrivyVersion.cacheVersion}
+var sharedTrivyChecks = &trivyChecksWarmer{
+	run: execArgv, dir: emptyDir, version: sharedTrivyVersion.cacheVersion, lock: lockTrivyCache,
+}
