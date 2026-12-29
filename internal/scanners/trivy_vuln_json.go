@@ -3,6 +3,7 @@ package scanners
 import (
 	"encoding/json"
 	"fmt"
+	"maps"
 	"slices"
 	"strings"
 	"unicode"
@@ -246,11 +247,15 @@ type trivyVuln struct {
 	Layer struct {
 		DiffID string `json:"DiffID"`
 	} `json:"Layer"`
-	Severity    string `json:"Severity"`
-	Title       string `json:"Title"`
-	Description string `json:"Description"`
-	PrimaryURL  string `json:"PrimaryURL"`
-	CVSS        map[string]struct {
+	Severity string `json:"Severity"`
+	// SeveritySource is whose rating Severity is. For an operating system package it is the
+	// distribution where the distribution rated the flaw, and the rating is then the one it gave this
+	// package; otherwise it is a general source such as nvd.
+	SeveritySource string `json:"SeveritySource"`
+	Title          string `json:"Title"`
+	Description    string `json:"Description"`
+	PrimaryURL     string `json:"PrimaryURL"`
+	CVSS           map[string]struct {
 		V3Score float64 `json:"V3Score"`
 		V40     float64 `json:"V40Score"`
 	} `json:"CVSS"`
@@ -521,6 +526,7 @@ func trivyVulnResultOf(
 		Score:           score,
 		HasScore:        hasScore,
 		Aliases:         trivyVulnAliases(res, v),
+		DistroRating:    trivyDistroRating(res, v),
 		Package: &sarif.Package{
 			Name:         v.PkgName,
 			Version:      v.InstalledVersion,
@@ -665,6 +671,71 @@ func trivyVulnLevel(severity string) sarif.Level {
 		// UNKNOWN with no score is marked not scored yet, which sets its level (markNotScored).
 		return sarif.LevelNote
 	}
+}
+
+// distroSources are the distributions Trivy reads a rating from, by its name for each one's data
+// (trivy-db, pkg/vulnsrc/vulnerability/const.go): what a sentence calls it, and its page for a CVE.
+// The page is empty where the distribution publishes none per CVE.
+var distroSources = map[string]struct{ name, page string }{
+	"debian":      {"Debian", "https://security-tracker.debian.org/tracker/%s"},
+	"ubuntu":      {"Ubuntu", "https://ubuntu.com/security/%s"},
+	"redhat":      {"Red Hat", "https://access.redhat.com/security/cve/%s"},
+	"amazon":      {"Amazon Linux", "https://explore.alas.aws.amazon.com/%s.html"},
+	"oracle-oval": {"Oracle Linux", "https://linux.oracle.com/cve/%s.html"},
+	"suse-cvrf":   {"SUSE", "https://www.suse.com/security/cve/%s.html"},
+	"suse-csaf":   {"SUSE", "https://www.suse.com/security/cve/%s.html"},
+	"rocky":       {"Rocky Linux", ""},
+	"alma":        {"AlmaLinux", ""},
+	"photon":      {"Photon OS", ""},
+	"azure":       {"Azure Linux", ""},
+	"cbl-mariner": {"CBL-Mariner", ""},
+}
+
+// scoreSourceName is a publisher of a CVSS score as a sentence names it. One in neither table keeps
+// Trivy's name for it.
+func scoreSourceName(source string) string {
+	if d, ok := distroSources[source]; ok {
+		return d.name
+	}
+	if name, ok := map[string]string{"nvd": "NVD", "ghsa": "GitHub", "bitnami": "Bitnami", "julia": "Julia"}[source]; ok {
+		return name
+	}
+	return source
+}
+
+// trivyDistroRating is the distribution's own rating of the flaw, where it is lower than the severity
+// of the score the finding ranks by, and nil otherwise.
+//
+// Nil too where Trivy took its severity from a source that is no distribution, since the
+// distribution then rated nothing, and where no score outranks the rating, since the rating is then
+// what the finding ranks by.
+func trivyDistroRating(res trivyVulnResult, v trivyVuln) *sarif.DistroRating {
+	distro, known := distroSources[v.SeveritySource]
+	score, scored := trivyVulnScore(v)
+	if res.Class != trivyClassOSPkgs || !known || !scored {
+		return nil
+	}
+	rated := sarif.Severity(strings.ToLower(v.Severity))
+	if rated.Rank() == 0 || rated.Rank() >= sarif.SeverityFromScore(score).Rank() {
+		return nil
+	}
+	out := &sarif.DistroRating{Distro: distro.name, Severity: rated, ScoreSource: scoreSourceName(trivyScoreSource(v, score)), Score: score}
+	if distro.page != "" && strings.HasPrefix(v.VulnerabilityID, "CVE-") {
+		out.URL = fmt.Sprintf(distro.page, v.VulnerabilityID)
+	}
+	return out
+}
+
+// trivyScoreSource is who published score. Where several gave the same one it is the NVD, whose
+// scores the others mostly repeat, and otherwise the first by name, so two scans of one image say
+// the same.
+func trivyScoreSource(v trivyVuln, score float64) string {
+	for _, source := range append([]string{"nvd"}, slices.Sorted(maps.Keys(v.CVSS))...) {
+		if c := v.CVSS[source]; c.V3Score == score || c.V40 == score {
+			return source
+		}
+	}
+	return ""
 }
 
 // trivyVulnScore recovers the CVSS score Trivy's SARIF published as `security-severity`.

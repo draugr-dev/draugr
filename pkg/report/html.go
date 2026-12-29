@@ -548,6 +548,9 @@ type htmlFinding struct {
 	// HelpURI documents the rule. Rendered as a link because this is the one format where a
 	// link costs nothing, and a rule id names a finding without explaining it.
 	HelpURI string
+	// Distro is the distribution's own, lower rating beside the score that outranks it, and DistroURL
+	// its page for the CVE, which the text links to. Both empty where there is none.
+	Distro, DistroURL string
 	// AcceptedVia names the authority that set this finding aside: a rule in this project's
 	// descriptor, a supplier's document, or a comment in the source. Only set for a suppressed
 	// finding, and set for every one of them, because a row with a reason and no author reads as a
@@ -1208,6 +1211,7 @@ func toHTMLFinding(f finding) htmlFinding {
 		Score: scoreStr(f), RuleID: f.ruleID, Control: f.control, Tool: dash(f.scannerName()),
 		Component: dash(f.component),
 		Location:  whereShown(f.location), Message: title, Full: full, HelpURI: f.helpURI,
+		Distro: distroRatingNote(f), DistroURL: distroRatingURL(f),
 		Detail:        f.addedDetail(),
 		Instruction:   findingInstruction(f),
 		Upgrade:       upgradeLabel(f),
@@ -2608,7 +2612,7 @@ prints each scanner's full output.</p>
   <div class="what">
     {{if .Full}}<details class="more"><summary class="rule">{{template "rule" .}}<span class="hint" aria-hidden="true">more</span></summary><p class="full">{{.Full}}</p></details>
     {{- else}}<div class="rule">{{template "rule" .}}</div>{{end}}
-    <div class="sub">{{if and .Change (ne .Change "unchanged")}}<span class="moved{{if or (eq .Change "new") (eq .Change "unaccepted")}} up{{end}}"><span class="g">{{index $.StateMarks .Change}}</span>{{.Change}}</span>{{end}}{{if .MovedLabel}}<span class="moved {{.MovedDir}}"><span class="g">{{.MovedGlyph}}</span>{{.MovedLabel}}</span>{{end}}{{if .Component}}<span class="lbl">component</span> {{.Component}}<span class="faint"> · </span>{{end}}{{if .Location}}{{.Location}}<span class="faint"> · </span>{{end}}{{if .NonShipping}}{{.NonShipping}}<span class="faint"> · </span>{{end}}{{if .Aside}}{{.Aside}}<span class="faint"> · </span>{{end}}{{if .Platforms}}{{.Platforms}}<span class="faint"> · </span>{{end}}{{if .Shipped}}{{.Shipped}}<span class="faint"> · </span>{{end}}{{if .KernelHeaders}}{{.KernelHeaders}}<span class="faint"> · </span>{{end}}{{if .WriteAccess}}{{.WriteAccess}}<span class="faint"> · </span>{{end}}<span class="lbl">scanner</span> {{.Tool}}<span class="faint"> · </span><span class="lbl">fix</span> {{.Fix}}</div>
+    <div class="sub">{{if and .Change (ne .Change "unchanged")}}<span class="moved{{if or (eq .Change "new") (eq .Change "unaccepted")}} up{{end}}"><span class="g">{{index $.StateMarks .Change}}</span>{{.Change}}</span>{{end}}{{if .MovedLabel}}<span class="moved {{.MovedDir}}"><span class="g">{{.MovedGlyph}}</span>{{.MovedLabel}}</span>{{end}}{{if .Component}}<span class="lbl">component</span> {{.Component}}<span class="faint"> · </span>{{end}}{{if .Location}}{{.Location}}<span class="faint"> · </span>{{end}}{{if .NonShipping}}{{.NonShipping}}<span class="faint"> · </span>{{end}}{{if .Aside}}{{.Aside}}<span class="faint"> · </span>{{end}}{{if .Platforms}}{{.Platforms}}<span class="faint"> · </span>{{end}}{{if .Shipped}}{{.Shipped}}<span class="faint"> · </span>{{end}}{{if .KernelHeaders}}{{.KernelHeaders}}<span class="faint"> · </span>{{end}}{{if .Distro}}{{if .DistroURL}}<a href="{{.DistroURL}}" target="_blank" rel="noopener noreferrer">{{.Distro}}</a>{{else}}{{.Distro}}{{end}}<span class="faint"> · </span>{{end}}{{if .WriteAccess}}{{.WriteAccess}}<span class="faint"> · </span>{{end}}<span class="lbl">scanner</span> {{.Tool}}<span class="faint"> · </span><span class="lbl">fix</span> {{.Fix}}</div>
     {{with .Accepted}}<div class="sub"><span class="lbl">accepted</span> {{.}}</div>{{end}}
   </div>
 </div>{{end}}

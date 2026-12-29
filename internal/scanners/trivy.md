@@ -40,6 +40,12 @@ none of the kernel's code. Where the
 headers package built from a source of its own name keeps its band.
 [Kernel headers](../../docs/concepts/prioritization.md#kernel-headers) says why.
 
+**A distribution's lower rating is shown beside the score.** For an operating system package, Draugr
+ranks by the highest CVSS score Trivy reports, and the distribution may rate the same flaw lower for
+the package it built. The finding then says so, such as `Debian rates this flaw low; Red Hat scores it
+9.8`. The HTML report links to the distribution's page for the CVE, where Draugr knows one. A package
+with no fix shows the rating on its action too. The priority doesn't change.
+
 **Every Go binary in the image is listed**, with the module its build information names and the
 modules it was linked with, vulnerable or not. A Go dependency finding in a repository of the same
 component is compared with the binaries built from its `go.mod`, as

@@ -395,6 +395,13 @@ type Result struct {
 	// Rating is set when the scanner published its own rating of this finding beside the SARIF
 	// level, and that rating decided the severity. Nil where the level or a numeric score did.
 	Rating *Rating `json:"rating,omitempty"`
+	// DistroRating is the distribution's own rating of the flaw in the package it built, where that is
+	// lower than the severity of the score Draugr ranks the finding by. Shown and never ranked on: a
+	// distribution rating a flaw low is a statement about its build, for a person to weigh. Nil on a
+	// finding about anything but an operating system package, and wherever the two agree.
+	//
+	// Not part of Fingerprint, for the reason Escalation is not.
+	DistroRating *DistroRating `json:"distroRating,omitempty"`
 	// Escalation is set when exploitability enrichment raised this finding's severity, and says
 	// which signal did it. Nil when nothing moved it.
 	//
@@ -716,6 +723,22 @@ type Rating struct {
 	// Fields are the rating fields the scanner published, under the scanner's own names and
 	// with the scanner's own values: "impact": "HIGH".
 	Fields map[string]string `json:"fields,omitempty"`
+}
+
+// DistroRating is a distribution's rating of one flaw in a package it builds, beside the score the
+// finding ranks by, so a reader deciding whether to accept the finding sees both.
+type DistroRating struct {
+	// Distro is the distribution as a sentence names it: "Debian".
+	Distro string `json:"distro"`
+	// Severity is its rating, in the four words the scanner maps every distribution's own onto.
+	Severity Severity `json:"severity"`
+	// URL is the distribution's page for the CVE. Empty where Draugr knows of none.
+	URL string `json:"url,omitempty"`
+	// ScoreSource is who published the higher CVSS score, as a sentence names them: "NVD", "Red Hat".
+	ScoreSource string `json:"scoreSource,omitempty"`
+	// Score is that score. Kept here because the finding's own may be another scanner's, where two
+	// reported the flaw and the copy counted is not the one that read the rating.
+	Score float64 `json:"score,omitempty"`
 }
 
 // Match is a dataset that applied to a finding.

@@ -309,6 +309,9 @@ type findingReport struct {
 	// a consumer holding a P1 on a `warning` has nothing to account for it. A `secrets` finding's
 	// level is `error`, and its rating holds the level the scanner wrote.
 	Rating *sarif.Rating `json:"rating,omitempty"`
+	// DistroRating is the distribution's own rating of the flaw in the package it built, where it is
+	// lower than the severity of the score, with the distribution's page for the CVE. Never ranked on.
+	DistroRating *sarif.DistroRating `json:"distroRating,omitempty"`
 	// SeverityFloor is the minimum severity the control holds its findings at, where it raised this
 	// one's rating. With escalation and reachability it is the rest of what a consumer needs to
 	// recompute the severity the band, and a severity gate, read.
@@ -1514,6 +1517,7 @@ func toFinding(control string, res sarif.Result) findingReport {
 		Reachability:  res.Reachability,
 		Shipped:       res.Shipped,
 		Rating:        res.Rating,
+		DistroRating:  res.DistroRating,
 		SeverityFloor: res.SeverityFloor,
 		PriorityCap:   res.PriorityCap,
 		Historical:    res.Historical,
