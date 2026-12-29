@@ -52,6 +52,10 @@
             "tool": "draugr/declared"
           },
           {
+            "tool": "govulncheck",
+            "version": "<cleared>"
+          },
+          {
             "tool": "trivy",
             "version": "<cleared>"
           }

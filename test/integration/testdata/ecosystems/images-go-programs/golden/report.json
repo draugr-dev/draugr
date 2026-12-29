@@ -148,6 +148,10 @@
   ],
   "scanners": [
     {
+      "name": "govulncheck",
+      "version": "<cleared>"
+    },
+    {
       "name": "trivy",
       "version": "<cleared>"
     }

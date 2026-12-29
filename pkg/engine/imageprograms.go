@@ -106,6 +106,7 @@ func (e *Engine) applyImagePrograms(ctx context.Context, controls map[string]plu
 	wg.Wait()
 
 	var unread []sarif.Input
+	ranked := map[string]bool{} // the controls with a finding given a verdict
 	for _, image := range slices.Sorted(maps.Keys(images)) {
 		w := images[image]
 		components := map[string]bool{}
@@ -118,6 +119,7 @@ func (e *Engine) applyImagePrograms(ctx context.Context, controls map[string]plu
 			// Each finding its own, because RankedAs is a fact about that finding's severity.
 			verdict := *w.verdicts[i]
 			res.Reachability = &verdict
+			ranked[at.control] = true
 			e.reband(res, at.control, model)
 		}
 		if w.unread == "" {
@@ -127,6 +129,14 @@ func (e *Engine) applyImagePrograms(ctx context.Context, controls map[string]plu
 			unread = append(unread, sarif.Input{Scanner: e.imagePrograms.Analyzer(), Component: c, Path: image,
 				Unread: "Go programs not checked: " + w.unread, Analysis: true})
 		}
+	}
+	// No job ran the analyzer here, so nothing else says which version of it and of its data these
+	// verdicts came from.
+	for name := range ranked {
+		cr := controls[name]
+		cr.Report.Provenance = slices.Clone(cr.Report.Provenance)
+		recordProvenance(&cr.Report, e.imagePrograms.Analyzer(), version)
+		controls[name] = cr
 	}
 	return true, unread
 }

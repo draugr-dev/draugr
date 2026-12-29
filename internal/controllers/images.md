@@ -16,6 +16,11 @@ Go dependency findings: one that no binary built from its `go.mod` installs drop
 [Shipped](../../docs/concepts/prioritization.md#shipped)
 describes.
 
+With [`config.reachability.analyzers: [govulncheck]`](../../docs/reference/saga-schema.md#reachability-for-go),
+a finding on a Go program in an image drops a level where no program there contains the vulnerable
+function. [Go programs in images](../scanners/govulncheck.md#go-programs-in-images) says what is
+downloaded and what stays undecided.
+
 ## Scanning an image before it is pushed
 
 [`trivy`](../scanners/trivy.md) reads an image from the local Docker daemon where the daemon holds

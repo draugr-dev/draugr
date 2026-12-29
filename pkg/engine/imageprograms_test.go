@@ -59,7 +59,7 @@ func rankByReachability(_ string, _ saga.Exposure, _ saga.Criticality, r sarif.R
 }
 
 func TestImageProgramsMoveTheGoFindingsOfEveryComponent(t *testing.T) {
-	programs := &fakePrograms{verdict: &sarif.Reachability{State: sarif.ReachabilityUnreachable,
+	programs := &fakePrograms{version: "govulncheck@v1.6.0", verdict: &sarif.Reachability{State: sarif.ReachabilityUnreachable,
 		Analyzer: "govulncheck", Method: sarif.MethodProgramSymbols, Programs: []string{"bin/a"}}}
 	e := New(NewRegistry(), WithImagePrograms(programs), WithPrioritization(rankByReachability))
 	controls := twoComponentsOneImage()
@@ -78,6 +78,9 @@ func TestImageProgramsMoveTheGoFindingsOfEveryComponent(t *testing.T) {
 	}
 	if rs[1].Reachability != nil {
 		t.Error("a finding about no Go package carries a verdict")
+	}
+	if p := controls["images"].Report.Provenance; len(p) != 1 || p[0].Tool != "govulncheck" || p[0].Version != "govulncheck@v1.6.0" {
+		t.Errorf("provenance = %+v, want the analyzer's version once", p)
 	}
 	s := recountReachability(controls, ReachabilitySummary{}.with("govulncheck"))
 	if s.Unreachable != 2 || len(s.Analyzers) != 1 || s.Analyzers[0].Analyzer != "govulncheck" {
@@ -100,8 +103,12 @@ func TestImageProgramsRunOnlyWhereTheDescriptorNamesTheAnalyzer(t *testing.T) {
 }
 
 func TestAnImageWhoseProgramsWereNotReadIsNamedForEachComponent(t *testing.T) {
-	e := New(NewRegistry(), WithImagePrograms(&fakePrograms{unread: "the registry answered 401"}))
-	_, unread := e.applyImagePrograms(t.Context(), twoComponentsOneImage(), withAnalyzer("govulncheck"))
+	e := New(NewRegistry(), WithImagePrograms(&fakePrograms{version: "govulncheck@v1.6.0", unread: "the registry answered 401"}))
+	controls := twoComponentsOneImage()
+	_, unread := e.applyImagePrograms(t.Context(), controls, withAnalyzer("govulncheck"))
+	if p := controls["images"].Report.Provenance; len(p) != 0 {
+		t.Errorf("provenance = %+v for an image the analyzer never read", p)
+	}
 	if len(unread) != 2 || unread[0].Component != "api" || unread[1].Component != "web" || unread[0].Path != "app:1" ||
 		unread[0].Unread != "Go programs not checked: the registry answered 401" {
 		t.Errorf("unread = %+v", unread)
