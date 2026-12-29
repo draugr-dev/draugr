@@ -199,7 +199,7 @@ cmd_next() {
 	[ -n "$previous" ] || die "no released section in $FILE to count from"
 	IFS=. read -r major minor patch <<<"$previous"
 
-	if printf '%s\n' "$body" | grep -qE '^### (Added|Changed|Deprecated|Removed)$'; then
+	if grep -qE '^### (Added|Changed|Deprecated|Removed)$' <<<"$body"; then
 		echo "$major.$((minor + 1)).0"
 	else
 		echo "$major.$minor.$((patch + 1))"
