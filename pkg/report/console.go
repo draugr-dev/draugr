@@ -1050,6 +1050,7 @@ func reasoning(col tui.Painter, f finding) []notePart {
 		kernelHeadersNote(f),
 		writeAccessNote(f),
 		reachabilityPath(f.reachability),
+		undecidedReason(f.reachability),
 		notBuiltEvidence(f.reachability),
 		unreachableCredit(f.reachability),
 		unreachableStanding(f.reachability),

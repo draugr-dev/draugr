@@ -3035,26 +3035,10 @@ func recountReachability(controls map[string]plugin.ControlResult, s Reachabilit
 // about whether a path exists means one of them found a path the other could not follow, and an
 // analysis that failed to find something is much weaker evidence than one that found it.
 func strongerReachability(existing, candidate *sarif.Reachability) *sarif.Reachability {
-	if existing == nil {
-		return candidate
-	}
-	if reachabilityRank(candidate.State) > reachabilityRank(existing.State) {
+	if candidate.StrongerThan(existing) {
 		return candidate
 	}
 	return existing
-}
-
-// reachabilityRank orders verdicts by how much exposure they claim. Not built claims nothing about a
-// build nobody analyzed, so it ranks with unknown, below a call graph's unreachable.
-func reachabilityRank(s sarif.ReachabilityState) int {
-	switch s {
-	case sarif.ReachabilityReachable:
-		return 2
-	case sarif.ReachabilityUnreachable:
-		return 1
-	default:
-		return 0
-	}
 }
 
 // reachKey identifies one vulnerability in one package, as one component's scan of one

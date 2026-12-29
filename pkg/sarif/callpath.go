@@ -28,6 +28,16 @@ func (p CallPath) String() string {
 	return strings.Join(names, " → ")
 }
 
+// EntryFile is the file the path starts in, the first frame's that names one, or "" where none does.
+func (p CallPath) EntryFile() string {
+	for _, f := range p.Frames {
+		if f.File != "" {
+			return f.File
+		}
+	}
+	return ""
+}
+
 // ShortestCallPath returns the path with the fewest frames, which is the one a reader checks first,
 // and false when there is none.
 //

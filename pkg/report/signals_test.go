@@ -102,7 +102,7 @@ func TestTheHTMLSignalsSayHowEachOneMovesAFinding(t *testing.T) {
 			`<a class="sig-go" href="#findings-h" data-sig="reach-unreachable-govulncheck" data-title="unreachable per govulncheck">3 unreachable</a>, ` +
 			`<a class="sig-go" href="#findings-h" data-sig="reach-unknown-govulncheck" data-title="unknown per govulncheck">1 unknown</a></td>`,
 		// The qualifier the console prints under the rows, which the page prints under its table.
-		`<p class="note">Unknown means no analyzer covered it. Those are ranked as reported.</p>`,
+		`<p class="note">Unknown means no analyzer reached a verdict. Those are ranked as reported.</p>`,
 	} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the html report is missing\n%s", want)
@@ -125,7 +125,7 @@ func TestTheMarkdownSignalsSayHowEachOneMovesAFinding(t *testing.T) {
 		"| floor | **↑ priority to P1** for a leaked credential, whatever its component declares; severity unchanged | 1 finding raised by a control's own rule |\n" +
 		"| reachability | **↓ severity one level** when analysis finds no path from your code to it | govulncheck · 2 reachable, 3 unreachable, 1 unknown |\n" +
 		"| not shipped | **↓ severity one level** when no binary in the component's images installs its version, and the component declares ships: images | 1 finding lowered |\n" +
-		"\n_Unknown means no analyzer covered it. Those are ranked as reported._\n"
+		"\n_Unknown means no analyzer reached a verdict. Those are ranked as reported._\n"
 	if !strings.Contains(b.String(), want) {
 		t.Errorf("markdown signals:\n%s\nwant:\n%s", b.String(), want)
 	}

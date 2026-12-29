@@ -800,7 +800,8 @@ const (
 	// the route appears the day somebody writes the call. That is why this ranks a finding
 	// lower and never removes it.
 	ReachabilityUnreachable ReachabilityState = "unreachable"
-	// ReachabilityUnknown means no analysis covered this dependency.
+	// ReachabilityUnknown means no analysis covered this dependency, or one did and the advisory
+	// names nothing it could look for, which Reachability.Reason then says.
 	//
 	// The whole reason the state is explicit. An analyzer that never looked at a dependency produces
 	// exactly the same silence as one that looked and found nothing, and treating the two alike turns
@@ -849,6 +850,14 @@ type Reachability struct {
 	// Paths are the routes found from this project's code to the vulnerable code, each ordered
 	// caller first. Empty unless State is reachable.
 	Paths []CallPath `json:"paths,omitempty"`
+	// Reason is why an unknown state was not decided, where the analyzer can say: the program uses
+	// the module, and the advisory names no function to look for a route to. Empty for the others.
+	Reason string `json:"reason,omitempty"`
+	// UsedFrom are the files, relative to the module, that the module is called from, where the
+	// state is unknown because the advisory names no function. They show that the module is used and
+	// nothing about the flaw, which is why they are not Paths. A call in a file the analyzer did not
+	// name is "".
+	UsedFrom []string `json:"usedFrom,omitempty"`
 	// RankedAs is the severity the priority band was computed from, set only when the state
 	// moved it. The report still displays the scanner's own severity; this explains a P3 sitting
 	// on a "high" row, the way Escalation.To explains a P1 on a "medium" one.
@@ -2265,6 +2274,31 @@ func ProvesAbsence(method string) bool {
 		return true
 	default:
 		return false
+	}
+}
+
+// StrongerThan reports whether r claims more exposure than other, which is the verdict to keep where
+// two are about one flaw. A nil verdict claims nothing.
+//
+// Reachable outranks everything. Next is a module that is used by code an advisory gives no function
+// to look for: another build's silence about that module says nothing about the build that uses it, so
+// unreachable does not replace it and lower the finding. Unreachable outranks the rest of the
+// undetermined ones, where nothing looked.
+func (r *Reachability) StrongerThan(other *Reachability) bool { return r.exposure() > other.exposure() }
+
+func (r *Reachability) exposure() int {
+	switch {
+	case r == nil:
+		return -1
+	case r.State == ReachabilityReachable:
+		return 3
+	case r.State == ReachabilityUnknown && len(r.UsedFrom) > 0:
+		return 2
+	case r.State == ReachabilityUnreachable:
+		return 1
+	default:
+		// Not built claims nothing about a build nobody analyzed, so it ranks with unknown.
+		return 0
 	}
 }
 
