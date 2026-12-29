@@ -270,3 +270,14 @@ func TestAFailedLookupIsInTheFeeds(t *testing.T) {
 		t.Errorf("feeds = %+v, want %+v", out.Feeds, want)
 	}
 }
+
+// An unknown verdict carries why, so a client can say more than that nobody knows.
+func TestAnUndecidedReachabilitySaysWhy(t *testing.T) {
+	const why = "module used, the advisory names no function"
+	f := findingFrom(sarif.Report{}, sarif.Result{RuleID: "GO-2026-0001", Reachability: &sarif.Reachability{
+		State: sarif.ReachabilityUnknown, Analyzer: "govulncheck", Method: "symbol", Reason: why,
+	}})
+	if want := (&Reachability{State: "unknown", Analyzer: "govulncheck", Method: "symbol", Reason: why}); !reflect.DeepEqual(f.Reachability, want) {
+		t.Errorf("reachability = %+v, want %+v", f.Reachability, want)
+	}
+}
