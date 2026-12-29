@@ -108,3 +108,42 @@ func TestAModuleAnotherPlatformUsesIsNotLowered(t *testing.T) {
 		t.Errorf("platforms = %v, want both", both.Platforms)
 	}
 }
+
+// govulncheck lists the paths it found in a different order on each run.
+func TestCallPathsKeepOneOrderBetweenRuns(t *testing.T) {
+	path := func(files ...string) govulncheckFinding {
+		f := govulncheckFinding{Trace: []govulncheckFrame{{Module: "m", Function: "Parse"}}}
+		for _, file := range files {
+			frame := govulncheckFrame{Module: "app", Function: "main"}
+			frame.Position = &struct {
+				Filename string `json:"filename"`
+				Line     int    `json:"line"`
+			}{Filename: file, Line: 1}
+			f.Trace = append(f.Trace, frame)
+		}
+		return f
+	}
+	one := []govulncheckFinding{path("b.go"), path("x.go", "a.go"), path("a.go")}
+	other := []govulncheckFinding{one[1], one[2], one[0]}
+	var first []string
+	for _, p := range govulncheckPaths(one) {
+		first = append(first, p.EntryFile())
+	}
+	if !slices.Equal(first, []string{"a.go", "b.go", "a.go"}) {
+		t.Errorf("paths start in %v, want the shortest first and then by file", first)
+	}
+	if a, b := fmt.Sprint(govulncheckPaths(one)), fmt.Sprint(govulncheckPaths(other)); a != b {
+		t.Errorf("the order follows the scanner's:\n%s\n%s", a, b)
+	}
+
+	msgs, err := decodeGovulncheckStream(unlocatedRun(`{}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, findings := range [][]govulncheckFinding{one, other} {
+		rs := govulncheckResults(govulncheckKey{"GO-1", "m"}, findings, msgs[2].OSV, nil, "symbol", "")
+		if got := rs[0].Reachability.UsedFrom; !slices.Equal(got, []string{"a.go", "b.go"}) {
+			t.Errorf("usedFrom = %v, want each file once, sorted", got)
+		}
+	}
+}

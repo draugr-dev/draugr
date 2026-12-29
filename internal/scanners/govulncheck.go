@@ -1,6 +1,7 @@
 package scanners
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -1145,6 +1146,7 @@ func govulncheckResults(
 					reach.UsedFrom = append(reach.UsedFrom, file)
 				}
 			}
+			slices.Sort(reach.UsedFrom)
 			reach.Paths = nil
 		}
 	}
@@ -1252,6 +1254,9 @@ func govulncheckState(findings []govulncheckFinding, module string, analyzed map
 //
 // govulncheck orders a trace callee first, the vulnerable function, then whatever called it.
 // Reversing it puts this project's own code at the top, which is the order a reader follows.
+//
+// Shortest first, and in one order between runs: govulncheck lists the same paths in a different
+// order each time, and two reports of one commit would differ by it.
 func govulncheckPaths(findings []govulncheckFinding) []sarif.CallPath {
 	var paths []sarif.CallPath
 	for _, f := range findings {
@@ -1274,6 +1279,9 @@ func govulncheckPaths(findings []govulncheckFinding) []sarif.CallPath {
 			paths = append(paths, sarif.CallPath{Frames: frames})
 		}
 	}
+	slices.SortFunc(paths, func(a, b sarif.CallPath) int {
+		return cmp.Or(cmp.Compare(len(a.Frames), len(b.Frames)), strings.Compare(fmt.Sprint(a.Frames), fmt.Sprint(b.Frames)))
+	})
 	return paths
 }
 
