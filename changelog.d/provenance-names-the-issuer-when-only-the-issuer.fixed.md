@@ -1,1 +1,0 @@
-- **`provenance` names the issuer when only the issuer differs.** A signature carrying the identity your signer declares, but vouched for by another issuer, used to read as signed by the very identity you expected. The finding now gives both issuers, so you can correct `issuer:` or question the image.

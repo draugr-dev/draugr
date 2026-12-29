@@ -1,1 +1,0 @@
-- **See when a distribution rates an image flaw lower than its score.** A finding on an operating system package now says, for example, `Debian rates this flaw low; NVD scores it 9.8`, and the HTML report links to Debian's page for the CVE. The priority is unchanged. Use the rating to decide whether to accept the flaw.
