@@ -882,7 +882,9 @@ func plannedGovulncheckRuns(plan []govulncheckPlanned) string {
 // one result per advisory identifier, module and go.mod.
 //
 // A call into a vulnerable function from code only another platform builds makes the finding
-// reachable, whatever the host's run said: that code ships in that platform's build. Otherwise the
+// reachable, whatever the host's run said: that code ships in that platform's build. A call into a
+// module whose advisory names no function replaces the host's verdict that nothing calls it, for the
+// same reason. Otherwise the
 // host's verdict stands, because it is over the whole module and a platform's run starts from part
 // of it. A finding the host's run did not report, in a module only another platform's code
 // imports, takes that platform's verdict. Each verdict from a platform's run names it.
@@ -909,11 +911,11 @@ func withPlatformVerdicts(host, other []sarif.Result) []sarif.Result {
 		}
 		had, got := out[i].Reachability, r.Reachability
 		switch {
-		case got.State != sarif.ReachabilityReachable:
-		case had.State != sarif.ReachabilityReachable:
+		case got.State != sarif.ReachabilityReachable && len(got.UsedFrom) == 0:
+		case got.StrongerThan(had):
 			out[i] = r
-		case len(had.Platforms) > 0:
-			// Reachable on two platforms beside the host: the verdict names both.
+		case len(had.Platforms) > 0 && !had.StrongerThan(got):
+			// Reachable, or used, on two platforms beside the host: the verdict names both.
 			both := *had
 			both.Platforms = append(slices.Clone(had.Platforms), got.Platforms...)
 			out[i].Reachability = &both
@@ -1134,6 +1136,17 @@ func govulncheckResults(
 	}
 	if reach.State == sarif.ReachabilityReachable {
 		reach.Paths = govulncheckPaths(findings)
+		if !namesWhere(advisory, key.Module) {
+			// govulncheck counts every function of the module as vulnerable here, so a route it found
+			// shows that the module is used, and nothing about where the flaw is.
+			reach.State, reach.Reason = sarif.ReachabilityUnknown, usedNoFunctionNamed
+			for _, p := range reach.Paths {
+				if file := p.EntryFile(); !slices.Contains(reach.UsedFrom, file) {
+					reach.UsedFrom = append(reach.UsedFrom, file)
+				}
+			}
+			reach.Paths = nil
+		}
 	}
 
 	pkg := &sarif.Package{
@@ -1161,6 +1174,35 @@ func govulncheckResults(
 		})
 	}
 	return results
+}
+
+// usedNoFunctionNamed is the reason on a finding whose module the program calls into and whose
+// advisory names no function.
+const usedNoFunctionNamed = "module used, the advisory names no function"
+
+// namesWhere reports whether the advisory says where in the module the flaw is: the functions, or a
+// package with none named.
+//
+// A package with no function is the database's own claim about the whole package. "If omitted, any
+// program which imports this package will be marked vulnerable" (internal/osv/osv.go in
+// golang.org/x/vuln), so a call into it is a call into what the advisory describes. An entry with no
+// package either, which a record copied from another database and not reviewed commonly has, locates
+// nothing. True where the run printed no advisory, since nothing then shows that it names none.
+func namesWhere(advisory *govulncheckOSV, module string) bool {
+	if advisory == nil {
+		return true
+	}
+	listed := false
+	for _, aff := range advisory.Affected {
+		if aff.Package.Name != module {
+			continue
+		}
+		if len(aff.EcosystemSpecific.Imports) > 0 {
+			return true
+		}
+		listed = true
+	}
+	return !listed
 }
 
 // govulncheckAliases are the identifiers of the advisory a finding was reported from, other than
@@ -1382,6 +1424,9 @@ func govulncheckMessageText(key govulncheckKey, advisory *govulncheckOSV, reach 
 		b.WriteString(govulncheckNeverCalled)
 	case sarif.ReachabilityUnknown:
 		b.WriteString(", reachability not determined")
+		if reach.Reason != "" {
+			b.WriteString(": " + reach.Reason)
+		}
 	}
 	return b.String()
 }

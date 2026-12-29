@@ -258,6 +258,7 @@ type Reachability struct {
 	RankedAs string   `json:"rankedAs,omitempty" jsonschema:"the severity the finding was ranked at after reachability was applied, when it moved"`
 	Symbols  []string `json:"symbols,omitempty" jsonschema:"the vulnerable functions the analyzer looked for"`
 	Path     []string `json:"path,omitempty" jsonschema:"one call path from this project's code to a vulnerable function, outermost first"`
+	Reason   string   `json:"reason,omitempty" jsonschema:"why an unknown state was not decided, where the analyzer could say"`
 }
 
 // Shipped is what the binaries built from a finding's dependency file install of its package.
@@ -627,7 +628,7 @@ func findingFrom(rep sarif.Report, res sarif.Result) Finding {
 	if r := res.Reachability; r != nil {
 		f.Reachability = &Reachability{
 			State: string(r.State), Analyzer: r.Analyzer, Method: r.Method,
-			RankedAs: string(r.RankedAs), Symbols: r.Symbols,
+			RankedAs: string(r.RankedAs), Symbols: r.Symbols, Reason: r.Reason,
 		}
 		if len(r.Paths) > 0 {
 			for _, fr := range r.Paths[0].Frames {

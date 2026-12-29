@@ -336,3 +336,18 @@ func TestReachabilityPathCarriesTheShortestRoute(t *testing.T) {
 		t.Errorf("nil path = %q", got)
 	}
 }
+
+func TestAnUndecidedFindingSaysWhyWhereTheAnalyzerDid(t *testing.T) {
+	r := &sarif.Reachability{State: sarif.ReachabilityUnknown, Analyzer: "govulncheck", AsOf: "2026-12-29", Reason: "module used, the advisory names no function"}
+	if got, want := undecidedReason(r), "module used, the advisory names no function (govulncheck, 2026-12-29)"; got != want {
+		t.Errorf("undecidedReason = %q, want %q", got, want)
+	}
+	if got := reachabilityPath(r); got != "" {
+		t.Errorf("reachabilityPath = %q, want nothing", got)
+	}
+	for _, silent := range []*sarif.Reachability{nil, {State: sarif.ReachabilityUnknown}, {State: sarif.ReachabilityReachable, Reason: "x"}} {
+		if got := undecidedReason(silent); got != "" {
+			t.Errorf("undecidedReason(%+v) = %q, want nothing", silent, got)
+		}
+	}
+}

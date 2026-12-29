@@ -129,12 +129,28 @@ with a call path from its files.
 |---|---|
 | `reachable` | a call path was found, and is attached as evidence |
 | `unreachable` | the module was analyzed and no path was found |
-| `unknown` | no analysis covered it, or the only call path found starts in another component's code |
+| `unknown` | no analysis covered it, the advisory does not say where in the module the flaw is, or the only call path found starts in another component's code |
 
 The third is the one that keeps the other two honest. A call graph's silence about a module means
 something only where the module was in the graph, so `unreachable` from a call graph is only claimed
 when the run reported `scan_level: symbol` **and** the module appears in the run's `SBOM` message.
 Anything else govulncheck reports on is `unknown`.
+
+**An advisory that names no function decides nothing by being used.** A record copied from another
+database and marked `UNREVIEWED` commonly lists the module and nothing in it, and govulncheck then
+counts every function of the module as vulnerable. A call path shows only that the program uses the
+module, so the finding is `unknown`, carries no path, keeps its priority, and says why:
+
+```console
+module used, the advisory names no function (govulncheck, 2026-12-29)
+```
+
+`report.json` gives the sentence as `reachability.reason` and the files that call into the module as
+`reachability.usedFrom`. Where nothing in the program calls the module at all, the finding is
+`unreachable` as for any other advisory.
+
+An advisory that names a package and no function in it is different: the Go vulnerability database
+means the whole package. A call into that package is `reachable`, with its path.
 
 **A requirement the build does not compile is shown as `not-built`, and nothing moves.**
 govulncheck's `SBOM` lists the module of every package the run loaded, the dependencies those

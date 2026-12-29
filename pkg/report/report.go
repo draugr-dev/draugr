@@ -2209,6 +2209,15 @@ func reachabilityPath(r *sarif.Reachability) string {
 	return out + attribution(r)
 }
 
+// undecidedReason says why an analyzer that ran gave no verdict, and who it was: "module used, the
+// advisory names no function (govulncheck, 2026-12-29)". "" where the analyzer gave no reason.
+func undecidedReason(r *sarif.Reachability) string {
+	if r == nil || r.State != sarif.ReachabilityUnknown || r.Reason == "" {
+		return ""
+	}
+	return r.Reason + attribution(r)
+}
+
 // unreachableCredit names who decided a finding is never called, and when.
 //
 // The mark on the row says the band was lowered; this is the part a reader would otherwise have to
