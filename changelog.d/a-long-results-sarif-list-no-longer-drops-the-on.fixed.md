@@ -1,0 +1,1 @@
+- **A long `results.sarif` list no longer drops the one file with a different reason.** Past 200 caveats of a kind, the file kept the first 200, so hundreds of files sharing a reason could leave out a file whose rules did not run, or a whole component. It now takes them in turn from each component and reason.

@@ -82,7 +82,7 @@ jq -r '[.targets[]?.refusal | select(.credential == false) | .registry] | unique
 | `properties.locationsLeftOut` | how many locations a notification has past the ten it lists |
 | `properties.leftOut` | set on the notification that closes a kind past its limit: how many of that kind the file leaves out |
 
-The file lists at most 200 notifications of a kind. A kind past that closes with one more notification at the same level, whose message counts the rest and names what lists them:
+The file lists at most 200 notifications of a kind. A kind of caveat with more is filled in turns: one from each pair of component and reason, then a second from each, until 200 are listed. A reason that hundreds of files share does not crowd out a rarer one, unless the kind has more than 200 such pairs. `scan-error` keeps its first 200. A kind past the limit closes with one more notification at the same level, whose message counts the rest and names what lists them:
 
 ```text
 3 unread-files caveats left out of this file · report.json lists every one
