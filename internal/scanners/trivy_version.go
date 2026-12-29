@@ -158,7 +158,7 @@ type trivyDBWarmer struct {
 func (w *trivyDBWarmer) warm(ctx context.Context) error {
 	w.once.Do(func() {
 		resolveTrivyVersion(ctx, w.version)
-		defer holdTrivyCache(ctx, w.lock)()
+		defer holdCache(ctx, w.lock)()
 		argv := append([]string{"trivy", "image", "--download-db-only"}, trivyNoticeArgs()...)
 		if _, w.err = w.run(ctx, argv); w.err == nil && w.refreshed != nil {
 			w.refreshed(ctx)
@@ -182,9 +182,9 @@ var sharedTrivyDB = &trivyDBWarmer{
 	lock: lockTrivyCache,
 }
 
-// trivyCacheWait bounds how long a warm waits for another process's download. Past it the warm runs
-// without the lock, so a download that hangs elsewhere delays this run rather than stopping it.
-const trivyCacheWait = 10 * time.Minute
+// cacheWait bounds how long a warm waits for another process's. Past it the warm runs without the
+// lock, so a download that hangs elsewhere delays this run rather than stopping it.
+const cacheWait = 10 * time.Minute
 
 // lockTrivyCache holds a lock on Trivy's cache across Draugr processes, and returns what lets it go.
 //
@@ -197,27 +197,30 @@ const trivyCacheWait = 10 * time.Minute
 // None is taken where Trivy did not answer its version probe, so a machine without Trivy gets no
 // cache directory for it.
 func lockTrivyCache(ctx context.Context) func() {
-	dir := tools.TrivyCacheDir()
-	if dir == "" || sharedTrivyVersion.get() == "" {
+	if sharedTrivyVersion.get() == "" {
 		return func() {}
 	}
-	return lockCache(ctx, dir, trivyCacheWait)
+	return lockCache(ctx, tools.TrivyCacheDir(), cacheWait)
 }
 
-// lockCache is lockTrivyCache for one directory and one wait.
+// lockCache takes the lock on one tool's cache directory, waiting for at most wait. It takes none
+// where dir is "".
 func lockCache(ctx context.Context, dir string, wait time.Duration) func() {
+	if dir == "" {
+		return func() {}
+	}
 	ctx, cancel := context.WithTimeout(ctx, wait)
 	defer cancel()
 	release, err := filelock.Acquire(ctx, filepath.Join(dir, "draugr.lock"))
 	if err != nil {
-		slog.DebugContext(ctx, "warming Trivy's cache without a lock on it", "error", err.Error())
+		slog.DebugContext(ctx, "warming a scanner's cache without a lock on it", "cache", dir, "error", err.Error())
 		return func() {}
 	}
 	return release
 }
 
-// holdTrivyCache takes lock, when there is one, and returns what releases it.
-func holdTrivyCache(ctx context.Context, lock func(context.Context) func()) func() {
+// holdCache takes lock, when there is one, and returns what releases it.
+func holdCache(ctx context.Context, lock func(context.Context) func()) func() {
 	if lock == nil {
 		return func() {}
 	}
@@ -259,7 +262,7 @@ func (w *trivyChecksWarmer) warm(ctx context.Context) error {
 		}
 		defer cleanup()
 		resolveTrivyVersion(ctx, w.version)
-		defer holdTrivyCache(ctx, w.lock)()
+		defer holdCache(ctx, w.lock)()
 		argv := append(append([]string{"trivy", "config", "--quiet"}, trivyNoticeArgs()...), dir)
 		_, w.err = w.run(ctx, argv)
 	})

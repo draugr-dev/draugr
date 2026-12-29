@@ -115,6 +115,9 @@ func cacheDirs(tool string) []string {
 // TrivyCacheDir is the cache Trivy reads and writes, or "" where the machine names none.
 func TrivyCacheDir() string { return cacheDirs("trivy")[0] }
 
+// GrypeCacheDir is the cache Grype reads and writes, or "" where the machine names none.
+func GrypeCacheDir() string { return cacheDirs("grype")[0] }
+
 // Uninstallable lists the tools Draugr installed into destDir: those in its install record, and
 // any provisionable tool whose binary is there without one, since the record is best-effort and
 // destDir holds nothing Draugr did not put there. Sorted.
