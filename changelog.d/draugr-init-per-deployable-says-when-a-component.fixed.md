@@ -1,0 +1,1 @@
+- **`draugr init --per-deployable` says when a component may be only a base image.** Where a Dockerfile's directory is named like `images/app_base/` and another Dockerfile builds `FROM` an image of that name, the component's comment names that Dockerfile. Delete the component if nothing deploys it.

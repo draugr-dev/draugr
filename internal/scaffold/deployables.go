@@ -85,6 +85,59 @@ func mayNotDeploy(rel string) string {
 	return ""
 }
 
+// baseCaution says why the Dockerfile at rel may not be deployed where its directory is named as a base
+// image and another of dockerfiles builds FROM an image of that name, and "" otherwise.
+//
+// Both signs are needed. A directory named golang shares its name with the public image half the tree
+// may build FROM, and one named knowledge-base only holds the word.
+func baseCaution(root, rel string, dockerfiles []string) string {
+	name := dockerfileName(rel, false)
+	if !slices.Contains(nameWords(path.Base(path.Dir(rel))), "base") {
+		return ""
+	}
+	for _, other := range dockerfiles {
+		if other != rel && slices.Contains(fromNames(root, other), name) {
+			return "may not be deployed: " + OneLine(other) + " builds FROM an image named " + name
+		}
+	}
+	return ""
+}
+
+// fromNames are the names of the images the Dockerfile at rel builds FROM, each the last element of
+// its repository written as a component's name is. A registry, namespace or tag given by a build
+// argument is no part of it; a name given by one is left out, and so is an earlier stage of the file.
+func fromNames(root, rel string) []string {
+	data, err := os.ReadFile(filepath.Join(root, filepath.FromSlash(rel))) // #nosec G304 -- a file the walk of root found
+	if err != nil {
+		return nil
+	}
+	var names []string
+	stages := map[string]bool{}
+	for _, line := range strings.Split(strings.ReplaceAll(string(data), "\\\n", " "), "\n") {
+		fields := strings.Fields(line)
+		if len(fields) == 0 || !strings.EqualFold(fields[0], "FROM") {
+			continue
+		}
+		args := slices.DeleteFunc(fields[1:], func(f string) bool { return strings.HasPrefix(f, "--") })
+		if len(args) == 0 {
+			continue
+		}
+		if name := imageName(args[0]); !strings.Contains(name, "$") && !stages[strings.ToLower(args[0])] {
+			names = append(names, ProjectName(name))
+		}
+		if len(args) >= 3 && strings.EqualFold(args[1], "as") {
+			stages[strings.ToLower(args[2])] = true
+		}
+	}
+	return names
+}
+
+// imageName is the last element of an image's repository, without its tag or digest.
+func imageName(image string) string {
+	name, _, _ := strings.Cut(path.Base(strings.SplitN(image, "@", 2)[0]), ":")
+	return name
+}
+
 // profileCaution says why a Compose service assigned profiles may not be deployed: Compose starts
 // it only when one of them is active, which a plain docker compose up leaves out.
 func profileCaution(profiles []string) string {
@@ -248,6 +301,10 @@ func ReadDeployables(root string, t inventory.Tree) ([]Deployable, []string) {
 	}
 	for i := range built {
 		built[i].caution = mayNotDeploy(built[i].Source)
+		// A Compose service runs what it builds, whatever builds FROM it too.
+		if built[i].caution == "" && built[i].Source == built[i].dockerfile {
+			built[i].caution = baseCaution(root, built[i].Source, t.Dockerfiles)
+		}
 		if built[i].caution == "" && len(built[i].profiles) > 0 {
 			built[i].caution = profileCaution(built[i].profiles)
 		}
@@ -805,9 +862,7 @@ func otherRuntimeImage(root, rel string) string {
 			}
 			// A stage starting from an earlier stage adds no image of its own.
 			if !stages[strings.ToLower(args[0])] {
-				name := path.Base(strings.SplitN(args[0], "@", 2)[0])
-				name, _, _ = strings.Cut(name, ":")
-				if !slices.Contains(otherRuntimes, strings.ToLower(name)) {
+				if !slices.Contains(otherRuntimes, strings.ToLower(imageName(args[0]))) {
 					return ""
 				}
 				if first == "" {

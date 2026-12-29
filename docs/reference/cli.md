@@ -371,10 +371,13 @@ What each component carries:
   `repositories:`.
 - **A deployable that may not be deployed** keeps its component, and the comment beside its name says
   why and ends `delete this component if nothing deploys it`, for you to judge before classifying it.
-  It is written for a Dockerfile or Compose file in a dot-directory such as `.oss-scanner/`, a
-  Dockerfile named as a base image, such as `Dockerfile.base`, and a Compose service assigned
-  `profiles:`, which a plain `docker compose up` does not start; the comment names the profiles that
-  do.
+  It is written for:
+  - a Dockerfile or Compose file in a dot-directory such as `.oss-scanner/`;
+  - a Dockerfile named as a base image, such as `Dockerfile.base`;
+  - a Dockerfile in a directory named as a base image, such as `images/app_base/`, when another
+    Dockerfile builds `FROM` an image named `app-base` and no Compose service builds this one;
+  - a Compose service assigned `profiles:`, which a plain `docker compose up` does not start. The
+    comment names the profiles that do.
 
 The **root component** holds what no deployable builds from:
 
