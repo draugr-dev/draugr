@@ -1041,6 +1041,7 @@ func reasoning(col tui.Painter, f finding) []notePart {
 	for _, note := range []string{
 		moreFilesNote(f),
 		ratingNote(f.rating),
+		distroRatingNote(f),
 		converterRaised(f),
 		converterSet(f.converter),
 		// Ahead of the call path. Every finding it lowers is reachable, since a finding is never
@@ -1114,6 +1115,32 @@ func ratingNote(r *sarif.Rating) string {
 		return ""
 	}
 	return r.Detail
+}
+
+// distroRatingNote is the distribution's own rating beside the higher score, "Debian rates this flaw
+// low; NVD scores it 9.8", or "" where the distribution gave none or agrees. It never says the score
+// set the priority, which a signal or a cap can move away from it.
+//
+// The console leaves the distribution's page to the HTML report and report.json, because a line this
+// long is cut at the terminal's edge.
+func distroRatingNote(f finding) string {
+	r := f.distroRating
+	if r == nil {
+		return ""
+	}
+	note := r.Distro + " rates this flaw " + string(r.Severity)
+	if r.ScoreSource != "" {
+		note += fmt.Sprintf("; %s scores it %.1f", r.ScoreSource, r.Score)
+	}
+	return note
+}
+
+// distroRatingURL is the distribution's page for the flaw, or "" where there is none to open.
+func distroRatingURL(f finding) string {
+	if f.distroRating == nil {
+		return ""
+	}
+	return f.distroRating.URL
 }
 
 // blobLinker turns a finding's location into a URL somebody can open.

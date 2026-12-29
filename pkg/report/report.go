@@ -914,6 +914,9 @@ type finding struct {
 	// rating is the scanner's own rating where it decided the severity, so the severity column can
 	// be checked against what the scanner said.
 	rating *sarif.Rating
+	// distroRating is the distribution's own, lower rating (sarif.Result.DistroRating), nil where it
+	// gave none or agrees with the score.
+	distroRating *sarif.DistroRating
 	// reachability is what analysis concluded about this finding, when an analyzer covered it.
 	reachability *sarif.Reachability
 	// shipped is what the binaries built from the finding's dependency file install of its package,
@@ -1332,6 +1335,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		escalation:      res.Escalation,
 		exploited:       exploitedOf(res),
 		rating:          res.Rating,
+		distroRating:    res.DistroRating,
 		reachability:    res.Reachability,
 		shipped:         res.Shipped,
 		shipsWouldLower: shipsWouldLower(res),

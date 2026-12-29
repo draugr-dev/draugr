@@ -470,6 +470,9 @@ func groupActions(findings []finding, unpinned []string, copies ...finding) (act
 		if a.byRule {
 			a.summary = summaryFor(a)
 		}
+		if strings.HasPrefix(a.key, noFixKey) {
+			a.summary = distroRatingSummary(a.findings)
+		}
 		if a.atOneLine() {
 			a.title, a.summary = lineTitle(a.findings)
 			a.nameRepository = spansRepositories
@@ -774,7 +777,7 @@ func actionFor(f finding) (key, title string, kind skald.ActionKind, byRule bool
 	// Without this the finding falls through to its own rule and the row is titled with the
 	// advisory's description of the flaw, which describes what is wrong and never says what to do.
 	case f.pkg != nil && f.pkg.Name != "" && f.remediation != sarif.RemediationUpstream:
-		return "nofix\x00" + packageUnit(f),
+		return noFixKey + packageUnit(f),
 			fmt.Sprintf("Replace or accept %s %s, no fix available", f.pkg.Name, f.pkg.Version), skald.KindWait, false
 
 	// Nothing fixes these where they are, and the release underneath is the fix, one move for every
@@ -1124,6 +1127,35 @@ func actionVerb(f finding) string {
 		return "Review"
 	default:
 		return "Fix"
+	}
+}
+
+// noFixKey opens the key of an action about a package nobody has published a fix for.
+const noFixKey = "nofix\x00"
+
+// distroRatingSummary says how a distribution rates the flaws of a package with no fix, where it rates
+// any of them below its score, and "" otherwise.
+//
+// On this action alone: whether to accept a flaw is what the rating informs. Where a fix is published
+// the action is to take it, however the flaw is rated.
+func distroRatingSummary(findings []finding) string {
+	n, distro := 0, ""
+	for _, f := range findings {
+		if f.distroRating != nil {
+			n, distro = n+1, f.distroRating.Distro
+		}
+	}
+	switch {
+	case n == 0:
+		return ""
+	case len(findings) == 1:
+		return distroRatingNote(findings[0])
+	case n == 2 && len(findings) == 2:
+		return distro + " rates both flaws lower than their CVSS scores"
+	case n == len(findings):
+		return fmt.Sprintf("%s rates all %d flaws lower than their CVSS scores", distro, n)
+	default:
+		return fmt.Sprintf("%s rates %d of %d flaws lower than their CVSS scores", distro, n, len(findings))
 	}
 }
 

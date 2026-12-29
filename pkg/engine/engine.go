@@ -3345,6 +3345,13 @@ func correlate(results []sarif.Result, idxs []int, primary int) {
 	}
 	sort.Slice(others, func(a, b int) bool { return others[a].Tool < others[b].Tool })
 	results[primary].Correlation = &sarif.Correlation{AlsoFoundBy: others}
+	// The distribution's rating is about the flaw, whichever scanner read it, and the copy counted is
+	// the one a reader sees.
+	for _, i := range idxs {
+		if results[primary].DistroRating == nil {
+			results[primary].DistroRating = results[i].DistroRating
+		}
+	}
 	for _, i := range idxs {
 		if i != primary {
 			results[i].Correlation = &sarif.Correlation{CountedUnder: results[primary].Reporter()}

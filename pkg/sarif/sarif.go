@@ -371,6 +371,9 @@ type sarifProperties struct {
 	// and a key as plain as "rating" is one a tool may well use for something else. A string where
 	// this expects an object would fail the whole file.
 	Rating *Rating `json:"draugr/rating,omitempty"`
+	// DistroRating is Result.DistroRating. It survives the file so that a reader of the SARIF alone
+	// sees what the scan showed.
+	DistroRating *DistroRating `json:"distroRating,omitempty"`
 	// PriorityFloor is why a band did not fall as far as the component's classification alone would
 	// have taken it, the control that said this finding is not bounded by where it sits.
 	//
@@ -623,7 +626,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 		// Image and OperatingSystem are in the condition because they are the whole content of a
 		// container-scanning finding: writing the block only for a tool, a score or a priority
 		// would drop them for any finding carrying nothing else.
-		if tool != "" || res.Detail != "" || res.Control != "" || res.Escalation != nil || res.Exploited != nil || res.CVELookup != nil || res.Rating != nil || res.PriorityFloor != "" || res.PriorityCap != "" || res.SeverityFloor != "" || res.HasScore ||
+		if tool != "" || res.Detail != "" || res.Control != "" || res.Escalation != nil || res.Exploited != nil || res.CVELookup != nil || res.Rating != nil || res.DistroRating != nil || res.PriorityFloor != "" || res.PriorityCap != "" || res.SeverityFloor != "" || res.HasScore ||
 			res.Priority != "" || res.Image != "" || res.Correlation != nil ||
 			res.OperatingSystem != "" || res.Layer != nil || res.OSEndOfLife ||
 			res.ProviderOperated || res.BuiltUpstream || res.Historical || res.NonShipping != "" || res.Aside != "" || res.Scanner != "" || len(res.Platforms) > 0 || res.DetectSecretsBaseline || res.Undecided || len(res.Labels) > 0 || len(res.Objects) > 0 ||
@@ -639,6 +642,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 				Exploited:         res.Exploited,
 				CVELookup:         res.CVELookup,
 				Rating:            res.Rating,
+				DistroRating:      res.DistroRating,
 				PriorityFloor:     res.PriorityFloor,
 				PriorityCap:       res.PriorityCap,
 				SeverityFloor:     res.SeverityFloor,
@@ -1064,6 +1068,7 @@ func (rr runReader) result(sr sarifResult) Result {
 		res.Exploited = sr.Properties.Exploited
 		res.CVELookup = sr.Properties.CVELookup
 		res.Rating = sr.Properties.Rating
+		res.DistroRating = sr.Properties.DistroRating
 		res.PriorityFloor = sr.Properties.PriorityFloor
 		res.PriorityCap = sr.Properties.PriorityCap
 		res.SeverityFloor = sr.Properties.SeverityFloor
