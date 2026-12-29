@@ -1,8 +1,10 @@
-// Package registry asks a container registry whether it will serve an image's manifest to this
-// machine, with the credentials a scanner running here would use.
+// Package registry asks a container registry about an image, with the credentials a scanner running
+// here would use.
 //
-// One request per image, for the manifest and never a layer, so the answer costs what the first
-// step of a pull costs. It answers "can a scan reach this image", not "what is in it".
+// Check asks whether the registry will serve the image's manifest to this machine. It makes one
+// request per image, for the manifest and never a layer, so the answer costs what the first step of
+// a pull costs. Open reads which layers the image has, and Image.Extract fetches one of them for the
+// files a caller names.
 package registry
 
 import (
@@ -64,32 +66,46 @@ func (c *Client) Check(ctx context.Context, ref string) error {
 		return fmt.Errorf("read the credential for %s: %w", r.Host, err)
 	}
 
-	scheme := "https"
-	code, challenge, err := c.manifest(ctx, scheme, r, "")
-	if err != nil && plainHTTPAllowed(r.Host) {
-		// A registry on this machine or a private network is often served without TLS, and the
-		// scanners fall back to plain HTTP for exactly these addresses.
-		scheme = "http"
-		code, challenge, err = c.manifest(ctx, scheme, r, "")
-	}
+	_, code, err := c.connect(ctx, r, cred)
 	if err != nil {
 		return err
-	}
-	if code == http.StatusUnauthorized {
-		authz, err := c.authorize(ctx, challenge, r, cred)
-		if err != nil {
-			return err
-		}
-		if authz != "" {
-			if code, _, err = c.manifest(ctx, scheme, r, authz); err != nil {
-				return err
-			}
-		}
 	}
 	if code/100 == 2 {
 		return nil
 	}
 	return &StatusError{Code: code, Host: r.Host, Anonymous: cred.empty()}
+}
+
+// session is how a registry accepted a request for one repository: the scheme it answers on, and
+// the Authorization header it took, empty for a registry that asked for none.
+type session struct{ scheme, authz string }
+
+// connect asks for r's manifest, answering the registry's challenge if it makes one, and returns
+// what worked with the status of the last answer.
+func (c *Client) connect(ctx context.Context, r Reference, cred Credential) (session, int, error) {
+	s := session{scheme: "https"}
+	code, challenge, err := c.manifest(ctx, s.scheme, r, "")
+	if err != nil && plainHTTPAllowed(r.Host) {
+		// A registry on this machine or a private network is often served without TLS, and the
+		// scanners fall back to plain HTTP for exactly these addresses.
+		s.scheme = "http"
+		code, challenge, err = c.manifest(ctx, s.scheme, r, "")
+	}
+	if err != nil {
+		return session{}, 0, err
+	}
+	if code != http.StatusUnauthorized {
+		return s, code, nil
+	}
+	if s.authz, err = c.authorize(ctx, challenge, r, cred); err != nil {
+		return session{}, 0, err
+	}
+	if s.authz != "" {
+		if code, _, err = c.manifest(ctx, s.scheme, r, s.authz); err != nil {
+			return session{}, 0, err
+		}
+	}
+	return s, code, nil
 }
 
 func (c *Client) credential(ctx context.Context, host string) (Credential, error) {
