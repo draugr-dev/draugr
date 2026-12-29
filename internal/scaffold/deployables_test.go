@@ -679,6 +679,40 @@ func TestMayNotDeployReadsWholeWords(t *testing.T) {
 	}
 }
 
+// A base image named by its directory carries a reason only where another Dockerfile builds FROM an
+// image of that name, whatever build arguments its registry and tag come from.
+func TestABaseImageNamedByItsDirectoryCarriesWhatBuildsFromIt(t *testing.T) {
+	t.Parallel()
+	const from = "ARG REGISTRY=docker.io\nARG VERSION=edge\nFROM --platform=linux/amd64 ${REGISTRY}/openwisp/openwisp-base:${VERSION} AS app\n"
+	got, _ := deployablesIn(t, map[string]string{
+		"images/openwisp_base/Dockerfile": "FROM scratch\n",
+		"images/api/Dockerfile":           from,
+		"golang/Dockerfile":               "FROM scratch\n",
+		"knowledge-base/Dockerfile":       "FROM scratch\n",
+		"worker/Dockerfile":               "FROM golang:1.27\nFROM\nFROM ${BASE}\n",
+		"served/web-base/Dockerfile":      "FROM scratch\n",
+		"extra/Dockerfile":                "FROM web-base@sha256:abc\n",
+		"compose.yml":                     "services:\n  site:\n    build: served/web-base\n",
+		// A stage of its own named base is no image, however the tree names a directory.
+		"base/Dockerfile": "FROM scratch\n",
+		"web/Dockerfile":  "FROM node:24 AS Base\nFROM base AS deps\nFROM base\n",
+	})
+	for _, want := range []string{
+		"# deployed by Dockerfile base/Dockerfile\n",
+		"# deployed by Dockerfile images/openwisp_base/Dockerfile · may not be deployed: images/api/Dockerfile builds FROM an image named openwisp-base · delete this component if nothing deploys it\n",
+		"# deployed by Dockerfile golang/Dockerfile\n",
+		"# deployed by Dockerfile knowledge-base/Dockerfile\n",
+		"# deployed by Compose service site\n",
+	} {
+		if !strings.Contains(got, want) {
+			t.Errorf("missing %q in:\n%s", want, got)
+		}
+	}
+	if names := fromNames(t.TempDir(), "Dockerfile"); names != nil {
+		t.Errorf("a Dockerfile that cannot be read names %q", names)
+	}
+}
+
 // Which files declare nothing deployed, word by word: "citadel" holds "ci" and "contest" holds
 // "test", and neither is named for them.
 func TestNotDeployedReadsWholeWords(t *testing.T) {
