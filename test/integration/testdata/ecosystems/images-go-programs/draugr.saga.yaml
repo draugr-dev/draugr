@@ -1,0 +1,17 @@
+project: images-go-programs
+release:
+  version: "1.0"
+config:
+  reachability:
+    analyzers: [govulncheck]
+  controls:
+    images:
+      enabled: true
+components:
+  - name: images-go-programs
+    exposure: public
+    criticality: critical
+    repositories:
+      - url: ./images-go-programs
+    images:
+      - image: 127.0.0.1:18080/images-go-programs:1.0

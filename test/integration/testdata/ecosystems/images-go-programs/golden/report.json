@@ -1,0 +1,189 @@
+{
+  "actions": [
+    {
+      "clears": 2,
+      "component": "images-go-programs",
+      "control": "images",
+      "ecosystem": "gobinary",
+      "findings": "<cleared>",
+      "fixedVersions": [
+        "v0.3.7",
+        "v0.3.8"
+      ],
+      "from": "v0.3.6",
+      "id": "20b3f2ee1fd54d33",
+      "kind": "bump",
+      "locations": [
+        {
+          "kind": "image",
+          "path": "127.0.0.1:18080/images-go-programs:1.0"
+        }
+      ],
+      "package": "golang.org/x/text",
+      "priority": "P1",
+      "ruleIds": [
+        "CVE-2021-38561",
+        "CVE-2022-32149"
+      ],
+      "severity": "high",
+      "target": "v0.3.8",
+      "title": "Upgrade golang.org/x/text v0.3.6",
+      "versioning": "go",
+      "where": [
+        "images-go-programs:1.0"
+      ]
+    },
+    {
+      "clears": 1,
+      "component": "images-go-programs",
+      "control": "images",
+      "ecosystem": "gobinary",
+      "findings": "<cleared>",
+      "fixedVersions": [
+        "v1.6.6"
+      ],
+      "from": "v1.6.5",
+      "id": "53023fc9cd122ee1",
+      "kind": "bump",
+      "locations": [
+        {
+          "kind": "image",
+          "path": "127.0.0.1:18080/images-go-programs:1.0"
+        }
+      ],
+      "package": "github.com/tidwall/gjson",
+      "priority": "P1",
+      "ruleIds": [
+        "CVE-2020-36067"
+      ],
+      "severity": "high",
+      "target": "v1.6.6",
+      "title": "Upgrade github.com/tidwall/gjson v1.6.5",
+      "versioning": "go",
+      "where": [
+        "images-go-programs:1.0"
+      ]
+    }
+  ],
+  "componentLabels": {
+    "images-go-programs": {}
+  },
+  "controls": [
+    {
+      "errors": 3,
+      "highest": "high",
+      "highestPriority": "P1",
+      "name": "images",
+      "notes": 0,
+      "threshold": "",
+      "total": 3,
+      "verdict": "fail",
+      "warnings": 0
+    }
+  ],
+  "descriptor": {
+    "digest": "<cleared>",
+    "effective": "<cleared>",
+    "sources": [
+      {
+        "digest": "sha256:3a0e08dfcb78f8b2dea8cb9a2b5e651b5d53d0bbf60fb67bd549a91c23bab831",
+        "path": "draugr.saga.yaml",
+        "root": true
+      }
+    ]
+  },
+  "draugr": "<cleared>",
+  "effects": {
+    "allowed": [],
+    "declared": [],
+    "used": []
+  },
+  "gate": {
+    "failOnPriority": "P1"
+  },
+  "notChecked": [
+    {
+      "component": "images-go-programs",
+      "controls": [
+        "iac",
+        "sast",
+        "sca",
+        "secrets"
+      ],
+      "reason": "controls off: iac, sast, sca, secrets",
+      "what": "repositories"
+    }
+  ],
+  "priorities": {
+    "p1": 2,
+    "p2": 1,
+    "p3": 0,
+    "p4": 0
+  },
+  "project": "images-go-programs",
+  "reachability": {
+    "analyzers": [
+      {
+        "analyzer": "govulncheck",
+        "reachable": 0,
+        "unknown": 2,
+        "unreachable": 1
+      }
+    ],
+    "reachable": 0,
+    "unknown": 2,
+    "unreachable": 1
+  },
+  "release": {
+    "version": "1.0"
+  },
+  "scannerData": [
+    {
+      "data": "vulnerability database",
+      "downloaded": "<cleared>",
+      "published": "<cleared>",
+      "tool": "trivy",
+      "version": "<cleared>"
+    }
+  ],
+  "scanners": [
+    {
+      "name": "trivy",
+      "version": "<cleared>"
+    }
+  ],
+  "stats": {
+    "byControlMs": "<cleared>",
+    "cache": {
+      "enabled": false,
+      "hits": 0
+    },
+    "cacheHits": 0,
+    "concurrency": "<cleared>",
+    "dataRefresh": [
+      {
+        "data": [
+          "vulnerability database"
+        ],
+        "ms": "<cleared>",
+        "scanner": "trivy"
+      }
+    ],
+    "deduped": 0,
+    "durationMs": "<cleared>",
+    "jobs": 1,
+    "peakToolMemoryBytes": "<cleared>",
+    "scans": 1
+  },
+  "targets": [
+    {
+      "components": [
+        "images-go-programs"
+      ],
+      "kind": "image",
+      "status": "reached",
+      "target": "127.0.0.1:18080/images-go-programs:1.0"
+    }
+  ],
+  "verdict": "fail"
+}

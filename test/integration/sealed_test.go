@@ -229,6 +229,13 @@ func runSealed(t *testing.T, s sealed.Scenario, advs sealed.Advisories, bin, ser
 	for _, c := range commits {
 		replace[c] = "<commit>"
 	}
+	if len(s.Expected.Programs) > 0 {
+		layer, err := s.ServedLayer(served)
+		if err != nil {
+			t.Fatal(err)
+		}
+		replace[layer] = "<layer>"
+	}
 	sarifN, reportN := sealed.SARIFNormalizer(replace), sealed.ReportNormalizer(replace)
 	missing := s.Expected.LeavesFieldsUnwritten()
 	sarifN.AllowMissing, reportN.AllowMissing = missing, missing

@@ -140,6 +140,16 @@ programs out, and runs `govulncheck -mode binary` on each. The programs are read
 | one is stripped of its symbol table (`-ldflags "-s"`), and none contains it | `unknown`, because its functions cannot be listed |
 | the advisory names no function | `unknown` |
 
+```
+  P1  high      CVE-2021-38561
+      scanner trivy · golang.org/x/text v0.3.6 → v0.3.7
+      app:1.0 · usr/local/bin/reader contains the vulnerable function (govulncheck, 2026-12-29)
+
+  P2  medium    CVE-2022-32149
+      ↓ unreachable · scanner trivy · golang.org/x/text v0.3.6 → v0.3.8
+      app:1.0 · no vulnerable function in usr/local/bin/reader (govulncheck, 2026-12-29)
+```
+
 A finding on an image names the image and not a program, so one verdict stands for every program
 linked with that version of the module, and `reachability.programs` lists them.
 
