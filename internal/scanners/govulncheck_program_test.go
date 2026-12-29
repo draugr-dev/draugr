@@ -90,7 +90,7 @@ func TestOneImageFindingStandsForEveryProgramThatHasTheModule(t *testing.T) {
 		"no program has the module":  {nil, programUnknown},
 	} {
 		// Trivy writes the version with a v and govulncheck may not.
-		if got := joinProgramStates(c.programs, programFlaw{"stdlib", "v1.24.6", "CVE-1"}); got != c.want {
+		if got := joinProgramStates(c.programs, []programFlaw{newProgramFlaw("stdlib", "v1.24.6", "CVE-1"), newProgramFlaw("stdlib", "v1.24.6", "GHSA-1")}); got != c.want {
 			t.Errorf("%s: %q, want %q", name, got, c.want)
 		}
 	}

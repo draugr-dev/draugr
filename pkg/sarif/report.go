@@ -12,6 +12,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/draugr-dev/draugr/internal/english"
 )
 
 // Level is the severity of a result, mirroring SARIF's result.level.
@@ -858,6 +860,9 @@ type Reachability struct {
 	// nothing about the flaw, which is why they are not Paths. A call in a file the analyzer did not
 	// name is "".
 	UsedFrom []string `json:"usedFrom,omitempty"`
+	// Programs are the built programs in an image the verdict was read from, each one linked with the
+	// package at the finding's version. Empty for a verdict read from source.
+	Programs []string `json:"programs,omitempty"`
 	// RankedAs is the severity the priority band was computed from, set only when the state
 	// moved it. The report still displays the scanner's own severity; this explains a P3 sitting
 	// on a "high" row, the way Escalation.To explains a P1 on a "medium" one.
@@ -2256,6 +2261,11 @@ const (
 	// another build tag, is outside it. Not a proof of absence, because the builds read may not be
 	// every build that ships.
 	MethodNotBuilt = "not-built"
+	// MethodProgramSymbols listed the functions of a built program and looked for the vulnerable one.
+	// A program that lacks the function cannot run it. One that holds it may never call it, so this
+	// method decides unreachable and never reachable. Bounded by the programs read, which Programs
+	// names.
+	MethodProgramSymbols = "program-symbols"
 )
 
 // ProvesAbsence reports whether a method's unreachable verdict is strong enough to lower a band.
@@ -2270,11 +2280,19 @@ const (
 // de-escalation, and one added later gets the strict reading until somebody classifies it here.
 func ProvesAbsence(method string) bool {
 	switch method {
-	case MethodCallGraph, MethodDataFlow:
+	case MethodCallGraph, MethodDataFlow, MethodProgramSymbols:
 		return true
 	default:
 		return false
 	}
+}
+
+// ProgramList names the programs a sentence is about, cut to the first where there are many.
+func ProgramList(paths []string) string {
+	if len(paths) <= 2 {
+		return english.And(paths)
+	}
+	return fmt.Sprintf("%s and %d other programs", paths[0], len(paths)-1)
 }
 
 // StrongerThan reports whether r claims more exposure than other, which is the verdict to keep where
@@ -2292,7 +2310,7 @@ func (r *Reachability) exposure() int {
 		return -1
 	case r.State == ReachabilityReachable:
 		return 3
-	case r.State == ReachabilityUnknown && len(r.UsedFrom) > 0:
+	case r.State == ReachabilityUnknown && len(r.UsedFrom)+len(r.Programs) > 0:
 		return 2
 	case r.State == ReachabilityUnreachable:
 		return 1

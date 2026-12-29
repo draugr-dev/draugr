@@ -351,3 +351,16 @@ func TestAnUndecidedFindingSaysWhyWhereTheAnalyzerDid(t *testing.T) {
 		}
 	}
 }
+
+// A finding on an image names no program, so the verdict read from its programs does.
+func TestAVerdictReadFromProgramsNamesThem(t *testing.T) {
+	r := &sarif.Reachability{State: sarif.ReachabilityUnreachable, Analyzer: "govulncheck", AsOf: "2026-12-29",
+		Method: sarif.MethodProgramSymbols, RankedAs: sarif.SeverityMedium, Programs: []string{"usr/local/bin/gosu"}}
+	if got, want := unreachableCredit(r), "no vulnerable function in usr/local/bin/gosu (govulncheck, 2026-12-29)"; got != want {
+		t.Errorf("credit = %q, want %q", got, want)
+	}
+	r.Programs = []string{"bin/a", "bin/b", "bin/c"}
+	if got, want := unreachableCredit(r), "no vulnerable function in bin/a and 2 other programs (govulncheck, 2026-12-29)"; got != want {
+		t.Errorf("credit = %q, want %q", got, want)
+	}
+}

@@ -1259,6 +1259,11 @@ for a module the run actually analyzed. Anything else is reported as `unknown`, 
 your code uses where the advisory names no vulnerable function. `report.json` counts all three so you
 can see how much of the answer is missing.
 
+**Go programs in images are read too**, where the component declares `images` and the `images`
+control is on. An image finding is `unreachable` where no program in the image contains the
+vulnerable function. Reading them downloads the image layers that hold them:
+[Go programs in images](../../internal/scanners/govulncheck.md#go-programs-in-images) has the limits.
+
 The call path is in the SARIF and in `report.json`, ordered from your own code to the vulnerable
 symbol. **Go only**, a reachability claim without its language is an overclaim.
 

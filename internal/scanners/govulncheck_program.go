@@ -74,7 +74,7 @@ func parseGovulncheckProgram(path string, out []byte, listed bool) (goProgram, e
 	case !listed:
 		p.Unread = strippedProgram
 	case !symbols:
-		p.Unread = "govulncheck did not read its functions"
+		p.Unread = "not read down to its functions"
 	}
 	for _, m := range msgs {
 		if m.Finding == nil || len(m.Finding.Trace) == 0 {
@@ -94,7 +94,7 @@ func parseGovulncheckProgram(path string, out []byte, listed bool) (goProgram, e
 			ids = append(ids, advisory.Aliases...)
 		}
 		for _, id := range ids {
-			flaw := programFlaw{module, bareGoVersion(m.Finding.Trace[0].Version), id}
+			flaw := newProgramFlaw(module, m.Finding.Trace[0].Version, id)
 			// One advisory is reported at each granularity it matched, and the finest one decides.
 			p.States[flaw] = strongerProgramState(p.States[flaw], state)
 		}
@@ -139,20 +139,25 @@ func strongerProgramState(a, b programState) programState {
 var programStateOrder = []programState{programAbsent, programUnknown, programPresent}
 
 // joinProgramStates is the verdict on one flaw across an image, given every program in it linked
-// with the flaw's module at that version.
+// with the flaw's module at that version. flaws are the flaw under each identifier it is known by.
 //
 // An image's finding names the image and not a program, so one finding stands for all of them.
 // Present in any is present. Absent needs every one of them read and lacking the function: a
 // program that was not read, or for which govulncheck gave no answer about this advisory, could be
 // the one that contains it.
-func joinProgramStates(programs []goProgram, flaw programFlaw) programState {
-	flaw.Version = bareGoVersion(flaw.Version)
+func joinProgramStates(programs []goProgram, flaws []programFlaw) programState {
 	if len(programs) == 0 {
 		return programUnknown
 	}
 	out := programAbsent
 	for _, p := range programs {
-		switch p.States[flaw] {
+		state := programState("")
+		for _, flaw := range flaws {
+			if got, ok := p.States[flaw]; ok {
+				state = strongerProgramState(state, got)
+			}
+		}
+		switch state {
 		case programPresent:
 			return programPresent
 		case programAbsent:
@@ -161,6 +166,12 @@ func joinProgramStates(programs []goProgram, flaw programFlaw) programState {
 		}
 	}
 	return out
+}
+
+// newProgramFlaw is a flaw's key, the same whichever tool wrote the module and the version: a
+// package URL may lowercase a module's path.
+func newProgramFlaw(module, version, id string) programFlaw {
+	return programFlaw{strings.ToLower(module), bareGoVersion(version), id}
 }
 
 // bareGoVersion is a module version without its leading v, which Trivy and govulncheck do not

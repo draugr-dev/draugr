@@ -11,7 +11,7 @@ Reachability analysis for Go modules: which of a repository's known vulnerabilit
 actually reach.
 
 - **Control:** `sca`
-- **Target:** repository
+- **Target:** repository, and the Go programs in [the images a component declares](#go-programs-in-images)
 - **Tool:** [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck), from the Go team
 - **Enabled by:** `config.reachability.analyzers: [govulncheck]`. Opt-in, because it needs the Go
   toolchain and only answers for Go
@@ -122,6 +122,36 @@ whole module and keeps the call paths that start in its own files. govulncheck r
 path per vulnerable function, so with none of its own the verdict is `unknown`. The verdict stays
 with the component whose `paths` name the module's `go.mod`, and goes to any other component only
 with a call path from its files.
+
+## Go programs in images
+
+The same setting covers the Go programs in the images a component declares. Trivy lists every
+advisory against the modules a program was linked with, the standard library included, and a program
+seldom contains all the functions those advisories are about. `gosu`, which the official database
+images install, is the usual case.
+
+After the image scan, Draugr fetches the layers holding a Go program with a finding, takes those
+programs out, and runs `govulncheck -mode binary` on each. The programs are read and never run.
+
+| The programs linked with the module | Verdict |
+|---|---|
+| every one was read, and none contains the vulnerable function | `unreachable`: a program cannot run a function it lacks |
+| at least one contains it | `unknown`, naming the program. It may never call the function |
+| one is stripped of its symbol table (`-ldflags "-s"`), and none contains it | `unknown`, because its functions cannot be listed |
+| the advisory names no function | `unknown` |
+
+A finding on an image names the image and not a program, so one verdict stands for every program
+linked with that version of the module, and `reachability.programs` lists them.
+
+**A program that could not be read lowers nothing.** The image is then an `unread-files` caveat with
+the reason, and its findings keep their band. That covers an offline scan, a registry that refuses
+the download, an image only the local Docker daemon holds, a layer compressed with zstd, and one
+over a limit: 1 GiB to download, 4 GiB unpacked, 512 MiB for one program, and five minutes for one
+image.
+
+**The download is repeated on each scan unless `--cache-dir` is set.** With it, the verdicts are kept
+under the digests of the layers and the date of the Go vulnerability database, and a later scan of
+the same image fetches nothing.
 
 ## The three verdicts, and why there are three
 

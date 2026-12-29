@@ -23,6 +23,9 @@ type ImageContents struct {
 type Binary struct {
 	// Path is where the binary is in the image, `usr/local/bin/dockerd`.
 	Path string `json:"path"`
+	// Layer is the digest, before compression, of the image layer that holds the binary, and empty
+	// where the scanner does not say.
+	Layer string `json:"layer,omitempty"`
 	// Root is the package URL of the module the binary was built from, as the binary's own build
 	// information records it, and empty where the scanner read none.
 	Root string `json:"root,omitempty"`
