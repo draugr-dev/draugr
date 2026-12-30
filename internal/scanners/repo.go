@@ -568,7 +568,7 @@ func (s repoScanner) provenance(repo plugin.RepositoryTarget, tree git.Tree, cfg
 		if info, err := os.Stat(path); err != nil || info.IsDir() || recorded[name] {
 			return
 		}
-		if digest, ok := git.PathDigest(path); ok {
+		if digest, ok := git.TreeDigest(tree.Dir, name); ok {
 			p.Detail = append(p.Detail, sarif.Field{Key: sarif.DetailConfigFile + name, Value: digest})
 			recorded[name] = true
 		}

@@ -21,6 +21,7 @@ import (
 	"time"
 
 	"github.com/draugr-dev/draugr/internal/observability"
+	"github.com/draugr-dev/draugr/internal/toolconfig"
 	"github.com/draugr-dev/draugr/internal/tools"
 )
 
@@ -55,6 +56,11 @@ func RunCombinedWithEnv(ctx context.Context, dir string, argv, env []string) ([]
 	if len(argv) == 0 {
 		return nil, errors.New("empty command")
 	}
+	argv, done, err := toolconfig.Hold(dir, argv)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	started := time.Now()
 	cmd := command(ctx, dir, argv, env)
 	var out bytes.Buffer
@@ -75,6 +81,11 @@ func RunWithEnv(ctx context.Context, dir string, argv, env []string) ([]byte, er
 	if len(argv) == 0 {
 		return nil, errors.New("empty command")
 	}
+	argv, done, err := toolconfig.Hold(dir, argv)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	started := time.Now()
 	cmd := command(ctx, dir, argv, env)
 	over, out, err := output(ctx, cmd)
@@ -139,6 +150,11 @@ func RunWithLog(ctx context.Context, dir string, argv, env []string, stream Log)
 	if shown == nil {
 		shown = func(b []byte) []byte { return b }
 	}
+	argv, done, err := toolconfig.Hold(dir, argv)
+	if err != nil {
+		return nil, nil, err
+	}
+	defer done()
 	started := time.Now()
 	cmd := command(ctx, dir, argv, env)
 	held := &keptLines{keep: stream.Keep}

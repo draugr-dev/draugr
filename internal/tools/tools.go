@@ -21,6 +21,7 @@ import (
 	"strings"
 
 	"github.com/draugr-dev/draugr/internal/netpolicy"
+	"github.com/draugr-dev/draugr/internal/toolconfig"
 )
 
 // Tool describes an external executable a scanner shells out to.
@@ -545,6 +546,11 @@ func expandHome(path string) string {
 // defaultRun runs the version probe, capturing stdout and stderr (some tools print their
 // version to stderr).
 func defaultRun(ctx context.Context, argv []string, env ...string) ([]byte, error) {
+	argv, done, err := toolconfig.Hold("", argv)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	// Running the configured tool is the point; no shell, and argv comes from the typed
 	// catalog above, not user input.
 	cmd := exec.CommandContext(ctx, argv[0], argv[1:]...) // #nosec G204 -- version probe of a catalog-defined tool // nosem: go.lang.security.audit.dangerous-exec-command.dangerous-exec-command
