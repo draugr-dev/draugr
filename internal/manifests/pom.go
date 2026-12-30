@@ -182,19 +182,29 @@ func scopeOf(scope string) Scope {
 	return ScopeRuntime
 }
 
+// maxPomValue is the longest coordinate, version or scope a property is resolved in, before or after.
+// A pom.xml is the scanned repository's to write, and a long property named many times over would
+// otherwise expand to many times the size of the file. Real values are tens of bytes.
+const maxPomValue = 1 << 10
+
 // expandPom trims a pom value and replaces each ${name} the properties define. A reference they do
-// not define is left in place, for the caller to recognize as unresolved.
+// not define is left in place, for the caller to recognize as unresolved, and so is every reference
+// of a value longer than maxPomValue as written or once resolved.
 func expandPom(v string, props map[string]string) string {
 	v = strings.TrimSpace(v)
-	if !strings.Contains(v, "${") {
+	if !strings.Contains(v, "${") || len(v) > maxPomValue {
 		return v
 	}
-	return pomProperty.ReplaceAllStringFunc(v, func(ref string) string {
-		if val, ok := props[ref[2:len(ref)-1]]; ok && val != "" && !strings.Contains(val, "${") {
+	out := pomProperty.ReplaceAllStringFunc(v, func(ref string) string {
+		if val, ok := props[ref[2:len(ref)-1]]; ok && val != "" && len(val) <= maxPomValue && !strings.Contains(val, "${") {
 			return val
 		}
 		return ref
 	})
+	if len(out) > maxPomValue {
+		return v
+	}
+	return out
 }
 
 // firstOf is the first value that is not empty.
