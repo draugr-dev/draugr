@@ -134,6 +134,9 @@ func (c *Client) Open(ctx context.Context, ref string, platform Platform) (*Imag
 		return nil, fmt.Errorf("the manifest lists %d layers and the image config %d", len(manifest.Layers), len(config.RootFS.DiffIDs))
 	}
 	for i, l := range manifest.Layers {
+		if err := errors.Join(isSHA256(l.Digest), isSHA256(config.RootFS.DiffIDs[i])); err != nil {
+			return nil, fmt.Errorf("read layer %d of the image: %w", i+1, err)
+		}
 		img.Layers = append(img.Layers, Layer{DiffID: config.RootFS.DiffIDs[i], Digest: l.Digest, Size: l.Size})
 	}
 	return img, nil
@@ -402,9 +405,11 @@ func matches256(want string, sum []byte) error {
 	return nil
 }
 
+// isSHA256 refuses anything else in a digest's place. It goes into an address and into messages, so
+// one that is refused is not repeated.
 func isSHA256(digest string) error {
-	if !strings.HasPrefix(digest, "sha256:") {
-		return fmt.Errorf("the digest %q is not a sha256 digest", digest)
+	if hexed, ok := strings.CutPrefix(digest, "sha256:"); !ok || len(hexed) != 64 || strings.Trim(hexed, "0123456789abcdef") != "" {
+		return errors.New("a digest is not a sha256 digest")
 	}
 	return nil
 }

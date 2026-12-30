@@ -134,6 +134,10 @@ func checkRedirect(req *http.Request, via []*http.Request) error {
 		return errors.New("stopped after 10 redirects")
 	}
 	from, to := via[0].URL, req.URL
+	if via[0].Method == http.MethodPost && (from.Scheme != to.Scheme || from.Host != to.Host) {
+		// The one POST sends an identity token in its body, which a 307 or 308 sends again.
+		return errors.New("the token service redirected to another service")
+	}
 	upgraded := from.Scheme == "http" && to.Scheme == "https" && from.Hostname() == to.Hostname()
 	if !upgraded && (from.Scheme != to.Scheme || from.Host != to.Host) {
 		req.Header.Del("Authorization")

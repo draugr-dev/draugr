@@ -3,12 +3,14 @@ package scanners
 import (
 	"bufio"
 	"bytes"
+	"debug/buildinfo"
 	"debug/elf"
 	"encoding/binary"
 	"errors"
 	"fmt"
 	"io"
 	"os"
+	"runtime/debug"
 	"strings"
 )
 
@@ -20,6 +22,7 @@ const (
 	maxProgramSections = 4096
 	maxProgramTable    = 128 << 20 // one symbol or string table
 	maxProgramNames    = 256 << 20 // the names of all sections and symbols together
+	maxProgramModules  = 10_000
 )
 
 // listsGoFunctions reports whether govulncheck can list the functions of the program at file, by the
@@ -38,7 +41,45 @@ func listsGoFunctions(file string) (bool, error) {
 		return false, err
 	}
 	p := &elfProgram{r: f, size: info.Size(), names: maxProgramNames}
-	return p.listsFunctions()
+	listed, err := p.listsFunctions()
+	if err != nil {
+		return false, err
+	}
+	bi, err := buildinfo.Read(shortReads{f})
+	if err != nil {
+		return false, err
+	}
+	return listed, checkModules(bi.Deps)
+}
+
+// shortReads refuses a single long read. debug/buildinfo searches a file in pieces, and reads the
+// module list in one, whatever length the file gives it.
+type shortReads struct{ r io.ReaderAt }
+
+func (s shortReads) ReadAt(p []byte, at int64) (int, error) {
+	if len(p) > 16<<20 {
+		return 0, errors.New("its module list is over 16 MB")
+	}
+	return s.r.ReadAt(p, at)
+}
+
+// checkModules refuses a module list no build writes. govulncheck asks its database about each entry
+// and reports every advisory for each, so its work and its output grow with the square of a repeat.
+func checkModules(deps []*debug.Module) error {
+	if len(deps) > maxProgramModules {
+		return fmt.Errorf("it lists more than %d modules", maxProgramModules)
+	}
+	seen := map[string]bool{}
+	for _, d := range deps {
+		if d.Replace != nil {
+			d = d.Replace
+		}
+		if seen[d.Path] {
+			return errors.New("it lists one module twice, which no build does")
+		}
+		seen[d.Path] = true
+	}
+	return nil
 }
 
 // elfProgram reads the section headers and the symbol names of a program without trusting either.

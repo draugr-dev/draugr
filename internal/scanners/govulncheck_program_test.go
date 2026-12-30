@@ -26,9 +26,9 @@ const programFound = `{"finding":{"osv":"GO-1","trace":[{"module":"stdlib","vers
 
 func stdlibFlaw(id string) programFlaw { return programFlaw{"stdlib", "1.24.6", id} }
 
-func readProgram(t *testing.T, path, out string, listed bool) goProgram {
+func readProgram(t *testing.T, path, out string) goProgram {
 	t.Helper()
-	p, err := parseGovulncheckProgram(path, []byte(out), listed)
+	p, err := parseGovulncheckProgram(path, []byte(out))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -36,8 +36,8 @@ func readProgram(t *testing.T, path, out string, listed bool) goProgram {
 }
 
 func TestAProgramsFunctionsDecideAFlaw(t *testing.T) {
-	without := readProgram(t, "bin/a", programConfig+programAdvisories, true)
-	with := readProgram(t, "bin/b", programConfig+programAdvisories+programFound, true)
+	without := readProgram(t, "bin/a", programConfig+programAdvisories)
+	with := readProgram(t, "bin/b", programConfig+programAdvisories+programFound)
 	for _, id := range []string{"GO-1", "CVE-1"} {
 		if got := without.States[stdlibFlaw(id)]; got != programAbsent {
 			t.Errorf("%s in a program without the function = %q, want absent", id, got)
@@ -55,28 +55,22 @@ func TestAProgramsFunctionsDecideAFlaw(t *testing.T) {
 }
 
 func TestAProgramWhoseFunctionsWereNotListedDecidesNothing(t *testing.T) {
-	stripped := readProgram(t, "bin/a", programConfig+programAdvisories+programFound, false)
-	if stripped.Unread != strippedProgram {
-		t.Errorf("Unread = %q, want it to say the program is stripped", stripped.Unread)
-	}
-	shallow := readProgram(t, "bin/a", strings.Replace(programConfig, `"symbol"`, `"module"`, 1)+programAdvisories, true)
+	shallow := readProgram(t, "bin/a", strings.Replace(programConfig, `"symbol"`, `"module"`, 1)+programAdvisories)
 	if shallow.Unread == "" {
 		t.Error("a run below symbol level reads as one that listed the functions")
 	}
-	for _, p := range []goProgram{stripped, shallow} {
-		for flaw, state := range p.States {
-			if state != programUnknown {
-				t.Errorf("%s: %v = %q, want unknown", p.Unread, flaw, state)
-			}
+	for flaw, state := range shallow.States {
+		if state != programUnknown {
+			t.Errorf("%s: %v = %q, want unknown", shallow.Unread, flaw, state)
 		}
 	}
 }
 
 func TestOneImageFindingStandsForEveryProgramThatHasTheModule(t *testing.T) {
-	absent := readProgram(t, "bin/a", programConfig+programAdvisories, true)
-	present := readProgram(t, "bin/b", programConfig+programAdvisories+programFound, true)
-	stripped := readProgram(t, "bin/c", programConfig+programAdvisories+programFound, false)
-	silent := readProgram(t, "bin/d", programConfig, true)
+	absent := readProgram(t, "bin/a", programConfig+programAdvisories)
+	present := readProgram(t, "bin/b", programConfig+programAdvisories+programFound)
+	stripped := goProgram{Path: "bin/c", Unread: strippedProgram}
+	silent := readProgram(t, "bin/d", programConfig)
 	unread := goProgram{Path: "bin/e", Unread: "the layer is larger than the limit"}
 	for name, c := range map[string]struct {
 		programs []goProgram
@@ -102,7 +96,7 @@ func TestProgramOutputThatIsNotAProgramsIsAnError(t *testing.T) {
 		"not json":    "{",
 		"source mode": `{"config":{"scan_level":"symbol","scan_mode":"source"}}`,
 	} {
-		if _, err := parseGovulncheckProgram("bin/a", []byte(out), true); err == nil {
+		if _, err := parseGovulncheckProgram("bin/a", []byte(out)); err == nil {
 			t.Errorf("%s: no error", name)
 		}
 	}

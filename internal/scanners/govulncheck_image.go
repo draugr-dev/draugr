@@ -14,6 +14,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/registry"
+	"github.com/draugr-dev/draugr/internal/toolexec"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
 
@@ -24,6 +25,14 @@ const imageProgramTime = 5 * time.Minute
 // imageProgramLimits bound what is read of a layer. Published images carry layers of a few hundred
 // megabytes and Go programs under a hundred, so these stop an archive built to fill the disk.
 var imageProgramLimits = registry.Limits{Download: 1 << 30, Unpacked: 4 << 30, File: 512 << 20, Files: 1 << 30}
+
+// What govulncheck may use for one program. It copies a program's function names out of a table whose
+// offsets the program chooses, so a small file can ask for any amount. On a real program of 108 MB it
+// used 138 MB, and it wrote 7 MB about one with a year of advisories.
+const (
+	programToolMemory = 1 << 30
+	programToolOutput = 64 << 20
+)
 
 // programAt is a program by the layer that holds it, since two layers can hold different files at one
 // path.
@@ -160,15 +169,26 @@ func (a *ImagePrograms) readProgram(ctx context.Context, db, path, dir, file str
 	if err != nil {
 		return goProgram{}, err
 	}
+	if !listed {
+		return goProgram{Path: path, Unread: strippedProgram}, nil
+	}
 	argv := []string{"govulncheck", "-mode", "binary"}
 	if db != "" {
 		argv = append(argv, "-db", db)
 	}
-	msgs, err := a.run(ctx, dir, append(argv, "-format", "json", file), nil)
-	if err != nil {
-		return goProgram{}, err
+	own := toolexec.MemoryBound{Bytes: programToolMemory, Text: "1GiB"}
+	ctx = toolexec.WithOutputBound(ctx, programToolOutput)
+	if b := toolexec.MemoryBoundOf(ctx); b.Bytes == 0 || b.Bytes > own.Bytes {
+		ctx = toolexec.WithMemoryBound(ctx, own)
 	}
-	return parseGovulncheckProgram(path, msgs, listed)
+	msgs, err := a.run(ctx, dir, append(argv, "-format", "json", file), nil)
+	switch {
+	case errors.Is(err, toolexec.ErrOverMemoryBound) && toolexec.MemoryBoundOf(ctx) == own:
+		return goProgram{}, fmt.Errorf("govulncheck was stopped at %s of memory", own.Text)
+	case err != nil:
+		return goProgram{}, fmt.Errorf("govulncheck %w", err)
+	}
+	return parseGovulncheckProgram(path, msgs)
 }
 
 // programVerdict is what the programs linked with a finding's package say about it, or nil where one

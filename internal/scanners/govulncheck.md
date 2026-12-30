@@ -158,7 +158,9 @@ the reason, and its findings keep their band. That covers an offline scan, a reg
 the download, an image only the local Docker daemon holds, a layer compressed with zstd, a layer whose
 content is not what its digests name, a program stored as a sparse file or with a compressed symbol
 table, and one over a limit: 1 GiB to download, 4 GiB unpacked, 512 MiB for one program, 1 GiB for all
-the programs of a layer, and five minutes for one image.
+the programs of a layer, and five minutes for one image. `govulncheck` is stopped on a program for
+which it writes more than 64 MB or, on Linux, uses more than 1 GiB of memory. A smaller
+`--tool-memory` applies instead.
 
 Grype also reports programs that an operating system package installed, which Trivy leaves out. Where
 both scan the image, a finding is lowered only once every program either of them names was read.

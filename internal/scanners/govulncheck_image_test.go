@@ -11,6 +11,7 @@ import (
 
 	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/registry"
+	"github.com/draugr-dev/draugr/internal/toolexec"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
 
@@ -124,7 +125,7 @@ func TestAProgramThatCouldNotBeReadLowersNothing(t *testing.T) {
 	}{
 		"its layer is not in the registry": {map[string]map[string]string{"sha256:one": {"bin/a": "without"}}, stdlibProgram("bin/b", "sha256:two"), "no layer sha256:two"},
 		"it is not in its layer":           {map[string]map[string]string{"sha256:one": {"bin/a": "without"}}, stdlibProgram("bin/b", "sha256:one"), "bin/b is not in the layer"},
-		"govulncheck failed on it":         {map[string]map[string]string{"sha256:one": {"bin/a": "without", "bin/b": "broken"}}, stdlibProgram("bin/b", "sha256:one"), "bin/b: exit status 1"},
+		"govulncheck failed on it":         {map[string]map[string]string{"sha256:one": {"bin/a": "without", "bin/b": "broken"}}, stdlibProgram("bin/b", "sha256:one"), "bin/b: govulncheck exit status 1"},
 		"nothing says which layer":         {map[string]map[string]string{"sha256:one": {"bin/a": "without"}}, stdlibProgram("bin/b", ""), "did not say which layer holds bin/b"},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -197,7 +198,7 @@ func TestAFindingAboutAProgramsOwnModuleIsAskedOfThatProgram(t *testing.T) {
 
 // Whoever built the image chose the path, and these sentences go to a terminal and a comment.
 func TestAProgramsPathIsPrintedWithoutWhatATerminalOrAPageWouldActOn(t *testing.T) {
-	const path = "bin/\x1b[2J[here](http://x)`|\n# a"
+	const path = "bin/\x1b[2J[here](http://x)`|\n# a @org http://y"
 	a, _ := imagePrograms(t, map[string]map[string]string{"sha256:one": {path: "with", "bin/plain+1.2": "with"}, "sha256:two": {}})
 	img := sarif.ImageContents{Image: "app:1", Binaries: []sarif.Binary{stdlibProgram(path, "sha256:one"), stdlibProgram("bin/plain+1.2", "sha256:one"),
 		stdlibProgram(path, "sha256:two"), stdlibProgram(path, "")}}
@@ -206,8 +207,52 @@ func TestAProgramsPathIsPrintedWithoutWhatATerminalOrAPageWouldActOn(t *testing.
 		t.Fatalf("verdict %+v, want the plain path named as it is", got[0])
 	}
 	for _, said := range []string{got[0].Reason, unread} {
-		if said == "" || strings.ContainsAny(said, "\x1b[]`|\n#") {
+		if said == "" || strings.ContainsAny(said, "\x1b[]`|\n#@") || strings.Contains(said, "://") {
 			t.Errorf("%q is empty or carries the path's markup", said)
 		}
+	}
+}
+
+// A program chooses what govulncheck copies out of it, so each run is held to limits, and one that
+// passes them is a program that was not read.
+func TestGovulncheckIsHeldToLimitsOnEachProgram(t *testing.T) {
+	smaller := toolexec.MemoryBound{Bytes: 512 << 20, Text: "512MiB"}
+	for name, c := range map[string]struct {
+		set   toolexec.MemoryBound
+		fails error
+		want  uint64
+		said  string
+	}{
+		"none set":            {toolexec.MemoryBound{}, toolexec.ErrOverMemoryBound, programToolMemory, "stopped at 1GiB of memory"},
+		"a larger one set":    {toolexec.MemoryBound{Bytes: 8 << 30, Text: "8GiB"}, toolexec.ErrOverMemoryBound, programToolMemory, "stopped at 1GiB of memory"},
+		"a smaller one set":   {smaller, toolexec.ErrOverMemoryBound, smaller.Bytes, "govulncheck used more memory"},
+		"too much is written": {smaller, toolexec.ErrOverOutputBound, smaller.Bytes, "govulncheck wrote more than the limit"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			a, _ := imagePrograms(t, map[string]map[string]string{"sha256:one": {"bin/a": "without"}})
+			a.run = func(ctx context.Context, _ string, _, _ []string) ([]byte, error) {
+				if got := toolexec.MemoryBoundOf(ctx).Bytes; got != c.want {
+					t.Errorf("held to %d bytes, want %d", got, c.want)
+				}
+				return nil, c.fails
+			}
+			img := sarif.ImageContents{Image: "app:1", Binaries: []sarif.Binary{stdlibProgram("bin/a", "sha256:one")}}
+			got, unread := a.Verdicts(toolexec.WithMemoryBound(t.Context(), c.set), img, []sarif.Result{stdlibFinding("CVE-1")})
+			if got[0] != nil || !strings.Contains(unread, c.said) {
+				t.Errorf("verdict %v, unread %q; want no verdict and %q", got[0], unread, c.said)
+			}
+		})
+	}
+}
+
+func TestGovulncheckIsNotRunOnAStrippedProgram(t *testing.T) {
+	a, _ := imagePrograms(t, map[string]map[string]string{"sha256:one": {"bin/a": "stripped"}})
+	a.run = func(context.Context, string, []string, []string) ([]byte, error) {
+		t.Error("govulncheck ran, though its answer about a stripped program is not used")
+		return nil, nil
+	}
+	img := sarif.ImageContents{Image: "app:1", Binaries: []sarif.Binary{stdlibProgram("bin/a", "sha256:one")}}
+	if got, _ := a.Verdicts(t.Context(), img, []sarif.Result{stdlibFinding("CVE-1")}); got[0] == nil || got[0].State != sarif.ReachabilityUnknown {
+		t.Errorf("verdict = %+v, want unknown", got[0])
 	}
 }

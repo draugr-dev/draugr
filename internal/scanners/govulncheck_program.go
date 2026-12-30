@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+
+	"github.com/draugr-dev/draugr/pkg/sarif"
 )
 
 // programState is what govulncheck's reading of one built Go program says about one flaw.
@@ -41,13 +43,13 @@ type goProgram struct {
 const strippedProgram = "stripped of its symbol table, so its functions cannot be listed"
 
 // parseGovulncheckProgram reads the output of `govulncheck -mode binary -format json` over one
-// program. listed says whether the program's functions could be listed (listsGoFunctions).
+// program, one whose functions can be listed (listsGoFunctions).
 //
-// It has to be asked for, because the output does not say. For a stripped program govulncheck still
+// A stripped program is never given to it, because the output does not say. For one govulncheck still
 // gives its scan level as symbol, and reports every function an advisory names as found
 // (allKnownVulnerableSymbols, internal/vulncheck/binary.go in golang.org/x/vuln). Taken at its word,
 // that reads as a program known to contain them all.
-func parseGovulncheckProgram(path string, out []byte, listed bool) (goProgram, error) {
+func parseGovulncheckProgram(path string, out []byte) (goProgram, error) {
 	msgs, err := decodeGovulncheckStream(out)
 	if err != nil {
 		return goProgram{}, err
@@ -58,7 +60,7 @@ func parseGovulncheckProgram(path string, out []byte, listed bool) (goProgram, e
 	for _, m := range msgs {
 		if m.Config != nil {
 			if m.Config.ScanMode != "binary" {
-				return goProgram{}, fmt.Errorf("govulncheck read %s in %q mode, not as a program", path, m.Config.ScanMode)
+				return goProgram{}, fmt.Errorf("govulncheck read %s in %q mode, not as a program", sarif.ProgramName(path), m.Config.ScanMode)
 			}
 			symbols = m.Config.ScanLevel == "symbol"
 		}
@@ -68,9 +70,7 @@ func parseGovulncheckProgram(path string, out []byte, listed bool) (goProgram, e
 	}
 	switch {
 	case len(msgs) == 0:
-		return goProgram{}, fmt.Errorf("govulncheck wrote nothing for %s", path)
-	case !listed:
-		p.Unread = strippedProgram
+		return goProgram{}, fmt.Errorf("govulncheck wrote nothing for %s", sarif.ProgramName(path))
 	case !symbols:
 		p.Unread = "not read down to its functions"
 	}

@@ -2302,9 +2302,9 @@ func ProgramList(paths []string) string {
 
 // ProgramName is a program's path as a sentence prints it. Whoever built the image chose the path, and
 // the sentence goes to a terminal and into a pull request comment, so what either would act on, such
-// as an escape sequence or a link, is percent-encoded. A usual path is unchanged.
+// as an escape sequence, a link or a mention, is percent-encoded. A usual path is unchanged.
 func ProgramName(path string) string {
-	return (&url.URL{Path: path}).EscapedPath()
+	return strings.NewReplacer("@", "%40", ":", "%3A").Replace((&url.URL{Path: path}).EscapedPath())
 }
 
 // StrongerThan reports whether r claims more exposure than other, which is the verdict to keep where

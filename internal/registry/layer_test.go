@@ -443,8 +443,14 @@ func TestADigestOfAnotherKindIsRefusedBeforeItIsFetched(t *testing.T) {
 	s.manifest(t, "config", map[string]any{"config": descriptor{Digest: "latest"}})
 	s.manifest(t, "child", map[string]any{"manifests": []any{map[string]any{
 		"digest": "latest", "platform": map[string]string{"os": "linux", "architecture": "amd64"}}}})
-	for _, tag := range []string{"config", "child"} {
-		if _, err := anonymous().Open(t.Context(), s.ref(tag), linux); err == nil || !strings.Contains(err.Error(), "not a sha256 digest") {
+	const forged = "sha256:\x1b[2J[x](http://evil.example)/../../other"
+	raw := tarOf(t)
+	config := s.blob([]byte(`{"rootfs":{"diff_ids":["` + digestOf(raw) + `"]}}`))
+	s.manifest(t, "layer", map[string]any{"config": config, "layers": []descriptor{{Digest: forged}}})
+	forgedID, _ := json.Marshal(map[string]any{"rootfs": map[string]any{"diff_ids": []string{forged}}})
+	s.manifest(t, "layer-content", map[string]any{"config": s.blob(forgedID), "layers": []descriptor{s.blob(raw)}})
+	for _, tag := range []string{"config", "child", "layer", "layer-content"} {
+		if _, err := anonymous().Open(t.Context(), s.ref(tag), linux); err == nil || !strings.Contains(err.Error(), "not a sha256 digest") || strings.Contains(err.Error(), "evil") {
 			t.Errorf("%s: err = %v, want the digest refused", tag, err)
 		}
 	}
@@ -491,6 +497,13 @@ func TestACredentialStaysWithTheServiceItIsFor(t *testing.T) {
 		if got := to.Header.Get("Authorization") != ""; got != c.kept {
 			t.Errorf("%s to %s: kept %v, want %v", c.from, c.to, got, c.kept)
 		}
+	}
+	post := httptest.NewRequest(http.MethodPost, "https://auth.example/token", nil)
+	if err := checkRedirect(httptest.NewRequest(http.MethodPost, "https://other.example/token", nil), []*http.Request{post}); err == nil {
+		t.Error("an identity token is sent on to another service")
+	}
+	if err := checkRedirect(httptest.NewRequest(http.MethodPost, "https://auth.example/v2/token", nil), []*http.Request{post}); err != nil {
+		t.Errorf("a redirect within the service is refused: %v", err)
 	}
 	if err := checkRedirect(httptest.NewRequest(http.MethodGet, "/", nil), make([]*http.Request, 10)); err == nil {
 		t.Error("redirects are followed without end")

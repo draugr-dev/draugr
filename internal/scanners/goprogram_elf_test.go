@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"debug/elf"
 	"encoding/binary"
+	"runtime/debug"
+	"strconv"
 	"strings"
 	"testing"
 )
@@ -113,5 +115,30 @@ func TestSectionNamesAreHeldToALimit(t *testing.T) {
 	p.names = 50
 	if _, err := p.listsFunctions(); err == nil || !strings.Contains(err.Error(), "names come to over") {
 		t.Errorf("err = %v, want the names refused", err)
+	}
+}
+
+func TestAModuleListNoBuildWritesIsRefused(t *testing.T) {
+	mod := func(path string) *debug.Module { return &debug.Module{Path: path} }
+	replaced := &debug.Module{Path: "example.com/c", Replace: mod("example.com/a")}
+	many := make([]*debug.Module, maxProgramModules+1)
+	for i := range many {
+		many[i] = mod(strconv.Itoa(i))
+	}
+	for name, c := range map[string]struct {
+		deps []*debug.Module
+		ok   bool
+	}{
+		"distinct modules":              {[]*debug.Module{mod("example.com/a"), mod("example.com/b")}, true},
+		"one twice":                     {[]*debug.Module{mod("example.com/a"), mod("example.com/a")}, false},
+		"one again through its replace": {[]*debug.Module{mod("example.com/a"), replaced}, false},
+		"too many":                      {many, false},
+	} {
+		if err := checkModules(c.deps); (err == nil) != c.ok {
+			t.Errorf("%s: %v", name, err)
+		}
+	}
+	if _, err := (shortReads{strings.NewReader("x")}).ReadAt(make([]byte, 16<<20+1), 0); err == nil {
+		t.Error("a module list of any length is read")
 	}
 }
