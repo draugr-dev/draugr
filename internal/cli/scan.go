@@ -20,6 +20,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/exploitdata"
 	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/internal/netpolicy"
+	"github.com/draugr-dev/draugr/internal/outfile"
 	"github.com/draugr-dev/draugr/internal/preflight"
 	"github.com/draugr-dev/draugr/internal/registry"
 	sbomgen "github.com/draugr-dev/draugr/internal/sbom"
@@ -969,7 +970,7 @@ func firstNonEmpty(vals ...string) string {
 func writeArtifacts(dir string, formats []string, data report.Data, release saga.Release,
 	run engine.Result, verdict norn.Result, minPriority, declared string,
 ) error {
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := git.MakeOutputDir(context.Background(), dir); err != nil {
 		return err
 	}
 	if len(formats) == 0 {
@@ -1032,21 +1033,16 @@ func writeArtifacts(dir string, formats []string, data report.Data, release saga
 	// SBOMs are evidence of the run and belong with the rest of it, so -o writes them too
 	// rather than making them reachable only through a configured publisher.
 	for _, a := range report.SBOMArtifacts(run.SBOMs) {
-		if err := os.WriteFile(filepath.Join(dir, a.Filename), a.Bytes, 0o600); err != nil {
+		if err := outfile.Write(filepath.Join(dir, a.Filename), 0o600, a.Bytes); err != nil {
 			return fmt.Errorf("write %s: %w", a.Filename, err)
 		}
 	}
 	return nil
 }
 
-// writeTo creates path and hands the writer to render, closing it either way.
+// writeTo creates path from what render writes.
 func writeTo(path string, render func(io.Writer) error) error {
-	f, err := os.Create(path) // #nosec G304 -- operator-provided output dir
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	if err := render(f); err != nil {
+	if err := outfile.Render(path, 0o666, render); err != nil {
 		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
 	}
 	return nil

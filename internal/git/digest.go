@@ -3,8 +3,10 @@ package git
 import (
 	"crypto/sha256"
 	"encoding/hex"
+	"io"
 	"io/fs"
 	"os"
+	"path/filepath"
 	"strings"
 )
 
@@ -12,6 +14,34 @@ import (
 func ContentDigest(b []byte) string {
 	sum := sha256.Sum256(b)
 	return hex.EncodeToString(sum[:8])
+}
+
+// digestOf is ContentDigest of what r holds, without holding it.
+func digestOf(r io.Reader) string {
+	sum := sha256.New()
+	if _, err := io.Copy(sum, r); err != nil {
+		return ContentDigest([]byte(unreadable))
+	}
+	return hex.EncodeToString(sum.Sum(nil)[:8])
+}
+
+// TreeDigest is PathDigest of a file inside the tree at dir. A link that leads out of the tree is
+// named as unreadable: whoever wrote the tree chose the target, and the digest of a short secret is
+// enough to test guesses against.
+func TreeDigest(dir, name string) (string, bool) {
+	path := filepath.Join(dir, filepath.FromSlash(name))
+	if _, err := os.Lstat(path); err != nil {
+		return "", false
+	}
+	root, err := os.OpenRoot(dir)
+	if err != nil {
+		return ContentDigest([]byte(unreadable)), true
+	}
+	defer func() { _ = root.Close() }()
+	if _, err := root.Stat(filepath.FromSlash(name)); err != nil {
+		return ContentDigest([]byte(unreadable)), true
+	}
+	return PathDigest(path)
 }
 
 // unreadable stands in a directory's listing for a file under it that could not be read, so the
@@ -33,11 +63,15 @@ func PathDigest(path string) (string, bool) {
 		return "", false
 	}
 	if !info.IsDir() {
-		b, err := os.ReadFile(path) // #nosec G304 -- a path a descriptor or a checkout names, read to digest it
+		if !info.Mode().IsRegular() {
+			return ContentDigest([]byte(unreadable)), true // a device or a pipe can be read without end
+		}
+		f, err := os.Open(path) // #nosec G304 -- a path a descriptor or a checkout names, read to digest it
 		if err != nil {
 			return ContentDigest([]byte(unreadable)), true
 		}
-		return ContentDigest(b), true
+		defer func() { _ = f.Close() }()
+		return digestOf(f), true
 	}
 	// Read through a root opened on the directory, so a link under it that leads out of it is read
 	// as unreadable rather than followed to a file elsewhere on the machine.
@@ -54,8 +88,11 @@ func PathDigest(path string) (string, bool) {
 			return nil
 		}
 		digest := ContentDigest([]byte(unreadable))
-		if b, err := fs.ReadFile(fsys, p); err == nil {
-			digest = ContentDigest(b)
+		if info, err := fs.Stat(fsys, p); err == nil && info.Mode().IsRegular() {
+			if f, err := fsys.Open(p); err == nil {
+				digest = digestOf(f)
+				_ = f.Close()
+			}
 		}
 		listing.WriteString(p + "\x00" + digest + "\n")
 		return nil

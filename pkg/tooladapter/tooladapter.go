@@ -15,6 +15,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/draugr-dev/draugr/internal/toolconfig"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
@@ -152,6 +153,11 @@ func (a *Adapter) Scan(ctx context.Context, target plugin.Target, cfg plugin.Con
 
 // execRun runs the command and returns its stdout.
 func execRun(ctx context.Context, argv []string) ([]byte, error) {
+	argv, done, err := toolconfig.Hold("", argv)
+	if err != nil {
+		return nil, err
+	}
+	defer done()
 	started := time.Now()
 	// Adapters intentionally run the configured tool; no shell (exec.CommandContext, not
 	// "sh -c") and argv is built from typed config, not user shell input.
