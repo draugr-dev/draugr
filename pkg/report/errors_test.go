@@ -30,6 +30,13 @@ func TestShortReasonKeepsWhatWentWrong(t *testing.T) {
 		// A tool the kernel killed says so in one clause, so the reason is the whole of it.
 		{"run gitleaks: was killed by SIGKILL, usually because memory ran out",
 			"was killed by SIGKILL, usually because memory ran out"},
+		// A crashed tool's reason starts at "crashed", which decides whether to retry or report it, and
+		// names a signal after a colon of its own.
+		{"run trivy: exit status 2: crashed: fatal error: fault (SIGSEGV: segmentation violation)",
+			"crashed: fatal error: fault (SIGSEGV: segmentation violation)"},
+		{"run trivy: exit status 2: crashed: panic: runtime error: invalid memory address or nil pointer dereference (SIGSEGV: segmentation violation)",
+			"crashed: panic: runtime error: invalid memory address or nil pointer dereferenc…"},
+		{"run trivy: exit status 2: crashed: panic: boom", "crashed: panic: boom"},
 		// git's `fatal` says only that it failed, so the last clause speaks, without the address.
 		{"gitleaks: git clone: exit status 128: fatal: repository '/home/u/shop/app' does not exist",
 			"repository does not exist"},
