@@ -12,6 +12,16 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.208.1] - 2026-12-30
+
+### Security
+
+- **A scanned repository's scanner configuration is read for settings about findings only** ([GHSA-rcjw-xmrm-536w](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcjw-xmrm-536w)). From 0.1.0 to 0.208.0, its `trivy.yaml`, `.grype.yaml` or `.syft.yaml` could overwrite files on the scanning machine, contact hosts and run policies. If you scanned repositories you do not control, look there for `output`, `file`, `log`, `server` and `ignore-policy`.
+
+- **`ignore-policy` and `rego` in a scanned repository's `trivy.yaml`, and `.grype.toml`, no longer apply.** Findings they hid are reported again. Set them aside with `config.exclude` in the descriptor, and name custom checks with trivy-config's `checks`. A warning names each setting ignored.
+
+- **Reports are not written through a link a repository commits.** A link at a report's path is now replaced, and a scan refuses a committed link in place of the report folder. A `core.fsmonitor` command in a scanned repository's own `.git/config` no longer runs, and a scanner configuration file that links outside the repository is not read.
+
 ## [0.208.0] - 2026-12-29
 
 ### Added
@@ -8083,7 +8093,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.208.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.208.1...HEAD
+[0.208.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.1
 [0.208.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.0
 [0.207.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.207.0
 [0.206.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.206.0

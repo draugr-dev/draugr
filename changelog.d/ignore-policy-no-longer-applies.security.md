@@ -1,1 +1,0 @@
-- **`ignore-policy` and `rego` in a scanned repository's `trivy.yaml`, and `.grype.toml`, no longer apply.** Findings they hid are reported again. Set them aside with `config.exclude` in the descriptor, and name custom checks with trivy-config's `checks`. A warning names each setting ignored.
