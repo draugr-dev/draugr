@@ -1,1 +1,0 @@
-- **`draugr tools install` fetches gosec 2.31.0**, which was pinned at 2.30.0.

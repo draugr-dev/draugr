@@ -12,6 +12,30 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.208.0] - 2026-12-29
+
+### Added
+
+- **See when a distribution rates an image flaw lower than its score.** Where it does for an operating system package, the finding says so, such as `Debian rates this flaw low; NVD scores it 9.8`, and the HTML report links to Debian's page for the CVE. The priority is unchanged. Use the rating to decide whether to accept the flaw.
+
+### Changed
+
+- **`draugr tools install` fetches gosec 2.31.0**, up from 2.30.0.
+
+- **`draugr tools install` fetches osv-scanner 2.8.1**, up from 2.8.0.
+
+### Fixed
+
+- **`results.sarif` no longer drops a caveat because its reason is rare.** Past 200 caveats of one kind, it kept the first 200, so hundreds sharing one reason could push out a file whose rules did not run, or a whole component. Each component and reason now takes a place in turn.
+
+- **`draugr init --per-deployable` says when a component may be only a base image.** Where a Dockerfile sits in a directory with `base` in its name, such as `images/app_base/`, and another Dockerfile builds `FROM` an image named after that directory, the component's comment names the second Dockerfile. Delete the component if nothing deploys it.
+
+- **`draugr survey` enables controls only for what it finds.** A survey into an existing descriptor also turned on controls for components already there that it had not found. `draugr survey provenance`, which adds signers and no component, now enables `provenance` alone.
+
+- **`provenance` names the issuer when only the issuer differs.** A signature carrying the identity your signer declares, but vouched for by another issuer, used to read as signed by the very identity you expected. The finding now gives both issuers, so you can correct `issuer:` or question the image.
+
+- **The `tls` control now checks a server that speaks only TLS 1.2 or newer and resets post-quantum handshakes.** The control failed there with `connection reset by peer`, leaving the certificate and cipher suites unchecked. `tls-no-tls13` is also no longer reported when TLS 1.3 works without the post-quantum key exchange.
+
 ## [0.207.0] - 2026-12-28
 
 ### Added
@@ -8059,7 +8083,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.207.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.208.0...HEAD
+[0.208.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.0
 [0.207.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.207.0
 [0.206.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.206.0
 [0.205.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.205.1
