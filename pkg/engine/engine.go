@@ -79,6 +79,8 @@ type Engine struct {
 	// asked for the signal.
 	resolveHealth DependencyHealthResolver
 	health        *dephealth.Source
+	// imagePrograms reads the Go programs in images, nil where nothing was supplied.
+	imagePrograms ImagePrograms
 	// skipPrewarm suppresses the pre-run warm-up of shared scanner state (Trivy's database,
 	// Nuclei's templates), which is the only part of a scan that reaches the network on its own.
 	skipPrewarm bool
@@ -802,6 +804,15 @@ type ReachabilitySummary struct {
 
 // Ran reports whether any reachability analyzer contributed to this run.
 func (r ReachabilitySummary) Ran() bool { return len(r.Analyzers) > 0 }
+
+// with is the summary with the analyzer named among those that ran. Its verdicts are counted by
+// recountReachability, once correlation has decided which copies count.
+func (r ReachabilitySummary) with(analyzer string) ReachabilitySummary {
+	if !slices.ContainsFunc(r.Analyzers, func(a AnalyzerReachability) bool { return a.Analyzer == analyzer }) {
+		r.Analyzers = append(slices.Clone(r.Analyzers), AnalyzerReachability{Analyzer: analyzer})
+	}
+	return r
+}
 
 // AnalyzerReachability is one analyzer's contribution.
 type AnalyzerReachability struct {
@@ -1937,6 +1948,13 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// Reachability first, so a suppression decision is made against a fully enriched finding and
 	// an excused finding still carries the evidence about whether anything could reach it.
 	res.Reachability = e.applyReachability(res.Controls, model)
+	if ran, unread := e.applyImagePrograms(ctx, res.Controls, model); ran {
+		res.Reachability = res.Reachability.with(e.imagePrograms.Analyzer())
+		if len(unread) > 0 {
+			byCtl["images"] = append(byCtl["images"], sarif.Report{Inputs: unread})
+			res.Inputs = inputCoverage(byCtl)
+		}
+	}
 	// After reachability, so a finding an analyzer already lowered is not lowered a second time, and
 	// one it found reachable is not lowered at all (see scanpolicy).
 	e.applyShipped(res.Controls, model)

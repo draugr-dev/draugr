@@ -126,7 +126,10 @@ func wait(ctx context.Context, cmd *exec.Cmd) (over bool, err error) {
 // output is cmd.Output run through wait: stdout returned, and, where the caller set no Stderr,
 // the start and end of stderr kept in the exit error as Output keeps them.
 func output(ctx context.Context, cmd *exec.Cmd) (over bool, out []byte, err error) {
-	var stdout bytes.Buffer
+	stdout := boundedOutput{room: -1}
+	if n, ok := ctx.Value(outputBoundKey{}).(int); ok {
+		stdout.room = n
+	}
 	cmd.Stdout = &stdout
 	var stderr *headTail
 	if cmd.Stderr == nil {
@@ -137,7 +140,39 @@ func output(ctx context.Context, cmd *exec.Cmd) (over bool, out []byte, err erro
 	if exit, ok := errors.AsType[*exec.ExitError](err); ok && stderr != nil {
 		exit.Stderr = stderr.Bytes()
 	}
-	return over, stdout.Bytes(), err
+	if stdout.over {
+		return false, nil, fmt.Errorf("%w of %d MB", ErrOverOutputBound, stdout.held.Len()>>20)
+	}
+	return over, stdout.held.Bytes(), err
+}
+
+type outputBoundKey struct{}
+
+// WithOutputBound returns a context under which a tool run that writes more than n bytes to stdout is
+// ended with ErrOverOutputBound. For a tool given input a stranger wrote: a run holds what the tool
+// writes, so a bound on the tool's own memory leaves Draugr's unbounded.
+func WithOutputBound(ctx context.Context, n int) context.Context {
+	return context.WithValue(ctx, outputBoundKey{}, n)
+}
+
+// ErrOverOutputBound is a tool that wrote more than the run would hold (WithOutputBound).
+var ErrOverOutputBound = errors.New("wrote more than the limit")
+
+// boundedOutput holds what a tool writes, up to room bytes, or all of it where room is negative. Its
+// error closes the pipe, which ends a tool that goes on writing.
+type boundedOutput struct {
+	room int
+	held bytes.Buffer
+	over bool
+}
+
+func (b *boundedOutput) Write(p []byte) (int, error) {
+	if b.room < 0 || len(p) <= b.room-b.held.Len() {
+		return b.held.Write(p)
+	}
+	b.over = true
+	n, _ := b.held.Write(p[:b.room-b.held.Len()])
+	return n, ErrOverOutputBound
 }
 
 // stopped is err as the watch's stop explains it, where the watch stopped the tool and the run was

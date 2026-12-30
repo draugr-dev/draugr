@@ -281,3 +281,15 @@ func TestAnUndecidedReachabilitySaysWhy(t *testing.T) {
 		t.Errorf("reachability = %+v, want %+v", f.Reachability, want)
 	}
 }
+
+func TestAVerdictFromAnImageNamesTheProgramsRead(t *testing.T) {
+	f := findingFrom(sarif.Report{}, sarif.Result{RuleID: "CVE-2026-0001", Image: "db:1", Reachability: &sarif.Reachability{
+		State: sarif.ReachabilityUnreachable, Analyzer: "govulncheck", Method: sarif.MethodProgramSymbols,
+		RankedAs: sarif.SeverityMedium, Programs: []string{"usr/local/bin/gosu"},
+	}})
+	if got := f.Reachability; got == nil || !reflect.DeepEqual(got.Programs, []string{"usr/local/bin/gosu"}) {
+		t.Errorf("reachability = %+v, want the program it was read from", got)
+	} else if got.Reason != "no vulnerable function is in usr/local/bin/gosu" {
+		t.Errorf("reason = %q, want what the program lacks", got.Reason)
+	}
+}

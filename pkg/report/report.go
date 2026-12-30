@@ -2262,6 +2262,10 @@ func unreachableCredit(r *sarif.Reachability) string {
 	if r == nil || r.State != sarif.ReachabilityUnreachable || r.RankedAs == "" {
 		return ""
 	}
+	if len(r.Programs) > 0 {
+		// A finding on an image does not say which program it is about, and this verdict is about them.
+		return "no vulnerable function in " + sarif.ProgramList(r.Programs) + attribution(r)
+	}
 	credit := strings.TrimSuffix(strings.TrimPrefix(attribution(r), " ("), ")")
 	if r.Build == nil || len(r.Build.Platforms) == 0 || credit == "" {
 		return credit

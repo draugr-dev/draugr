@@ -1,0 +1,1 @@
+- **Go findings in an image rank lower where no program in it contains the vulnerable function.** With `config.reachability.analyzers: [govulncheck]`, Draugr downloads the image layers that hold Go programs and reads their functions. `gosu` in the official database images is the common case. A stripped program changes nothing.
