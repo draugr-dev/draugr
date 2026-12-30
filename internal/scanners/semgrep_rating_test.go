@@ -115,11 +115,11 @@ func TestSemgrepRatingTable(t *testing.T) {
 		{"low low", meta("LOW", "LOW", "MEDIUM", vuln), sarif.SeverityLow, "impact low · likelihood low"},
 
 		{"high confidence changes nothing", meta("HIGH", "HIGH", "HIGH", vuln), sarif.SeverityCritical, "impact high · likelihood high"},
-		{"low confidence lowers one level", meta("HIGH", "HIGH", "LOW", vuln), sarif.SeverityHigh,
+		{"low confidence is stated and changes nothing", meta("HIGH", "HIGH", "LOW", vuln), sarif.SeverityCritical,
 			"impact high · likelihood high · confidence low"},
 		{"audit lowers one level", meta("HIGH", "HIGH", "MEDIUM", []any{"audit"}), sarif.SeverityHigh,
 			"impact high · likelihood high · subcategory audit"},
-		{"both lower once", meta("HIGH", "HIGH", "LOW", []any{"audit"}), sarif.SeverityHigh,
+		{"audit of low confidence lowers one level", meta("HIGH", "HIGH", "LOW", []any{"audit"}), sarif.SeverityHigh,
 			"impact high · likelihood high · confidence low · subcategory audit"},
 		{"a secure default is not lowered", meta("HIGH", "HIGH", "MEDIUM", []any{"secure default"}), sarif.SeverityCritical,
 			"impact high · likelihood high"},
@@ -129,7 +129,7 @@ func TestSemgrepRatingTable(t *testing.T) {
 			"impact high · likelihood medium · subcategory audit"},
 		{"audit among others", meta("HIGH", "MEDIUM", "MEDIUM", []any{"vuln", "Audit"}), sarif.SeverityMedium,
 			"impact high · likelihood medium · subcategory audit"},
-		{"words in any case", meta("high", " Medium ", "low", vuln), sarif.SeverityMedium,
+		{"words in any case", meta("high", " Medium ", "low", vuln), sarif.SeverityHigh,
 			"impact high · likelihood medium · confidence low"},
 		{"no confidence", map[string]any{"impact": "MEDIUM", "likelihood": "HIGH"}, sarif.SeverityHigh,
 			"impact medium · likelihood high"},
@@ -213,10 +213,10 @@ func TestParseSemgrepRatesRecordedRegistryOutput(t *testing.T) {
 		// A secure default keeps its cell.
 		"python.lang.security.audit.subprocess-shell-true.subprocess-shell-true": {"error", sarif.SeverityMedium,
 			"impact low · likelihood high"},
-		// Lowered one level: by audit, by confidence LOW, and by both at once.
+		// Lowered one level by audit, whatever the confidence, and not by confidence LOW alone.
 		"python.flask.security.injection.os-system-injection.os-system-injection": {"error", sarif.SeverityMedium,
 			"impact high · likelihood medium · subcategory audit"},
-		"javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell": {"error", sarif.SeverityMedium,
+		"javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell": {"error", sarif.SeverityHigh,
 			"impact medium · likelihood high · confidence low"},
 		"python.lang.security.audit.eval-detected.eval-detected": {"warning", sarif.SeverityLow,
 			"impact high · likelihood low · confidence low · subcategory audit"},

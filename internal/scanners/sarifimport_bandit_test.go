@@ -20,10 +20,10 @@ func TestBanditRatingTable(t *testing.T) {
 	}{
 		{"HIGH", "HIGH", sarif.SeverityHigh, "issue_severity high"},
 		{"HIGH", "MEDIUM", sarif.SeverityHigh, "issue_severity high"},
-		{"HIGH", "LOW", sarif.SeverityMedium, "issue_severity high · issue_confidence low"},
+		{"HIGH", "LOW", sarif.SeverityHigh, "issue_severity high · issue_confidence low"},
 		{"MEDIUM", "HIGH", sarif.SeverityMedium, "issue_severity medium"},
 		{"MEDIUM", "MEDIUM", sarif.SeverityMedium, "issue_severity medium"},
-		{"MEDIUM", "LOW", sarif.SeverityLow, "issue_severity medium · issue_confidence low"},
+		{"MEDIUM", "LOW", sarif.SeverityMedium, "issue_severity medium · issue_confidence low"},
 		{"LOW", "HIGH", sarif.SeverityLow, "issue_severity low"},
 		{"LOW", "MEDIUM", sarif.SeverityLow, "issue_severity low"},
 		{"LOW", "LOW", sarif.SeverityLow, "issue_severity low · issue_confidence low"},
@@ -103,9 +103,9 @@ func TestSARIFImportRatesRecordedBanditDemo(t *testing.T) {
 }
 
 // Recorded with Bandit 1.9.4 over files written to reach the combinations the demo does not, `bandit
-// -f sarif -o bandit-corpus.sarif -r corpus corpus3`. A result rated confidence LOW is one level below
-// its severity; none of Bandit's own plugins reached here rates HIGH with LOW confidence, which the
-// table test covers.
+// -f sarif -o bandit-corpus.sarif -r corpus corpus3`. A result rated confidence LOW keeps its
+// severity; none of Bandit's own plugins reached here rates HIGH with LOW confidence, which the table
+// test covers.
 func TestSARIFImportRatesRecordedBanditCorpus(t *testing.T) {
 	_, got := importedBandit(t, "testdata/sarif-import/bandit-corpus.sarif")
 	want := []bandit{
@@ -118,14 +118,14 @@ func TestSARIFImportRatesRecordedBanditCorpus(t *testing.T) {
 		{"B324", 37, "error", sarif.SeverityHigh, "issue_severity high"},
 		{"B311", 41, "note", sarif.SeverityLow, "issue_severity low"},
 		{"B501", 45, "error", sarif.SeverityHigh, "issue_severity high"},
-		{"B113", 45, "warning", sarif.SeverityLow, "issue_severity medium · issue_confidence low"},
+		{"B113", 45, "warning", sarif.SeverityMedium, "issue_severity medium · issue_confidence low"},
 		{"B108", 49, "warning", sarif.SeverityMedium, "issue_severity medium"},
 		{"B607", 54, "note", sarif.SeverityLow, "issue_severity low"},
 		{"B603", 54, "note", sarif.SeverityLow, "issue_severity low"},
 		{"B110", 55, "note", sarif.SeverityLow, "issue_severity low"},
 		{"B202", 13, "note", sarif.SeverityLow, "issue_severity low · issue_confidence low"},
 		{"B701", 14, "error", sarif.SeverityHigh, "issue_severity high"},
-		{"B604", 22, "warning", sarif.SeverityLow, "issue_severity medium · issue_confidence low"},
+		{"B604", 22, "warning", sarif.SeverityMedium, "issue_severity medium · issue_confidence low"},
 	}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Errorf("results:\n got %v\nwant %v", got, want)

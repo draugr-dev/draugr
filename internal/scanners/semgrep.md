@@ -131,10 +131,12 @@ reads the metadata from the JSON report the same run writes.
 | `MEDIUM` | low | medium | high |
 | `LOW` | low | low | medium |
 
-- **One level lower**, never below low, for a rule with confidence `LOW` or subcategory `audit`, and
-  one level where it is both. Semgrep defines a `LOW` confidence rule as one that expects a fair
-  amount of false positives, and an audit rule as one for code auditors.
-- **No change** for confidence `MEDIUM` or `HIGH`, or subcategory `vuln` or `secure default`.
+- **One level lower**, never below low, for a rule with subcategory `audit`. Its author wrote it for
+  code auditors, so it points at code to review rather than at a flaw.
+- **No change** for subcategory `vuln` or `secure default`, or for any confidence. A `LOW` confidence
+  rule is one Semgrep expects a fair amount of false positives from. That says the rule could not
+  tell, and not that the finding is safe, so the finding keeps its severity and its evidence line
+  shows the confidence.
 - **The level** for a rule that does not state both impact and likelihood, which a rule written by
   hand usually does not, with `error` as high, `warning` as medium and `note` as low.
 
@@ -144,10 +146,10 @@ its lowest cell, Note, read as low. Semgrep says a registry rule's severity is a
 likelihood and impact, and publishes no table for the combination.
 
 The report prints the rating on the finding's evidence line, `impact high · likelihood high`, with
-`confidence low` or `subcategory audit` added where either applies, so a line without them is the
-table's cell. `results.sarif` keeps the level Semgrep wrote and adds the result property
-`draugr/rating`, which holds the severity, that line, and each of the four fields the rule states,
-with Semgrep's value.
+`confidence low` or `subcategory audit` added where either applies, so a line without `subcategory
+audit` is the table's cell. `results.sarif` keeps the level Semgrep wrote and adds the result
+property `draugr/rating`, which holds the severity, that line, and each of the four fields the rule
+states, with Semgrep's value.
 
 A result a `nosemgrep` comment suppressed has no entry in the JSON report, so it takes the rating of
 another result of the same rule, and keeps its level where there is none.

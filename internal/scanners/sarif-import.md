@@ -424,18 +424,11 @@ A tool not listed is rated by its level, unless the import names a mapping
 ### Bandit
 
 A result in a run whose `tool.driver.name` is `Bandit` is rated from the two result properties
-Bandit writes, `issue_severity` and `issue_confidence`, each `LOW`, `MEDIUM` or `HIGH`, by the table
-below.
+Bandit writes, `issue_severity` and `issue_confidence`, each `LOW`, `MEDIUM` or `HIGH`. The severity
+is `issue_severity`: high, medium or low. A `LOW` confidence does not lower it, because it says Bandit
+could not tell and not that the finding is safe, so the evidence line shows it instead.
 
-| `issue_severity` | severity | with `issue_confidence` `LOW` |
-|---|---|---|
-| `HIGH` | high | medium |
-| `MEDIUM` | medium | low |
-| `LOW` | low | low |
-
-Bandit already writes the level from `issue_severity`, so the rating differs from the level only for
-a result Bandit rates `LOW` confidence, which is one level lower. Bandit has no rung above `HIGH`, so
-nothing it reports is critical. A result with an `issue_severity` outside the three, such as
+Bandit has no rung above `HIGH`, so nothing it reports is critical. A result with an `issue_severity` outside the three, such as
 `UNDEFINED`, keeps its level, and a result carrying a `security-severity` keeps that.
 
 The evidence line reads `issue_severity medium`, with `issue_confidence low` added where Bandit
@@ -495,7 +488,10 @@ likelihood = Accuracy × Confidence × Probability / 25
 | `Impact` 2.5 or more | critical | high |
 | `Impact` below 2.5 | medium | low |
 
-Source: Fortify's own computation in fcli,
+This is Fortify's own rating, its confidence included, and Draugr lowers nothing further. Sources: the
+formula from the Fortify SAST 26.4 user guide,
+[Ranking issue severity](https://www.microfocus.com/documentation/fortify-static-code-analyzer-and-tools/2640/sast-ugd-html-26.4.0/issueranking.html),
+and the cutoffs from Fortify's computation in fcli 3.30.0,
 [`VulnFinalizer.java`](https://github.com/fortify/fcli/blob/d3f24cc9763f8889a232a08167f0a1bde31a89da/fcli-core/fcli-common-fpr/src/main/java/com/fortify/cli/common/fpr/processor/VulnFinalizer.java)
 (`deriveFields`), whose four priorities, Critical, High, Medium and Low, are the severities of the
 same names. A value of exactly 2.5 falls in the 2.5-or-more column, as Fortify counts it. A result missing any of the
