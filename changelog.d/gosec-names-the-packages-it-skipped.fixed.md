@@ -1,0 +1,1 @@
+- **A Go package that does not compile no longer loses gosec's data-flow rules without a word.** Uncommitted generated code is a common cause. The report now names the file and the error as an `unread-files` caveat, and counts the packages affected. `config.gate.failOnCaveats: [unread-files]` fails the run on it.

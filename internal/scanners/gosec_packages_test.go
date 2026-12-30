@@ -45,7 +45,19 @@ func writeAsGosec(argv []string, findings []gosecFinding) ([]byte, error) {
 	if err := os.WriteFile(out, []byte(doc), 0o600); err != nil {
 		return nil, err
 	}
+	if err := writeGosecLog(argv, ""); err != nil {
+		return nil, err
+	}
 	return json.Marshal(map[string][]gosecIssue{"Issues": issues})
+}
+
+// writeGosecLog writes gosec's log to the file after -log, as every run of gosec does.
+func writeGosecLog(argv []string, log string) error {
+	i := slices.Index(argv, "-log")
+	if i < 0 || i+1 >= len(argv) {
+		return fmt.Errorf("no -log in %q", argv)
+	}
+	return os.WriteFile(argv[i+1], []byte(log), 0o600) // #nosec G703 -- the -log file Draugr made for this run
 }
 
 // replayAsGosec answers a gosec run over a module whose one package is at its root, the last
@@ -82,12 +94,15 @@ func replayAsGosec(argv []string, report []byte) ([]byte, error) {
 	if err := os.WriteFile(out, report, 0o600); err != nil { // #nosec G703 -- the -out file Draugr made for this run
 		return nil, err
 	}
+	if err := writeGosecLog(argv, ""); err != nil {
+		return nil, err
+	}
 	return json.Marshal(map[string][]gosecIssue{"Issues": issues})
 }
 
 // gosecDirs is the directories a gosec argv names, every argument after its flags.
 func gosecDirs(argv []string) []string {
-	valued := map[string]bool{"-fmt": true, "-concurrency": true, "-out": true, "-verbose": true}
+	valued := map[string]bool{"-fmt": true, "-concurrency": true, "-out": true, "-verbose": true, "-log": true}
 	var dirs []string
 	for i := 1; i < len(argv); i++ {
 		switch a := argv[i]; {
@@ -225,7 +240,9 @@ func TestGosecDoesNotRunOverAModuleWithNoPackage(t *testing.T) {
 func TestGosecPackagesRunFailures(t *testing.T) {
 	orig := goListPackages
 	t.Cleanup(func() { goListPackages = orig })
-	goListPackages = func(_ context.Context, dir string, _, _ []string) ([]string, error) { return []string{dir}, nil }
+	goListPackages = func(_ context.Context, dir string, _, _ []string) ([]goPackage, error) {
+		return []goPackage{{Dir: dir, Analyzed: true}}, nil
+	}
 
 	failed := errors.New("gosec failed")
 	run := onGosecPackages(func(context.Context, string, []string, []string) ([]byte, error) { return nil, failed })
@@ -251,6 +268,7 @@ func TestGosecPackagesRunFailures(t *testing.T) {
 // Each location goes back under the module from the file the JSON report names at the same position,
 // and a report whose two forms disagree is refused rather than read with findings at the wrong files.
 func TestGosecUnderModule(t *testing.T) {
+	noSkips := func(map[string][]gosecError) []gosecSkip { return nil }
 	result := func(rule string) string {
 		return `{"ruleId":"` + rule + `","locations":[{"physicalLocation":{"artifactLocation":{"uri":"main.go"},"region":{"startLine":12345678901}}}]}`
 	}
@@ -267,7 +285,7 @@ func TestGosecUnderModule(t *testing.T) {
 		return raw
 	}
 
-	out, err := gosecUnderModule(report, issues("/m/cmd/a/main.go", "/m/cmd/b/main.go", "/elsewhere/main.go"), "/m")
+	out, err := gosecUnderModule(report, issues("/m/cmd/a/main.go", "/m/cmd/b/main.go", "/elsewhere/main.go"), "/m", noSkips)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +327,7 @@ func TestGosecUnderModule(t *testing.T) {
 		{"JSON unreadable", string(report), "{", "read gosec's JSON report"},
 		{"SARIF unreadable", "{", string(issues()), "read gosec's SARIF report"},
 	} {
-		if _, err := gosecUnderModule([]byte(c.report), []byte(c.issues), "/m"); err == nil || !strings.Contains(err.Error(), c.want) {
+		if _, err := gosecUnderModule([]byte(c.report), []byte(c.issues), "/m", noSkips); err == nil || !strings.Contains(err.Error(), c.want) {
 			t.Errorf("%s: err %v, want %q", c.name, err, c.want)
 		}
 	}
