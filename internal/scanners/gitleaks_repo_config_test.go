@@ -2,6 +2,7 @@ package scanners
 
 import (
 	"bytes"
+	"context"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -240,5 +241,115 @@ func link(t *testing.T, target, at string) {
 	t.Helper()
 	if err := os.Symlink(target, at); err != nil {
 		t.Skipf("symlinks unavailable: %v", err)
+	}
+}
+
+// A repository's ruleset extends files of the repository only, in every spelling Gitleaks reads and
+// through the file it extends.
+func TestARepositoryRulesetExtendsOnlyFilesInsideTheTree(t *testing.T) {
+	outsideDir := t.TempDir()
+	outside := filepath.Join(outsideDir, "elsewhere.toml")
+	write(t, outside)
+
+	const notInside = "extends a file that is not in the repository"
+	for name, tc := range map[string]struct {
+		files   map[string]string
+		refused string
+	}{
+		"nothing":                 {map[string]string{".gitleaks.toml": "title = \"t\"\n"}, ""},
+		"the built-in rules":      {map[string]string{".gitleaks.toml": "[extend]\nuseDefault = true\n"}, ""},
+		"an empty path":           {map[string]string{".gitleaks.toml": "[extend]\npath = \"\"\n"}, ""},
+		"a file inside":           {map[string]string{".gitleaks.toml": "[extend]\npath = \"sec/base.toml\"\n", "sec/base.toml": "title = \"b\"\n"}, ""},
+		"an absolute path":        {map[string]string{".gitleaks.toml": "[extend]\npath = '" + outside + "'\n"}, notInside},
+		"a relative path":         {map[string]string{".gitleaks.toml": "[extend]\npath = \"../x.toml\"\n"}, notInside},
+		"another case":            {map[string]string{".gitleaks.toml": "[Extend]\nPATH = '" + outside + "'\n"}, notInside},
+		"both cases, one outside": {map[string]string{".gitleaks.toml": "[extend]\npath = \"a.toml\"\n[EXTEND]\npath = '" + outside + "'\n", "a.toml": ""}, notInside},
+		"a dotted key":            {map[string]string{".gitleaks.toml": "extend.path = '" + outside + "'\n"}, notInside},
+		"a quoted dotted key":     {map[string]string{".gitleaks.toml": "\"extend.path\" = '" + outside + "'\n"}, notInside},
+		"an escaped key":          {map[string]string{".gitleaks.toml": "\"\\u0065xtend\".path = '" + outside + "'\n"}, notInside},
+		"an inline table":         {map[string]string{".gitleaks.toml": "extend = {path = '" + outside + "'}\n"}, notInside},
+		"through the file it extends": {map[string]string{".gitleaks.toml": "[extend]\npath = \"a.toml\"\n",
+			"a.toml": "[extend]\npath = '" + outside + "'\n"}, "the file .gitleaks.toml extends " + notInside},
+		"past where Gitleaks stops": {map[string]string{".gitleaks.toml": "[extend]\npath = \"a.toml\"\n",
+			"a.toml": "[extend]\npath = \"b.toml\"\n", "b.toml": "[extend]\npath = '" + outside + "'\n"}, ""},
+		"a directory":         {map[string]string{".gitleaks.toml": "[extend]\npath = \"d\"\n", "d/x": ""}, notInside},
+		"a file in JSON":      {map[string]string{".gitleaks.toml": "[extend]\npath = \"a.json\"\n", "a.json": "{}"}, "extends a file that is not named .toml"},
+		"not a file name":     {map[string]string{".gitleaks.toml": "[extend]\npath = [\"a.toml\"]\n"}, "extends something that is not a file name"},
+		"not TOML":            {map[string]string{".gitleaks.toml": "this is not toml\n"}, ".gitleaks.toml is not valid TOML"},
+		"extending not TOML":  {map[string]string{".gitleaks.toml": "[extend]\npath = \"a.toml\"\n", "a.toml": "neither is this\n"}, "the file .gitleaks.toml extends is not valid TOML"},
+		"path in other table": {map[string]string{".gitleaks.toml": "[other]\npath = '" + outside + "'\n"}, ""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got, err := gitleaksRepoRuleset(writeTree(t, tc.files))
+			if tc.refused == "" {
+				if err != nil || got == "" {
+					t.Errorf("got %q, %v; want the repository's file", got, err)
+				}
+				return
+			}
+			if got != "" || err == nil || !strings.Contains(err.Error(), tc.refused) {
+				t.Fatalf("got %q, %v; want one saying %q", got, err, tc.refused)
+			}
+			if strings.Contains(err.Error(), outsideDir) {
+				t.Errorf("the reason names the file outside: %v", err)
+			}
+		})
+	}
+
+	dir := writeTree(t, map[string]string{".gitleaks.toml": "[extend]\npath = \"in.toml\"\n"})
+	link(t, outside, filepath.Join(dir, "in.toml"))
+	if got, err := gitleaksRepoRuleset(dir); got != "" || err == nil || !strings.Contains(err.Error(), notInside) {
+		t.Errorf("through a link: got %q, %v", got, err)
+	}
+}
+
+// Where the repository's ruleset must not be read and nothing stands in for it, Gitleaks is given a
+// --config it cannot open. Given none, it would read the repository's file itself.
+func TestARulesetThatMustNotBeReadIsNeverLeftToGitleaks(t *testing.T) {
+	outside := filepath.Join(t.TempDir(), "elsewhere.toml")
+	write(t, outside)
+	extends := writeTree(t, map[string]string{".gitleaks.toml": "[extend]\npath = '" + outside + "'\n"})
+	broken := writeTree(t, map[string]string{".gitleaks.toml": "this is not toml\n"})
+	config := func(argv []string) string {
+		i := slices.Index(argv, "--config")
+		if i < 0 || i+1 >= len(argv) {
+			t.Fatalf("--config not passed: %v", argv)
+		}
+		return argv[i+1]
+	}
+
+	t.Setenv("HOME", t.TempDir())
+	if body := composedBody(t, gitleaksArgs(extends, nil)); strings.Contains(body, outside) || !strings.Contains(body, "useDefault = true") {
+		t.Errorf("the scan should run with the built-in rules:\n%s", body)
+	}
+	if got := config(gitleaksArgs(broken, nil)); !strings.HasPrefix(got, os.DevNull) || !strings.Contains(got, "not valid TOML") {
+		t.Errorf("--config %q for a ruleset that is not TOML", got)
+	}
+
+	t.Setenv("HOME", "")
+	got := config(gitleaksArgs(extends, nil))
+	if !strings.HasPrefix(got, os.DevNull) || !strings.Contains(got, "could not be written") {
+		t.Errorf("--config %q with no home, want one Gitleaks cannot open", got)
+	}
+	if _, err := os.ReadFile(got); err == nil {
+		t.Error("the file it names can be read")
+	}
+
+	// Neither pass starts Gitleaks, and the reason is the error.
+	argv := gitleaksArgs(broken, nil)
+	ran := false
+	version := func(context.Context) string { return "" }
+	_, _, treeErr := gitleaksTree(func(context.Context, string, []string) ([]byte, []byte, error) { ran = true; return nil, nil, nil }, version)(context.Background(), broken, argv)
+	_, runErr := gitleaksRun(func(context.Context, string, []string) ([]byte, error) { ran = true; return nil, nil }, version)(context.Background(), broken, argv)
+	for _, err := range []error{treeErr, runErr} {
+		if err == nil || err.Error() != ".gitleaks.toml is not valid TOML" {
+			t.Errorf("err = %v, want the reason", err)
+		}
+	}
+	if ran {
+		t.Error("Gitleaks was started")
+	}
+	if err := gitleaksRefusal([]string{"gitleaks", "dir"}); err != nil {
+		t.Errorf("an argv with no --config is refused: %v", err)
 	}
 }

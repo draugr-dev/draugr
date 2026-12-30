@@ -9,7 +9,10 @@ import (
 	"io/fs"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
+
+	"github.com/pelletier/go-toml/v2"
 
 	"github.com/draugr-dev/draugr/internal/tools"
 )
@@ -32,7 +35,8 @@ const gitleaksRepoConfig = ".gitleaks.toml"
 //
 // A link is followed only while it stays inside the tree. The file is the repository's to write,
 // so a link out of it would have the scan read a file on the machine running it, and quote it back
-// in a parse error to whoever can read the job's log. An error says why the file was not used.
+// in a parse error to whoever can read the job's log. The same holds for the file it extends
+// (gitleaksExtendsInside). An error says why the file was not used.
 func gitleaksRepoRuleset(dir string) (string, error) {
 	if dir == "" {
 		return "", nil
@@ -64,7 +68,110 @@ func gitleaksRepoRuleset(dir string) (string, error) {
 	if !info.Mode().IsRegular() {
 		return "", fmt.Errorf("%s is not a file", gitleaksRepoConfig)
 	}
+	if err := gitleaksExtendsInside(root, resolved, gitleaksRepoConfig, gitleaksMaxExtends); err != nil {
+		return "", err
+	}
 	return resolved, nil
+}
+
+// gitleaksMaxExtends is how many files deep Gitleaks follows `[extend] path` from the file it is
+// given (config.go, maxExtendDepth).
+const gitleaksMaxExtends = 2
+
+// errNotTOML is a ruleset that is not valid TOML.
+var errNotTOML = errors.New("is not valid TOML")
+
+// gitleaksExtendsInside refuses a ruleset of the repository's, at path, that extends a file outside
+// root, itself or through the file it extends, up to depth files on. name is how an error calls it.
+//
+// Gitleaks opens whatever `[extend] path` names, relative to its working directory, which is the
+// checkout's root. That file is the repository's to choose, as a link is.
+func gitleaksExtendsInside(root, path, name string, depth int) error {
+	if depth == 0 {
+		return nil
+	}
+	raw, err := os.ReadFile(path) // #nosec G304 -- resolved inside the checkout by the caller
+	if err != nil {
+		return err
+	}
+	var doc map[string]any
+	if err := toml.Unmarshal(raw, &doc); err != nil {
+		return fmt.Errorf("%s %w", name, errNotTOML)
+	}
+	for _, v := range settingsNamed(doc, "", "extend.path") {
+		target, ok := v.(string)
+		if !ok {
+			return fmt.Errorf("%s extends something that is not a file name", name)
+		}
+		if target == "" {
+			continue
+		}
+		if !filepath.IsAbs(target) {
+			target = filepath.Join(root, target)
+		}
+		// The name as written stays out of the error, which reaches a log: a file there or not there is
+		// an answer about the machine the scan runs on.
+		resolved, err := filepath.EvalSymlinks(target)
+		if err != nil {
+			return fmt.Errorf("%s extends a file that is not in the repository", name)
+		}
+		if rel, err := filepath.Rel(root, resolved); err != nil || !filepath.IsLocal(rel) {
+			return fmt.Errorf("%s extends a file that is not in the repository", name)
+		}
+		if info, err := os.Stat(resolved); err != nil || !info.Mode().IsRegular() {
+			return fmt.Errorf("%s extends a file that is not in the repository", name)
+		}
+		// Gitleaks picks the parser by extension, so another one would be read here as something it is
+		// not there.
+		if filepath.Ext(resolved) != ".toml" || filepath.Ext(target) != ".toml" {
+			return fmt.Errorf("%s extends a file that is not named .toml", name)
+		}
+		if err := gitleaksExtendsInside(root, resolved, "the file "+name+" extends", depth-1); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// settingsNamed is every value of doc under the dotted key want. Gitleaks reads its settings with
+// viper, which takes keys in any case and splits one holding a dot, so `[extend] path`,
+// `[Extend] PATH` and `"extend.path"` all set the same thing.
+func settingsNamed(doc map[string]any, prefix, want string) []any {
+	var out []any
+	for k, v := range doc {
+		key := prefix + strings.ToLower(k)
+		if key == want {
+			out = append(out, v)
+			continue
+		}
+		if sub, ok := v.(map[string]any); ok && strings.HasPrefix(want, key+".") {
+			out = append(out, settingsNamed(sub, key+".", want)...)
+		}
+	}
+	return out
+}
+
+// gitleaksNoRuleset is a --config that Gitleaks cannot open, so the scan fails, with reason for its
+// error (gitleaksRefusal). It is for a repository whose own ruleset must not be read where no other can stand in for
+// it: given no --config, Gitleaks would read that file itself. Nothing exists under the null device,
+// so nobody can put a file there.
+func gitleaksNoRuleset(reason string) string {
+	return filepath.Join(os.DevNull, reason+".toml")
+}
+
+// gitleaksRefusal is the reason argv carries in place of a ruleset (gitleaksNoRuleset), as the error of
+// a run that does not start, and nil for any other argv. Left to run, Gitleaks says only that the
+// path is not a directory.
+func gitleaksRefusal(argv []string) error {
+	i := slices.Index(argv, "--config")
+	if i < 0 || i+1 >= len(argv) {
+		return nil
+	}
+	reason, ok := strings.CutPrefix(argv[i+1], os.DevNull+string(filepath.Separator))
+	if !ok {
+		return nil
+	}
+	return errors.New(strings.TrimSuffix(reason, ".toml"))
 }
 
 // gitleaksConfigFor materializes the ruleset a scan should run with, and returns its path. base is

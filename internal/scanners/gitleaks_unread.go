@@ -113,6 +113,9 @@ func gitleaksLevel(line string) string {
 func gitleaksTree(exec func(ctx context.Context, dir string, argv []string) ([]byte, []byte, error), version func(context.Context) string) func(context.Context, string, []string) ([]byte, []sarif.Input, error) {
 	pass := gitleaksTreePass(exec, version)
 	return func(ctx context.Context, dir string, argv []string) ([]byte, []sarif.Input, error) {
+		if err := gitleaksRefusal(argv); err != nil {
+			return nil, nil, err
+		}
 		out, unread, err := pass(ctx, dir, argv)
 		if err != nil {
 			return nil, nil, err
