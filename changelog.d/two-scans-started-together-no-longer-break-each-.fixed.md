@@ -1,0 +1,1 @@
+- **Two scans started together no longer break each other after a Grype upgrade.** The first scan by a new Grype rewrites its vulnerability database, and a second one started then failed with `bad db checksum`. Draugr now locks that cache while it is rewritten, so the second scan waits.
