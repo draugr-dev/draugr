@@ -10,7 +10,7 @@ import (
 // An entrypoint script is read for one question: does every path a start as root takes through it
 // end by handing the process to another user, and run nothing as root before that but setup? The
 // reading covers the shell an entrypoint is written in, if/elif/else, case, loops, groups, && and ||,
-// and refuses everything else. A refusal is never a finding; it leaves the DS-0002 finding as Trivy
+// and the script's own functions, and refuses everything else. A refusal is never a finding; it leaves the DS-0002 finding as Trivy
 // reported it.
 
 // shellDrop is where a script hands its process to another user.
@@ -29,12 +29,12 @@ func scriptDrop(src string) (shellDrop, bool) {
 	if err != nil {
 		return shellDrop{}, false
 	}
-	p := &shellParser{toks: toks, funcs: map[string]bool{}}
+	p := &shellParser{toks: toks, funcs: map[string]int{}}
 	prog, err := p.list()
 	if err != nil || !p.at(shEOF, "") {
 		return shellDrop{}, false
 	}
-	out := (&rootPath{funcs: p.funcs}).list(prog)
+	out := newRootPath(p, prog).list(prog)
 	if out.bad || out.continues || out.drop == nil {
 		return shellDrop{}, false
 	}
@@ -414,8 +414,15 @@ type (
 		group   shList
 		// subshell is set for ( … ) and grouped is set for { … }; group holds either's commands.
 		subshell, grouped bool
-		// funcDef is set for a function definition, whose body runs only where it is called.
-		funcDef bool
+		// funcDef is a function definition, whose body runs only where it is called.
+		funcDef *shFunc
+	}
+	shFunc struct {
+		name string
+		body shCommand
+		// always is set for a definition at the top of the script, which every start that gets that far
+		// runs. One inside a branch, a loop, a subshell or another function may not have run.
+		always bool
 	}
 	shSimple struct {
 		words []shToken
@@ -430,9 +437,10 @@ type (
 )
 
 type shellParser struct {
-	toks  []shToken
-	i     int
-	funcs map[string]bool
+	toks []shToken
+	i    int
+	// funcs counts the definitions of each function.
+	funcs map[string]int
 }
 
 func (p *shellParser) peek() shToken { return p.toks[p.i] }
@@ -590,8 +598,7 @@ func (p *shellParser) command() (shCommand, error) {
 	return c, nil
 }
 
-// funcDef reads a function's body after its name, and records the name: a call to it runs a body this
-// reading does not follow.
+// funcDef reads a function's body after its name, and counts the definition.
 func (p *shellParser) funcDef(name shToken) (shCommand, error) {
 	if name.kind != shWord {
 		return shCommand{}, errShell
@@ -606,11 +613,12 @@ func (p *shellParser) funcDef(name shToken) (shCommand, error) {
 	for p.at(shNewline, "") {
 		p.next()
 	}
-	if _, err := p.command(); err != nil {
+	body, err := p.command()
+	if err != nil {
 		return shCommand{}, err
 	}
-	p.funcs[name.value] = true
-	return shCommand{funcDef: true}, nil
+	p.funcs[name.value]++
+	return shCommand{funcDef: &shFunc{name: name.value, body: body}}, nil
 }
 
 func (p *shellParser) simple() (shCommand, error) {
@@ -768,12 +776,85 @@ type flow struct {
 	// reading does not know as setup, in the background or not, or replaces the shell with anything
 	// but a drop of root.
 	bad bool
+	// returns is set where some path ends the function it is in, and the script runs on after the call.
+	returns bool
 }
 
 // rootPath follows the paths a start as root takes through a script.
-type rootPath struct{ funcs map[string]bool }
+type rootPath struct {
+	// funcs names every function the script defines, read or not. A call to one that cannot be read
+	// is refused, whatever command shares its name.
+	funcs map[string]int
+	// defined are the bodies that can be read, each from the point its definition has run.
+	defined map[string]shCommand
+	// calls are the functions being followed, and seen what following each one gave. Following each
+	// once keeps the work in step with the script's length, however its functions call each other.
+	calls map[string]bool
+	seen  map[string]flow
+	// fromArgument are the variables the script sets from an argument anywhere, `user=$1`.
+	fromArgument map[string]bool
+}
 
 var badFlow = flow{bad: true}
+
+// newRootPath is the reading of prog, which p parsed. A function's body is read only where there is no
+// doubt which one a call runs: it is defined once, at the top of the script, and never unset.
+func newRootPath(p *shellParser, prog shList) *rootPath {
+	r := &rootPath{funcs: p.funcs, defined: map[string]shCommand{}, calls: map[string]bool{},
+		seen: map[string]flow{}, fromArgument: map[string]bool{}}
+	for _, t := range p.toks {
+		if name, value, ok := strings.Cut(t.value, "="); ok && t.kind == shWord && positional.MatchString(value) {
+			r.fromArgument[name] = true
+		}
+	}
+	for _, ao := range prog {
+		if len(ao.pipelines) == 1 && !ao.background && len(ao.pipelines[0].commands) == 1 {
+			if f := ao.pipelines[0].commands[0].funcDef; f != nil {
+				f.always = p.funcs[f.name] == 1 && !unsets(p.toks, f.name)
+			}
+		}
+	}
+	return r
+}
+
+// unsets reports whether an `unset` anywhere in the script may name the function: by its name, or by
+// one worked out as the script runs.
+func unsets(toks []shToken, name string) bool {
+	for i, t := range toks {
+		if t.kind != shWord || t.value != "unset" {
+			continue
+		}
+		for _, arg := range toks[i+1:] {
+			if arg.kind != shWord {
+				break
+			}
+			if arg.value == name || strings.ContainsAny(arg.value, "$`") {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// call follows a call to one of the script's functions. `return` ends the function and not the script.
+func (r *rootPath) call(name string) flow {
+	if f, ok := r.seen[name]; ok {
+		return f
+	}
+	body, ok := r.defined[name]
+	if !ok || r.calls[name] {
+		return badFlow
+	}
+	r.calls[name] = true
+	f := r.command(body)
+	delete(r.calls, name)
+	if f.bad {
+		return badFlow
+	}
+	f.continues, f.returns = f.continues || f.returns, false
+	r.seen[name] = f
+	return f
+}
 
 func (r *rootPath) list(l shList) flow {
 	out := flow{continues: true}
@@ -788,7 +869,7 @@ func (r *rootPath) list(l shList) flow {
 		if out.drop == nil {
 			out.drop = f.drop
 		}
-		out.continues = f.continues
+		out.continues, out.returns = f.continues, out.returns || f.returns
 	}
 	return out
 }
@@ -811,12 +892,13 @@ func (r *rootPath) andOr(ao shAndOr) flow {
 	if first.bad || !first.continues || len(ao.pipelines) == 1 {
 		return first
 	}
-	out := flow{continues: true}
+	out := flow{continues: true, returns: first.returns}
 	for _, pl := range ao.pipelines[1:] {
 		f := r.pipeline(pl)
 		if f.bad {
 			return badFlow
 		}
+		out.returns = out.returns || f.returns
 	}
 	return out
 }
@@ -837,7 +919,10 @@ func (r *rootPath) pipeline(pl shPipeline) flow {
 
 func (r *rootPath) command(c shCommand) flow {
 	switch {
-	case c.funcDef:
+	case c.funcDef != nil:
+		if c.funcDef.always {
+			r.defined[c.funcDef.name] = c.funcDef.body
+		}
 		return flow{continues: true}
 	case c.simple != nil:
 		return r.simple(c.simple)
@@ -850,13 +935,15 @@ func (r *rootPath) command(c shCommand) flow {
 		}
 		return out
 	case c.loop != nil:
-		if f := r.list(c.loop.cond); f.bad || !f.continues {
+		cond := r.list(c.loop.cond)
+		if cond.bad || !cond.continues {
 			return badFlow
 		}
-		if f := r.list(c.loop.body); f.bad {
+		body := r.list(c.loop.body)
+		if body.bad {
 			return badFlow
 		}
-		return flow{continues: true}
+		return flow{continues: true, returns: cond.returns || body.returns}
 	case c.subshell:
 		if f := r.list(c.group); f.bad {
 			return badFlow
@@ -874,7 +961,7 @@ func join(a, b flow) flow {
 	if a.bad || b.bad {
 		return badFlow
 	}
-	out := flow{continues: a.continues || b.continues, drop: a.drop}
+	out := flow{continues: a.continues || b.continues, returns: a.returns || b.returns, drop: a.drop}
 	if out.drop == nil {
 		out.drop = b.drop
 	}
@@ -899,10 +986,12 @@ func (r *rootPath) ifClause(c *shIf) flow {
 	// Otherwise any branch may be the one, and where there is no else, none of them.
 	out := flow{continues: !c.hasElse}
 	for i, cond := range c.conds {
-		if f := r.list(cond); f.bad || !f.continues {
+		f := r.list(cond)
+		if f.bad || !f.continues {
 			return badFlow
 		}
 		out = join(out, r.list(c.bodies[i]))
+		out.returns = out.returns || f.returns
 	}
 	if c.hasElse {
 		out = join(out, r.list(c.elseBody))
@@ -927,7 +1016,17 @@ func (r *rootPath) simple(s *shSimple) flow {
 		return flow{continues: true}
 	}
 	name := words[0].value
+	// First, because a shell looks for a function before a command of the same name.
+	if r.funcs[name] > 0 {
+		return r.call(name)
+	}
+	if len(r.calls) > 0 && r.dropsToArgument(words) {
+		return badFlow
+	}
 	switch name {
+	case "return":
+		// Outside a function a shell may refuse it and run on, so there it is not followed.
+		return flow{returns: true, bad: len(r.calls) == 0}
 	case "exec":
 		if len(words) == 1 {
 			// exec with only redirections changes where output goes and runs nothing.
@@ -942,7 +1041,7 @@ func (r *rootPath) simple(s *shSimple) flow {
 	case "exit":
 		return flow{}
 	}
-	if strings.Contains(name, "$") || strings.Contains(name, "`") || r.funcs[name] {
+	if strings.Contains(name, "$") || strings.Contains(name, "`") {
 		return badFlow
 	}
 	if !setupCommand(path.Base(name), words[1:]) {
@@ -950,6 +1049,32 @@ func (r *rootPath) simple(s *shSimple) flow {
 	}
 	return flow{continues: true}
 }
+
+// positional is an argument of the script or, inside a function, of the call: `$1`, `${1:-app}`, `$@`.
+var positional = regexp.MustCompile(`\$\{?[0-9@*]`)
+
+// dropsToArgument reports whether a command switches to a user named by an argument, as it is or
+// through a variable set from one. In a function that is the caller's word, which may be root.
+func (r *rootPath) dropsToArgument(words []shToken) bool {
+	for i := range words {
+		d, ok := dropOf(words[i:])
+		if !ok {
+			continue
+		}
+		if positional.MatchString(d.user) {
+			return true
+		}
+		for _, v := range variable.FindAllStringSubmatch(d.user, -1) {
+			if r.fromArgument[v[1]] {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// variable is a variable a word expands, `$user` or `${user:-app}`.
+var variable = regexp.MustCompile(`\$\{?([A-Za-z_][A-Za-z0-9_]*)`)
 
 // assignment is a word setting a variable, `PUID=1000`.
 var assignment = regexp.MustCompile(`^[A-Za-z_][A-Za-z0-9_]*=`)
