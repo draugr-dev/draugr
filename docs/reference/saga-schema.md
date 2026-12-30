@@ -1138,6 +1138,8 @@ beside the code if it is real. Their fix reads `rotate the credential if it is r
 | `report`, the default | Is counted, labeled with the kind of directory beside its location, and listed after the findings in shipped code, except that the console lists any finding that fails the gate first |
 | `suppress` | Stays in the report and in `report.json`, suppressed with the reason `in docs, examples or tests`, and out of the counts and the gate |
 
+Video: [Saga: what ships, development dependencies and test code](https://youtu.be/6T13kg9ezeA) (1:51).
+
 ```yaml
 config:
   controls:
@@ -1957,6 +1959,8 @@ flaws in its test runner and set aside that runner's license.
 | `suppress`, the default | Stays in the report and in `report.json`, suppressed with the reason `development dependency`, and out of the counts and the gate |
 | `report` | Is counted, with `dev` beside it |
 
+Video: [Saga: licenses of the tools you never ship](https://youtu.be/_RtmGg1gzt8) (1:18).
+
 ```yaml
 config:
   controls:
@@ -2408,6 +2412,25 @@ remote URL is analyzed as `paths` writes it, because its tree cannot be listed w
 > with the reason someone gave. Use `ignore` for code that is not yours to answer for, like a
 > vendored tree. Use `exclude` for a finding you have looked at and accepted.
 
+#### Settings a scanned repository may not make
+
+Trivy, Grype and Syft read their configuration from the repository they scan. Draugr passes on the
+settings about findings and ignores the rest, so scanning a repository you did not write cannot write
+files on your machine, send what it holds elsewhere or run a program the repository names. A warning
+names each setting ignored and where to make it instead: `config.exclude` for a finding an
+`ignore-policy` set aside, and trivy-config's `checks` for a custom check named under `rego`.
+
+| File | Passed on | Ignored, among others |
+|---|---|---|
+| `trivy.yaml` | `severity`, `ignorefile`, and the options under `scan`, `pkg`, `vulnerability`, `license` and `misconfiguration` that choose what is reported | `output`, `server`, `db`, `cache`, `module`, `registry`, `ignore-policy`, `rego` |
+| `.grype.yaml`, `.grype/config.yaml` | `ignore`, `exclude`, `only-fixed`, `match` and the other options about matches | `file`, `output`, `log`, `db`, `registry`, `external-sources` |
+| `.syft.yaml`, `.syft/config.yaml` | `exclude`, `scope`, `default-catalogers`, `select-catalogers`, `platform` | `file`, `output`, `log`, `registry` |
+
+A file these settings name, such as `ignorefile`, has to be inside the repository. Grype's and Syft's
+TOML files are not read. To make an ignored setting yourself, use the tool's environment variables,
+such as `TRIVY_CACHE_DIR`, or name a file of your own with `TRIVY_CONFIG`, `GRYPE_CONFIG` or
+`SYFT_CONFIG`, which replaces the repository's.
+
 ## `config.exclude`
 
 ```yaml
@@ -2424,6 +2447,8 @@ config:
       reason: "Upstream fix lands in v2.4. Reachable only from the offline importer."
       expires: 2026-08-14
 ```
+
+Video: [Saga: suppression comments, counted instead of hidden](https://youtu.be/oBv0-ZEojwM) (1:19).
 
 Every real repository has paths that aren't the application, fixtures, examples, generated code,
 vendored trees, and rules that don't apply to them. Saying so in the Saga means one syntax for every

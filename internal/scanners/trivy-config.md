@@ -182,6 +182,9 @@ the checkout, or a check file or directory `checks` names, is held to its base u
 [`draugr diff`](../../docs/reference/cli.md#draugr-diff-basesarif-headsarif) describes.
 [`config.exclude`](../../docs/reference/saga-schema.md#configexclude) keeps the finding and its reason.
 
+[What Draugr passes on from `trivy.yaml`](../../docs/reference/saga-schema.md#settings-a-scanned-repository-may-not-make)
+leaves out `ignore-policy` and `rego`. Name custom checks with `checks` instead.
+
 ## Sentence
 
 Beneath each finding's title, Draugr prints the sentence Trivy wrote for it, naming the object and the setting:

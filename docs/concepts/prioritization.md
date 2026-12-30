@@ -18,7 +18,7 @@ finding's **severity**. Severity starts as the scanner's rating, and **signals**
 code move it before the band is read: KEV, EPSS and dependency health raise it, reachability lowers
 it. The **context floor** moves the tier for a leaked credential.
 
-Video: [Why Draugr ranks by priority, not severity alone](https://youtu.be/_1WxVVTGrck) (1:38).
+Video: [Why Draugr ranks by priority, not severity alone](https://youtu.be/ggU66mT6FAY) (1:50).
 
 This page follows one finding through each step, and so does
 [Reducing the noise](reducing-the-noise.md). The **ledger CVE** is a CVSS 7.5 flaw in a Go module

@@ -1,1 +1,0 @@
-- **`draugr tools install` fetches osv-scanner 2.8.1**, which was pinned at 2.8.0.
