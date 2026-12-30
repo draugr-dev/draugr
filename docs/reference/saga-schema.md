@@ -1257,8 +1257,9 @@ document](#reading-a-suppliers-vex-componentsvex-configvexsources), both of whic
 **Three verdicts, not two.** `reachable`, `unreachable`, and `unknown`, and the third is what keeps
 the other two honest. A dependency used only from test files produces no `govulncheck` output at
 all, so the absence of a verdict is not evidence of unreachability. `unreachable` is only claimed
-for a module the run actually analyzed; anything else is reported as `unknown`, and `report.json`
-counts all three so you can see how much of the answer is missing.
+for a module the run actually analyzed. Anything else is reported as `unknown`, and so is a module
+your code uses where the advisory names no vulnerable function. `report.json` counts all three so you
+can see how much of the answer is missing.
 
 The call path is in the SARIF and in `report.json`, ordered from your own code to the vulnerable
 symbol. **Go only**, a reachability claim without its language is an overclaim.

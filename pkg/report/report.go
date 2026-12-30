@@ -2173,7 +2173,9 @@ func reachabilityBlock(d Data) (rows []string, notes []string) {
 	}
 	if r.Unknown > 0 {
 		// Named whenever there is any, because it is the qualifier on everything above it: a
-		// dependency no analysis could cover has not been found safe.
+		// dependency no analysis decided has not been found safe. Said of the verdict and not of the
+		// coverage, because an analyzer can cover a dependency and still have nothing to decide on,
+		// which the finding's own line then says (undecidedReason).
 		//
 		// "no analyzer" rather than "the analyzer", which is the same count read as a statement
 		// about one tool. The block above prints a row per analyzer precisely because more than
@@ -2182,7 +2184,7 @@ func reachabilityBlock(d Data) (rows []string, notes []string) {
 		// "unknown" rather than a second word for it. It is the value the descriptor, the schema
 		// and `report.json` all carry, and a reader who meets one word in the terminal and goes
 		// looking for it in the documentation should find the same one.
-		notes = append(notes, "Unknown means no analyzer covered it. Those are ranked as reported.")
+		notes = append(notes, "Unknown means no analyzer reached a verdict. Those are ranked as reported.")
 	}
 	return rows, notes
 }
@@ -2207,6 +2209,15 @@ func reachabilityPath(r *sarif.Reachability) string {
 		out += ": " + p
 	}
 	return out + attribution(r)
+}
+
+// undecidedReason says why an analyzer that ran gave no verdict, and who it was: "module used, the
+// advisory names no function (govulncheck, 2026-12-29)". "" where the analyzer gave no reason.
+func undecidedReason(r *sarif.Reachability) string {
+	if r == nil || r.State != sarif.ReachabilityUnknown || r.Reason == "" {
+		return ""
+	}
+	return r.Reason + attribution(r)
 }
 
 // unreachableCredit names who decided a finding is never called, and when.

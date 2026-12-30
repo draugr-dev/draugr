@@ -340,6 +340,32 @@ func TestModuleOwnerNarrowsReachability(t *testing.T) {
 	}
 }
 
+// A finding on a module that is used, whose advisory names no function, has no call path to place it.
+// The files that use the module do that instead.
+func TestModuleOwnerPlacesAUsedModuleByTheFilesThatUseIt(t *testing.T) {
+	owner := func(paths ...string) *moduleOwner {
+		return &moduleOwner{manifest: "go.mod", modules: []string{"services"}, own: git.Scope{Paths: paths},
+			claims: []git.Scope{{Paths: []string{"services/cmd/api", "services/go.mod"}}, {Paths: []string{"services/cmd/admin"}}}}
+	}
+	report := sarif.Report{Results: []sarif.Result{{RuleID: "GO-1", Location: sarif.Location{URI: "services/go.mod"},
+		Reachability: &sarif.Reachability{State: sarif.ReachabilityUnknown, Reason: "why", UsedFrom: []string{"cmd/admin/main.go"}}}}}
+
+	admin := owner("services/cmd/admin").attribute(report).Results
+	if len(admin) != 1 || admin[0].Reachability.Reason != "why" || len(admin[0].Reachability.UsedFrom) != 1 {
+		t.Errorf("the component that uses the module = %+v, want the finding with its reason", admin)
+	}
+	api := owner("services/cmd/api", "services/go.mod").attribute(report).Results
+	if len(api) != 1 || api[0].Reachability.State != sarif.ReachabilityUnknown || api[0].Reachability.Reason != "" || api[0].Reachability.UsedFrom != nil {
+		t.Errorf("the component that holds go.mod = %+v, want the finding with no claim that it uses the module", api)
+	}
+	if got := owner("services/cmd/other").attribute(report).Results; len(got) != 0 {
+		t.Errorf("a component that does neither = %+v, want nothing", got)
+	}
+	if len(report.Results[0].Reachability.UsedFrom) != 1 {
+		t.Error("the shared report was modified")
+	}
+}
+
 // Evidence about a module the build does not compile goes to the component whose paths name the
 // go.mod declaring it, as a finding located there does, and to no other.
 func TestModuleOwnerAttributesAPackageVerdictByItsManifest(t *testing.T) {

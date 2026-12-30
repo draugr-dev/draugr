@@ -139,3 +139,24 @@ func TestReachabilitySurvivesSARIFRoundTrip(t *testing.T) {
 		t.Errorf("path no longer reads caller first: %+v", got.Paths[0].Frames)
 	}
 }
+
+func TestStrongerThanKeepsTheVerdictThatClaimsMoreExposure(t *testing.T) {
+	order := []*Reachability{
+		nil,
+		{State: ReachabilityNotBuilt},
+		{State: ReachabilityUnreachable},
+		{State: ReachabilityUnknown, UsedFrom: []string{""}},
+		{State: ReachabilityReachable},
+	}
+	for i, a := range order {
+		for j, b := range order {
+			if got := a.StrongerThan(b); got != (i > j) {
+				t.Errorf("%+v stronger than %+v = %v, want %v", a, b, got, i > j)
+			}
+		}
+	}
+	plain := &Reachability{State: ReachabilityUnknown}
+	if plain.StrongerThan(order[1]) || plain.StrongerThan(order[2]) {
+		t.Error("a verdict nothing was looked at for replaced another")
+	}
+}
