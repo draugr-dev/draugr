@@ -16,11 +16,11 @@ _Nothing yet._
 
 ### Security
 
-- **A scanned repository's scanner configuration is read for settings about findings only** ([GHSA-rcjw-xmrm-536w](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcjw-xmrm-536w)). From 0.1.0 to 0.208.0, its `trivy.yaml`, `.grype.yaml` or `.syft.yaml` could overwrite files on the scanning machine, contact hosts and run policies. If you scanned repositories you do not control, look there for `output`, `file`, `log`, `server` and `ignore-policy`.
+- **A scanned repository's scanner configuration is read for settings about findings only** ([GHSA-rcjw-xmrm-536w](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcjw-xmrm-536w)). Up to 0.208.0, its Trivy, Grype or Syft configuration could overwrite files, contact hosts or run policies. If you scanned repositories you do not control, check `trivy.yaml`, `.grype*` and `.syft*` for `output`, `file`, `log`, `server`, `db`, `cache`, `registry`, `module`, `external-sources`, `ignore-policy` and `rego`.
 
-- **`ignore-policy` and `rego` in a scanned repository's `trivy.yaml`, and `.grype.toml`, no longer apply.** Findings they hid are reported again. Set them aside with `config.exclude` in the descriptor, and name custom checks with trivy-config's `checks`. A warning names each setting ignored.
+- **Some scanner settings in a scanned repository no longer apply** ([GHSA-rcjw-xmrm-536w](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcjw-xmrm-536w)). After upgrading from 0.208.0 or earlier, findings hidden by `ignore-policy`, `.grype.toml` or `.syft.toml` return, custom `rego` checks stop running, and `db`, `server`, `cache` and `registry` settings are ignored. Use `config.exclude`, trivy-config's `checks` or the tool's environment variables.
 
-- **Reports are not written through a link a repository commits.** A link at a report's path is now replaced, and a scan refuses a committed link in place of the report folder. A `core.fsmonitor` command in a scanned repository's own `.git/config` no longer runs, and a scanner configuration file that links outside the repository is not read.
+- **A scanned repository can no longer redirect reports or run git commands** ([GHSA-rcjw-xmrm-536w](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcjw-xmrm-536w)). Up to 0.208.0, a committed link could make a report overwrite an outside file, and an unpacked archive's `core.fsmonitor` could run commands. Check report paths and `.git/config`. Report links are now replaced, linked report folders refused, and outward-linking scanner configuration stops that scanner.
 
 ## [0.208.0] - 2026-12-29
 

@@ -2352,25 +2352,6 @@ tool reads them at the root of the checkout only; a file of the same name inside
 in its place. The exception is `.semgrepignore`: Semgrep also reads one in any directory inside
 `paths`.
 
-#### Settings a scanned repository may not make
-
-Trivy, Grype and Syft read their configuration from the repository they scan. Draugr passes on the
-settings about findings and ignores the rest, so scanning a repository you did not write cannot write
-files on your machine, send what it holds elsewhere or run a program the repository names. A warning
-names each setting ignored and where to make it instead: `config.exclude` for a finding an
-`ignore-policy` set aside, and trivy-config's `checks` for a custom check named under `rego`.
-
-| File | Passed on | Ignored, among others |
-|---|---|---|
-| `trivy.yaml` | `severity`, `ignorefile`, and the options under `scan`, `pkg`, `vulnerability`, `license` and `misconfiguration` that choose what is reported | `output`, `server`, `db`, `cache`, `module`, `registry`, `ignore-policy`, `rego` |
-| `.grype.yaml`, `.grype/config.yaml` | `ignore`, `exclude`, `only-fixed`, `match` and the other options about matches | `file`, `output`, `log`, `db`, `registry`, `external-sources` |
-| `.syft.yaml`, `.syft/config.yaml` | `exclude`, `scope`, `default-catalogers`, `select-catalogers`, `platform` | `file`, `output`, `log`, `registry` |
-
-A file these settings name, such as `ignorefile`, has to be inside the repository. Grype's and Syft's
-TOML files are not read. To make an ignored setting yourself, use the tool's environment variables,
-such as `TRIVY_CACHE_DIR`, or name a file of your own with `TRIVY_CONFIG`, `GRYPE_CONFIG` or
-`SYFT_CONFIG`, which replaces the repository's.
-
 **An entry the repository does not hold is an error**, naming the entry, at the revision being
 scanned.
 
@@ -2424,6 +2405,25 @@ remote URL is analyzed as `paths` writes it, because its tree cannot be listed w
 > narrows what is **counted**: the finding is still made, still in the report, marked suppressed
 > with the reason someone gave. Use `ignore` for code that is not yours to answer for, like a
 > vendored tree. Use `exclude` for a finding you have looked at and accepted.
+
+#### Settings a scanned repository may not make
+
+Trivy, Grype and Syft read their configuration from the repository they scan. Draugr passes on the
+settings about findings and ignores the rest, so scanning a repository you did not write cannot write
+files on your machine, send what it holds elsewhere or run a program the repository names. A warning
+names each setting ignored and where to make it instead: `config.exclude` for a finding an
+`ignore-policy` set aside, and trivy-config's `checks` for a custom check named under `rego`.
+
+| File | Passed on | Ignored, among others |
+|---|---|---|
+| `trivy.yaml` | `severity`, `ignorefile`, and the options under `scan`, `pkg`, `vulnerability`, `license` and `misconfiguration` that choose what is reported | `output`, `server`, `db`, `cache`, `module`, `registry`, `ignore-policy`, `rego` |
+| `.grype.yaml`, `.grype/config.yaml` | `ignore`, `exclude`, `only-fixed`, `match` and the other options about matches | `file`, `output`, `log`, `db`, `registry`, `external-sources` |
+| `.syft.yaml`, `.syft/config.yaml` | `exclude`, `scope`, `default-catalogers`, `select-catalogers`, `platform` | `file`, `output`, `log`, `registry` |
+
+A file these settings name, such as `ignorefile`, has to be inside the repository. Grype's and Syft's
+TOML files are not read. To make an ignored setting yourself, use the tool's environment variables,
+such as `TRIVY_CACHE_DIR`, or name a file of your own with `TRIVY_CONFIG`, `GRYPE_CONFIG` or
+`SYFT_CONFIG`, which replaces the repository's.
 
 ## `config.exclude`
 
