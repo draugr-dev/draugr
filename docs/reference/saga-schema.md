@@ -1138,6 +1138,8 @@ beside the code if it is real. Their fix reads `rotate the credential if it is r
 | `report`, the default | Is counted, labeled with the kind of directory beside its location, and listed after the findings in shipped code, except that the console lists any finding that fails the gate first |
 | `suppress` | Stays in the report and in `report.json`, suppressed with the reason `in docs, examples or tests`, and out of the counts and the gate |
 
+Video: [Saga: what ships, development dependencies and test code](https://youtu.be/6T13kg9ezeA) (1:51).
+
 ```yaml
 config:
   controls:
@@ -1951,6 +1953,8 @@ flaws in its test runner and set aside that runner's license.
 | `suppress`, the default | Stays in the report and in `report.json`, suppressed with the reason `development dependency`, and out of the counts and the gate |
 | `report` | Is counted, with `dev` beside it |
 
+Video: [Saga: licenses of the tools you never ship](https://youtu.be/_RtmGg1gzt8) (1:18).
+
 ```yaml
 config:
   controls:
@@ -2418,6 +2422,8 @@ config:
       reason: "Upstream fix lands in v2.4. Reachable only from the offline importer."
       expires: 2026-08-14
 ```
+
+Video: [Saga: suppression comments, counted instead of hidden](https://youtu.be/oBv0-ZEojwM) (1:19).
 
 Every real repository has paths that aren't the application, fixtures, examples, generated code,
 vendored trees, and rules that don't apply to them. Saying so in the Saga means one syntax for every

@@ -243,9 +243,9 @@ in **Wait for a release** only when none has. Its findings read `update <image>`
 fixes Draugr knows are versions of packages inside the image, not of the image. Its licenses become a second action, a review of what
 the image carries, because a newer image carries the same licenses.
 
-Video: [Saga: container images, and who can fix them](https://youtu.be/nWGr5qYSLw8) (1:30).
-
 On `self` (the default), a package inside the image is yours, and the rows say to upgrade it.
+
+Video: [Saga: container images, and who can fix them](https://youtu.be/nWGr5qYSLw8) (1:30).
 
 ### Why both default to `self`
 
