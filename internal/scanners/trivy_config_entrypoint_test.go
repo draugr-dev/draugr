@@ -43,10 +43,10 @@ func dropsIn(t *testing.T, out []byte) map[string]*sarif.PrivilegeDrop {
 	return got
 }
 
-// entrypointDropFor is withEntrypointDrops over a checkout holding files, for DS-0002 on dockerfile.
+// entrypointDropFor is withRootUserEvidence over a checkout holding files, for DS-0002 on dockerfile.
 func entrypointDropFor(t *testing.T, files map[string]string, dockerfile string) *sarif.PrivilegeDrop {
 	t.Helper()
-	out, err := withEntrypointDrops([]byte(rootUserSARIF(dockerfile)), writeTree(t, files))
+	out, err := withRootUserEvidence([]byte(rootUserSARIF(dockerfile)), writeTree(t, files))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -205,7 +205,7 @@ func TestEntrypointDropsReadOnlyTheCheckout(t *testing.T) {
 	in := `{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"Trivy"}},"results":[` +
 		strings.Join([]string{trivySARIFAt("DS002", "Dockerfile", 1), trivySARIFAt("DS-0002", "../Dockerfile", 1),
 			trivySARIFAt("DS-0002", dir+"/Dockerfile", 1), trivySARIFAt("DS-0002", "missing/Dockerfile", 1)}, ",") + `]}]}`
-	out, err := withEntrypointDrops([]byte(in), dir)
+	out, err := withRootUserEvidence([]byte(in), dir)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -229,12 +229,12 @@ func TestEntrypointDropsReadOnlyTheCheckout(t *testing.T) {
 		if name == "no checkout" {
 			d = dir + "/absent"
 		}
-		out, err := withEntrypointDrops([]byte(sarifIn), d)
+		out, err := withRootUserEvidence([]byte(sarifIn), d)
 		if err != nil || string(out) != sarifIn {
 			t.Errorf("%s: SARIF changed (%v)", name, err)
 		}
 	}
-	if _, err := withEntrypointDrops([]byte(`{"runs": DS`), dir); err == nil {
+	if _, err := withRootUserEvidence([]byte(`{"runs": DS`), dir); err == nil {
 		t.Error("unreadable SARIF read as nothing to add")
 	}
 }

@@ -300,6 +300,10 @@ type Result struct {
 	// Evidence, never a verdict: the band and the counts stay as they are, and the finding is listed
 	// after the others in its band. Not part of Fingerprint, for the reason Escalation is not.
 	PrivilegeDrop *PrivilegeDrop `json:"privilegeDrop,omitempty"`
+	// BaseUser is the base image that sets a user other than root for an image a finding says runs as
+	// root. Nil on every finding but a Dockerfile's "image user should not be root" whose base is known
+	// to set one. Evidence as PrivilegeDrop is, and it orders the finding the same way.
+	BaseUser *BaseUser `json:"baseUser,omitempty"`
 	// Aliases are the other identifiers the scanner reported for this same finding, beside the one
 	// its rule id carries. retire.js names an advisory's CVEs and its GitHub advisory id together,
 	// and a rule id holds one of them; govulncheck names the Go advisory id beside the CVE or GitHub
@@ -587,6 +591,19 @@ type PrivilegeDrop struct {
 	// `1000:1000` or `$PUID:$PGID`.
 	User string `json:"user"`
 	// File is the script, relative to the repository root, and Line the line of the switch.
+	File string `json:"file"`
+	Line int    `json:"line"`
+}
+
+// BaseUser is the base image of a Dockerfile's final stage, where that image sets a user other than
+// root and the Dockerfile sets none after it. An image takes its user from its base, so one with no
+// USER of its own runs as that user.
+type BaseUser struct {
+	// Image is the base image as the Dockerfile names it.
+	Image string `json:"image"`
+	// User is the user the base image sets.
+	User string `json:"user"`
+	// File is the Dockerfile, relative to the repository root, and Line the line of the FROM.
 	File string `json:"file"`
 	Line int    `json:"line"`
 }

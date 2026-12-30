@@ -126,7 +126,8 @@ Findings in the same step are ordered by [exploitation](prioritization.md#exploi
 on KEV and then one EPSS raised, then by reachability, then by severity and its score.
 
 A Dockerfile finding whose
-[entrypoint already drops root](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root)
+[entrypoint already drops root](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root),
+or whose [base image sets another user](../../internal/scanners/trivy-config.md#images-whose-base-sets-a-user),
 is listed last in its band.
 
 A rule that fires many times is one decision, so its findings share one row, counted beside the
@@ -160,7 +161,8 @@ To order two rows in one list, compare them key by key from the top. The first k
 2. **Priority.** The highest band among the findings the action clears. An action clearing one P1
    outranks one clearing forty P4s, and an action with no band comes after every action with one.
 3. **Root already dropped.** An action whose every finding is a Dockerfile whose
-   [entrypoint starts the application as another user](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root)
+   [entrypoint starts the application as another user](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root),
+   or whose [base image sets one](../../internal/scanners/trivy-config.md#images-whose-base-sets-a-user),
    comes after the rest of its band. Its band and its count are unchanged.
 4. **Exploitation.** An action clearing a finding on CISA's Known Exploited Vulnerabilities (KEV)
    catalog comes first in its band, whether or not KEV raised that finding. Next comes an action
@@ -196,7 +198,8 @@ severity with what adjusted it are also on each finding in `report.json` and `re
 `fixes.upgrade` is in the descriptor.
 
 A Dockerfile finding whose entrypoint drops root carries the script's file and line, and the command
-that drops root, as `privilegeDrop` in `report.json` and `results.sarif`.
+that drops root, as `privilegeDrop` in `report.json` and `results.sarif`. One whose base image sets
+a user other than root carries that image and user as `baseUser`.
 
 ## Two descriptor fields change what is recommended
 
