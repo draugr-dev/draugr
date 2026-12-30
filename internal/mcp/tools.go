@@ -244,7 +244,7 @@ type Finding struct {
 	// The evidence behind the rank, as fields rather than a sentence, so an assistant asked "why is
 	// this P1" or "can we even reach it" answers from what Draugr decided rather than guessing.
 	SeverityFloor string        `json:"severityFloor,omitempty" jsonschema:"the minimum severity this finding's control holds its findings at, present only where it raised the scanner's rating"`
-	Reachability  *Reachability `json:"reachability,omitempty" jsonschema:"whether this project's code reaches the vulnerable code, when a reachability analyzer ran"`
+	Reachability  *Reachability `json:"reachability,omitempty" jsonschema:"whether this project's code, or a program in the image, reaches the vulnerable code, when a reachability analyzer ran"`
 	Shipped       *Shipped      `json:"shipped,omitempty" jsonschema:"the version of this finding's package that each Go binary built from its go.mod installs, when the component declares images"`
 	Escalation    *Escalation   `json:"escalation,omitempty" jsonschema:"the exploitability signal that raised this finding's severity, when one did"`
 	AlsoFoundBy   []string      `json:"alsoFoundBy,omitempty" jsonschema:"other scanners that reported the same flaw; counted once, under this finding"`
@@ -258,7 +258,8 @@ type Reachability struct {
 	RankedAs string   `json:"rankedAs,omitempty" jsonschema:"the severity the finding was ranked at after reachability was applied, when it moved"`
 	Symbols  []string `json:"symbols,omitempty" jsonschema:"the vulnerable functions the analyzer looked for"`
 	Path     []string `json:"path,omitempty" jsonschema:"one call path from this project's code to a vulnerable function, outermost first"`
-	Reason   string   `json:"reason,omitempty" jsonschema:"why an unknown state was not decided, where the analyzer could say"`
+	Programs []string `json:"programs,omitempty" jsonschema:"for a finding in an image, the Go programs in it that were read"`
+	Reason   string   `json:"reason,omitempty" jsonschema:"what the state rests on, where the analyzer could say: why an unknown one was not decided, or that a program in an image does not contain the vulnerable function"`
 }
 
 // Shipped is what the binaries built from a finding's dependency file install of its package.
@@ -628,7 +629,12 @@ func findingFrom(rep sarif.Report, res sarif.Result) Finding {
 	if r := res.Reachability; r != nil {
 		f.Reachability = &Reachability{
 			State: string(r.State), Analyzer: r.Analyzer, Method: r.Method,
-			RankedAs: string(r.RankedAs), Symbols: r.Symbols, Reason: r.Reason,
+			RankedAs: string(r.RankedAs), Symbols: r.Symbols, Programs: r.Programs, Reason: r.Reason,
+		}
+		// Said outright, because "unreachable" alone reads as a claim about calls, and here the function
+		// is not in the program at all.
+		if r.Method == sarif.MethodProgramSymbols && r.State == sarif.ReachabilityUnreachable && r.Reason == "" {
+			f.Reachability.Reason = "no vulnerable function is in " + sarif.ProgramList(r.Programs)
 		}
 		if len(r.Paths) > 0 {
 			for _, fr := range r.Paths[0].Frames {

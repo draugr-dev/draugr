@@ -175,3 +175,20 @@ func TestGoPackageReadsAModuleFromItsPackageURL(t *testing.T) {
 		}
 	}
 }
+
+func TestAFindingAboutAProgramsOwnModuleIsAskedOfThatProgram(t *testing.T) {
+	own := stdlibProgram("bin/a", "sha256:one")
+	own.Packages, own.Root = nil, "pkg:golang/stdlib@v1.24.6"
+	for content, want := range map[string]sarif.ReachabilityState{
+		"without": sarif.ReachabilityUnreachable,
+		// govulncheck may not know which version the program itself is, and then says nothing of it.
+		"silent": sarif.ReachabilityUnknown,
+	} {
+		a, _ := imagePrograms(t, map[string]map[string]string{"sha256:one": {"bin/a": content}})
+		got, unread := a.Verdicts(t.Context(), sarif.ImageContents{Image: "app:1", Binaries: []sarif.Binary{own}},
+			[]sarif.Result{stdlibFinding("CVE-1")})
+		if unread != "" || got[0] == nil || got[0].State != want {
+			t.Errorf("%s: verdict %+v, unread %q, want %s", content, got[0], unread, want)
+		}
+	}
+}

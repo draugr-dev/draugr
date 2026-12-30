@@ -263,7 +263,7 @@ func programsWith(binaries []sarif.Binary, pkg *sarif.Package) []sarif.Binary {
 	}
 	var out []sarif.Binary
 	for _, b := range binaries {
-		if slices.ContainsFunc(b.Packages, func(purl string) bool {
+		if slices.ContainsFunc(append(slices.Clip(b.Packages), b.Root), func(purl string) bool {
 			m, v := goPackage(purl)
 			return strings.EqualFold(m, module) && bareGoVersion(v) == bareGoVersion(version)
 		}) {
