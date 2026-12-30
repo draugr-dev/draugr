@@ -17,6 +17,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/internal/inventory"
 	"github.com/draugr-dev/draugr/internal/manifests"
+	"github.com/draugr-dev/draugr/internal/nonshipping"
 )
 
 // Deployable is one thing a tree builds or deploys: a Dockerfile, a Compose service with a build,
@@ -65,10 +66,6 @@ func (d Deployable) DeployedBy() string {
 	return by
 }
 
-// devContainer is the directory a development container is declared in, by the Development
-// Containers specification. Nothing in it is deployed: an editor or a CI job opens the tree in it.
-const devContainer = ".devcontainer"
-
 // mayNotDeploy says why the deployable declared in the file at rel may not be deployed, or "" where
 // nothing in its path suggests so. A guess from names, so it is written beside the component for the
 // reader to judge rather than acted on: a Dockerfile in `.docker/` is often the production one.
@@ -79,7 +76,7 @@ func mayNotDeploy(rel string) string {
 		}
 	}
 	base := path.Base(rel)
-	if slices.Contains(nameWords(base), "base") && strings.Contains(strings.ToLower(base), "dockerfile") {
+	if slices.Contains(nonshipping.NameWords(base), "base") && strings.Contains(strings.ToLower(base), "dockerfile") {
 		return "may not be deployed: " + OneLine(base) + " is named as a base image that other Dockerfiles build FROM"
 	}
 	return ""
@@ -92,7 +89,7 @@ func mayNotDeploy(rel string) string {
 // may build FROM, and one named knowledge-base only holds the word.
 func baseCaution(root, rel string, dockerfiles []string) string {
 	name := dockerfileName(rel, false)
-	if !slices.Contains(nameWords(path.Base(path.Dir(rel))), "base") {
+	if !slices.Contains(nonshipping.NameWords(path.Base(path.Dir(rel))), "base") {
 		return ""
 	}
 	for _, other := range dockerfiles {
@@ -148,32 +145,10 @@ func profileCaution(profiles []string) string {
 	return "may not be deployed: docker compose up skips it unless " + which + " is active"
 }
 
-// notDeployedWords are the words in a Dockerfile's or Compose file's name that say what it builds is
-// run by CI, tests or evaluations, as a directory of tests says of what is in it.
-var notDeployedWords = []string{"ci", "test", "tests", "e2e", "eval", "evals"}
-
-// nameWords are the words of a file name, split at dots, dashes and underscores, in lower case.
-func nameWords(name string) []string {
-	return strings.FieldsFunc(strings.ToLower(name), func(r rune) bool {
-		return r == '.' || r == '-' || r == '_'
-	})
-}
-
 // notDeployed says why the Dockerfile or Compose file at rel declares nothing deployed, or "" where
-// it may: a file under .devcontainer declares a development container, and one named for CI, tests
-// or evaluations builds what they run. Its build context is then on no deployable, so the root
-// component keeps it and no finding in it is lost.
-func notDeployed(rel string) string {
-	if slices.Contains(strings.Split(path.Dir(rel), "/"), devContainer) {
-		return "a development container is not deployed"
-	}
-	for _, word := range nameWords(path.Base(rel)) {
-		if slices.Contains(notDeployedWords, word) {
-			return "files named for CI, tests or evaluations are not deployed"
-		}
-	}
-	return ""
-}
+// it may (nonshipping.NotDeployed). Its build context is then on no deployable, so the root component
+// keeps it and no finding in it is lost.
+func notDeployed(rel string) string { return nonshipping.NotDeployed(rel) }
 
 // deployedByPrefix opens the comment init writes beside a component's name, which DeployedBy reads
 // back for classify.

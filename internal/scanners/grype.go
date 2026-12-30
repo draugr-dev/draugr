@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/manifests"
 	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/toolexec"
+	"github.com/draugr-dev/draugr/internal/tools"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/tooladapter"
@@ -793,6 +795,8 @@ type grypeDBWarmer struct {
 	openOnce   sync.Once
 	err        error
 	run        func(ctx context.Context, argv []string) ([]byte, error)
+	// lock keeps other Draugr processes out of Grype's cache while this one changes it. Nil takes none.
+	lock func(ctx context.Context) (release func())
 }
 
 // warm runs `grype db update -q` at most once and returns any error (best-effort: callers treat
@@ -807,6 +811,7 @@ func (w *grypeDBWarmer) warm(ctx context.Context) error {
 		if netpolicy.Offline() {
 			return
 		}
+		defer holdCache(ctx, w.lock)()
 		_, w.err = w.run(ctx, []string{"grype", "db", "update", "-q"})
 	})
 	w.open(ctx)
@@ -822,16 +827,27 @@ func (w *grypeDBWarmer) warm(ctx context.Context) error {
 // and reports fewer vulnerabilities than the database holds. `grype db update` leaves such a
 // database in place whenever nothing newer has been published, and offline it is the only
 // database available, so the migration happens here, once, while nothing else has the file open.
+// The lock holds that across Draugr processes too: a second one waits, and finds it migrated.
 //
 // The scans call it rather than relying on warm because an offline run skips the prewarm. A
 // failure here is not reported: the scan that follows reads the same database and quotes what
 // Grype said about it.
 func (w *grypeDBWarmer) open(ctx context.Context) {
 	w.openOnce.Do(func() {
+		defer holdCache(ctx, w.lock)()
 		_, _ = w.run(ctx, []string{"grype", "db", "providers", "-o", "json"})
 	})
 }
 
 // sharedGrypeDB prepares the vulnerability database once per process for both Grype-backed
 // scanners (they share Grype's on-disk cache), so one download serves image and repository scans.
-var sharedGrypeDB = &grypeDBWarmer{run: execGrype}
+var sharedGrypeDB = &grypeDBWarmer{run: execGrype, lock: lockGrypeCache}
+
+// lockGrypeCache holds a lock on Grype's cache across Draugr processes, as lockTrivyCache does on
+// Trivy's. None is taken where there is no grype to run, so that machine gets no cache directory.
+func lockGrypeCache(ctx context.Context) func() {
+	if _, err := exec.LookPath("grype"); err != nil {
+		return func() {}
+	}
+	return lockCache(ctx, tools.GrypeCacheDir(), cacheWait)
+}

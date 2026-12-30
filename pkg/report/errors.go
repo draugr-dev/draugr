@@ -107,6 +107,10 @@ func shortReason(detail string, width int) string {
 	if m := kubeForbidden.FindStringSubmatch(line); m != nil {
 		return truncate(kubeRefusal(m), width)
 	}
+	// A tool that crashed: the word is the reason, and what follows it has colons of its own.
+	if _, crash, ok := strings.Cut(line, ": crashed: "); ok {
+		return truncate("crashed: "+crash, width)
+	}
 	parts := strings.Split(line, ": ")
 	reason := strings.TrimSpace(parts[len(parts)-1])
 	// A registry closes its refusal with a reference for its own logs, "CorrelationId: 5bf38f62-…",

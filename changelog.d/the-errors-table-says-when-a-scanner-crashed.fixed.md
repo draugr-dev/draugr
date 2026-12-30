@@ -1,0 +1,1 @@
+- **The ERRORS table says when a scanner crashed.** Its Why column now reads, for example, `crashed: fatal error: fault (SIGSEGV: segmentation violation)`, where it showed only `segmentation violation)`.

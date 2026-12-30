@@ -42,8 +42,10 @@ headers package built from a source of its own name keeps its band.
 
 **A distribution's lower rating is shown beside the score.** For an operating system package, Draugr
 ranks by the highest CVSS score Trivy reports, and the distribution may rate the same flaw lower for
-the package it built. The finding then says so, such as `Debian rates this flaw low; Red Hat scores it
-9.8`. The HTML report links to the distribution's page for the CVE, where Draugr knows one. A package
+the package it built. The finding then says so, such as `Ubuntu rates this flaw low; Red Hat scores it
+9.8`. For Debian it says `unimportant or low`: Trivy reports both of Debian's words as low, and
+`unimportant` means the flaw does not affect the package Debian built, or is no problem in practice.
+The HTML report links to the distribution's page for the CVE, where Draugr knows one. A package
 with no fix shows the rating on its action too. The priority doesn't change.
 
 **Every Go binary in the image is listed**, with the module its build information names and the

@@ -1448,10 +1448,38 @@ func sortFindings(fs []finding) {
 			return a.repository < b.repository
 		}
 		if a.location != b.location {
-			return a.location < b.location
+			return placeBefore(a.location, b.location)
 		}
 		return a.ruleID < b.ruleID
 	})
+}
+
+// placeBefore orders two locations in one repository, for findings nothing else tells apart. The first
+// is the one a row covering several files names, so it is the file most worth opening.
+//
+// A Dockerfile or Compose file named for CI or tests comes after one that may be deployed. Then the
+// files compare without their lines: compared with them, Dockerfile.e2e:1 sorts before Dockerfile:1,
+// because a dot sorts before a colon.
+func placeBefore(a, b string) bool {
+	fileA, fileB := lineSuffix.ReplaceAllString(a, ""), lineSuffix.ReplaceAllString(b, "")
+	if la, lb := builtForTests(fileA), builtForTests(fileB); la != lb {
+		return lb
+	}
+	if fileA != fileB {
+		return fileA < fileB
+	}
+	return a < b
+}
+
+// builtForTests reports whether file is a Dockerfile or a Compose file that declares nothing
+// deployed. Only those two, whose names say what they build: a source file named for a test may hold
+// the code that ships.
+func builtForTests(file string) bool {
+	words := nonshipping.NameWords(path.Base(file))
+	declares := slices.ContainsFunc(words, func(w string) bool {
+		return w == "dockerfile" || w == "containerfile" || w == "compose"
+	})
+	return declares && nonshipping.NotDeployed(file) != ""
 }
 
 // rankOrder compares two findings on everything sortFindings ranks by before where they are:
