@@ -488,7 +488,10 @@ likelihood = Accuracy × Confidence × Probability / 25
 | `Impact` 2.5 or more | critical | high |
 | `Impact` below 2.5 | medium | low |
 
-Source: Fortify's own computation in fcli,
+This is Fortify's own rating, its confidence included, and Draugr lowers nothing further. Sources: the
+formula from the Fortify SAST 26.4 user guide,
+[Ranking issue severity](https://www.microfocus.com/documentation/fortify-static-code-analyzer-and-tools/2640/sast-ugd-html-26.4.0/issueranking.html),
+and the cutoffs from Fortify's computation in fcli 3.30.0,
 [`VulnFinalizer.java`](https://github.com/fortify/fcli/blob/d3f24cc9763f8889a232a08167f0a1bde31a89da/fcli-core/fcli-common-fpr/src/main/java/com/fortify/cli/common/fpr/processor/VulnFinalizer.java)
 (`deriveFields`), whose four priorities, Critical, High, Medium and Low, are the severities of the
 same names. A value of exactly 2.5 falls in the 2.5-or-more column, as Fortify counts it. A result missing any of the

@@ -374,11 +374,18 @@ const fortifyHigh = 2.5
 const fortifyTolerance = 1e-9
 
 // fortifyRating is Fortify's priority for a result of Fortify Static Code Analyzer, from the rule's
-// Impact, Accuracy and Probability and the result's Confidence, as Fortify computes it
-// (fcli-core/fcli-common-fpr/src/main/java/com/fortify/cli/common/fpr/processor/VulnFinalizer.java,
-// deriveFields, in github.com/fortify/fcli):
+// Impact, Accuracy and Probability and the result's Confidence. The whole of it is Fortify's, the
+// confidence included, and nothing here lowers it further. Fortify SAST 26.4's user guide, "Ranking
+// issue severity"
+// (https://www.microfocus.com/documentation/fortify-static-code-analyzer-and-tools/2640/sast-ugd-html-26.4.0/issueranking.html):
 //
-//	likelihood = Accuracy × Confidence × Probability / 25
+//	"An issue is classified as Critical, High, Medium, or Low based on the Impact and Likelihood."
+//	"Likelihood = (Accuracy × Probability × Confidence) / 25"
+//
+// The cutoffs are from Fortify's fcli 3.30.0
+// (https://github.com/fortify/fcli/blob/v3.30.0/fcli-core/fcli-common-fpr/src/main/java/com/fortify/cli/common/fpr/processor/VulnFinalizer.java,
+// deriveFields):
+//
 //	Impact ≥ 2.5, likelihood ≥ 2.5: Critical
 //	Impact ≥ 2.5, likelihood < 2.5: High
 //	Impact < 2.5, likelihood ≥ 2.5: Medium
