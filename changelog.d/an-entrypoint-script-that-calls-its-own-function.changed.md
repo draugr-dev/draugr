@@ -1,0 +1,1 @@
+- **An entrypoint script that calls its own functions can now show that it drops root.** Draugr reads what each function runs. A script that prepares a volume or a group in one, then starts the application with `gosu` or `su-exec`, is named on the `DS-0002` finding instead of being told to add `USER`, which can break it.

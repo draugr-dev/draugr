@@ -121,8 +121,11 @@ Draugr records the line only when all of these hold:
 - Before the drop, a start as root runs only shell builtins and setup commands that return: file
   utilities such as `chown`, `mkdir` and `cp`, user tools such as `adduser` and `usermod`, and a drop
   command that runs a step as the user. Any other program might stay running as root beside the
-  application, and so does anything sent to the background, sourced with `.`, or called through a
-  shell function.
+  application, and so does anything sent to the background or sourced with `.`.
+- A call to one of the script's own functions is read as the function's body, under the same rules.
+  The function has to be defined once, at the top level of the script and before the call, and not
+  removed with `unset`. A function that calls itself, or that drops to a user its caller passes in,
+  is not read.
 
 A script that cannot be read, a drop on only some of root's paths, or a drop to root leaves the
 finding without the line, ranked with the rest of its band. Draugr does not read supervisord.conf,
