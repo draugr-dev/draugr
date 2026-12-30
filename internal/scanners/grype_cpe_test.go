@@ -274,10 +274,7 @@ func TestOnePackageMatchedTwoWaysIsNotACPEMatch(t *testing.T) {
 		var g grypeMatch
 		g.Vulnerability.ID = "CVE-2023-36826"
 		g.Artifact.Name, g.Artifact.Version, g.Artifact.Type = "sentry", "9.6.0", "dart-pub"
-		g.Artifact.Locations = []struct {
-			Path       string `json:"path"`
-			AccessPath string `json:"accessPath"`
-		}{{Path: "/pubspec.lock"}}
+		g.Artifact.Locations = []grypeLocation{{Path: "/pubspec.lock"}}
 		g.MatchDetails = []grypeMatchDetail{{Type: kind, Matcher: "stock-matcher"}}
 		return g
 	}

@@ -50,7 +50,12 @@ type findingAt struct {
 
 // imageWork is one image, and the findings that are about a Go package in it.
 type imageWork struct {
+	// contents are the programs every scanner of the image named. Each names some the other leaves out,
+	// and a finding is settled only by reading all that hold its package.
 	contents sarif.ImageContents
+	// scanners are the ones that named programs. A finding from any other may be about a program
+	// nobody listed.
+	scanners map[string]bool
 	at       []findingAt
 	findings []sarif.Result
 	verdicts []*sarif.Reachability
@@ -71,17 +76,24 @@ func (e *Engine) applyImagePrograms(ctx context.Context, controls map[string]plu
 		return false, nil
 	}
 	images := map[string]*imageWork{}
-	for _, cr := range controls {
-		for _, c := range cr.Report.Images {
-			if len(c.Binaries) > 0 && images[c.Image] == nil {
-				images[c.Image] = &imageWork{contents: c}
+	for _, name := range slices.Sorted(maps.Keys(controls)) {
+		for _, c := range controls[name].Report.Images {
+			if len(c.Binaries) == 0 {
+				continue
 			}
+			w := images[c.Image]
+			if w == nil {
+				w = &imageWork{contents: sarif.ImageContents{Image: c.Image}, scanners: map[string]bool{}}
+				images[c.Image] = w
+			}
+			w.scanners[c.Scanner] = true
+			w.contents.Binaries = addPrograms(w.contents.Binaries, c.Binaries)
 		}
 	}
 	for _, name := range slices.Sorted(maps.Keys(controls)) {
 		for i, res := range controls[name].Report.Results {
 			w := images[res.Image]
-			if w == nil || res.Reachability != nil || res.Package == nil || purlType(res.Package.PURL) != golangPURLType {
+			if w == nil || !w.scanners[res.Scanner] || res.Reachability != nil || res.Package == nil || purlType(res.Package.PURL) != golangPURLType {
 				continue
 			}
 			w.at = append(w.at, findingAt{name, i})
@@ -139,6 +151,27 @@ func (e *Engine) applyImagePrograms(ctx context.Context, controls map[string]plu
 		controls[name] = cr
 	}
 	return true, unread
+}
+
+// addPrograms adds to programs those of more, joining what two scanners say of one program.
+func addPrograms(programs, more []sarif.Binary) []sarif.Binary {
+	for _, b := range more {
+		i := slices.IndexFunc(programs, func(p sarif.Binary) bool { return p.Path == b.Path && p.Layer == b.Layer })
+		if i < 0 {
+			b.Packages = slices.Clone(b.Packages)
+			programs = append(programs, b)
+			continue
+		}
+		if programs[i].Root == "" {
+			programs[i].Root = b.Root
+		}
+		for _, p := range b.Packages {
+			if !slices.Contains(programs[i].Packages, p) {
+				programs[i].Packages = append(programs[i].Packages, p)
+			}
+		}
+	}
+	return programs
 }
 
 // programVerdicts are the verdicts on one image's findings, from the cache where an earlier run read

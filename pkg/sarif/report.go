@@ -8,6 +8,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
@@ -2289,10 +2290,21 @@ func ProvesAbsence(method string) bool {
 
 // ProgramList names the programs a sentence is about, cut to the first where there are many.
 func ProgramList(paths []string) string {
-	if len(paths) <= 2 {
-		return english.And(paths)
+	if len(paths) > 2 {
+		return fmt.Sprintf("%s and %d other programs", ProgramName(paths[0]), len(paths)-1)
 	}
-	return fmt.Sprintf("%s and %d other programs", paths[0], len(paths)-1)
+	names := make([]string, len(paths))
+	for i, p := range paths {
+		names[i] = ProgramName(p)
+	}
+	return english.And(names)
+}
+
+// ProgramName is a program's path as a sentence prints it. Whoever built the image chose the path, and
+// the sentence goes to a terminal and into a pull request comment, so what either would act on, such
+// as an escape sequence or a link, is percent-encoded. A usual path is unchanged.
+func ProgramName(path string) string {
+	return (&url.URL{Path: path}).EscapedPath()
 }
 
 // StrongerThan reports whether r claims more exposure than other, which is the verdict to keep where

@@ -128,6 +128,18 @@ func TestListsGoFunctionsTellsAStrippedProgram(t *testing.T) {
 			t.Errorf("built with %q: %v, %v; want %v", ldflags, got, err, want)
 		}
 	}
+	small := filepath.Join(dir, "program32")
+	cmd := exec.Command("go", "build", "-o", small, src) // #nosec G204 -- the test's own source
+	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=386", "CGO_ENABLED=0", "GOFLAGS=")
+	if msg, err := cmd.CombinedOutput(); err != nil {
+		t.Fatalf("build for 32 bits: %v\n%s", err, msg)
+	}
+	if got, err := listsGoFunctions(small); err != nil || !got {
+		t.Errorf("a 32-bit program: %v, %v; want its functions listed", got, err)
+	}
+	if _, err := listsGoFunctions(filepath.Join(dir, "gone")); err == nil {
+		t.Error("a missing file was read")
+	}
 	if _, err := listsGoFunctions(src); err == nil {
 		t.Error("a file that is no program was read as one")
 	}

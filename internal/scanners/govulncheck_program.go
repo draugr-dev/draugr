@@ -1,8 +1,6 @@
 package scanners
 
 import (
-	"debug/elf"
-	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -177,24 +175,3 @@ func newProgramFlaw(module, version, id string) programFlaw {
 // bareGoVersion is a module version without its leading v, which Trivy and govulncheck do not
 // always agree on for the standard library.
 func bareGoVersion(v string) string { return strings.TrimPrefix(v, "v") }
-
-// listsGoFunctions reports whether govulncheck can list the functions of the program at file, by
-// the test it makes itself: a symbol table, and the table of functions beside it.
-//
-// Only ELF, because the programs come out of Linux images. Anything else is an error, and the
-// caller says the program was not read.
-func listsGoFunctions(file string) (bool, error) {
-	f, err := elf.Open(file)
-	if err != nil {
-		return false, err
-	}
-	defer func() { _ = f.Close() }()
-	if _, err := f.Symbols(); errors.Is(err, elf.ErrNoSymbols) {
-		return false, nil
-	} else if err != nil {
-		return false, err
-	}
-	return slices.ContainsFunc(f.Sections, func(s *elf.Section) bool {
-		return s.Name == ".gopclntab" || s.Name == ".data.rel.ro.gopclntab"
-	}), nil
-}

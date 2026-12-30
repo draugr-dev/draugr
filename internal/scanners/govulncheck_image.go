@@ -23,7 +23,11 @@ const imageProgramTime = 5 * time.Minute
 
 // imageProgramLimits bound what is read of a layer. Published images carry layers of a few hundred
 // megabytes and Go programs under a hundred, so these stop an archive built to fill the disk.
-var imageProgramLimits = registry.Limits{Download: 1 << 30, Unpacked: 4 << 30, File: 512 << 20}
+var imageProgramLimits = registry.Limits{Download: 1 << 30, Unpacked: 4 << 30, File: 512 << 20, Files: 1 << 30}
+
+// programAt is a program by the layer that holds it, since two layers can hold different files at one
+// path.
+type programAt struct{ layer, path string }
 
 // layerReader writes named files out of one of an image's layers (registry.Image.Extract).
 type layerReader interface {
@@ -96,7 +100,7 @@ func (a *ImagePrograms) Verdicts(ctx context.Context, image sarif.ImageContents,
 
 // read runs govulncheck over each wanted program and returns what it said, by the program's path. A
 // layer or a program that could not be read is left out, and is in the error.
-func (a *ImagePrograms) read(ctx context.Context, image string, wanted map[string][]string) (map[string]goProgram, error) {
+func (a *ImagePrograms) read(ctx context.Context, image string, wanted map[string][]string) (map[programAt]goProgram, error) {
 	if netpolicy.Offline() {
 		return nil, errors.New("not read, because " + netpolicy.Because())
 	}
@@ -108,7 +112,7 @@ func (a *ImagePrograms) read(ctx context.Context, image string, wanted map[strin
 	if err != nil {
 		return nil, err
 	}
-	out := map[string]goProgram{}
+	out := map[programAt]goProgram{}
 	var errs []error
 	for layer, paths := range wanted {
 		if err := a.readLayer(ctx, img, db.url, layer, paths, out); err != nil {
@@ -120,9 +124,9 @@ func (a *ImagePrograms) read(ctx context.Context, image string, wanted map[strin
 	return out, errors.Join(errs...)
 }
 
-func (a *ImagePrograms) readLayer(ctx context.Context, img layerReader, db, layer string, paths []string, out map[string]goProgram) error {
+func (a *ImagePrograms) readLayer(ctx context.Context, img layerReader, db, layer string, paths []string, out map[programAt]goProgram) error {
 	if layer == "" {
-		return fmt.Errorf("the image scan did not say which layer holds %s", english.And(paths))
+		return fmt.Errorf("the image scan did not say which layer holds %s", sarif.ProgramList(paths))
 	}
 	// Removed after each layer, so the disk holds one layer's programs at a time.
 	dir, err := os.MkdirTemp("", "draugr-programs-*")
@@ -138,15 +142,15 @@ func (a *ImagePrograms) readLayer(ctx context.Context, img layerReader, db, laye
 	for _, path := range paths {
 		file, ok := files[path]
 		if !ok {
-			errs = append(errs, fmt.Errorf("%s is not in the layer the image scan named", path))
+			errs = append(errs, fmt.Errorf("%s is not in the layer the image scan named", sarif.ProgramName(path)))
 			continue
 		}
 		p, err := a.readProgram(ctx, db, path, dir, file)
 		if err != nil {
-			errs = append(errs, fmt.Errorf("%s: %w", path, err))
+			errs = append(errs, fmt.Errorf("%s: %w", sarif.ProgramName(path), err))
 			continue
 		}
-		out[path] = p
+		out[programAt{layer, path}] = p
 	}
 	return errors.Join(errs...)
 }
@@ -169,7 +173,7 @@ func (a *ImagePrograms) readProgram(ctx context.Context, db, path, dir, file str
 
 // programVerdict is what the programs linked with a finding's package say about it, or nil where one
 // of them was not read and none of the others settles it.
-func programVerdict(linked []sarif.Binary, read map[string]goProgram, f sarif.Result) *sarif.Reachability {
+func programVerdict(linked []sarif.Binary, read map[programAt]goProgram, f sarif.Result) *sarif.Reachability {
 	if len(linked) == 0 {
 		return nil
 	}
@@ -178,7 +182,7 @@ func programVerdict(linked []sarif.Binary, read map[string]goProgram, f sarif.Re
 	verdict := &sarif.Reachability{Analyzer: govulncheckScanner, Method: sarif.MethodProgramSymbols}
 	missing := false
 	for _, b := range linked {
-		p, ok := read[b.Path]
+		p, ok := read[programAt{b.Layer, b.Path}]
 		missing = missing || !ok
 		if !ok {
 			p = goProgram{Path: b.Path}
@@ -226,7 +230,10 @@ func undecidedProgram(programs []goProgram, flaws []programFlaw) string {
 	switch {
 	case len(unlisted) > 0:
 		slices.Sort(unlisted)
-		return sarif.ProgramList(unlisted) + " " + english.Choose(len(unlisted), "is ", "are ") + reason
+		if len(unlisted) > 1 {
+			return sarif.ProgramList(unlisted) + " are " + strings.ReplaceAll(reason, "its ", "their ")
+		}
+		return sarif.ProgramList(unlisted) + " is " + reason
 	case !answered:
 		return "govulncheck has no answer for this advisory"
 	}

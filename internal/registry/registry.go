@@ -116,10 +116,45 @@ func (c *Client) credential(ctx context.Context, host string) (Credential, error
 }
 
 func (c *Client) http() *http.Client {
+	client := http.Client{Transport: http.DefaultTransport}
 	if c.HTTP != nil {
-		return c.HTTP
+		client = *c.HTTP
 	}
-	return &http.Client{Transport: http.DefaultTransport}
+	if client.CheckRedirect == nil {
+		client.CheckRedirect = checkRedirect
+	}
+	return &client
+}
+
+// checkRedirect keeps a credential from following a redirect off the service it is for. net/http
+// drops it on another domain, and keeps it for a subdomain, for another port of the host, and from
+// https to http, where it would cross the network in the clear.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	from, to := via[0].URL, req.URL
+	upgraded := from.Scheme == "http" && to.Scheme == "https" && from.Hostname() == to.Hostname()
+	if !upgraded && (from.Scheme != to.Scheme || from.Host != to.Host) {
+		req.Header.Del("Authorization")
+	}
+	return nil
+}
+
+// do sends a request. Its error names the registry and not the address, because a registry answers a
+// blob request with a redirect to storage whose address carries a signature: whoever reads the error,
+// in a report or a pull request comment, could fetch the layer with it.
+func (c *Client) do(req *http.Request) (*http.Response, error) {
+	resp, err := c.http().Do(req)
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		cause := ue.Err
+		if strings.Contains(cause.Error(), "Location header") {
+			cause = errors.New("it answered with a redirect that cannot be followed")
+		}
+		return nil, fmt.Errorf("request to %s: %w", req.URL.Host, cause)
+	}
+	return resp, err
 }
 
 // manifest asks for the manifest with a HEAD request, so no body is transferred, and returns the
@@ -134,7 +169,7 @@ func (c *Client) manifest(ctx context.Context, scheme string, r Reference, authz
 	if authz != "" {
 		req.Header.Set("Authorization", authz)
 	}
-	resp, err := c.http().Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return 0, "", err
 	}
@@ -207,7 +242,7 @@ func (c *Client) token(ctx context.Context, params map[string]string, r Referenc
 	if err != nil {
 		return "", fmt.Errorf("token request: %w", err)
 	}
-	resp, err := c.http().Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return "", err
 	}
@@ -221,7 +256,7 @@ func (c *Client) token(ctx context.Context, params map[string]string, r Referenc
 		Token       string `json:"token"`
 		AccessToken string `json:"access_token"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+	if err := json.NewDecoder(&bounded{r: resp.Body, left: maxDocument, limit: maxDocument}).Decode(&body); err != nil {
 		return "", fmt.Errorf("read the token response: %w", err)
 	}
 	if body.Token != "" {

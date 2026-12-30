@@ -91,6 +91,8 @@ func TestAnImagesProgramsDecideItsGoFindings(t *testing.T) {
 			sarif.ReachabilityUnknown, "bin/b contains the vulnerable function", []string{"bin/b"}},
 		"one of two is stripped": {map[string]string{"bin/a": "without", "bin/b": "stripped"}, "CVE-1",
 			sarif.ReachabilityUnknown, "bin/b is stripped of its symbol table, so its functions cannot be listed", []string{"bin/a", "bin/b"}},
+		"both are stripped": {map[string]string{"bin/a": "stripped", "bin/b": "stripped"}, "CVE-1",
+			sarif.ReachabilityUnknown, "bin/a and bin/b are stripped of their symbol table, so their functions cannot be listed", []string{"bin/a", "bin/b"}},
 		"the advisory names no function": {map[string]string{"bin/a": "without"}, "CVE-3",
 			sarif.ReachabilityUnknown, "the advisory names no function", []string{"bin/a"}},
 		"govulncheck says nothing of it": {map[string]string{"bin/a": "silent"}, "CVE-1",
@@ -189,6 +191,23 @@ func TestAFindingAboutAProgramsOwnModuleIsAskedOfThatProgram(t *testing.T) {
 			[]sarif.Result{stdlibFinding("CVE-1")})
 		if unread != "" || got[0] == nil || got[0].State != want {
 			t.Errorf("%s: verdict %+v, unread %q, want %s", content, got[0], unread, want)
+		}
+	}
+}
+
+// Whoever built the image chose the path, and these sentences go to a terminal and a comment.
+func TestAProgramsPathIsPrintedWithoutWhatATerminalOrAPageWouldActOn(t *testing.T) {
+	const path = "bin/\x1b[2J[here](http://x)`|\n# a"
+	a, _ := imagePrograms(t, map[string]map[string]string{"sha256:one": {path: "with", "bin/plain+1.2": "with"}, "sha256:two": {}})
+	img := sarif.ImageContents{Image: "app:1", Binaries: []sarif.Binary{stdlibProgram(path, "sha256:one"), stdlibProgram("bin/plain+1.2", "sha256:one"),
+		stdlibProgram(path, "sha256:two"), stdlibProgram(path, "")}}
+	got, unread := a.Verdicts(t.Context(), img, []sarif.Result{stdlibFinding("CVE-1")})
+	if got[0] == nil || !strings.Contains(got[0].Reason, "bin/plain+1.2") {
+		t.Fatalf("verdict %+v, want the plain path named as it is", got[0])
+	}
+	for _, said := range []string{got[0].Reason, unread} {
+		if said == "" || strings.ContainsAny(said, "\x1b[]`|\n#") {
+			t.Errorf("%q is empty or carries the path's markup", said)
 		}
 	}
 }

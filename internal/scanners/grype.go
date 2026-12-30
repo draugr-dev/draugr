@@ -303,7 +303,37 @@ func grypeRepoPaths(results []sarif.Result, dir string) {
 // wrote it, because imageRefLocations replaces it with the image reference afterwards. Grype ran in
 // the working directory, so that is where its configuration was read from.
 func parseGrypeImageSARIF(out []byte, _ plugin.Target, _ plugin.Config) (sarif.Report, error) {
-	return parseGrypeSARIF(out, "")
+	report, doc, err := parseGrypeReports(out, "")
+	if err != nil {
+		return sarif.Report{}, err
+	}
+	if programs := grypeImagePrograms(doc); len(programs) > 0 {
+		report.Images = []sarif.ImageContents{{Scanner: "grype", Binaries: programs, Matched: true}}
+	}
+	return report, nil
+}
+
+// grypeImagePrograms are the programs Grype's Go matches are about, each with the modules matched in
+// it. Trivy's list leaves out a program an operating system package installed, and Grype's findings
+// include those.
+func grypeImagePrograms(doc grypeDoc) []sarif.Binary {
+	var out []sarif.Binary
+	for _, m := range slices.Concat(doc.Matches, doc.IgnoredMatches) {
+		if !strings.HasPrefix(m.Artifact.PURL, "pkg:golang/") {
+			continue
+		}
+		for _, l := range m.Artifact.Locations {
+			p := strings.TrimPrefix(l.Path, "/")
+			i := slices.IndexFunc(out, func(b sarif.Binary) bool { return b.Path == p && b.Layer == l.LayerID })
+			if i < 0 {
+				i, out = len(out), append(out, sarif.Binary{Path: p, Layer: l.LayerID})
+			}
+			if !slices.Contains(out[i].Packages, m.Artifact.PURL) {
+				out[i].Packages = append(out[i].Packages, m.Artifact.PURL)
+			}
+		}
+	}
+	return out
 }
 
 // parseGrypeSARIF reads the two reports one Grype run wrote, from the output
@@ -324,22 +354,28 @@ func parseGrypeImageSARIF(out []byte, _ plugin.Target, _ plugin.Config) (sarif.R
 // correlated with another scanner's copy nor matched by a VEX statement, which is the honest outcome
 // for a finding whose package Draugr cannot name, and better than naming the wrong one.
 func parseGrypeSARIF(out []byte, dir string) (sarif.Report, error) {
+	report, _, err := parseGrypeReports(out, dir)
+	return report, err
+}
+
+// parseGrypeReports is parseGrypeSARIF, with the JSON report it read.
+func parseGrypeReports(out []byte, dir string) (sarif.Report, grypeDoc, error) {
 	reports, err := readGrypeReports(out)
 	if err != nil {
-		return sarif.Report{}, err
+		return sarif.Report{}, grypeDoc{}, err
 	}
 	report, err := sarif.FromSARIF(reports.SARIF)
 	if err != nil {
-		return sarif.Report{}, err
+		return sarif.Report{}, grypeDoc{}, err
 	}
 	var doc grypeDoc
 	if err := json.Unmarshal(reports.JSON, &doc); err != nil {
-		return sarif.Report{}, fmt.Errorf("read its JSON report: %w", err)
+		return sarif.Report{}, grypeDoc{}, fmt.Errorf("read its JSON report: %w", err)
 	}
 	if err := withGrypeJSON(&report, reports.SARIF, doc, func() []grypeRuleFile { return grypeConfigRules(dir) }); err != nil {
-		return sarif.Report{}, err
+		return sarif.Report{}, grypeDoc{}, err
 	}
-	return report, nil
+	return report, doc, nil
 }
 
 // withGrypeJSON adds to report, read from sarifOut, what one Grype run's JSON report, doc, says and

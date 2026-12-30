@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"reflect"
 	"testing"
 
 	"github.com/draugr-dev/draugr/pkg/cache"
@@ -16,12 +17,14 @@ type fakePrograms struct {
 	unread  string
 	version string
 	asked   []string
+	given   []sarif.Binary
 }
 
 func (*fakePrograms) Analyzer() string                 { return "govulncheck" }
 func (f *fakePrograms) Version(context.Context) string { return f.version }
 func (f *fakePrograms) Verdicts(_ context.Context, image sarif.ImageContents, findings []sarif.Result) ([]*sarif.Reachability, string) {
 	f.asked = append(f.asked, image.Image)
+	f.given = image.Binaries
 	out := make([]*sarif.Reachability, len(findings))
 	for i := range out {
 		out[i] = f.verdict
@@ -148,5 +151,41 @@ func TestAReadingOfAnImagesProgramsIsKept(t *testing.T) {
 	w := &imageWork{contents: sarif.ImageContents{Binaries: []sarif.Binary{{Path: "bin/a"}}}}
 	if key := programsKey("b", "1", w); key != "" {
 		t.Error("a program with no layer digest has a key, so another image's reading could answer for it")
+	}
+}
+
+// Each scanner names programs the other leaves out, and a finding read against only some of the
+// programs holding its package would be lowered by the ones that were read.
+func TestAFindingIsReadAgainstTheProgramsOfEveryScanner(t *testing.T) {
+	const stdlib = "pkg:golang/stdlib@v1.24.6"
+	goPkg := &sarif.Package{Name: "stdlib", PURL: stdlib}
+	finding := func(scanner string) sarif.Result {
+		return sarif.Result{RuleID: "CVE-1", Image: "app:1", Scanner: scanner, Level: sarif.LevelError, Package: goPkg}
+	}
+	controls := map[string]plugin.ControlResult{"images": {Report: sarif.Report{
+		Images: []sarif.ImageContents{
+			{Image: "app:1", Scanner: "trivy", Binaries: []sarif.Binary{{Path: "bin/a", Layer: "sha256:one", Packages: []string{stdlib}}}},
+			{Image: "app:1", Scanner: "grype", Matched: true, Binaries: []sarif.Binary{
+				{Path: "bin/a", Layer: "sha256:one", Root: "pkg:golang/example.com/a", Packages: []string{stdlib, "pkg:golang/x@v1"}},
+				{Path: "bin/packaged", Layer: "sha256:one", Packages: []string{stdlib}}}},
+		},
+		Results: []sarif.Result{finding("trivy"), finding("grype"), finding("other")},
+	}}}
+	programs := &fakePrograms{verdict: &sarif.Reachability{State: sarif.ReachabilityUnreachable, Analyzer: "govulncheck"}}
+	New(NewRegistry(), WithImagePrograms(programs), WithPrioritization(rankByReachability)).
+		applyImagePrograms(t.Context(), controls, withAnalyzer("govulncheck"))
+	want := []sarif.Binary{
+		{Path: "bin/a", Layer: "sha256:one", Root: "pkg:golang/example.com/a", Packages: []string{stdlib, "pkg:golang/x@v1"}},
+		{Path: "bin/packaged", Layer: "sha256:one", Packages: []string{stdlib}},
+	}
+	if len(programs.asked) != 1 || !reflect.DeepEqual(programs.given, want) {
+		t.Errorf("asked %v of %+v, want one reading of %+v", programs.asked, programs.given, want)
+	}
+	rs := controls["images"].Report.Results
+	if rs[0].Reachability == nil || rs[1].Reachability == nil {
+		t.Error("a scanner that names its programs got no verdict")
+	}
+	if rs[2].Reachability != nil {
+		t.Error("a finding was lowered though its scanner names no program")
 	}
 }

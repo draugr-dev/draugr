@@ -199,10 +199,7 @@ func TestGrypeSARIFOfFollowsGrypesRulesForEachMatch(t *testing.T) {
 		doc.Source.Target = json.RawMessage(c.target)
 		var m grypeMatch
 		if c.location != "" {
-			m.Artifact.Locations = append(m.Artifact.Locations, struct {
-				Path       string `json:"path"`
-				AccessPath string `json:"accessPath"`
-			}{Path: c.location})
+			m.Artifact.Locations = append(m.Artifact.Locations, grypeLocation{Path: c.location})
 		}
 		if got := grypePackagePath(m, grypeInputPath(doc)); got != c.want {
 			t.Errorf("target %s, location %q: %q, want %q", c.target, c.location, got, c.want)

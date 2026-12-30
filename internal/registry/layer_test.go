@@ -9,6 +9,8 @@ import (
 	"encoding/hex"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -19,7 +21,7 @@ import (
 
 var linux = Platform{"linux", "amd64"}
 
-var roomy = Limits{Download: 1 << 20, Unpacked: 1 << 20, File: 1 << 20}
+var roomy = Limits{Download: 1 << 20, Unpacked: 1 << 20, File: 1 << 20, Files: 1 << 20}
 
 func digestOf(b []byte) string {
 	sum := sha256.Sum256(b)
@@ -75,7 +77,9 @@ type imageServer struct {
 	content map[string][]byte // "manifests/1.0", "blobs/sha256:…"
 	expire  int               // answer 401 to this many requests that carry a token
 	tokens  int
-	srv     *httptest.Server
+	// redirect is where a request for a path is sent instead of being answered.
+	redirect map[string]string
+	srv      *httptest.Server
 }
 
 func newImageServer(t *testing.T) *imageServer {
@@ -95,6 +99,11 @@ func newImageServer(t *testing.T) *imageServer {
 		if refuse {
 			w.Header().Set("WWW-Authenticate", `Bearer realm="`+s.srv.URL+`/token"`)
 			w.WriteHeader(http.StatusUnauthorized)
+			return
+		}
+		if to := s.redirect[strings.TrimPrefix(req.URL.Path, "/v2/acme/web/")]; to != "" {
+			w.Header().Set("Location", to)
+			w.WriteHeader(http.StatusTemporaryRedirect)
 			return
 		}
 		body, ok := s.content[strings.TrimPrefix(req.URL.Path, "/v2/acme/web/")]
@@ -226,9 +235,10 @@ func TestExtractRefusesALayerPastALimit(t *testing.T) {
 	raw := tarOf(t, entry{name: "app", body: strings.Repeat("a", 64<<10)})
 	stored := gzipped(t, raw)
 	for name, limits := range map[string]Limits{
-		"download": {Download: int64(len(stored)) - 1, Unpacked: 1 << 20, File: 1 << 20},
-		"unpacked": {Download: 1 << 20, Unpacked: 32 << 10, File: 1 << 20},
-		"file":     {Download: 1 << 20, Unpacked: 1 << 20, File: 1 << 10},
+		"download": {Download: int64(len(stored)) - 1, Unpacked: 1 << 20, File: 1 << 20, Files: 1 << 20},
+		"unpacked": {Download: 1 << 20, Unpacked: 32 << 10, File: 1 << 20, Files: 1 << 20},
+		"together": {Download: 1 << 20, Unpacked: 1 << 20, File: 1 << 20, Files: 1 << 10},
+		"file":     {Download: 1 << 20, Unpacked: 1 << 20, File: 1 << 10, Files: 1 << 20},
 	} {
 		t.Run(name, func(t *testing.T) {
 			s := newImageServer(t)
@@ -251,7 +261,7 @@ func TestExtractHoldsTheDownloadToItsLimitWhateverTheManifestSays(t *testing.T) 
 	s.image(t, "1.0", [2][]byte{raw, raw})
 	img := s.open(t, "1.0")
 	img.Layers[0].Size = 1
-	_, err := img.Extract(context.Background(), digestOf(raw), []string{"app"}, t.TempDir(), Limits{Download: 1 << 10, Unpacked: 1 << 20, File: 1 << 20})
+	_, err := img.Extract(context.Background(), digestOf(raw), []string{"app"}, t.TempDir(), Limits{Download: 1 << 10, Unpacked: 1 << 20, File: 1 << 20, Files: 1 << 20})
 	if !errors.Is(err, ErrLimit) {
 		t.Errorf("err = %v, want ErrLimit", err)
 	}
@@ -349,5 +359,140 @@ func TestOpenSaysWhyAnImageCannotBeRead(t *testing.T) {
 	broken := &Client{Credential: func(context.Context, string) (Credential, error) { return Credential{}, errors.New("helper failed") }}
 	if _, err := broken.Open(context.Background(), s.ref("1.0"), linux); err == nil || !strings.Contains(err.Error(), "helper failed") {
 		t.Errorf("err = %v, want the credential's failure", err)
+	}
+}
+
+// Every copy of a repeated path is written, so each counts.
+func TestARepeatedPathCountsEachTimeItIsWritten(t *testing.T) {
+	body := strings.Repeat("a", 4<<10)
+	raw := tarOf(t, entry{name: "app", body: body}, entry{name: "app", body: body}, entry{name: "app", body: body})
+	s := newImageServer(t)
+	s.image(t, "1.0", [2][]byte{raw, raw})
+	limits := roomy
+	limits.Files = 10 << 10
+	if _, err := s.open(t, "1.0").Extract(t.Context(), digestOf(raw), []string{"app"}, t.TempDir(), limits); !errors.Is(err, ErrLimit) {
+		t.Errorf("err = %v, want ErrLimit", err)
+	}
+}
+
+// A sparse entry declares a length the archive does not hold, so it is refused by kind.
+func TestASparseFileIsRefused(t *testing.T) {
+	for name, h := range map[string]*tar.Header{
+		"old GNU": {Typeflag: tar.TypeGNUSparse},
+		"PAX":     {Typeflag: tar.TypeReg, PAXRecords: map[string]string{"GNU.sparse.realsize": "1099511627776"}},
+	} {
+		if !sparse(h) {
+			t.Errorf("%s: not seen as sparse", name)
+		}
+	}
+	if sparse(&tar.Header{Typeflag: tar.TypeReg, PAXRecords: map[string]string{"mtime": "1"}}) {
+		t.Error("an ordinary file is taken for a sparse one")
+	}
+
+	// archive/tar writes no sparse entry, so an ordinary header is turned into one: 1 MiB, all hole.
+	raw := tarOf(t, entry{name: "app", body: ""})
+	copy(raw[257:265], "ustar  \x00")
+	raw[156] = tar.TypeGNUSparse
+	copy(raw[386:], "00004000000\x0000000000000\x00") // one part, of no length, at the end
+	copy(raw[483:], "00004000000\x00")                // the length once written
+	copy(raw[148:156], "        ")
+	sum := 0
+	for _, b := range raw[:512] {
+		sum += int(b)
+	}
+	copy(raw[148:156], fmt.Sprintf("%06o\x00 ", sum))
+	if h, err := tar.NewReader(bytes.NewReader(raw)).Next(); err != nil || h.Size != 1<<20 {
+		t.Fatalf("header %+v, %v; want a sparse file of 1 MiB", h, err)
+	}
+	s := newImageServer(t)
+	s.image(t, "1.0", [2][]byte{raw, raw})
+	dir := t.TempDir()
+	if _, err := s.open(t, "1.0").Extract(t.Context(), digestOf(raw), []string{"app"}, dir, roomy); err == nil || !strings.Contains(err.Error(), "sparse") {
+		t.Errorf("err = %v, want the sparse file refused", err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Error("a sparse file was written")
+	}
+}
+
+// The config says which content a layer holds, and an image's author writes the config.
+func TestALayerThatIsNotTheOneTheConfigNamesIsRefused(t *testing.T) {
+	scanned, other := tarOf(t, entry{name: "app", body: "a"}), tarOf(t, entry{name: "app", body: "b"})
+	s := newImageServer(t)
+	s.image(t, "1.0", [2][]byte{scanned, gzipped(t, other)})
+	dir := t.TempDir()
+	if _, err := s.open(t, "1.0").Extract(t.Context(), digestOf(scanned), []string{"app"}, dir, roomy); err == nil || !strings.Contains(err.Error(), "digest") {
+		t.Errorf("err = %v, want the layer refused", err)
+	}
+	if left, _ := os.ReadDir(dir); len(left) != 0 {
+		t.Error("a program from another layer was left behind")
+	}
+}
+
+func TestExtractStopsWhenItsTimeIsUp(t *testing.T) {
+	raw := tarOf(t, entry{name: "app", body: "a"})
+	ctx, cancel := context.WithCancel(t.Context())
+	cancel()
+	if _, err := extract(ctx, bytes.NewReader(raw), io.Discard, []string{"app"}, t.TempDir(), roomy); !errors.Is(err, context.Canceled) {
+		t.Errorf("err = %v, want it to stop", err)
+	}
+}
+
+func TestADigestOfAnotherKindIsRefusedBeforeItIsFetched(t *testing.T) {
+	s := newImageServer(t)
+	s.manifest(t, "config", map[string]any{"config": descriptor{Digest: "latest"}})
+	s.manifest(t, "child", map[string]any{"manifests": []any{map[string]any{
+		"digest": "latest", "platform": map[string]string{"os": "linux", "architecture": "amd64"}}}})
+	for _, tag := range []string{"config", "child"} {
+		if _, err := anonymous().Open(t.Context(), s.ref(tag), linux); err == nil || !strings.Contains(err.Error(), "not a sha256 digest") {
+			t.Errorf("%s: err = %v, want the digest refused", tag, err)
+		}
+	}
+}
+
+// A signed storage address is a credential for as long as it lasts, and this error goes in reports.
+func TestAFailedDownloadDoesNotPrintTheAddressItWasSentTo(t *testing.T) {
+	raw := tarOf(t, entry{name: "app", body: "a"})
+	gone := httptest.NewServer(http.NotFoundHandler())
+	gone.Close()
+	for name, location := range map[string]string{
+		"nobody answers": gone.URL + "/blob?X-Amz-Signature=s3cret",
+		"not an address": "http://[::1/blob?X-Amz-Signature=s3cret",
+	} {
+		t.Run(name, func(t *testing.T) {
+			s := newImageServer(t)
+			s.image(t, "1.0", [2][]byte{raw, raw})
+			s.redirect = map[string]string{"blobs/" + digestOf(raw): location}
+			_, err := s.open(t, "1.0").Extract(t.Context(), digestOf(raw), []string{"app"}, t.TempDir(), roomy)
+			if err == nil || strings.Contains(err.Error(), "s3cret") || !strings.Contains(err.Error(), strings.TrimPrefix(s.srv.URL, "http://")) {
+				t.Errorf("err = %v, want the registry named and no signature", err)
+			}
+		})
+	}
+}
+
+func TestACredentialStaysWithTheServiceItIsFor(t *testing.T) {
+	for _, c := range []struct {
+		from, to string
+		kept     bool
+	}{
+		{"https://r.example/v2/", "https://r.example/other", true},
+		{"http://r.example/v2/", "https://r.example/v2/", true},
+		{"https://r.example/v2/", "http://r.example/v2/", false},
+		{"https://r.example/v2/", "https://r.example:8443/v2/", false},
+		{"https://r.example/v2/", "https://cdn.r.example/v2/", false},
+	} {
+		from, _ := http.NewRequest(http.MethodGet, c.from, nil)
+		to, _ := http.NewRequest(http.MethodGet, c.to, nil)
+		to.Header.Set("Authorization", "Bearer x")
+		if err := checkRedirect(to, []*http.Request{from}); err != nil {
+			t.Fatal(err)
+		}
+		if got := to.Header.Get("Authorization") != ""; got != c.kept {
+			t.Errorf("%s to %s: kept %v, want %v", c.from, c.to, got, c.kept)
+		}
+	}
+	if err := checkRedirect(httptest.NewRequest(http.MethodGet, "/", nil), make([]*http.Request, 10)); err == nil {
+		t.Error("redirects are followed without end")
 	}
 }
