@@ -1117,7 +1117,7 @@ func ratingNote(r *sarif.Rating) string {
 	return r.Detail
 }
 
-// distroRatingNote is the distribution's own rating beside the higher score, "Debian rates this flaw
+// distroRatingNote is the distribution's own rating beside the higher score, "Ubuntu rates this flaw
 // low; NVD scores it 9.8", or "" where the distribution gave none or agrees. It never says the score
 // set the priority, which a signal or a cap can move away from it.
 //
@@ -1129,6 +1129,13 @@ func distroRatingNote(f finding) string {
 		return ""
 	}
 	note := r.Distro + " rates this flaw " + string(r.Severity)
+	if r.Distro == "Debian" && r.Severity == sarif.SeverityLow {
+		// Trivy gives "low" for Debian's "unimportant" and for the "low" of its older entries alike
+		// (severityFromUrgency, pkg/vulnsrc/debian/debian.go in trivy-db), and does not say which it
+		// read. "Unimportant" says the flaw does not affect the package Debian built or is no problem
+		// in practice, so both words are given and neither is chosen.
+		note = "Debian marks this flaw unimportant or low"
+	}
 	if r.ScoreSource != "" {
 		note += fmt.Sprintf("; %s scores it %.1f", r.ScoreSource, r.Score)
 	}
