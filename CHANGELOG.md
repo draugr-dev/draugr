@@ -12,6 +12,16 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.208.1] - 2026-12-30
+
+### Security
+
+- **A scanned repository's scanner configuration is read for settings about findings only** ([GHSA-rcjw-xmrm-536w](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcjw-xmrm-536w)). Up to 0.208.0, its Trivy, Grype or Syft configuration could overwrite files, contact hosts or run policies. If you scanned repositories you do not control, check `trivy.yaml`, `.grype*` and `.syft*` for `output`, `file`, `log`, `server`, `db`, `cache`, `registry`, `module`, `external-sources`, `ignore-policy` and `rego`.
+
+- **Some scanner settings in a scanned repository no longer apply** ([GHSA-rcjw-xmrm-536w](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcjw-xmrm-536w)). After upgrading from 0.208.0 or earlier, findings hidden by `ignore-policy`, `.grype.toml` or `.syft.toml` return, custom `rego` checks stop running, and `db`, `server`, `cache` and `registry` settings are ignored. Use `config.exclude`, trivy-config's `checks` or the tool's environment variables.
+
+- **A scanned repository can no longer redirect reports or run git commands** ([GHSA-rcjw-xmrm-536w](https://github.com/draugr-dev/draugr/security/advisories/GHSA-rcjw-xmrm-536w)). Up to 0.208.0, a committed link could make a report overwrite an outside file, and an unpacked archive's `core.fsmonitor` could run commands. Check report paths and `.git/config`. Report links are now replaced, linked report folders refused, and outward-linking scanner configuration stops that scanner.
+
 ## [0.208.0] - 2026-12-29
 
 ### Added
@@ -8083,7 +8093,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.208.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.208.1...HEAD
+[0.208.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.1
 [0.208.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.0
 [0.207.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.207.0
 [0.206.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.206.0

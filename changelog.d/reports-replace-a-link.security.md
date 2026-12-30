@@ -1,1 +1,0 @@
-- **Reports are not written through a link a repository commits.** A link at a report's path is now replaced, and a scan refuses a committed link in place of the report folder. A `core.fsmonitor` command in a scanned repository's own `.git/config` no longer runs, and a scanner configuration file that links outside the repository is not read.
