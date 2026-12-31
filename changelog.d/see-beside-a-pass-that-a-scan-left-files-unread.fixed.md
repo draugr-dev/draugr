@@ -1,0 +1,1 @@
+- **See beside a `PASS` that a scan left files unread.** `draugr scan` adds `Partial: 2 files unread.` to the verdict, and `draugr diff` and the pull-request comment name the control, because a finding in those files would have been missed. `CAVEATS` now shows each reason whole, where a wide terminal cut it at 80 characters.

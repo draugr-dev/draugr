@@ -249,11 +249,14 @@ func ownOutputRows(inputs []engine.InputCoverage, targets []engine.TargetOutcome
 // unreadNote is what a control's row says about the files its scans did not read in full, across
 // every component, as `11 files unread`, and empty where there are none. The caveats name them.
 func unreadNote(inputs []engine.InputCoverage, control string) string {
+	return unreadCounted(slices.DeleteFunc(slices.Clone(inputs),
+		func(c engine.InputCoverage) bool { return c.Control != control }))
+}
+
+// unreadCounted counts what the scans behind inputs did not read in full.
+func unreadCounted(inputs []engine.InputCoverage) string {
 	files, systems := 0, 0
 	for _, c := range inputs {
-		if c.Control != control {
-			continue
-		}
 		for _, u := range c.Unread {
 			if u.Kind == sarif.InputOperatingSystem {
 				systems++

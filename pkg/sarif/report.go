@@ -1347,6 +1347,9 @@ type Report struct {
 	// control with no findings and no entry here ran and found nothing; one with an entry was not
 	// read at all. Read only, like AutomationID: MarshalOptions.Notifications writes them.
 	ScanErrors map[string][]string `json:"-"`
+	// UnreadBy are the controls that left files unread, read back from the unread-files notifications
+	// as ScanErrors is. Such a control ran, and a finding in a file it did not read is not here.
+	UnreadBy []string `json:"-"`
 	// Rules is the metadata the scanner published about the rules it applied, keyed by rule id. A
 	// result names its rule; the rule is what explains it. Carrying this through is what lets a
 	// reader, in a terminal, an editor, or a pull request. Find out what "DS-0002" means. Not every

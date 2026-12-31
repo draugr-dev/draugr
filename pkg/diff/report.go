@@ -383,6 +383,7 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 	}
 	writeGate(w, col, r)
 	writeUnrun(w, col, r)
+	writeUnread(w, col, r)
 	writeLeftOut(w, col, r)
 	if r.NoBase {
 		_, _ = fmt.Fprintf(w, "%s\n\n", col.Paint(tui.StyleMuted, noBaseNote+"."))
@@ -397,7 +398,7 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 	case len(entries) == 0 && len(r.Objects) == 0:
 		// Not in the color of a pass where the scan left the change out: nothing about it was checked.
 		style := tui.StylePass
-		if len(r.LeftOut) > 0 || len(r.Unrun) > 0 {
+		if len(r.LeftOut) > 0 || len(r.Unrun) > 0 || len(r.UnreadBy) > 0 {
 			style = tui.StyleAccent
 		}
 		_, _ = fmt.Fprintln(w, col.Paint(style, nothingChanged(r)))
@@ -855,6 +856,13 @@ func writeUnrun(w io.Writer, col tui.Painter, r Result) {
 	_, _ = fmt.Fprintln(w)
 }
 
+// writeUnread says which controls left files unread in the head scan.
+func writeUnread(w io.Writer, col tui.Painter, r Result) {
+	if note := r.UnreadNote(); note != "" {
+		_, _ = fmt.Fprintf(w, "%s\n\n", col.Paint(tui.StyleAccent, note+"."))
+	}
+}
+
 // writeLeftOut says which repositories' uncommitted files the head scan left out, whether or not a
 // gate was asked for, because without it a diff with nothing new reads as a change that adds nothing.
 func writeLeftOut(w io.Writer, col tui.Painter, r Result) {
@@ -1025,6 +1033,9 @@ func writeMarkdownVerdictOf(w io.Writer, r Result, rows []bandRow) {
 	for _, note := range r.UnrunNotes() {
 		_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
 	}
+	if note := r.UnreadNote(); note != "" {
+		_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
+	}
 	for _, note := range r.LeftOutNotes() {
 		_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
 	}
@@ -1161,6 +1172,8 @@ type jsonDiff struct {
 	// could not run where the head's did, each absent where there were none.
 	CouldNotRun []string `json:"couldNotRun,omitempty"`
 	NoBaseFor   []string `json:"noBaseFor,omitempty"`
+	// UnreadBy are the controls that left files unread in the head scan.
+	UnreadBy []string `json:"unreadBy,omitempty"`
 	// NotCompared are the base's findings from a control the head scan could not run, which are not
 	// fixed, absent where there were none.
 	NotCompared []sarif.Result `json:"notCompared,omitempty"`
@@ -1287,6 +1300,7 @@ func renderJSON(w io.Writer, r Result) error {
 		HeldToBase:  heldJSON(r.Held),
 		LeftOut:     r.LeftOut,
 		CouldNotRun: r.Unrun,
+		UnreadBy:    r.UnreadBy,
 		NoBaseFor:   r.NoBaseFor,
 		NotCompared: r.NotCompared,
 	}

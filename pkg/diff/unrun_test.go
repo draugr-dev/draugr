@@ -117,3 +117,30 @@ func TestAHeadFindingWithNoBaseStillTripsTheGate(t *testing.T) {
 		t.Errorf("a gate on new P2 tripped on %d findings, want the head's one", len(tripped))
 	}
 }
+
+// A diff that does not fail names the controls that left files unread, in every view and format a
+// person reads, the comment on a public repository included. One that fails does not repeat it.
+func TestAPassingDiffNamesTheControlsThatLeftFilesUnread(t *testing.T) {
+	const want = "Partial: sast and sca left files unread, so a finding there would be missing here."
+	r := Result{UnreadBy: []string{"sast", "sca"}, Gate: Gate{FailOnPriority: "P1"}}
+	for _, format := range []string{"console", "markdown"} {
+		for _, view := range Views() {
+			v := map[string]View{"actions": ViewActions, "compact": ViewCompact, "findings": ViewFindings, "verdict": ViewVerdict}[view]
+			for _, unrun := range [][]string{nil, {"iac"}} {
+				r.Unrun = unrun
+				var out bytes.Buffer
+				if err := Render(&out, format, r, Options{View: v}); err != nil {
+					t.Fatal(err)
+				}
+				if got := strings.Contains(out.String(), want); got != (unrun == nil) {
+					t.Errorf("%s, --view %s, could not run %v: note printed is %v:\n%s", format, view, unrun, got, out.String())
+				}
+			}
+		}
+	}
+	r.Unrun = nil
+	var out bytes.Buffer
+	if err := Render(&out, "json", r, Options{}); err != nil || !strings.Contains(out.String(), `"unreadBy": [`) {
+		t.Errorf("json should list them (%v):\n%s", err, out.String())
+	}
+}
