@@ -1,0 +1,1 @@
+- **Read a caveat's whole reason in the console.** On a wide terminal, `CAVEATS` cut a reason at 80 characters, which could hide the file it was about. The reason now goes on its own lines when it does not fit beside the path.

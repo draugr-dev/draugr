@@ -199,9 +199,9 @@ func TestUnreadNamesTheRepositoryWhereTheComponentScansTwo(t *testing.T) {
 
 // A file one scanner of a control read and another did not is a line of the evidence naming the
 // scanner and its reason, and neither a caveat nor something the gate fails on. A file no scanner of
-// a control read stays a caveat, with Trivy's parse error cut to the column and the control after it
-// kept. Two components over two repositories: the shared repository's file is named under both,
-// with its repository where the component scans two.
+// a control read stays a caveat, with Trivy's parse error whole.
+// Two components over two repositories: the shared repository's file is named under both, with its
+// repository where the component scans two.
 func TestAFileAnotherScannerReadIsEvidenceAndNotACaveat(t *testing.T) {
 	const (
 		gradle   = "https://github.com/acme/gradle"
@@ -230,7 +230,7 @@ func TestAFileAnotherScannerReadIsEvidenceAndNotACaveat(t *testing.T) {
 	out := renderWith(t, consoleReporter{}, d)
 	_, groups, _ := consoleCaveats(t, out)
 	want := []consoleCaveatGroup{{heading: "unread-files · licenses · web", marked: true, rows: []string{
-		"acme/bun:app/bun.lock " + string([]rune(notReadT)[:whyWidth-1]) + "…"}}}
+		"acme/bun:app/bun.lock " + notReadT}}}
 	if !reflect.DeepEqual(groups, want) {
 		t.Errorf("groups = %+v\nwant %+v:\n%s", groups, want, out)
 	}

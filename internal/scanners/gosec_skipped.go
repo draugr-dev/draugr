@@ -118,7 +118,7 @@ func gosecSkips(log []byte, errs map[string][]gosecError, all []goPackage, given
 		}
 		accounted += n
 		e := broken[path]
-		// The consequence first: a console row cuts the end of a long reason.
+		// The consequence first, then the cause.
 		who := english.Count(n, "package") + " importing " + path
 		if own[path] {
 			who = english.Count(n+1, "package")

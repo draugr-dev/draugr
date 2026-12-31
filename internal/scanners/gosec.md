@@ -107,8 +107,10 @@ gosec 2.31.0 skips G113, G115, G118 to G124, G407 to G409, G602 and G701 to G710
 injection, path traversal and server-side request forgery. gosec's other rules still report on the
 package.
 
-To clear the caveat, run the step that generates the missing code before the scan, or fix the error.
-`go build ./...` in the module shows the same error. To fail a run that has one, set
+To clear the caveat, fix the error, or commit the file it names. Running the build step before the
+scan does not help where `.gitignore` names what it writes: a scan reads the commits, and
+`--working-tree` leaves out ignored files. For a `go:embed` pattern that matches nothing, a committed
+placeholder that matches it is enough. To fail a run that has one, set
 [`config.gate.failOnCaveats: [unread-files]`](../../docs/reference/saga-schema.md#configgate).
 
 A package gosec could not load at all has the reason `gosec: package not read:` and gosec's error. No
