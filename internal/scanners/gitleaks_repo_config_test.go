@@ -331,7 +331,7 @@ func TestARulesetThatMustNotBeReadIsNeverLeftToGitleaks(t *testing.T) {
 	if !strings.HasPrefix(got, os.DevNull) || !strings.Contains(got, "could not be written") {
 		t.Errorf("--config %q with no home, want one Gitleaks cannot open", got)
 	}
-	if _, err := os.ReadFile(got); err == nil {
+	if _, err := os.Stat(got); err == nil {
 		t.Error("the file it names can be read")
 	}
 
