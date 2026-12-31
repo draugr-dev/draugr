@@ -144,6 +144,9 @@ const (
 //
 // A report from a release that recorded no files reads as reading none, so a head with any is held
 // as though it added them.
+//
+// A file read in two ways, such as an ignore file a repository scan reads and an image scan reads
+// too, is recorded once for each and listed here once, since a reader has one file to look at.
 func changedFiles(base, head engine.Declarations) []FileChange {
 	type key struct {
 		kind             engine.FileKind
@@ -154,16 +157,37 @@ func changedFiles(base, head engine.Declarations) []FileChange {
 		baseOf[key{f.Kind, f.Repository, f.Path}] = f
 	}
 	var out []FileChange
+	var read []engine.DeclaredFile // read[i] is the file out[i] was made from
 	for _, f := range head.Files {
 		b, ok := baseOf[key{f.Kind, f.Repository, f.Path}]
+		if ok && !slices.ContainsFunc(f.Digests, func(d string) bool { return !slices.Contains(b.Digests, d) }) {
+			continue
+		}
+		c := FileChange{Repository: f.Repository, Path: f.Path, Added: !ok}
+		same := -1
+		for i := range out {
+			if out[i].Added == c.Added && sameFile(read[i], f) {
+				same = i
+				break
+			}
+		}
 		switch {
-		case !ok:
-			out = append(out, FileChange{Repository: f.Repository, Path: f.Path, Added: true})
-		case slices.ContainsFunc(f.Digests, func(d string) bool { return !slices.Contains(b.Digests, d) }):
-			out = append(out, FileChange{Repository: f.Repository, Path: f.Path})
+		case same < 0:
+			out, read = append(out, c), append(read, f)
+		case out[same].Repository == "":
+			// The read that names the repository says more about where the file is.
+			out[same], read[same] = c, f
 		}
 	}
 	return out
+}
+
+// sameFile reports whether two reads found one file: the same path and content, in one repository
+// or with a read that names none, as a setting's file and a file an image scan read do not. Files
+// of two repositories stay two however alike they are.
+func sameFile(a, b engine.DeclaredFile) bool {
+	return a.Path == b.Path && slices.Equal(a.Digests, b.Digests) &&
+		(a.Repository == b.Repository || a.Repository == "" || b.Repository == "")
 }
 
 // manyRepositories reports whether the two declarations name more than one repository between

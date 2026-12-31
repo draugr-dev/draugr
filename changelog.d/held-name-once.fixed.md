@@ -1,0 +1,1 @@
+- **`draugr diff` names a changed settings file once** where a scan reads it in two ways, such as an ignore file that a repository scan reads and a setting also names. It said "This change changes my.ignore and my.ignore", and counted two files.
