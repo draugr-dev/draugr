@@ -875,8 +875,9 @@ func (h Held) Notes() []string {
 	if h.Digest != "" && h.onlyUnread() {
 		// The change did not touch the file, so there is no intent to ask about: the switch is a way
 		// past the base, and says what it gives up.
+		names := h.unreadNames("")
 		notes = append(notes, "To pass anyway, add --trust-descriptor-change "+h.Digest+" to the pipeline file; it accepts "+
-			english.And(h.unreadNames(""))+" as it is now, unchecked against the base")
+			english.And(names)+" as "+english.Choose(len(names), "it is", "they are")+" now, unchecked against the base")
 	} else if h.Digest != "" && len(h.Raised)+len(h.Dropped)+len(h.SelfAccepted)+len(h.Files) > 0 {
 		// "This change" rather than "this change to the descriptor": the digest covers the files the
 		// descriptor's run read as well, and a change that edits only an ignore file is trusted the
