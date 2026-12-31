@@ -237,6 +237,7 @@ func runDiff(ctx context.Context, basePath, headPath string, opts diffOptions, w
 	// What either scan could not run, which the findings alone never say: a control that did not
 	// run has no findings on that side, the same as one that ran and found nothing.
 	result = result.WithUnrun(base, head)
+	result.UnreadBy = head.UnreadBy
 	result.UnrunAccepted = opts.allowScanErrors && len(result.Unrun) > 0 && !slices.ContainsFunc(result.Unrun, notWaivable)
 
 	view, err := resolveDiffView(opts.view)

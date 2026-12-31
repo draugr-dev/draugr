@@ -260,7 +260,8 @@ page says "You must be logged in to a GitHub account to view workflow run inform
 public repositories", so on a public repository anyone signed in can read the log. By default
 (`log: auto`) the action prints the findings there only when the repository is private. On a public
 one it prints the gate's verdict, the count of findings in each priority band and where the results
-went, and a notice saying so.
+went, and a notice saying so. A pass that left files unread says so in the log and in the comment,
+without naming them.
 
 | Destination | Who can read it on a public repository | With `log: auto` |
 |---|---|---|

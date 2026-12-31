@@ -423,3 +423,23 @@ func TestAPassSaysHowMuchItLeftUnread(t *testing.T) {
 		}
 	}
 }
+
+// The SARIF report a run writes says which controls left files unread once it is read back, which is
+// all `draugr diff` has to say so in a pull request's comment.
+func TestTheSARIFReportSaysWhichControlsLeftFilesUnread(t *testing.T) {
+	const api, web = "https://github.com/acme/api", "https://github.com/acme/web"
+	d := goldenGroupedData()
+	d.Run.Targets = append(repositoryTargets("api", api), repositoryTargets("web", web)...)
+	d.Run.Inputs = []engine.InputCoverage{
+		{Component: "api", Control: "sast", Unread: []engine.UnreadInput{{Repository: api, Path: "main.go", Reason: "not read"}}},
+		{Component: "web", Control: "sast", Unread: []engine.UnreadInput{{Repository: web, Path: "main.go", Reason: "not read"}}},
+		{Component: "web", Control: "sca", Unread: []engine.UnreadInput{{Repository: web, Path: "bun.lock", Reason: "not read"}}},
+	}
+	read, err := sarif.FromSARIF([]byte(renderWith(t, sarifReporter{}, d)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"sast", "sca"}; !reflect.DeepEqual(read.UnreadBy, want) {
+		t.Errorf("read back %q, want %q", read.UnreadBy, want)
+	}
+}
