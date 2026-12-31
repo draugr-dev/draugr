@@ -1,0 +1,1 @@
+- **A Semgrep finding hidden by a `nosemgrep` comment keeps its rating.** Where comments hid every result of a rule, Draugr rated them on the rule's level alone, so a medium or a critical finding read as high in `draugr diff` and the pull-request comment. It now has the severity and priority it has without the comment.

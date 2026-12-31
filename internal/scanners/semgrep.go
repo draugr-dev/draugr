@@ -435,6 +435,9 @@ func semgrepConfig(cfg plugin.Config) string {
 //     not read; the SARIF is the same.
 //   - --time has the JSON list, under time.fixpoint_timeouts, each place taint analysis stopped at
 //     Semgrep's time limit for one function (see semgrepUnread). The SARIF is the same.
+//   - --disable-nosem has the JSON list the results a nosemgrep comment hid, whose rules' metadata it
+//     leaves out otherwise (see rateSemgrep). Those results stay hidden: the SARIF holds the same
+//     results either way, each one a comment covers marked suppressed.
 //   - --max-target-bytes and --timeout-threshold restate Semgrep's defaults, so the reason an
 //     unread file is given states the limit the run applied.
 //   - --no-error keeps the process successful when findings exist (findings live in the
@@ -453,6 +456,7 @@ func semgrepArgs(dir string, cfg plugin.Config) []string {
 		"--json-output", semgrepJSONPath,
 		"--verbose",
 		"--time",
+		"--disable-nosem",
 		"--max-target-bytes", strconv.Itoa(semgrepMaxTargetBytes),
 		"--timeout-threshold", strconv.Itoa(semgrepTimeoutThreshold),
 		"--no-error",
