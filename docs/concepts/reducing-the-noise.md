@@ -70,8 +70,8 @@ the reason.
 | `builtBy`, `operatedBy` | a finding nobody on your team can act on is named as somebody else's | report | none applies: `ledger` is yours | [What to fix first](what-to-fix-first.md#two-descriptor-fields-change-what-is-recommended) |
 
 The three acceptance routes are counted apart in every report. `config.exclude` is a decision
-somebody here committed, and the report carries the git history of each exclusion's line as the
-record of who. VEX is an assertion whose author you can ask. A scanner exclusion was written outside
+somebody here committed, and the report carries each exclusion's git history as the record of
+who. VEX is an assertion whose author you can ask. A scanner exclusion was written outside
 the descriptor with no author and no date, the weakest of the three. It splits again by where it was
 written, a directive in the scanned file or a rule in the scanner's configuration, because those send
 you to different people.

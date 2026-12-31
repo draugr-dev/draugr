@@ -414,7 +414,7 @@ type ExcludeRule struct {
 	// checkout the fetch made and exists only as long as that checkout does.
 	Line int    `yaml:"-"`
 	File string `yaml:"-"`
-	// History is what git's history says about Line, set by a caller that asked git. Nil when
+	// History is what git's history says about this rule, set by a caller that asked git. Nil when
 	// nobody asked.
 	History *LineHistory `yaml:"-"`
 }

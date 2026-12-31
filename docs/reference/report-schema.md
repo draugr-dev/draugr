@@ -269,7 +269,7 @@ entry, with `justification` as its own field and the rest in its `properties`.
 | `author`, `asserted` | For a `vex` suppression, who made the claim and the date they made it. For an alert dismissed in GitHub, who dismissed it and the day they did |
 | `service` | For an alert dismissed in GitHub, where it was dismissed: `GitHub code scanning` or `Dependabot` |
 | `source` | The descriptor file a rule was written in, where the descriptor is split across several, or the VEX document a claim came from. For a `setting` suppression, the key that decided, such as `config.controls.sca.devDependencies` |
-| `line` | For a rule in the descriptor, the line in `source` it starts at. With `source` it names the rule's entry in [`descriptor.exclusions[]`](#what-each-exclusion-carries), which carries git's record of who wrote it |
+| `line` | For a rule in the descriptor, the line in `source` it starts at. With `source` it names the rule's entry in [`descriptor.exclusions[]`](#what-each-exclusion-carries), which carries git's record of who last changed it |
 | `statementId` | For a `vex` suppression, the statement's `@id` within its document, where the supplier gave one |
 | `digest` | For a `vex` suppression, the sha256 of the document as Draugr read it |
 
@@ -330,7 +330,7 @@ jq -r '.descriptor.contributed // {} | to_entries[] | "\(.key)  \(.value | join(
 `report.json` lists the merged descriptor's [`config.exclude`](saga-schema.md#configexclude)
 entries as `descriptor.exclusions[]`, in the order `descriptor.effective` lists them. Each entry
 carries every field it sets, the file and line it is written at, and the last commit to change
-that line, as `git blame` names it.
+what it says.
 
 | Field | Meaning |
 |---|---|
@@ -341,18 +341,24 @@ that line, as `git blame` names it.
 | `expires` | the entry's `expires`, `YYYY-MM-DD`. Absent where the entry sets none |
 | `vex.status`, `vex.justification` | the entry's [`vex`](saga-schema.md#configexclude) claim. Absent where the entry makes none; `justification` is absent where the claim gives none |
 | `gitHistory.path` | the file's path in the repository that holds it. Absent where no git repository holds the file |
-| `gitHistory.commit`, `gitHistory.author`, `gitHistory.date` | the last commit to change the line, its author's name, and its author date in RFC 3339 with the author's offset. Present only where the history is reliable |
+| `gitHistory.commit`, `gitHistory.author`, `gitHistory.date` | the last commit to change what the entry says, its author's name, and its author date in RFC 3339 with the author's offset. Present only where the history is reliable |
 | `gitHistory.unavailable` | why no commit is reported. Present exactly where `commit` is absent |
 
 A finding an entry set aside names it by the same `source` and `line`, on the finding's
 [`suppressed`](#suppressions) object in `report.json` and in its suppression's `properties` in
 `results.sarif`.
 
-**The history is git's record, reported only where it is reliable.** That is where the checkout
-holds the line's history and the last commit to change the line is not the boundary of a shallow
-clone. A shallow clone attributes every line it holds no history for to its boundary commit,
-whoever wrote the line, so a line at the boundary is reported as unavailable rather than
-attributed. No email address is recorded, and nothing is fetched to deepen a clone.
+**The history is that of the whole entry.** Adding, editing or deleting any field counts, so a commit
+that deletes `expires`, which makes the exception permanent, is the one named. A commit that only
+moves the entry, reformats it or changes a comment is passed over, and a renamed file is followed to
+its earlier name. `git blame` can name another commit, because it reads the lines that are there and
+cannot show a deleted one.
+
+**It is reported only where it is reliable.** That is where the checkout holds the entry's history
+and the last commit to change it is not the boundary of a shallow clone. Every older change appears
+to come from that boundary commit, whoever made it, so an entry last changed there is reported as
+unavailable rather than attributed. No email address is recorded, and nothing is fetched to deepen a
+clone.
 
 | `unavailable` | What to do |
 |---|---|
@@ -361,8 +367,8 @@ attributed. No email address is recorded, and nothing is fetched to deepen a clo
 | `the file is not committed` | commit the file, and scan the commit |
 | `the file is in no git repository` | scan from inside the repository |
 | `git is not installed` | install git |
-| `git blame failed: <git's message>`, `git rev-parse failed: <git's message>` | fix what git's message names, such as a repository owned by another user |
-| `git blame did not answer within 10s` | retry; blame on a very large file or repository can exceed 10s |
+| `git failed: <git's message>`, `git rev-parse failed: <git's message>` | fix what git's message names, such as a repository owned by another user, or a partial clone that does not hold an earlier version of the file |
+| `git did not answer within 10s` | retry; reading a very long history can exceed 10s |
 
 A fragment fetched from another repository always names a `revision`, and Draugr clones its
 repository with full history to check that revision out. Its entries carry that repository's

@@ -2526,17 +2526,17 @@ was never there.
 
 **Who, why, and until when.** The question asked of a suppression is not whether the scanner ran. It
 is who decided this was acceptable, and when. `reason` answers why and `expires` until when. The
-repository's history of the exclusion's line says who last changed it and when: the last commit to
-change the line, its author and its date, which a reviewer reads with `git blame` and the report
-carries for each exclusion.
+repository's history says who last changed the exclusion and when: the last commit to change any of
+its fields, a deleted `expires` included, with its author and date. The report carries it for each
+exclusion.
 
-That author is who wrote the line, not who approved it, and git records whatever name the person
-committing configured. The approval is the review of the pull request or merge request that added
-the line, so it exists only where the branch requires a review before a change merges. Where the
+That author is who made the change, not who approved it, and git records whatever name the person
+committing configured. The approval is the review of the pull request or merge request that made
+it, so it exists only where the branch requires a review before a change merges. Where the
 branch does not, nothing records a decision beyond the author's own.
 
 `--evidence` prints each exclusion that set findings aside, with its file and line and git's record
-of that line. From a scan of a descriptor and one fragment, each committed by a different author:
+of who last changed it. From a scan of a descriptor and one fragment, each committed by a different author:
 
 ```
 DECISIONS
@@ -2550,8 +2550,8 @@ DECISIONS
 ```
 
 The history is reported only where it is reliable. A shallow clone, which is what most CI systems
-check out by default, holds no history behind its boundary commit and attributes every older line
-to it, so a line there is reported as unavailable rather than credited to whoever made that commit.
+check out by default, holds no history behind its boundary commit and attributes every older change
+to it, so an exclusion last changed there is reported as unavailable rather than credited to whoever made that commit.
 The same repository cloned with `--depth 1` prints:
 
 ```
@@ -2565,7 +2565,7 @@ DECISIONS
   git history unavailable: the line is older than the shallow clone's history; fetch full history
 ```
 
-An uncommitted line is reported as unavailable too. `report.json` carries the same record for every
+An uncommitted change is reported as unavailable too. `report.json` carries the same record for every
 exclusion, matched or not; [report schema](report-schema.md#what-each-exclusion-carries) lists the
 fields, and [Full history](report-schema.md#full-history) the CI setting that checks out full
 history.
@@ -2576,7 +2576,7 @@ values:
 
 | `origin` | what set the finding aside | who to ask |
 |---|---|---|
-| `saga` | a rule in this descriptor | whoever committed the rule's line, as its git history records |
+| `saga` | a rule in this descriptor | whoever last changed the rule, as its git history records |
 | `vex` | a claim [imported from a supplier's document](#reading-a-suppliers-vex-componentsvex-configvexsources) | the supplier |
 | `tool` | a directive in the scanned file, a `#nosec` or `//nolint:gosec`, a `# nosemgrep` or a `gitleaks:allow` | whoever committed the line |
 | `scanner` | the scanner's own configuration, a `.trivyignore` line or a Grype `ignore:` rule | whoever owns that file |

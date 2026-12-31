@@ -7,20 +7,19 @@ import (
 	"gopkg.in/yaml.v3"
 )
 
-// LineHistory is what a repository's git history says about the line an exclusion is written at:
-// the last commit to change it, as `git blame` names it, that commit's author and date, or why none
-// is reported.
+// LineHistory is what a repository's git history says about an exclusion, or about one line of a
+// file: the last commit to change it, that commit's author and date, or why none is reported.
 //
 // Git's record rather than the descriptor's. The name an exclusion carries is whatever its author
-// typed, and the commit that wrote the line is what a reviewer reads to learn who set a finding
+// typed, and the commit that changed it is what a reviewer reads to learn who set a finding
 // aside. It is reported only where the history is reliable, so an unavailable history says why and
-// never names a guess: a shallow clone attributes every line it cannot see past to the commit at
-// its boundary, which would put that commit's author on lines somebody else wrote.
+// never names a guess: a shallow clone attributes every change it cannot see past to the commit
+// at its boundary, which would put that commit's author on what somebody else wrote.
 type LineHistory struct {
 	// Path is the file's path in the repository holding it, slash-separated. Empty when no git
 	// work tree holds the file.
 	Path string `json:"path,omitempty"`
-	// Commit is the last commit to change the line, as git blame names it, Author is that commit's
+	// Commit is the last commit to change the exclusion or the line, Author is that commit's
 	// author name and Date its author date in RFC 3339, with the author's offset. Set only when the
 	// history is reliable. No email address is kept.
 	Commit string `json:"commit,omitempty"`
@@ -33,8 +32,7 @@ type LineHistory struct {
 // String renders the history as a line of the console prints it: `last changed in <commit> by
 // <author>, <date>`, or `git history unavailable: <reason>`.
 //
-// "Last changed", because blame names the last commit to touch the line, which is the commit that
-// wrote the exclusion only when nobody has edited the line since.
+// "Last changed", because that commit wrote the exclusion only when nobody has edited it since.
 func (h LineHistory) String() string {
 	if h.Commit == "" {
 		return "git history " + h.Summary()

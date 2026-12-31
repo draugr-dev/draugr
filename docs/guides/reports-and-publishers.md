@@ -975,7 +975,7 @@ this was acceptable, and when" is the question the report exists to answer.
 a finding aside, titled by its reason, with the file and line it is written at, when it lapses, how many findings it
 covers and in which bands. An entry past its `expires` date is listed as `lapsed` and covers no
 findings, because they are open again. Opening a row lists every field the entry sets, in the
-descriptor's order, then **Last changed**, which is git's record of the entry's line, and the
+descriptor's order, then **Last changed**, which is git's record of the entry, and the
 findings the entry covers. *Findings* lists each suppressed finding with where its suppression is
 recorded and its reason.
 
