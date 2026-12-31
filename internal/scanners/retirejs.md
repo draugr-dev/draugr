@@ -93,7 +93,7 @@ that reported two identifiers as two findings has said they are two flaws.
 
 Retire.js reads `.retireignore` and `.retireignore.json` at the root of the checkout, and leaves what they
 match out of its report. Draugr cannot say what that was, so the run names the file:
-`.retireignore can keep findings from retirejs; what it covered is not listed`, and `report.json` lists it
+`.retireignore can set aside retirejs findings without listing them`, and `report.json` lists it
 under `unlistedSetAsides`. A pull request that adds or edits either file is
 [held to its base](../../docs/reference/cli.md#files-recorded-for-each-scanner) until it merges. A component scoped with `paths` is scanned without them.
 [`config.exclude`](../../docs/reference/saga-schema.md#configexclude) keeps the finding and its reason.

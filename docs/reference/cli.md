@@ -1669,10 +1669,9 @@ the change to the base's declaration until it merges:
   since that only widens what is reported. A VEX document fetched from a URL or read from another
   repository is compared by where it is, not by what it says, because the change cannot edit it and
   the base already chose to trust it.
-- A base report from 0.189.3 or earlier did not record a `.semgrepignore` below the root, and one from
-  0.209.0 or earlier recorded only the files marked `*` in
-  [the table](#files-recorded-for-each-scanner). The diff
-  reads the file at the commit the base report names, from the checkout it runs in, so an unchanged
+- A base report from 0.189.3 or earlier did not record a `.semgrepignore` below the root. Of the other files in
+  [the table](#files-recorded-for-each-scanner), one from 0.209.0 or earlier recorded only those marked
+  `*`. The diff reads a file the base did not record at the commit the base report names, from the checkout it runs in, so an unchanged
   file passes and an edited one is held as changed. Where it cannot read it, because the checkout
   lacks the commit (a shallow clone), the report names no commit, or the base was scanned with
   uncommitted changes, the file is held as added and the run says how to settle it. For a missing
@@ -1751,7 +1750,7 @@ A change that adds or edits one of these files fails the gate until the pipeline
 | Scanner | Files | Files they name |
 |---|---|---|
 | Trivy | `.trivyignore`\*, `.trivyignore.yaml`\*, `trivy.yaml`\* | `ignorefile`, `vulnerability.vex`, `misconfiguration.helm.values` and `misconfiguration.terraform.vars` |
-| Grype | `.grype.yaml`\*, `.grype/config.yaml`\*, and either name ending in `.yml` or `.json` | `vex-documents` and `vex-add` |
+| Grype | `.grype.yaml`\*, `.grype/config.yaml`\*, and either name ending in `.yml`, `.json` or `.toml` | `vex-documents` and `vex-add` |
 | Gitleaks | `.gitleaksignore`\*, `.gitleaks.toml`\* | `path` under `[extend]`, two files deep |
 | Semgrep | `.semgrepignore`\* in any directory | `:include` |
 | Retire.js | `.retireignore`, `.retireignore.json` | |
@@ -1761,9 +1760,12 @@ A change that adds or edits one of these files fails the gate until the pipeline
 
 Each is read at the root of the checkout unless the table says otherwise. A scan of an image reads Trivy's
 and Grype's files from the directory Draugr runs in, so those are recorded there, with no repository beside
-their name. A file one of these names outside the checkout is recorded anew at each commit, so a
-repository that names one fails the gate on every change until it is trusted. Copy the file into the
-repository to avoid that.
+their name.
+
+Where a `.semgrepignore`, or a Gitleaks ruleset the descriptor names, points at a file outside the
+checkout, Draugr does not read that file, so the gate fails on every change until it is trusted. Copy the
+file into the repository to avoid that. Draugr ignores a Trivy or Grype setting that points outside the
+checkout.
 
 ---
 

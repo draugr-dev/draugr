@@ -140,8 +140,8 @@ separately, findings from two repositories that share a path stay two findings.
 
 A match that an `ignore:` rule in the repository's `.grype.yaml` set aside is reported suppressed
 with `origin: scanner`, `.grype.yaml` as its source, and the rule's `reason`. What `exclude:` skips is in
-no report, so the run names the file instead: `.grype.yaml can keep findings from grype-fs; what it covered
-is not listed`. Grype runs at the root
+no report, so the run names the file instead: `.grype.yaml can set aside grype-fs
+findings without listing them`. Grype runs at the root
 of the checkout, and a checkout scoped by `paths:` keeps that file and `.grype/config.yaml`, so a
 rule in either applies to every component the repository holds. A pull request that adds or edits
 either file, or one of [the other names Grype

@@ -1873,7 +1873,7 @@ func unlistedRows(d Data) []unlistedRow {
 		case u.Scanner == "gitleaks":
 			said = "its allowlist kept some findings from " + u.Scanner + "; what it covered is not listed"
 		case path.Base(u.File) != ".semgrepignore":
-			said = "can keep findings from " + u.Scanner + "; what it covered is not listed"
+			said = "can set aside " + u.Scanner + " findings without listing them"
 		}
 		out = append(out, unlistedRow{where: where, said: said})
 	}

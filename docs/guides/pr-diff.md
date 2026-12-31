@@ -452,9 +452,9 @@ shorter `paths` does, so it fails the gate like a control turned off, until the 
 change. Turning on one more scanner, a block that sets only `enabled: true`, passes.
 
 The same holds for a file outside the descriptor that can set a finding aside or change what a
-scanner finds: a VEX document the descriptor names, a `.trivyignore`, `.gitleaksignore`,
-`.semgrepignore` or `.gitleaks.toml` at the root of a scanned repository, a `.semgrepignore` in any
-of its directories, or a ruleset a setting names, edited in place. A pull request that adds one or
+scanner finds: a VEX document the descriptor names, a ruleset a setting names, edited in place, or one
+of the [files recorded for each scanner](../reference/cli.md#files-recorded-for-each-scanner), such as
+`.trivyignore`. A pull request that adds one or
 edits one fails until the pipeline trusts it, and the run names it: `This change adds
 .gitleaksignore, which can set findings aside or change what a scanner finds, so the gate fails
 until the pipeline trusts this change.`, and its first line counts it, `1 file needs trust`. A
@@ -557,9 +557,11 @@ Pin the version in both places if you take this route:
 and re-scan the base whenever you move it. The cache above avoids the whole question, which is why
 it is the one to reach for first.
 
-A stored base from 0.189.3 or earlier also recorded no `.semgrepignore` below a checkout's root, so
-the comparison reads that file at the commit the base was scanned at. A shallow clone, which is what
-`actions/checkout` makes by default, does not hold that commit, and a nested `.semgrepignore` is then
+A stored base from 0.209.0 or earlier did not record every one of [those
+files](../reference/cli.md#files-recorded-for-each-scanner), so the comparison reads a missing one at the
+commit the base was scanned at. A file an image scan read from the working directory has no commit to read
+it at, and is held until the base is scanned again. A shallow clone, which is what
+`actions/checkout` makes by default, does not hold the commit, and the file is then
 held as though the pull request added it. The run prints the command that fetches the one commit it
 needs, `git fetch --no-tags --depth 1 origin <commit>`. Scanning the base again with the new release
 settles it too. The action and the GitLab and Azure templates scan both sides with one release, so
