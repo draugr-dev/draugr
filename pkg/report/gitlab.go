@@ -245,6 +245,8 @@ func gitlabFindings(d Data, controls []string) []glFinding {
 			if res.Suppressed() || res.Correlated() {
 				continue
 			}
+			// A control's own report leaves the name off its findings, and what identifies one depends on it.
+			res.Control = name
 			out = append(out, glFinding{res: res, helpURI: rep.HelpURI(res.RuleID)})
 		}
 	}

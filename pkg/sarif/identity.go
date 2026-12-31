@@ -5,7 +5,8 @@ import "strings"
 // StableKey is one line-insensitive identity for a finding, for a reader that pairs two scans by a
 // single value and cannot try several in turn, as `draugr diff` does. It is the steadiest of these
 // keys that the finding has: the package at its version, then the text around the line, then the
-// objects failing a check, and its message only where it has none of those.
+// objects failing a check, and its message only where it has none of those or where the text is no
+// guide to it (see lineSaysNothing).
 //
 // The package comes first here, where `draugr diff` tries it later, because a neighbor's upgrade
 // changes the lines around a dependency, and a single value has no later pass to fall back on.
@@ -13,12 +14,28 @@ import "strings"
 // Two findings can share a key, as two installs of one package do, so a reader that shows equal
 // values as one finding has to number them.
 func StableKey(r Result) string {
-	for _, key := range []func(Result) string{PackageKey, ContentKey, ObjectSetKey} {
-		if k := key(r); k != "" {
-			return k
-		}
+	if k := PackageKey(r); k != "" {
+		return k
+	}
+	if k := ContentKey(r); k != "" && !lineSaysNothing(r) {
+		return k
+	}
+	if k := ObjectSetKey(r); k != "" {
+		return k
 	}
 	return Identity(r)
+}
+
+// lineSaysNothing reports whether the text around r's line may have nothing to do with r: an
+// infrastructure-as-code check on the first line of a file. That is where Trivy puts a check about
+// the whole file, such as a Dockerfile with no USER, and nothing in its report tells one from a
+// check about the line. Keyed on the text there, a new base image would show the missing USER as
+// fixed and new.
+//
+// Only that control. A secret on the first line is about the line, as in a private key's file, and a
+// key replaced by another one is a new finding that the text alone tells apart.
+func lineSaysNothing(r Result) bool {
+	return r.Control == "iac" && r.Location.StartLine == 1
 }
 
 // ContentKey is a finding's content fingerprint with its tool and subject, or empty where the

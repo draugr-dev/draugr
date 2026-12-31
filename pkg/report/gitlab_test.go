@@ -336,6 +336,20 @@ func TestGitLabCodeQualityFingerprintFollowsTheFinding(t *testing.T) {
 		PartialFingerprints: map[string]string{sarif.LineHashKey: "def"},
 	}
 	plain := sarif.Result{Tool: "testssl", RuleID: "tls1", Message: "TLS 1.0 is offered", Component: "api"}
+	// Trivy puts a check about the whole file on line 1, where the text says nothing about it.
+	wholeFile := sarif.Result{
+		Tool: "Trivy", RuleID: "DS-0002", Control: "iac", Message: "no USER", Component: "api",
+		Location:            sarif.Location{URI: "Dockerfile", StartLine: 1},
+		PartialFingerprints: map[string]string{sarif.LineHashKey: "abc"},
+	}
+	aRun := wholeFile
+	aRun.Location.StartLine = 3
+	firstLineSecret := sarif.Result{
+		Tool: "gitleaks", RuleID: "private-key", Control: "secrets", Message: "a private key", Component: "api",
+		Location:            sarif.Location{URI: "key.pem", StartLine: 1},
+		PartialFingerprints: map[string]string{sarif.LineHashKey: "abc"},
+	}
+	otherText := func(r *sarif.Result) { r.PartialFingerprints = map[string]string{sarif.LineHashKey: "xyz"} }
 	fingerprint := func(r sarif.Result) string {
 		return gitlabCodeQualityFingerprints([]glFinding{{res: r}})[0]
 	}
@@ -352,6 +366,10 @@ func TestGitLabCodeQualityFingerprintFollowsTheFinding(t *testing.T) {
 		{"another component", inCode, func(r *sarif.Result) { r.Component = "web" }, false},
 		{"a neighbor upgraded", inPackage, func(r *sarif.Result) { r.PartialFingerprints = map[string]string{sarif.LineHashKey: "xyz"} }, true},
 		{"the package upgraded", inPackage, func(r *sarif.Result) { r.Package = &sarif.Package{Name: "example.com/lib", Version: "1.1.0"} }, false},
+		{"a new base image, for a check on the whole file", wholeFile, otherText, true},
+		{"another check on the whole file", wholeFile, func(r *sarif.Result) { r.RuleID = "DS-0026" }, false},
+		{"other text around a check on a line below the first", aRun, otherText, false},
+		{"one private key replaced by another", firstLineSecret, otherText, false},
 		{"another severity, nothing but a message", plain, func(r *sarif.Result) { r.Level = sarif.LevelWarning }, true},
 		{"another message, nothing else to go by", plain, func(r *sarif.Result) { r.Message = "TLS 1.1 is offered" }, false},
 	} {
@@ -360,6 +378,33 @@ func TestGitLabCodeQualityFingerprintFollowsTheFinding(t *testing.T) {
 		if same := fingerprint(c.res) == fingerprint(changed); same != c.same {
 			t.Errorf("%s: the same fingerprint = %v, want %v", c.name, same, c.same)
 		}
+	}
+}
+
+// The report is rendered from each control's own results, which do not name their control, so what a
+// finding is identified by has to be decided with the name put back.
+func TestGitLabCodeQualityKnowsTheControlOfAFirstLineFinding(t *testing.T) {
+	rendered := func(control, hash string) string {
+		rep := sarif.Report{Results: []sarif.Result{{
+			Tool: "Trivy", RuleID: "R1", Message: "m", Location: sarif.Location{URI: "f", StartLine: 1},
+			PartialFingerprints: map[string]string{sarif.LineHashKey: hash},
+		}}}
+		var out []struct{ Fingerprint string }
+		d := gitlabData()
+		d.Run.Controls = map[string]plugin.ControlResult{control: {Control: control, Report: rep}}
+		if err := json.Unmarshal(renderGitLab(t, "gitlab-codequality", d), &out); err != nil {
+			t.Fatal(err)
+		}
+		if len(out) != 1 {
+			t.Fatalf("%d findings, want 1", len(out))
+		}
+		return out[0].Fingerprint
+	}
+	if rendered("iac", "abc") != rendered("iac", "xyz") {
+		t.Error("a check on the whole file reads as new when the text on its first line changes")
+	}
+	if rendered("secrets", "abc") == rendered("secrets", "xyz") {
+		t.Error("a private key replaced by another one reads as the same finding")
 	}
 }
 
