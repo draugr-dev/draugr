@@ -14,13 +14,17 @@ _Nothing yet._
 
 ## [0.209.1] - 2026-12-31
 
+### Changed
+
+- **A stored base report from 0.209.0 or earlier can fail the gate on a settings file nobody changed.** Scan the base again with 0.209.1. The GitHub Action and the GitLab and Azure templates already scan both sides with one release.
+
 ### Fixed
 
 - **A run names each settings file that can set findings aside without listing them.** This now includes `trivy.yaml`, Grype's settings files, `.retireignore` and `kics.config`, as well as `.semgrepignore` and `.gitleaks.toml`.
 
 ### Security
 
-- **A pull request can no longer pass the gate on new findings through a scanner settings file Draugr did not record.** Affected: 0.20.0 to 0.209.0. Check merged pull requests for changes to the [files without an asterisk](https://github.com/draugr-dev/draugr/blob/main/docs/reference/cli.md#files-recorded-for-each-scanner), and for images to any Trivy or Grype settings. Then scan again with each file as it was before.
+- **A pull request can no longer pass the gate on new findings through a scanner settings file Draugr did not record.** Affected: 0.20.0 to 0.209.0. Check merged pull requests for changes to any [file listed here](https://github.com/draugr-dev/draugr/blob/main/docs/reference/cli.md#files-recorded-for-each-scanner) or a file it names. For image scans, look in the directory Draugr ran in. Then scan again with each file as it was before.
 
 ## [0.209.0] - 2026-12-31
 

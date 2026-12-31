@@ -1756,7 +1756,7 @@ A change that adds or edits one of these files fails the gate until the pipeline
 | Retire.js | `.retireignore`, `.retireignore.json` | |
 | KICS | `kics.config` | |
 
-\* Recorded by 0.209.0 and earlier too, at the root of a repository's checkout.
+\* Also recorded from 0.189.2 to 0.209.0, at the root of a repository's checkout.
 
 Each is read at the root of the checkout unless the table says otherwise. A scan of an image reads Trivy's
 and Grype's files from the directory Draugr runs in, so those are recorded there, with no repository beside
