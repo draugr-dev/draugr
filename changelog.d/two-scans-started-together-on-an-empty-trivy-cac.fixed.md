@@ -1,1 +1,0 @@
-- **Two scans started together on an empty Trivy cache both finish.** Draugr locks the cache while it downloads the vulnerability database and the checks bundle, so a second scan by the same user waits for the first download. Before, Trivy could open a half-written database and crash.

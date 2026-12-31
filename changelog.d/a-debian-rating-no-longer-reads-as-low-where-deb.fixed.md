@@ -1,1 +1,0 @@
-- **A Debian rating no longer reads as `low` where Debian may have written `unimportant`.** Trivy reports both words as low, so the finding now says `Debian marks this flaw unimportant or low`. Debian uses `unimportant` for a flaw that does not affect its package, or is no problem in practice.

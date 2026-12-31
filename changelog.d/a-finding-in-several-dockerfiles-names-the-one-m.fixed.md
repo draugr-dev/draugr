@@ -1,1 +1,0 @@
-- **A finding in several Dockerfiles names the one most likely to ship.** The row named `Dockerfile.e2e` when `Dockerfile` had the same problem. The plain name now comes first, and a Dockerfile or Compose file named for CI or tests comes last. Priorities are unchanged.

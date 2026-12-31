@@ -12,6 +12,46 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.209.0] - 2026-12-31
+
+### Added
+
+- **Go findings in an image rank lower where no program in it contains the vulnerable function.** With `config.reachability.analyzers: [govulncheck]`, Draugr downloads the image layers that hold Go programs and reads their functions. `gosu` in the official database images is the common case. A stripped program changes nothing.
+
+### Changed
+
+- **A Dockerfile built on a distroless `nonroot` image is no longer told to add `USER`.** Its `DS-0002` finding names the base image and the user it sets, and is listed after the rest of its band. The band and the gate do not change. Reports carry the evidence as `baseUser`.
+
+- **An entrypoint script that calls its own functions can now show that it drops root.** Draugr reads what each function runs. A script that prepares a volume or a group in one, then starts the application with `gosu` or `su-exec`, is named on the `DS-0002` finding instead of being told to add `USER`, which can break it.
+
+- **Semgrep findings from low-confidence rules now rank one level higher.** Low confidence means the tool could not tell, so it no longer lowers a finding, and the evidence line still shows it. Expect more P1 findings, most from `path-join-resolve-traversal`: 541 more across 82 open-source services. Audit rules still rank one level lower. Imported Bandit findings change the same way (https://github.com/draugr-dev/draugr/issues/2891).
+
+### Fixed
+
+- **A Debian rating no longer reads as `low` where Debian may have written `unimportant`.** Trivy reports both words as low, so the finding now says `Debian marks this flaw unimportant or low`. Debian uses `unimportant` for a flaw that does not affect its package, or is no problem in practice.
+
+- **A finding in several Dockerfiles names the one most likely to ship.** The row named `Dockerfile.e2e` when `Dockerfile` had the same problem. The plain name now comes first, and a Dockerfile or Compose file named for CI or tests comes last. Priorities are unchanged.
+
+- **A Go finding is `reachable` only where the advisory says where the flaw is.** Some advisories name the module and no function in it, and any use of the module showed as a call path to the flaw. Those findings now say `module used, the advisory names no function`. Their priority is unchanged.
+
+- **A Semgrep finding hidden by a `nosemgrep` comment keeps its rating.** Where comments hid every result of a rule, Draugr rated them on the rule's level alone, so a medium or a critical finding read as high in `draugr diff` and the pull-request comment. It now has the severity and priority it has without the comment.
+
+- **A Go package that does not compile no longer loses gosec's data-flow rules without a word.** Uncommitted generated code is a common cause. The report now names the file and the error as an `unread-files` caveat, and counts the packages affected. `config.gate.failOnCaveats: [unread-files]` fails the run on it.
+
+- **See beside a `PASS` how much of the code a scan did not check.** `draugr scan` adds `Partial: 1 file unread · 12 files not fully traced.` to the verdict, and `draugr diff` and the pull-request comment name the control. Large images and other files with no code are not counted. `CAVEATS` now shows each reason whole.
+
+- **The ERRORS table says when a scanner crashed.** Its Why column now reads, for example, `crashed: fatal error: fault (SIGSEGV: segmentation violation)`, where it showed only `segmentation violation)`.
+
+- **The report names who last changed an exclusion, whichever part they edited.** `--evidence`, `report.json` and the HTML report read the history of the first line only, so an extended or deleted `expires` kept the name and date of an earlier commit. They now name the last commit to change any field of the entry, a deleted one included.
+
+- **Two scans started together no longer break each other after a Grype upgrade.** The first scan by a new Grype rewrites its vulnerability database, and a second one started then failed with `bad db checksum`. Draugr now locks that cache while it is rewritten, so the second scan waits.
+
+- **Two scans started together on an empty Trivy cache both finish.** Draugr locks the cache while it downloads the vulnerability database and the checks bundle, so a second scan by the same user waits for the first download. Before, Trivy could open a half-written database and crash.
+
+### Security
+
+- **A scanned repository's `.gitleaks.toml` can only extend a file in that repository.** Up to 0.208.1, `path` under `[extend]` could name any rules file on the scanning machine. Such a repository is now scanned with the built-in rules, with a warning. Look for a `path` outside the repository, and name shared rules with `secrets.gitleaks.config` in the descriptor.
+
 ## [0.208.1] - 2026-12-30
 
 ### Security
@@ -8093,7 +8133,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.208.1...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.209.0...HEAD
+[0.209.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.209.0
 [0.208.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.1
 [0.208.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.0
 [0.207.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.207.0
