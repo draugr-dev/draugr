@@ -367,6 +367,10 @@ type findingReport struct {
 	// another user, on a Dockerfile finding that says the image runs as root. Evidence that orders the
 	// finding after the rest of its band and leaves the band as it is. Absent on every other finding.
 	PrivilegeDrop *sarif.PrivilegeDrop `json:"privilegeDrop,omitempty"`
+	// BaseUser is the base image that sets a user other than root, on a Dockerfile finding that says
+	// the image runs as root. Evidence that orders the finding as PrivilegeDrop does. Absent on every
+	// other finding.
+	BaseUser *sarif.BaseUser `json:"baseUser,omitempty"`
 	// CWE are the CWE ids of the flaw, where the file the finding was read from states them: a
 	// declared converter's, or one of the tool imports that read a CWE. Absent on every other finding.
 	CWE []string `json:"cwe,omitempty"`
@@ -1532,6 +1536,7 @@ func toFinding(control string, res sarif.Result) findingReport {
 		Platforms:     res.Platforms,
 		Undecided:     res.Undecided,
 		PrivilegeDrop: res.PrivilegeDrop,
+		BaseUser:      res.BaseUser,
 		CWE:           res.CWE,
 		Converter:     res.Converter,
 	}

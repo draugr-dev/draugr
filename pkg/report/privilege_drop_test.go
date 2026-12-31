@@ -210,3 +210,35 @@ func TestARowNeverJoinsADroppedImageToARootOne(t *testing.T) {
 		t.Errorf("rows = %d, want the two apart", len(rows))
 	}
 }
+
+// A base image that sets a user orders its finding as a dropped root does, in the findings and in the
+// fix list, and moves no band. The sentence keeps its start, the image, where the line is narrow.
+func TestABaseImageThatSetsAUserListsTheFindingAfterItsBand(t *testing.T) {
+	const sentence = "gcr.io/distroless/static:nonroot already sets the user nonroot, so the image does not run as root"
+	d := dropRun()
+	results := d.Run.Controls["iac"].Report.Results
+	results[0].PrivilegeDrop, results[0].Detail = nil, sentence
+	results[0].BaseUser = &sarif.BaseUser{Image: "gcr.io/distroless/static:nonroot", User: "nonroot", File: "Dockerfile", Line: 1}
+
+	s := summarize(d)
+	if last := s.findings[2]; last.baseUser == nil || last.priority != "P1" || s.p1 != 3 {
+		t.Errorf("third finding %+v with %d P1, want the image with a base user, last of 3 P1", last, s.p1)
+	}
+	actions, _ := groupActions(s.findings, nil)
+	if len(actions) != 4 || actions[2].findings[0].baseUser == nil || actions[2].priority != "P1" {
+		t.Errorf("fix list does not hold the image with a base user third, apart from the one without")
+	}
+	var buf bytes.Buffer
+	writeBlockHead(&buf, tui.Painter{}, s.findings[2], 60)
+	if !strings.Contains(buf.String(), "      gcr.io/distroless/static:nonroot already") {
+		t.Errorf("a narrow block does not keep the image:\n%s", buf.String())
+	}
+	buf.Reset()
+	d.MinPriority = "P4"
+	if err := (jsonReporter{}).Render(&buf, d); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Count(buf.String(), `"baseUser"`) != 1 {
+		t.Errorf("report.json does not carry baseUser on the one finding")
+	}
+}
