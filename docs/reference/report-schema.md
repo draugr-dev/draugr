@@ -35,7 +35,7 @@ pipeline should do about it. One is broken infrastructure, the other is work.
 | `unboundImports[]` | an `unbound-imports` caveat: an imported SARIF file, or GitHub's alerts, that names no commit. `component`; `file`, or for GitHub's alerts the service, as `Dependabot`; `controls[]`, the controls that read it; and `reason`. Its findings are in the report. |
 | `scopedImports[]` | an imported SARIF file narrowed by a repository's [`paths:` and `ignore:`](saga-schema.md#scoping-a-repository), or one that lists a result twice, per component. Not a caveat: `failOnCaveats` does not fail on it. Fields: `component`; `file`; `controls[]`, the controls that read it; `outsidePaths`, findings left out because their path is outside `paths:`; `ignored`, findings left out because `ignore:` matches them; `notScoped`, findings kept unscoped because the file names no one repository of the component's (add `versionControlProvenance` to the file); `folded`, results that repeated another of the file's exactly (rule, place, message and package) and were counted once. A count is absent at zero. Left-out findings appear nowhere else in the document. A folded result is identical to the one kept, so nothing is missing. |
 | `scanners[].failed[]` | each job of that scanner that returned an error, with `control`, `component`, `kind`, `target` and `detail`. `kind` and `target` name the target as `targets[]` does, and `detail` is the error as `controls[].scanErrors` carries it. A scanner whose every job failed is still in `scanners[]`, with the version it reported; a scanner the descriptor did not configure is absent. |
-| `dependencyFiles[]` | per component and control, what the scanners that list their inputs read in full (`read`, a count), what they did not (`unread[]`: `repository`, `path`, `reason`, and `partly: true` for a file read in part), and what one of them missed of a file another read (`missed[]`). |
+| `dependencyFiles[]` | per component and control, what the scanners that list their inputs read in full (`read`, a count), what they did not (`unread[]`: `repository`, `path`, `reason`, `partly: true` for a file read in part, and [`extent`](#how-far-a-file-is-unread) where the gap is less than a whole file of code), and what one of them missed of a file another read (`missed[]`). |
 | `dependencyFiles[].unread[]`, a dependency file | a dependency file no scanner read packages from. A reason is `no lockfile`, `no pinned versions`, `no packages read`, or `not parsed:` followed by the parser's error, as Trivy logs it. The packages the file declares were not checked. |
 | `dependencyFiles[].missed[]` | a dependency file one scanner read no packages from while another scanner of the control read it, one entry per file and scanner: `repository`, `path`, `scanner`, and `reason` in the words of `unread[]`. The file is counted in `read`, its packages were checked by the other scanner, and it is not a caveat: `failOnCaveats` does not fail on it. |
 | `dependencyFiles[].unread[]`, `iac` | a Terraform file calling a module Trivy could not load, with a reason such as `module "vpc" not loaded`, or a Terraform root module directory with module calls Trivy skipped, with a reason such as `32 of 33 module calls checked; "zbad" skipped`. The resources those modules define were not checked. A Helm chart's `Chart.yaml` where Trivy could not render the chart, with a reason such as `run helm dependency build; redis not in charts/`; none of the chart's templates were checked. An `iac` entry's `read` counts the configuration files Trivy checked, and a file listed here is not among them. |
@@ -54,6 +54,22 @@ pipeline should do about it. One is broken infrastructure, the other is work.
 `scanErrors`, `reported`, `notChecked[]`, `found[]`, `notMeasured[]`, `unboundImports[]`, `scopedImports[]` and `scanners[].failed[]` are omitted when there is nothing to report, so a clean run's
 document is unchanged. `targets[]` is omitted when the run planned no target. `dependencyFiles[]` is present whenever a scanner that lists its inputs ran,
 and an entry with no `unread` means every dependency file was read in full. Each file is counted once, so `read` plus the length of `unread[]` is the number of files.
+
+### How far a file is unread
+
+`dependencyFiles[].unread[].extent` is set for a `sast` file where the scanner's own account shows how
+much was missed, and absent otherwise.
+
+| `extent` | Which files | In `Partial:` beside a pass, and in the control's row |
+|---|---|---|
+| absent | a file, or part of one, nobody checked | counted, as `2 files unread` |
+| `not-fully-traced` | a file Semgrep checked, and ran out of time tracing data through | counted apart, as `12 files not fully traced` |
+| `no-code` | a file over 1 MB that is an image, audio, video or font, or the `go.mod` of a module with no Go file | not counted, because no finding can be missing from it |
+
+Each is an `unread-files` caveat, and `failOnCaveats: [unread-files]` fails the run on any of them. An
+image, audio, video or font is told by its extension and by binary content together. An SVG and an
+archive are counted, since both can hold text or code. In `results.sarif`, the notification for a file
+with no code has `noCode: true` in its `properties`.
 
 ```bash
 draugr scan draugr.saga.yaml -o out/

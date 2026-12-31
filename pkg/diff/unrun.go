@@ -69,7 +69,7 @@ func (r Result) UnreadNote() string {
 	if _, failed := verdict(r); failed || len(r.UnreadBy) == 0 {
 		return ""
 	}
-	return "Partial: " + english.And(r.UnreadBy) + " left files unread, so a finding there would be missing here"
+	return "Partial: " + english.And(r.UnreadBy) + " did not check every file in full, so a finding there would be missing here"
 }
 
 // UnrunNotes are a sentence for the controls the head scan could not run and one for those the base

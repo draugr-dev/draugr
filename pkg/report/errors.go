@@ -182,6 +182,8 @@ type caveat struct {
 	// image it names, by their own paths: what is a label, shortened or folded for a reader.
 	controls  []string
 	locations []sarif.NotificationLocation
+	// noCode says every file it names holds no code, so no finding can be missing from one.
+	noCode bool
 	// repository says the caveat is about a repository rather than a component, so its heading
 	// names no component.
 	repository bool
@@ -249,7 +251,8 @@ func caveats(d Data) []caveat {
 			}
 			c := caveat{component: g.component, what: r.what,
 				detail: fmt.Sprintf("%s (%s)", reason, by), key: saga.CaveatUnreadFiles, by: by,
-				folded: len(r.files) > 0, controls: r.controls}
+				folded: len(r.files) > 0, controls: r.controls,
+				noCode: !slices.ContainsFunc(r.places, func(f unreadFile) bool { return !f.noCode })}
 			for _, f := range r.places {
 				c.locations = append(c.locations, sarif.NotificationLocation{URI: f.path, Repository: f.repository})
 			}

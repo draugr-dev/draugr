@@ -423,9 +423,41 @@ func TestSemgrepUnreadNamesAFileWhoseTaintAnalysisStopped(t *testing.T) {
 	got := semgrepUnread(semgrepJSONOf(t, doc), "/work", semgrepLanguages{all: true}, []string{"x."})
 	want := []sarif.Input{
 		{Path: "server/index.js", Unread: `1 rule timed out, not checked: "r1", ` + semgrepFixpointReason},
-		{Path: "server/routes/sync.js", Unread: semgrepFixpointReason},
+		{Path: "server/routes/sync.js", Unread: semgrepFixpointReason, Extent: sarif.ExtentNotTraced},
 	}
 	if !slices.Equal(got, want) {
 		t.Errorf("inputs\n%+v\nwant\n%+v", got, want)
+	}
+}
+
+// Only a file shown to hold no code says so: one named as media and binary. Source renamed to an
+// image, an SVG, an archive and a file that is not there are unread like any other. A file with a
+// second gap is judged by both.
+func TestSemgrepUnreadSaysHowFarEachFileIsUnread(t *testing.T) {
+	dir := t.TempDir()
+	const binary, text = "\x89PNG\r\n\x1a\n\x00\x00", "eval(input)\n"
+	files := map[string]string{"logo.PNG": binary, "timed.png": binary, "renamed.png": text, "icon.svg": text,
+		"bundle.zip": binary, "app.js": text, "traced.js": text, "both.js": text}
+	var skipped []string
+	for name, content := range files {
+		if err := os.WriteFile(filepath.Join(dir, name), []byte(content), 0o600); err != nil {
+			t.Fatal(err)
+		}
+		if name != "traced.js" && name != "both.js" {
+			skipped = append(skipped, `{"path":"`+name+`","reason":"exceeded_size_limit"}`)
+		}
+	}
+	skipped = append(skipped, `{"path":"gone.png","reason":"exceeded_size_limit"}`)
+	doc := `{"errors":[{"type":"Timeout","rule_id":"r1","path":"both.js"},{"type":"Timeout","rule_id":"r1","path":"timed.png"}],
+		"paths":{"skipped":[` + strings.Join(skipped, ",") + `]},
+		"time":{"fixpoint_timeouts":[{"location":{"path":"traced.js"}},{"location":{"path":"both.js"}}]}}`
+	got := map[string]sarif.Extent{}
+	for _, in := range semgrepUnread(semgrepJSONOf(t, doc), dir, semgrepLanguages{all: true}, nil) {
+		got[in.Path] = in.Extent
+	}
+	want := map[string]sarif.Extent{"logo.PNG": sarif.ExtentNoCode, "traced.js": sarif.ExtentNotTraced,
+		"timed.png": "", "renamed.png": "", "icon.svg": "", "bundle.zip": "", "app.js": "", "both.js": "", "gone.png": ""}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("extents\n%v\nwant\n%v", got, want)
 	}
 }

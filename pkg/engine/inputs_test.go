@@ -363,3 +363,21 @@ func TestAnEarlierRunsReportIsFoldedApartFromTheUnreadFiles(t *testing.T) {
 		t.Errorf("Unread = %+v, want big.js and gosec's account of out/report.html", got[0].Unread)
 	}
 }
+
+// Two scans of one file say how far it is unread only where they agree.
+func TestAnUnreadFilesExtentIsTheOneEveryScanGives(t *testing.T) {
+	in := func(scanner, path string, e sarif.Extent) sarif.Input {
+		return sarif.Input{Scanner: scanner, Component: "web", Path: path, Unread: "why", Extent: e}
+	}
+	got := inputCoverage(map[string][]sarif.Report{"sast": {
+		{Inputs: []sarif.Input{in("a", "agree", sarif.ExtentNoCode), in("a", "differ", sarif.ExtentNoCode), in("a", "silent", "")}},
+		{Inputs: []sarif.Input{in("b", "agree", sarif.ExtentNoCode), in("b", "differ", sarif.ExtentNotTraced), in("b", "silent", sarif.ExtentNoCode)}},
+	}})
+	extents := map[string]sarif.Extent{}
+	for _, u := range got[0].Unread {
+		extents[u.Path] = u.Extent
+	}
+	if want := (map[string]sarif.Extent{"agree": sarif.ExtentNoCode, "differ": "", "silent": ""}); !reflect.DeepEqual(extents, want) {
+		t.Errorf("extents %v, want %v", extents, want)
+	}
+}

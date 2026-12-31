@@ -1364,8 +1364,8 @@ type Report struct {
 	// control with no findings and no entry here ran and found nothing; one with an entry was not
 	// read at all. Read only, like AutomationID: MarshalOptions.Notifications writes them.
 	ScanErrors map[string][]string `json:"-"`
-	// UnreadBy are the controls that left files unread, read back from the unread-files notifications
-	// as ScanErrors is. Such a control ran, and a finding in a file it did not read is not here.
+	// UnreadBy are the controls that left files with code in them unread or not fully traced, read
+	// back from the unread-files notifications as ScanErrors is. Such a control ran, and a finding in a file it did not read is not here.
 	UnreadBy []string `json:"-"`
 	// Rules is the metadata the scanner published about the rules it applied, keyed by rule id. A
 	// result names its rule; the rule is what explains it. Carrying this through is what lets a
@@ -1558,7 +1558,23 @@ type Input struct {
 	// with the run's other unread files and is not a caveat: it is the tool's own output, not
 	// source, so nothing a reader should split or exclude.
 	DraugrOutput bool `json:"draugrOutput,omitempty"`
+	// Extent says how far Unread goes, where the scanner's own account shows it is less than a file
+	// of code nobody read. Empty otherwise, and where nothing shows it.
+	Extent Extent `json:"extent,omitempty"`
 }
+
+// Extent is how much an unread file leaves unchecked. Every extent is a caveat; what differs is
+// whether a pass says beside its verdict that it is partial, and in which words.
+type Extent string
+
+const (
+	// ExtentNoCode is a file with no code to check, such as an image over the size limit or the go.mod
+	// of a module without a Go file. No finding can be missing from it.
+	ExtentNoCode Extent = "no-code"
+	// ExtentNotTraced is a file the scanner opened and checked, and stopped tracing data through before
+	// it was done.
+	ExtentNotTraced Extent = "not-fully-traced"
+)
 
 // Consulted is one exploitability dataset a run had available.
 //
