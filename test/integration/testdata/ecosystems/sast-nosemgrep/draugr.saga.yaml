@@ -1,0 +1,13 @@
+project: sast-nosemgrep
+release:
+  version: "1.0"
+config:
+  controls:
+    sast:
+      enabled: true
+      semgrep:
+        config: ./nosemgrep-rules.yaml
+components:
+  - name: sast-nosemgrep
+    repositories:
+      - url: ./sast-nosemgrep

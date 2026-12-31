@@ -18,7 +18,7 @@ order: 150
 ## What it does
 
 Checks out the component's repository, then runs
-`semgrep scan --sarif --json-output <file> --verbose --time --max-target-bytes 1000000 --timeout-threshold 3 --no-error --metrics=off --config p/default <dir>`
+`semgrep scan --sarif --json-output <file> --verbose --time --disable-nosem --max-target-bytes 1000000 --timeout-threshold 3 --no-error --metrics=off --config p/default <dir>`
 to analyze the project's **own source code** for security bugs (injection, unsafe APIs, etc.). See
 the [SAST glossary entry](../../docs/reference/glossary.md#sast-static-application-security-testing).
 
@@ -29,6 +29,9 @@ the [SAST glossary entry](../../docs/reference/glossary.md#sast-static-applicati
   leaves out otherwise. Draugr reads the list for [unread files](#unread).
 - `--time` makes the JSON report list where Semgrep ran out of time tracing data through the code
   (see [Unread](#unread)). Draugr reads the list from the JSON report only.
+- `--disable-nosem` makes the JSON report list the results a `nosemgrep` comment hid, which it leaves
+  out otherwise, so Draugr can rate them. They stay hidden: the SARIF marks each one suppressed with
+  the option or without it.
 - `--max-target-bytes 1000000` skips files over 1 MB. `--timeout-threshold 3` stops running rules
   on a file after three timeouts.
 - `--no-error` keeps the process successful when findings exist (findings live in the SARIF
@@ -151,8 +154,8 @@ audit` is the table's cell. `results.sarif` keeps the level Semgrep wrote and ad
 property `draugr/rating`, which holds the severity, that line, and each of the four fields the rule
 states, with Semgrep's value.
 
-A result a `nosemgrep` comment suppressed has no entry in the JSON report, so it takes the rating of
-another result of the same rule, and keeps its level where there is none.
+A result a `nosemgrep` comment suppressed takes its rule's rating as any other does, so what somebody
+accepted reads at the severity it has without the comment.
 
 ## Counted once
 

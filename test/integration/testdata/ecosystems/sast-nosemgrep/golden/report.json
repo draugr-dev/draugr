@@ -1,0 +1,91 @@
+{
+  "componentLabels": {
+    "sast-nosemgrep": {}
+  },
+  "controls": [
+    {
+      "errors": 0,
+      "highest": "",
+      "name": "sast",
+      "notes": 0,
+      "threshold": "",
+      "total": 0,
+      "verdict": "pass",
+      "warnings": 0
+    }
+  ],
+  "descriptor": {
+    "digest": "<cleared>",
+    "effective": "<cleared>",
+    "sources": [
+      {
+        "digest": "sha256:a58145e281dedcd9fb683849045fb1fdcb18225011a88ea976568cfbef54d5b4",
+        "path": "draugr.saga.yaml",
+        "root": true
+      }
+    ]
+  },
+  "draugr": "<cleared>",
+  "effects": {
+    "allowed": [],
+    "declared": [],
+    "used": []
+  },
+  "gate": {
+    "failOnPriority": "P1"
+  },
+  "priorities": {
+    "p1": 0,
+    "p2": 0,
+    "p3": 0,
+    "p4": 0
+  },
+  "project": "sast-nosemgrep",
+  "release": {
+    "version": "1.0"
+  },
+  "repositories": [
+    {
+      "revision": "<cleared>",
+      "url": "./sast-nosemgrep"
+    }
+  ],
+  "scanners": [
+    {
+      "name": "semgrep",
+      "version": "<cleared>"
+    }
+  ],
+  "stats": {
+    "byControlMs": "<cleared>",
+    "cache": {
+      "enabled": false,
+      "hits": 0
+    },
+    "cacheHits": 0,
+    "concurrency": "<cleared>",
+    "deduped": 0,
+    "durationMs": "<cleared>",
+    "jobs": 1,
+    "peakToolMemoryBytes": "<cleared>",
+    "scans": 1
+  },
+  "suppressed": {
+    "p1": 0,
+    "p2": 1,
+    "p3": 0,
+    "p4": 0,
+    "total": 1
+  },
+  "targets": [
+    {
+      "components": [
+        "sast-nosemgrep"
+      ],
+      "kind": "repository",
+      "status": "reached",
+      "target": "./sast-nosemgrep"
+    }
+  ],
+  "verdict": "pass"
+}

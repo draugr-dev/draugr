@@ -39,6 +39,7 @@ func TestSemgrepArgs(t *testing.T) {
 		"--json-output", semgrepJSONPath,
 		"--verbose",
 		"--time",
+		"--disable-nosem",
 		"--max-target-bytes", "1000000",
 		"--timeout-threshold", "3",
 		"--no-error",

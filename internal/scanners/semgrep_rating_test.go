@@ -290,6 +290,26 @@ func TestParseSemgrepRatesBySuppressedTwinAndLeavesUnratedRules(t *testing.T) {
 	}
 }
 
+// Recorded with Semgrep 1.182.1 and the argv semgrepArgs builds, over the file and the rules of the
+// sealed sast-nosemgrep scenario: one call under a nosemgrep comment and no other result of its rule.
+// It stays set aside, and is rated as it would be without the comment.
+func TestParseSemgrepRatesAFindingWhoseEveryResultIsHidden(t *testing.T) {
+	report, err := parseSemgrep(recordedSemgrep(t, "hidden"), t.TempDir(), plugin.Config{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(report.Results) != 1 {
+		t.Fatalf("results = %d, want 1", len(report.Results))
+	}
+	res := report.Results[0]
+	if res.Suppression == nil {
+		t.Error("the finding a comment hid is no longer set aside")
+	}
+	if res.Rating == nil || res.Severity("") != sarif.SeverityMedium {
+		t.Errorf("rating %+v, severity %s, want its rule's, medium", res.Rating, res.Severity(""))
+	}
+}
+
 // A rule from disk is rated under the id Semgrep reported, and then reported under the id its file
 // declares, with the rating on it.
 func TestParseSemgrepRatesBeforeShorteningIDs(t *testing.T) {
