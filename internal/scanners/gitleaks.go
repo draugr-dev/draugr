@@ -64,6 +64,7 @@ func NewGitleaks() plugin.Scanner {
 	s.secretsFile = gitleaksSecretsFile
 	s.settingFiles = gitleaksSettingFiles
 	s.unlisted = gitleaksUnlisted
+	s.named = gitleaksExtended
 	return s
 }
 

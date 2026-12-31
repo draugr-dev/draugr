@@ -56,6 +56,7 @@ func NewKICS() plugin.Scanner {
 		parseKICSReport,
 	)
 	s.run = kicsRun(execArgvInDir)
+	s.unlisted = kicsUnlisted
 	s.preflight = func(ctx context.Context, _ plugin.Config) error { return kicsImagePresent(ctx) }
 	// The digest names one build of KICS and of its queries, so a cached result stands for exactly
 	// that build, and a new pin is a new key.

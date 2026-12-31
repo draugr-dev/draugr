@@ -1865,12 +1865,15 @@ func unlistedRows(d Data) []unlistedRow {
 	out := make([]unlistedRow, 0, len(d.Run.Unlisted))
 	for _, u := range d.Run.Unlisted {
 		where := u.File
-		if len(repos) > 1 {
+		if len(repos) > 1 && u.Repository != "" {
 			where += " in " + path.Base(strings.TrimRight(u.Repository, "/"))
 		}
 		said := "kept some files from " + u.Scanner + "; what it covered is not listed"
-		if path.Base(u.File) == ".gitleaks.toml" {
+		switch {
+		case u.Scanner == "gitleaks":
 			said = "its allowlist kept some findings from " + u.Scanner + "; what it covered is not listed"
+		case path.Base(u.File) != ".semgrepignore":
+			said = "can set aside " + u.Scanner + " findings without listing them"
 		}
 		out = append(out, unlistedRow{where: where, said: said})
 	}

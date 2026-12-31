@@ -1630,10 +1630,8 @@ declared: each component's `exposure`, `criticality`, controls and repositories 
 `ignore` and `revision` of each, a digest of each setting of every control it runs, and the
 [`config.exclude`](saga-schema.md#configexclude) rules in force. It also records a digest of each
 file outside the descriptor that can set findings aside or change what a scanner finds: every VEX
-document the descriptor names, the scanners' own configuration files at the root of each checkout a
-scan reads (`.trivyignore`, `.trivyignore.yaml`, `trivy.yaml`, `.grype.yaml`, `.grype/config.yaml`,
-`.semgrepignore`, `.gitleaksignore` and `.gitleaks.toml`), every `.semgrepignore` below the root,
-which Semgrep reads in any directory, and each ruleset or template a control's
+document the descriptor names, the [scanners' own configuration files](#files-recorded-for-each-scanner)
+in each checkout a scan reads, and each ruleset or template a control's
 setting names (Gitleaks and Semgrep `config`, trivy-config `checks`, Nuclei `templates`), a
 directory by every file under it. A setting or a file is recorded as a digest and never as its
 value, since a value may hold a credential. A repository's `url`, `paths`, `ignore` and `revision`
@@ -1671,8 +1669,9 @@ the change to the base's declaration until it merges:
   since that only widens what is reported. A VEX document fetched from a URL or read from another
   repository is compared by where it is, not by what it says, because the change cannot edit it and
   the base already chose to trust it.
-- A base report from 0.189.3 or earlier did not record a `.semgrepignore` below the root. The diff
-  reads the file at the commit the base report names, from the checkout it runs in, so an unchanged
+- A base report from 0.189.3 or earlier did not record a `.semgrepignore` below the root. Of the other files in
+  [the table](#files-recorded-for-each-scanner), one from 0.209.0 or earlier recorded only those marked
+  `*`. The diff reads a file the base did not record at the commit the base report names, from the checkout it runs in, so an unchanged
   file passes and an edited one is held as changed. Where it cannot read it, because the checkout
   lacks the commit (a shallow clone), the report names no commit, or the base was scanned with
   uncommitted changes, the file is held as added and the run says how to settle it. For a missing
@@ -1743,6 +1742,31 @@ gained an object is new; one that only kept or lost objects is unchanged, never 
 never part of it, so a finding that moved within a file or was re-scored is unchanged, or reranked
 where its band changed, rather than fixed and new. The [diff guide](../guides/pr-diff.md#what-counts-as-the-same-finding) has the
 detail.
+
+### Files recorded for each scanner
+
+A change that adds or edits one of these files fails the gate until the pipeline trusts it:
+
+| Scanner | Files | Files they name |
+|---|---|---|
+| Trivy | `.trivyignore`\*, `.trivyignore.yaml`\*, `trivy.yaml`\* | `ignorefile`, `vulnerability.vex`, `misconfiguration.helm.values` and `misconfiguration.terraform.vars` |
+| Grype | `.grype.yaml`\*, `.grype/config.yaml`\*, and either name ending in `.yml`, `.json` or `.toml` | `vex-documents` and `vex-add` |
+| Gitleaks | `.gitleaksignore`\*, `.gitleaks.toml`\* | `path` under `[extend]`, two files deep |
+| Semgrep | `.semgrepignore`\* in any directory | `:include` |
+| Retire.js | `.retireignore`, `.retireignore.json` | |
+| KICS | `kics.config` | |
+
+\* Recorded by 0.209.0 and earlier too, at the root of a repository's checkout.
+
+Each is read at the root of the checkout unless the table says otherwise. A scan of an image reads Trivy's
+and Grype's files from the directory Draugr runs in, so those are recorded there, with no repository beside
+their name.
+
+Where a `.semgrepignore` includes a file outside the checkout, Draugr does not read that file, so the gate
+fails on every change until it is trusted. Copy the file into the repository to avoid that. A Gitleaks
+ruleset the descriptor names may extend a file outside the checkout. That file is held to its base like the
+ruleset, and one that cannot be read fails the gate. Draugr ignores a Trivy or Grype setting that points outside the
+checkout.
 
 ---
 

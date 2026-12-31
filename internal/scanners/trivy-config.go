@@ -57,6 +57,7 @@ func NewTrivyConfig() plugin.Scanner {
 	s.dataState = sharedTrivyData.checks
 	s.runLogged = trivyConfigRun(trivyConfigExec)
 	s.settingFiles = trivyConfigSettingFiles
+	s.unlisted = toolUnlisted("trivy", "pkg.", "vulnerability.", "license.")
 	s.parse = parseTrivyConfigSARIF
 	return s
 }

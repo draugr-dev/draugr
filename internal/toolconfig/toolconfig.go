@@ -40,6 +40,12 @@ type tool struct {
 	allowed []string
 	// paths are allowed keys whose values are files, which have to be inside the checkout.
 	paths []string
+	// ignores are the files of rules the tool reads from the directory whatever its configuration says.
+	ignores []string
+	// recorded are allowed keys that keep no finding from the report without a record of it: the tool
+	// reports what they set aside, or they set nothing aside. One ending in ".*" covers what is under it.
+	// Every other key is taken to hide some, so a key allowed later is until somebody settles it.
+	recorded []string
 }
 
 var tools = map[string]tool{
@@ -61,7 +67,13 @@ var tools = map[string]tool{
 			"misconfiguration.terraform.exclude-downloaded-modules",
 		},
 		// Not ignore-policy or rego: a Rego policy can read the environment and make requests.
-		paths: []string{"ignorefile", "vulnerability.vex", "misconfiguration.helm.values", "misconfiguration.terraform.vars"},
+		paths:   []string{"ignorefile", "vulnerability.vex", "misconfiguration.helm.values", "misconfiguration.terraform.vars"},
+		ignores: []string{".trivyignore", ".trivyignore.yaml"},
+		recorded: []string{
+			"ignorefile", "timeout", "exit-on-eol", "scan.parallel", "scan.file-patterns",
+			"scan.detection-priority", "vulnerability.severity-source",
+			"pkg.include-dev-deps", "misconfiguration.include-non-failures",
+		},
 	},
 	"grype": {
 		env:   "GRYPE_CONFIG",
@@ -73,6 +85,11 @@ var tools = map[string]tool{
 			"match.*", "fix-channel.*",
 		},
 		paths: []string{"vex-documents", "vex-add"},
+		// Grype lists each match a rule, a fix state or a VEX statement ignored.
+		recorded: []string{
+			"ignore", "only-fixed", "only-notfixed", "ignore-wontfix", "vex-documents", "vex-add",
+			"by-cve", "show-suppressed", "name", "add-cpes-if-none", "match-upstream-kernel-headers", "fix-channel.*",
+		},
 	},
 	"syft": {
 		env:     "SYFT_CONFIG",
@@ -116,13 +133,7 @@ func Hold(dir string, argv []string) (held []string, done func(), err error) {
 	if dir == "" {
 		dir = "."
 	}
-	name := ""
-	for _, f := range t.files {
-		if _, err := os.Lstat(filepath.Join(dir, filepath.FromSlash(f))); err == nil {
-			name = f
-			break
-		}
-	}
+	name := t.file(dir)
 	if name == "" {
 		return argv, done, nil
 	}
@@ -173,6 +184,17 @@ const unread = "every setting, because it is not YAML or JSON"
 
 // read returns the settings of the file that are passed on, as YAML, and the keys of the others.
 func (t tool) read(dir, name string) (kept []byte, dropped []string, err error) {
+	settings, dropped, err := t.settings(dir, name)
+	if err != nil || settings == nil {
+		return nil, dropped, err
+	}
+	kept, err = yaml.Marshal(settings)
+	return kept, dropped, err
+}
+
+// settings returns the settings of the file that are passed on, and the keys of the others. None are
+// passed on, and nil returned, from a file in a format that is not read.
+func (t tool) settings(dir, name string) (kept map[string]any, dropped []string, err error) {
 	if path.Ext(name) != ".yaml" && path.Ext(name) != ".yml" && path.Ext(name) != ".json" {
 		return nil, []string{unread}, nil
 	}
@@ -205,10 +227,9 @@ func (t tool) read(dir, name string) (kept []byte, dropped []string, err error) 
 	if err := yaml.Unmarshal(raw, &doc); err != nil {
 		return nil, nil, err
 	}
-	out, dropped := t.filter(root.FS(), "", doc)
+	kept, dropped = t.filter(root.FS(), "", doc)
 	slices.Sort(dropped)
-	kept, err = yaml.Marshal(out)
-	return kept, dropped, err
+	return kept, dropped, nil
 }
 
 // filter keeps what is allowed of a map, whose own path is prefix. The tools read keys without regard

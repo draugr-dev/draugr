@@ -48,6 +48,7 @@ func NewRetireJS() plugin.Scanner {
 	s.prewarm = sharedRetireJSRepo.warm
 	s.dataState = retireData
 	s.run = retireRun(execArgvInDir)
+	s.unlisted = retireUnlisted
 	return s
 }
 

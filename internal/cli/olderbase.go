@@ -4,6 +4,7 @@ import (
 	"context"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -21,6 +22,22 @@ import (
 // checkout, such as a .semgrepignore in a subdirectory. A report from an earlier release recorded
 // only the files at the root.
 const nestedFilesFrom = "0.189.4"
+
+// namedFilesFrom is the first release whose reports record every file a scanner's configuration is read
+// from: each name a tool looks for, a file one of them names, and those an image scan reads from the
+// working directory.
+const namedFilesFrom = "0.209.1"
+
+// recordedFrom is the first release whose reports record f.
+func recordedFrom(f engine.DeclaredFile) string {
+	switch {
+	case f.Repository != "" && slices.Contains(git.RootConfig(), f.Path):
+		return ""
+	case path.Base(f.Path) == ".semgrepignore":
+		return nestedFilesFrom
+	}
+	return namedFilesFrom
+}
 
 // olderBase is what a comparison learned about the scanners' files below a checkout's root that its
 // base report's release did not record.
@@ -56,9 +73,6 @@ type unreadFile struct {
 // uncommitted changes, and where git cannot be run. Those are returned in unread for the run to name.
 func readOlderBase(ctx context.Context, dir string, base sarif.Report, baseDeclared, headDeclared engine.Declarations) (engine.Declarations, olderBase) {
 	ob := olderBase{version: base.ToolVersion}
-	if !olderThanNestedFiles(base.ToolVersion) {
-		return baseDeclared, ob
-	}
 	type key struct {
 		repository, path string
 	}
@@ -70,7 +84,7 @@ func readOlderBase(ctx context.Context, dir string, base sarif.Report, baseDecla
 	}
 	files := slices.Clone(baseDeclared.Files)
 	for _, f := range headDeclared.Files {
-		if f.Kind != engine.FileScanner || slices.Contains(git.RootConfig(), f.Path) || recorded[key{f.Repository, f.Path}] {
+		if f.Kind != engine.FileScanner || recorded[key{f.Repository, f.Path}] || !olderThan(base.ToolVersion, recordedFrom(f)) {
 			continue
 		}
 		digests, why, fetch := readAtBase(ctx, dir, base, f)
@@ -88,12 +102,12 @@ func readOlderBase(ctx context.Context, dir string, base sarif.Report, baseDecla
 	return baseDeclared, ob
 }
 
-// olderThanNestedFiles reports whether a report written by version predates nestedFilesFrom. A
+// olderThan reports whether a report written by version predates release, none where release is "". A
 // version semver cannot read, such as a development build's, is not taken as older: the file is
 // then held as added, as it would be without this.
-func olderThanNestedFiles(version string) bool {
+func olderThan(version, release string) bool {
 	v := "v" + strings.TrimPrefix(version, "v")
-	return semver.IsValid(v) && semver.Compare(v, "v"+nestedFilesFrom) < 0
+	return release != "" && semver.IsValid(v) && semver.Compare(v, "v"+release) < 0
 }
 
 // readAtBase is the digest of f at each commit the base report read f's repository at, as a

@@ -152,6 +152,7 @@ func NewTrivyFS() plugin.Scanner {
 	s.prewarm = sharedTrivyDB.warm
 	s.dataState = sharedTrivyData.database
 	s.runLogged = trivyFSRun(trivyFSExec)
+	s.unlisted = toolUnlisted("trivy", "misconfiguration.", "license.")
 	s.accounts = true
 	return s
 }
