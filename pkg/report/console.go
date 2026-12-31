@@ -2239,7 +2239,9 @@ func sbomLine(docs []sbom.Document) string {
 }
 
 // coverageNotes are the lines under the band counts saying the run covered less than all of it: a
-// scope narrowed to some components or controls, and scan errors the run accepted.
+// scope narrowed to some components or controls, scan errors the run accepted, and, on a run that
+// passes, how much it left unread, since a finding there would have been missed. A run that fails
+// already asks to be read on.
 //
 // Under the counts rather than beside the verdict. The title line is the verdict, what was scanned
 // and how long it took, and stays that way; the first line under the counts is still the next
@@ -2269,6 +2271,11 @@ func coverageNotes(d Data) []string {
 				n, english.Count(len(d.Run.Targets), "target")))
 		} else {
 			out = append(out, "Partial: the run accepted its scan errors.")
+		}
+	}
+	if d.Verdict.Verdict != norn.Fail {
+		if note := unreadCounted(d.Run.Inputs); note != "" {
+			out = append(out, "Partial: "+note+".")
 		}
 	}
 	return out

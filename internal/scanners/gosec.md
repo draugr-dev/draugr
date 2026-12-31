@@ -110,7 +110,9 @@ package.
 To clear the caveat, fix the error, or commit the file it names. Running the build step before the
 scan does not help where `.gitignore` names what it writes: a scan reads the commits, and
 `--working-tree` leaves out ignored files. For a `go:embed` pattern that matches nothing, a committed
-placeholder that matches it is enough. To fail a run that has one, set
+placeholder that matches it is enough. gosec names the first errors it meets, so another file can take
+this one's place on the next scan: `git ls-files -oi --exclude-standard` lists every ignored file in
+your checkout. To fail a run that has one, set
 [`config.gate.failOnCaveats: [unread-files]`](../../docs/reference/saga-schema.md#configgate).
 
 A package gosec could not load at all has the reason `gosec: package not read:` and gosec's error. No

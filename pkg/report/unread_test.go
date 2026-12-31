@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/draugr-dev/draugr/pkg/engine"
+	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
@@ -384,5 +385,41 @@ func TestAnEarlierRunsReportIsEvidenceAndNotACaveat(t *testing.T) {
 	js := renderWith(t, jsonReporter{}, d)
 	if !strings.Contains(js, `"draugrOutput": [`) || !strings.Contains(js, `"path": ".draugr/out/report.html"`) {
 		t.Errorf("report.json does not record Draugr's own report:\n%s", js)
+	}
+}
+
+// A run that passes says how much it left unread under the counts and beside the verdict it ends on,
+// in every view, added up over its controls and components. One that fails does not repeat it there,
+// and one that read everything says nothing.
+func TestAPassSaysHowMuchItLeftUnread(t *testing.T) {
+	const api, web = "https://github.com/acme/api", "https://github.com/acme/web"
+	unread := []engine.InputCoverage{
+		{Component: "api", Control: "sast", Unread: []engine.UnreadInput{{Repository: api, Path: "main.go", Reason: "not read"}}},
+		{Component: "web", Control: "sca", Unread: []engine.UnreadInput{{Repository: web, Path: "bun.lock", Reason: "not read"}}},
+	}
+	const under, beside = "Partial: 2 files unread.", " · partial: 2 files unread"
+	for _, c := range []struct {
+		name    string
+		verdict norn.Verdict
+		inputs  []engine.InputCoverage
+		want    bool
+	}{
+		{"a pass with unread files", norn.Pass, unread, true},
+		{"a failure with unread files", norn.Fail, unread, false},
+		{"a pass that read everything", norn.Pass, nil, false},
+	} {
+		for _, view := range Views() {
+			d := goldenGroupedData()
+			d.Verdict.Verdict, d.Run.Inputs, d.View = c.verdict, c.inputs, view
+			d.Run.Targets = append(repositoryTargets("api", api), repositoryTargets("web", web)...)
+			out := renderWith(t, consoleReporter{}, d)
+			if got := strings.Contains(out, under); got != c.want {
+				t.Errorf("%s, --view %s: %q under the counts is %v, want %v:\n%s", c.name, view, under, got, c.want, out)
+			}
+			// The verdict view is short enough to end without the closing line.
+			if got := strings.Contains(out, beside); view != ViewVerdict && got != c.want {
+				t.Errorf("%s, --view %s: %q beside the closing verdict is %v, want %v:\n%s", c.name, view, beside, got, c.want, out)
+			}
+		}
 	}
 }

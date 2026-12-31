@@ -201,6 +201,9 @@ component's files of one format whose licenses were not read share one row, as `
 beside `records no licenses for 8 packages`, and `--evidence` names each file under `unread`.
 [`licenses`](../../internal/controllers/licenses.md#sources) explains the reasons.
 
+A finding in an unread file is one the run did not report. So a run that passes gives the count
+beside its verdict too, as `Partial: 11 files unread.`
+
 [`draugr doctor`](../reference/cli.md#draugr-doctor-sagayaml) says the same thing **before** the
 scan, which is usually where you want to hear it, and `--fail-on-uncovered` turns it into a
 failure for a descriptor that is meant to be complete:

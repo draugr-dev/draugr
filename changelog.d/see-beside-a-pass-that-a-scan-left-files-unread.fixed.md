@@ -1,0 +1,1 @@
+- **See beside a `PASS` that a scan left files unread.** The verdict now carries the count, as `Partial: 2 files unread.`, because a finding in them would have been missed. `CAVEATS` also shows each reason whole, where it stopped at 80 characters on a wide terminal and could hide the file it was about.
