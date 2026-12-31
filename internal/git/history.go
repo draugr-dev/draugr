@@ -36,37 +36,6 @@ const (
 	HistoryShallow = "the line is older than the shallow clone's history; fetch full history"
 )
 
-// RecordExclusionHistory sets each exclusion's History from git blame on the line it starts at,
-// one git invocation per file.
-//
-// Read-only. Nothing here fetches: a shallow clone stays shallow and its boundary is reported as
-// such, and a partial clone is not allowed to fetch the objects blame would ask for. A rule with no
-// file or line, which is one built in code rather than read from a descriptor, gets no history.
-func RecordExclusionHistory(ctx context.Context, rules []saga.ExcludeRule) {
-	byFile := map[string][]int{}
-	var files []string
-	for i, r := range rules {
-		if r.File == "" || r.Line <= 0 {
-			continue
-		}
-		if _, ok := byFile[r.File]; !ok {
-			files = append(files, r.File)
-		}
-		byFile[r.File] = append(byFile[r.File], i)
-	}
-	for _, file := range files {
-		lines := make([]int, 0, len(byFile[file]))
-		for _, i := range byFile[file] {
-			lines = append(lines, rules[i].Line)
-		}
-		histories := LineHistories(ctx, file, lines)
-		for _, i := range byFile[file] {
-			h := histories[rules[i].Line]
-			rules[i].History = &h
-		}
-	}
-}
-
 // LineHistories reports what git's history says about each of lines in file, keyed by line.
 //
 // A line's commit is reported only when the history is reliable: the file is committed, the line
@@ -148,6 +117,11 @@ func LineHistories(ctx context.Context, file string, lines []int) map[int]saga.L
 // replace refs are ignored, and git's messages are in English so the reasons above can be told
 // apart.
 func historyGit(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return historyGitInput(ctx, dir, nil, args...)
+}
+
+// historyGitInput is historyGit for a command that reads input.
+func historyGitInput(ctx context.Context, dir string, input []byte, args ...string) ([]byte, error) {
 	full := append([]string{"-C", dir, "-c", "protocol.allow=never"}, args...)
 	cmd := exec.CommandContext(ctx, "git", full...) // #nosec G204 -- fixed subcommands; the paths come from the descriptor being scanned
 	cmd.Env = append(withoutRepositoryEnv(os.Environ()),
@@ -155,6 +129,9 @@ func historyGit(ctx context.Context, dir string, args ...string) ([]byte, error)
 	// A killed git can leave a child such as upload-pack holding stderr open; past this, Wait stops
 	// waiting for it rather than holding the scan.
 	cmd.WaitDelay = 5 * time.Second
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()

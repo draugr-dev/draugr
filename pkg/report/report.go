@@ -2612,7 +2612,7 @@ func (g GateSettings) chosen() bool {
 	return g.FailOnPriority != "" && g.FailOnPriority != norn.DefaultPriority
 }
 
-// decision is one acceptance: where it is written, git's record of that line, why, when it lapses,
+// decision is one acceptance: where it is written, git's record of it, why, when it lapses,
 // and how many findings it covers.
 type decision struct {
 	// key is decisionKey of every finding this decision covers.
@@ -2679,7 +2679,7 @@ func acceptedVia(res sarif.Result) string {
 // are two decisions with two histories. A suppression that names no line, as one read from an
 // older report, falls back to the reason and the date alone.
 //
-// Who wrote the exclusion is git's record of its line, from the report's descriptor block.
+// Who last changed the exclusion is git's record, from the report's descriptor block.
 //
 // Only what this project decided. A supplier's analysis and a comment in the source are both
 // reasons a finding stopped counting, and neither is a decision anybody here recorded: counting
@@ -2785,7 +2785,7 @@ func recordedIn(res sarif.Result) string {
 }
 
 // exclusionEntries indexes the report's descriptor block by where each exclusion is written: its
-// fields as the descriptor wrote them, and git's record of its line.
+// fields as the descriptor wrote them, and git's record of it.
 func exclusionEntries(d Data) map[exclusionKey]*skald.Exclusion {
 	out := map[exclusionKey]*skald.Exclusion{}
 	if d.Descriptor == nil {
