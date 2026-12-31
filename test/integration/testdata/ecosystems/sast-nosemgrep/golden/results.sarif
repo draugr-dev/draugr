@@ -1,0 +1,128 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "automationDetails": {
+        "id": "sast-nosemgrep/"
+      },
+      "originalUriBaseIds": {
+        "%SRCROOT%": {
+          "description": {
+            "text": "The root of the scanned source tree."
+          }
+        }
+      },
+      "properties": {
+        "draugr/provenance": [
+          {
+            "component": "sast-nosemgrep",
+            "fields": {
+              "controls": "[\"sast\"]",
+              "criticality": "",
+              "exposure": "",
+              "repositories": "[\"./sast-nosemgrep\"]",
+              "repositoryScopes": "[{\"url\":\"./sast-nosemgrep\"}]",
+              "settings": "{\"sast\":{\"semgrep\":\"417dce699cf20aed\"}}"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "fields": {
+              "controls": "[]",
+              "exclusions": "[]",
+              "files": "[{\"kind\":\"setting\",\"path\":\"./nosemgrep-rules.yaml\",\"digests\":[\"f5bd55a34c7f33da\"]}]"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "fields": {
+              "repository": "./sast-nosemgrep",
+              "revision": "<cleared>"
+            },
+            "tool": "semgrep",
+            "version": "<cleared>"
+          }
+        ]
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "app.py",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 5
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "os.popen runs its argument through a shell"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "component": "sast-nosemgrep",
+            "control": "sast",
+            "draugr/rating": {
+              "detail": "impact high · likelihood medium · subcategory audit",
+              "fields": {
+                "confidence": "MEDIUM",
+                "impact": "HIGH",
+                "likelihood": "MEDIUM",
+                "subcategory": "audit"
+              },
+              "severity": "medium"
+            },
+            "fingerprint": "<cleared>",
+            "priority": "P2",
+            "repository": "./sast-nosemgrep",
+            "scanner": "semgrep",
+            "tool": "Semgrep OSS"
+          },
+          "ruleId": "draugr-fixture-hidden-popen",
+          "suppressions": [
+            {
+              "kind": "inSource",
+              "properties": {
+                "origin": "tool"
+              }
+            }
+          ]
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "Draugr",
+          "rules": [
+            {
+              "fullDescription": {
+                "text": "os.popen runs its argument through a shell"
+              },
+              "help": {
+                "text": "os.popen runs its argument through a shell"
+              },
+              "id": "draugr-fixture-hidden-popen",
+              "name": "draugr-fixture-hidden-popen",
+              "properties": {
+                "tags": [
+                  "scanner:Semgrep OSS"
+                ]
+              },
+              "shortDescription": {
+                "text": "Semgrep Finding: draugr-fixture-hidden-popen"
+              }
+            }
+          ],
+          "version": "<cleared>"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

@@ -202,7 +202,10 @@ beside `records no licenses for 8 packages`, and `--evidence` names each file un
 [`licenses`](../../internal/controllers/licenses.md#sources) explains the reasons.
 
 A finding in an unread file is one the run did not report. So a run that passes gives the count
-beside its verdict too, as `Partial: 11 files unread.`
+beside its verdict too, as `Partial: 11 files unread.` A file Semgrep checked but ran out of time
+tracing data through is counted apart, as `Partial: 1 file unread · 12 files not fully traced.` A file
+with no code in it, such as an image over 1 MB, is a caveat and is not counted: [How far a file is
+unread](../reference/report-schema.md#how-far-a-file-is-unread).
 
 [`draugr doctor`](../reference/cli.md#draugr-doctor-sagayaml) says the same thing **before** the
 scan, which is usually where you want to hear it, and `--fail-on-uncovered` turns it into a

@@ -121,7 +121,7 @@ func TestAHeadFindingWithNoBaseStillTripsTheGate(t *testing.T) {
 // A diff that does not fail names the controls that left files unread, in every view and format a
 // person reads, the comment on a public repository included. One that fails does not repeat it.
 func TestAPassingDiffNamesTheControlsThatLeftFilesUnread(t *testing.T) {
-	const want = "Partial: sast and sca left files unread, so a finding there would be missing here."
+	const want = "Partial: sast and sca did not check every file in full, so a finding there would be missing here."
 	r := Result{UnreadBy: []string{"sast", "sca"}, Gate: Gate{FailOnPriority: "P1"}}
 	for _, format := range []string{"console", "markdown"} {
 		for _, view := range Views() {

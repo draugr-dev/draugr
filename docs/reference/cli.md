@@ -1587,9 +1587,9 @@ _unchanged_ · **5 P1** · **5 P2** · 0 P3 · 0 P4
 _Gate: fails on any P1 this change introduces._
 ```
 
-Where the diff does not fail and a control left files unread in the head scan, a line names the
-control, in every view and in the comment: `Partial: sast left files unread, so a finding there would
-be missing here.` The head scan's `CAVEATS` name the files.
+Where the diff does not fail and a control did not check every file in full in the head scan, a line
+names the control, in every view and in the comment: `Partial: sast did not check every file in full,
+so a finding there would be missing here.` A file with no code in it does not count. The head scan's `CAVEATS` name the files.
 
 The notes on controls that did not run, uncommitted files and the base's declarations print as in
 every view, since they name controls, repositories and descriptors rather than findings.

@@ -443,3 +443,50 @@ func TestTheSARIFReportSaysWhichControlsLeftFilesUnread(t *testing.T) {
 		t.Errorf("read back %q, want %q", read.UnreadBy, want)
 	}
 }
+
+// A file with no code stays a caveat, fails a gate on unread files and is not counted beside a pass
+// or named to `draugr diff`. A file not fully traced is counted in words of its own.
+func TestAPassCountsOnlyTheFilesAFindingCouldBeMissingFrom(t *testing.T) {
+	const repo = "https://github.com/acme/api"
+	image := engine.UnreadInput{Repository: repo, Path: "logo.png", Reason: "over 1 MB", Extent: sarif.ExtentNoCode}
+	traced := engine.UnreadInput{Repository: repo, Path: "traced.js", Reason: "ran out of time", Extent: sarif.ExtentNotTraced}
+	source := engine.UnreadInput{Repository: repo, Path: "big.js", Reason: "over 1 MB"}
+	var images []engine.UnreadInput
+	for i := range 2 * notificationsPerKind {
+		images = append(images, engine.UnreadInput{Repository: repo, Path: fmt.Sprintf("a%03d.png", i), Reason: "over 1 MB", Extent: sarif.ExtentNoCode})
+	}
+	for name, c := range map[string]struct {
+		unread []engine.UnreadInput
+		note   string
+		by     []string
+	}{
+		"an image":                       {[]engine.UnreadInput{image}, "", nil},
+		"a file not fully traced":        {[]engine.UnreadInput{image, traced}, "1 file not fully traced", []string{"sast"}},
+		"all three":                      {[]engine.UnreadInput{image, traced, source}, "1 file unread · 1 file not fully traced", []string{"sast"}},
+		"one source file in many images": {append(images, source), "1 file unread", []string{"sast"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := goldenGroupedData()
+			d.Verdict.Verdict = norn.Pass
+			d.Run.Targets = repositoryTargets("api", repo)
+			d.Run.Inputs = []engine.InputCoverage{{Component: "api", Control: "sast", Unread: c.unread}}
+			if got := unreadCounted(d.Run.Inputs); got != c.note {
+				t.Errorf("counted %q, want %q", got, c.note)
+			}
+			out := renderWith(t, consoleReporter{}, d)
+			if got := strings.Contains(out, "Partial: "+c.note+"."); got != (c.note != "") {
+				t.Errorf("a Partial line is %v:\n%s", got, out)
+			}
+			if n := len(caveats(d)); n < len(c.unread) {
+				t.Errorf("%d caveats for %d unread files", n, len(c.unread))
+			}
+			read, err := sarif.FromSARIF([]byte(renderWith(t, sarifReporter{}, d)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(read.UnreadBy, c.by) {
+				t.Errorf("read back %q, want %q", read.UnreadBy, c.by)
+			}
+		})
+	}
+}

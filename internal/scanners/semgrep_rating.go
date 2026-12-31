@@ -83,9 +83,8 @@ func semgrepAudit(v any) bool {
 // rateSemgrep rates each result from its rule's metadata in doc, the JSON report Semgrep writes
 // beside its SARIF.
 //
-// Keyed by rule rather than by result, because the metadata belongs to the rule, and because the
-// JSON leaves out a result a nosemgrep comment suppressed while the SARIF keeps it marked: such a
-// result takes its rule's rating wherever another result of that rule was reported. A result
+// Keyed by rule rather than by result, because the metadata belongs to the rule. A result a nosemgrep
+// comment suppressed is rated like any other, since --disable-nosem has the JSON list it too. A result
 // carrying a numeric score keeps it, Semgrep's SARIF writes none.
 func rateSemgrep(report *sarif.Report, doc semgrepJSON) {
 	ratings := map[string]*sarif.Rating{}
