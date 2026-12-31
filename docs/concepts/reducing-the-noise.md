@@ -154,7 +154,7 @@ defined in [Signals](prioritization.md#signals), with what it moves and the key 
 | `↑ EPSS 0.62` | the EPSS score, printed to two places, is at or above `epssThreshold`, default 0.5 |
 | `↑ malicious` | the package is in the OSSF Malicious Packages Project |
 | `↑ deprecated` | the publisher marked the version deprecated |
-| `↓ unreachable` | `govulncheck` found no call path to the flaw, Go only |
+| `↓ unreachable` | `govulncheck` found no call path to the flaw, or no program in the image containing it, Go only |
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit, which holds the band at P3 |
 | `↓ kernel headers` | a kernel advisory matched to a kernel headers package in an image, such as `linux-libc-dev`, which holds the band at P4 |

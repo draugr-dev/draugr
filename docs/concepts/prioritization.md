@@ -133,7 +133,7 @@ The table lists every mark a finding can carry, signals and other inputs alike.
 | `↑ EPSS 0.62` | the EPSS score, printed to two places, is at or above `epssThreshold`, default 0.5 | up one level | `config.exploitability.epss` | as the finding is ranked |
 | `↑ malicious` | the package is in the OSSF Malicious Packages Project | to <span class="dr-crit">critical</span> | `config.dependencyHealth.enabled` | after every scanner finishes |
 | `↑ deprecated` | the publisher marked the version deprecated | up one level | `config.dependencyHealth.enabled` | after every scanner finishes |
-| `↓ unreachable` | `govulncheck` found no call path to the flaw, Go only | down one level | `config.reachability.analyzers` | after every scanner finishes |
+| `↓ unreachable` | `govulncheck` found no call path to the flaw, or no program in the image containing it, Go only | down one level | `config.reachability.analyzers` | after every scanner finishes |
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version | down one level | `ships: images` on the component | after every scanner finishes |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit | holds the band at P3 | an `actions.lock` in the repository | as the finding is ranked |
 | `↓ kernel headers` | a scanner matched a kernel advisory to a kernel headers package in an image, such as `linux-libc-dev`, through the kernel source it is built from | holds the band at P4 | always on, see [Kernel headers](#kernel-headers) | as the finding is ranked |
@@ -631,17 +631,18 @@ config:
     analyzers: [govulncheck]   # Go only; needs a Go toolchain
 ```
 
-Only a method that follows the code can lower severity, because a verdict of no path is worth what
-the analysis could not see:
+Only a method that follows the code, or reads the built program, can lower severity, because a
+verdict of no path is worth what the analysis could not see:
 
 | method | did | an unreachable verdict |
 |---|---|---|
 | `call-graph` | followed calls from an entry point to the vulnerable symbol | lowers severity one level |
 | `data-flow` | followed the data as well as the calls | lowers severity one level |
+| `program-symbols` | listed the functions of each Go program in an image | lowers severity one level |
 | `framework-heuristic` | read a framework's conventions about wired handlers | reported, nothing moves |
 | `import-check` | saw whether the vulnerable package is referenced | reported, nothing moves |
 
-govulncheck follows the call graph. A verdict from a weaker method travels in the report and says it
+govulncheck follows the call graph of source code, and lists the functions of a built program. A verdict from a weaker method travels in the report and says it
 moved nothing. A SARIF import carries one only in Draugr's own `reachability` result property:
 
 ```

@@ -60,6 +60,8 @@ func Load(ctx context.Context, settings exploitdata.Settings, cfg *saga.Dependen
 		// The same, for the controls the prioritizer ranks at a tier of their own: the report says
 		// a floor raised nothing only if the run says a floor was there to raise it.
 		engine.WithContextFloors(controllers.ControlsWithContextFloor()),
+		// Supplied to every scan, and run only where the descriptor names its analyzer.
+		engine.WithImagePrograms(scanners.NewImagePrograms()),
 	}
 	return Enrichment{Options: append(opts, healthOpts...), Feeds: feeds}, nil
 }

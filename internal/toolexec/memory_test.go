@@ -7,6 +7,7 @@ import (
 	"os/exec"
 	"strings"
 	"testing"
+	"time"
 )
 
 // A bound is a whole number of a binary unit. A decimal unit, a bare number and a fraction are
@@ -128,5 +129,17 @@ func TestAFailingToolStillSaysWhy(t *testing.T) {
 	}
 	if _, err := Run(context.Background(), "", []string{"draugr-no-such-tool"}); !errors.Is(err, exec.ErrNotFound) {
 		t.Errorf("a missing tool: %v, want exec.ErrNotFound", err)
+	}
+}
+
+func TestAToolThatWritesPastTheOutputBoundIsEnded(t *testing.T) {
+	ctx, cancel := context.WithTimeout(t.Context(), 30*time.Second)
+	defer cancel()
+	out, err := Run(WithOutputBound(ctx, 1<<20), "", []string{"sh", "-c", "while :; do echo aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa; done"})
+	if !errors.Is(err, ErrOverOutputBound) || len(out) != 0 || ctx.Err() != nil {
+		t.Errorf("%d bytes, %v, context %v; want it ended for its output", len(out), err, ctx.Err())
+	}
+	if out, err := Run(WithOutputBound(ctx, 6), "", []string{"echo", "hello"}); err != nil || string(out) != "hello\n" {
+		t.Errorf("%q, %v; want output that fits returned whole", out, err)
 	}
 }

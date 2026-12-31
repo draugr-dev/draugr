@@ -240,8 +240,8 @@ func TestGosecDoesNotRunOverAModuleWithNoPackage(t *testing.T) {
 func TestGosecPackagesRunFailures(t *testing.T) {
 	orig := goListPackages
 	t.Cleanup(func() { goListPackages = orig })
-	goListPackages = func(_ context.Context, dir string, _, _ []string) ([]goPackage, error) {
-		return []goPackage{{Dir: dir, Analyzed: true}}, nil
+	goListPackages = func(_ context.Context, dir string, _, _ []string) ([]goListedPackage, error) {
+		return []goListedPackage{{Dir: dir, Analyzed: true}}, nil
 	}
 
 	failed := errors.New("gosec failed")

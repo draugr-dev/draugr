@@ -29,54 +29,54 @@ func skippedLog(names ...string) string {
 // importer of one that does not compile, or on the go.mod where nothing says why.
 func TestGosecSkips(t *testing.T) {
 	const mod = "/m"
-	pkg := func(name string, imports ...string) goPackage {
-		return goPackage{Path: "example.com/t/" + name, Dir: "/m/" + name, Imports: imports, Analyzed: true}
+	pkg := func(name string, imports ...string) goListedPackage {
+		return goListedPackage{Path: "example.com/t/" + name, Dir: "/m/" + name, Imports: imports, Analyzed: true}
 	}
 	undefined := []gosecError{{Line: 3, Error: "undefined: routes"}, {Line: 9, Error: "undefined: other"}}
-	outside := goPackage{Path: "example.com/lib", Dir: "/mod/lib"}
+	outside := goListedPackage{Path: "example.com/lib", Dir: "/mod/lib"}
 
 	for name, tc := range map[string]struct {
 		log  string
 		errs map[string][]gosecError
-		all  []goPackage
+		all  []goListedPackage
 		want []gosecSkip
 	}{
-		"nothing skipped": {skippedLog(), nil, []goPackage{pkg("a")}, nil},
+		"nothing skipped": {skippedLog(), nil, []goListedPackage{pkg("a")}, nil},
 		"a package that does not compile": {skippedLog("a"),
 			map[string][]gosecError{"": {{Error: "# example.com/t/a"}}, "/m/a/routes.go": undefined, "/m/a/z.go": undefined},
-			[]goPackage{pkg("a"), pkg("b")},
+			[]goListedPackage{pkg("a"), pkg("b")},
 			[]gosecSkip{{"a/routes.go", "gosec: data-flow rules skipped for 1 package: line 3: undefined: routes"}}},
 		"one that imports it": {skippedLog("a", "b"), map[string][]gosecError{"/m/a/routes.go": undefined},
-			[]goPackage{pkg("a"), pkg("b", "fmt", "example.com/t/a"), pkg("c")},
+			[]goListedPackage{pkg("a"), pkg("b", "fmt", "example.com/t/a"), pkg("c")},
 			[]gosecSkip{{"a/routes.go", "gosec: data-flow rules skipped for 2 packages: line 3: undefined: routes"}}},
 		"some that import it, one through another": {skippedLog("a", "b", "c"), map[string][]gosecError{"/m/a/routes.go": undefined},
-			[]goPackage{pkg("a"), pkg("b", "example.com/t/a"), pkg("c", "example.com/t/b")},
+			[]goListedPackage{pkg("a"), pkg("b", "example.com/t/a"), pkg("c", "example.com/t/b")},
 			[]gosecSkip{{"a/routes.go", "gosec: data-flow rules skipped for 3 packages: line 3: undefined: routes"}}},
 		"an import cycle, which go list reports as it stands": {skippedLog("a", "b"), map[string][]gosecError{"/m/a/x.go": undefined},
-			[]goPackage{pkg("a", "example.com/t/b"), pkg("b", "example.com/t/a")},
+			[]goListedPackage{pkg("a", "example.com/t/b"), pkg("b", "example.com/t/a")},
 			[]gosecSkip{{"a/x.go", "gosec: data-flow rules skipped for 2 packages: line 3: undefined: routes"}}},
 		"two that do not compile, one importing the other": {skippedLog("a", "b"),
 			map[string][]gosecError{"/m/a/x.go": undefined, "/m/b/x.go": {{Line: 1, Error: "syntax error\nsecond line"}}},
-			[]goPackage{pkg("a"), pkg("b", "example.com/t/a")},
+			[]goListedPackage{pkg("a"), pkg("b", "example.com/t/a")},
 			[]gosecSkip{{"a/x.go", "gosec: data-flow rules skipped for 1 package: line 3: undefined: routes"},
 				{"b/x.go", "gosec: data-flow rules skipped for 1 package: line 1: syntax error"}}},
 		"a path relative to the module": {skippedLog("a"), map[string][]gosecError{"a/e.go": {{Line: 5, Error: "pattern dist: no matching files found"}}},
-			[]goPackage{pkg("a")},
+			[]goListedPackage{pkg("a")},
 			[]gosecSkip{{"a/e.go", "gosec: data-flow rules skipped for 1 package: line 5: pattern dist: no matching files found"}}},
 		"a dependency outside the module": {skippedLog("a"), map[string][]gosecError{"/mod/lib/x.go": undefined},
-			[]goPackage{outside, pkg("a", outside.Path)},
+			[]goListedPackage{outside, pkg("a", outside.Path)},
 			[]gosecSkip{{"go.mod", "gosec: data-flow rules skipped for 1 package importing example.com/lib: line 3: undefined: routes"}}},
 		"an error in a package nothing analyzed imports": {skippedLog(), map[string][]gosecError{"/mod/lib/x.go": undefined},
-			[]goPackage{outside, pkg("a")}, nil},
-		"no error to explain it": {skippedLog("a", "b"), nil, []goPackage{pkg("a"), pkg("b")},
+			[]goListedPackage{outside, pkg("a")}, nil},
+		"no error to explain it": {skippedLog("a", "b"), nil, []goListedPackage{pkg("a"), pkg("b")},
 			[]gosecSkip{{"go.mod", "gosec: data-flow rules skipped for 2 packages, with no cause given"}}},
 		"more skipped than the errors explain": {skippedLog("a", "b"), map[string][]gosecError{"/m/a/x.go": undefined, "/mod/lib/x.go": undefined},
-			[]goPackage{outside, pkg("a"), pkg("b")},
+			[]goListedPackage{outside, pkg("a"), pkg("b")},
 			[]gosecSkip{{"a/x.go", "gosec: data-flow rules skipped for 1 package: line 3: undefined: routes"},
 				{"go.mod", "gosec: data-flow rules skipped for 1 package, with no cause given"}}},
 		"a package that could not be loaded": {skippedLog(),
 			map[string][]gosecError{"/m/a": {{Error: `importing dir "/m/a": found packages main (main.go) and other (o.go) in /m/a`}}},
-			[]goPackage{pkg("a")},
+			[]goListedPackage{pkg("a")},
 			[]gosecSkip{{"a", "gosec: package not read: found packages main (main.go) and other (o.go)"}}},
 	} {
 		t.Run(name, func(t *testing.T) {

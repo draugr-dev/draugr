@@ -18,6 +18,7 @@ exact and change only when Draugr or a pinned tool does.
 | `served/` | files the sealed server answers GET for, at `http://127.0.0.1:18080` |
 | `home/` | files copied into the container's home directory, such as a Maven `settings.xml` |
 | `image/` | a tree the harness builds into an image and serves as `127.0.0.1:18080/<scenario>:1.0` |
+| `programs:` in `expected.yaml` | Go programs built from other scenarios' `repo/` at test time and added to that image, `stripped: true` for one without a symbol table |
 | `Makefile` | `make lock` regenerates the lockfiles with the real package manager |
 
 SAST expectations are comments in the fixture's own code, the convention Semgrep's rule tests use:

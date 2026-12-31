@@ -24,9 +24,9 @@ func loadsAnyModule(t *testing.T) {
 	t.Helper()
 	orig := goListPackages
 	t.Cleanup(func() { goListPackages = orig })
-	goListPackages = func(_ context.Context, dir string, _, _ []string) ([]goPackage, error) {
+	goListPackages = func(_ context.Context, dir string, _, _ []string) ([]goListedPackage, error) {
 		if matches, _ := filepath.Glob(filepath.Join(dir, "*.go")); len(matches) > 0 {
-			return []goPackage{{Dir: dir, Analyzed: true}}, nil
+			return []goListedPackage{{Dir: dir, Analyzed: true}}, nil
 		}
 		return nil, nil
 	}

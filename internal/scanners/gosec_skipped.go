@@ -24,8 +24,8 @@ import (
 // (analyzer.go, checkAnalyzers).
 const gosecSkippedLine = "Error building the SSA representation of the package"
 
-// goPackage is a package `go list` printed: one of the module's own, or one it depends on.
-type goPackage struct {
+// goListedPackage is a package `go list` printed: one of the module's own, or one it depends on.
+type goListedPackage struct {
 	Path    string
 	Dir     string
 	Imports []string
@@ -57,7 +57,7 @@ const gosecSkippedKey = "draugrSkipped"
 // One entry for each package that does not compile, at its first error, counting it and the packages
 // that import it. Packages the log counts and no error explains are an entry on the go.mod, so the entries
 // never account for fewer packages than gosec skipped.
-func gosecSkips(log []byte, errs map[string][]gosecError, all []goPackage, given []string, mod string) []gosecSkip {
+func gosecSkips(log []byte, errs map[string][]gosecError, all []goListedPackage, given []string, mod string) []gosecSkip {
 	skipped := bytes.Count(log, []byte(gosecSkippedLine))
 	first := map[string]gosecFirstError{}
 	var out []gosecSkip
@@ -161,7 +161,7 @@ func gosecLoadError(msg, dir string) string {
 }
 
 // goImporters is, for each package of all, the packages that import it.
-func goImporters(all []goPackage) map[string][]string {
+func goImporters(all []goListedPackage) map[string][]string {
 	out := map[string][]string{}
 	for _, p := range all {
 		for _, i := range p.Imports {
@@ -223,12 +223,12 @@ func firstPerPath(in []sarif.Input) []sarif.Input {
 
 // goListLine reads one line of gosecPackageLine's output: whether gosec analyzes the package, its
 // import path, its directory, and its imports, separated by tabs.
-func goListLine(line string) (goPackage, bool) {
+func goListLine(line string) (goListedPackage, bool) {
 	f := strings.Split(strings.TrimSuffix(line, "\r"), "\t")
 	if len(f) != 4 {
-		return goPackage{}, false
+		return goListedPackage{}, false
 	}
-	return goPackage{Analyzed: f[0] == "yes", Path: f[1], Dir: f[2], Imports: strings.Fields(f[3])}, true
+	return goListedPackage{Analyzed: f[0] == "yes", Path: f[1], Dir: f[2], Imports: strings.Fields(f[3])}, true
 }
 
 // lastLogLine is the last line of gosec's log, for the error of a run that failed: gosec writes the

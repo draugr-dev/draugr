@@ -297,3 +297,15 @@ func TestOnlyAComponentThatDeclaresItsImagesCompleteIsLowered(t *testing.T) {
 		t.Errorf("cli binaries = %+v, the comparison is still recorded", cli.Shipped.Binaries)
 	}
 }
+
+// A scanner that names only the programs its findings are about says nothing of the others.
+func TestAListOfMatchedProgramsDecidesNothingAboutWhatShips(t *testing.T) {
+	partial := imageWith("app:1", binary("usr/local/bin/app", "example.com/api", "golang.org/x/net@v0.1.0"))
+	partial.Matched = true
+	got := runShipped(apiModel("app:1"),
+		[]sarif.Result{goFinding("repo-a", "go.mod", "golang.org/x/text", "v0.3.0")},
+		[]sarif.InventoryPackage{rootOf("repo-a", "go.mod", "example.com/api")}, partial)[0]
+	if got.Shipped != nil {
+		t.Errorf("shipped = %+v, want no verdict", got.Shipped)
+	}
+}

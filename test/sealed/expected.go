@@ -11,6 +11,8 @@ type Expected struct {
 	// Findings are every other result the scan must report, and together with the secrets and the
 	// fixture's inline sast annotations, every result it may report.
 	Findings []FindingExpectation `yaml:"findings"`
+	// Programs are Go programs the harness builds into the scenario's image.
+	Programs []ProgramExpectation `yaml:"programs"`
 	// Sealed changes what the container provides and how the scan runs.
 	Sealed RunOptions `yaml:"sealed"`
 	// Errors are the controls that must fail to run, each with text its error must contain. Every
@@ -84,6 +86,17 @@ func (o RunOptions) ScanFlags() []string {
 		return []string{"--log-level", "warn"}
 	}
 	return []string{"--offline", "--log-level", "warn"}
+}
+
+// ProgramExpectation is a Go program built from another scenario's repository, so a scenario about
+// built programs needs no module of its own.
+type ProgramExpectation struct {
+	// Scenario is the scenario whose repo/ is built, with its vendored modules.
+	Scenario string `yaml:"scenario"`
+	// Path is where the program goes in the image.
+	Path string `yaml:"path"`
+	// Stripped builds it without a symbol table, as many release builds are.
+	Stripped bool `yaml:"stripped"`
 }
 
 // ErrorExpectation is one control that must fail to run.

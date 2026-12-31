@@ -254,13 +254,13 @@ const gosecPackageLine = `{{if not .Standard}}{{if .DepOnly}}no{{else if or .GoF
 // goListPackages loads the packages of the module at dir, and every package they import, with the
 // go command, and returns them all, standard library apart. A variable so a test can stand in for the
 // go command.
-var goListPackages = func(ctx context.Context, dir string, flags, env []string) ([]goPackage, error) {
+var goListPackages = func(ctx context.Context, dir string, flags, env []string) ([]goListedPackage, error) {
 	argv := append([]string{"go", "list", "-e", "-deps", "-f", gosecPackageLine}, flags...)
 	out, err := toolexec.RunWithEnv(ctx, dir, append(argv, "./..."), env)
 	if err != nil {
 		return nil, err
 	}
-	var pkgs []goPackage
+	var pkgs []goListedPackage
 	for line := range strings.SplitSeq(string(out), "\n") {
 		if p, ok := goListLine(line); ok {
 			pkgs = append(pkgs, p)
