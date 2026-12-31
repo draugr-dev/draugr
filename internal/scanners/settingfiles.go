@@ -94,7 +94,8 @@ func semgrepUnlisted(dir string, _ plugin.Config) []string {
 	return out
 }
 
-// gitleaksUnlisted names .gitleaks.toml where the scan extends it and it holds an allowlist.
+// gitleaksUnlisted names .gitleaks.toml, and each file it extends, that the scan reads and that holds
+// an allowlist.
 // Gitleaks drops what an allowlist matches before writing its report, so the allowed findings are
 // in no run's output; the extra runs that record allow comments and .gitleaksignore cannot see
 // them either, since the allowlist holds in every run. A ruleset the descriptor names replaces the
@@ -107,11 +108,14 @@ func gitleaksUnlisted(dir string, cfg plugin.Config) []string {
 	if err != nil || path == "" {
 		return nil
 	}
-	b, err := os.ReadFile(path) // #nosec G304 -- the checkout's own ruleset, resolved inside it
-	if err != nil || !gitleaksDeclaresAllowlist(b) {
-		return nil
+	var out []string
+	for _, name := range append([]string{gitleaksRepoConfig}, gitleaksExtended(dir, cfg)...) {
+		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name))) // #nosec G304 -- the checkout's own ruleset and the files it extends, resolved inside it
+		if err == nil && gitleaksDeclaresAllowlist(b) {
+			out = append(out, name)
+		}
 	}
-	return []string{gitleaksRepoConfig}
+	return out
 }
 
 // gitleaksDeclaresAllowlist reports whether a Gitleaks TOML ruleset declares an allowlist: a table

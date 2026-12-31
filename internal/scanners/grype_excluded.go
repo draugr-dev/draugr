@@ -194,7 +194,10 @@ type grypeIgnorePackage struct {
 
 // grypeConfigFiles are the files Grype reads its configuration from in the directory it runs in,
 // in the order it looks for them.
-var grypeConfigFiles = []string{".grype.yaml", filepath.Join(".grype", "config.yaml")}
+var grypeConfigFiles = []string{
+	".grype.yaml", ".grype.yml", ".grype.json",
+	filepath.Join(".grype", "config.yaml"), filepath.Join(".grype", "config.yml"), filepath.Join(".grype", "config.json"),
+}
 
 // grypeRuleFile is one configuration file in the directory Grype ran in, and the rules it holds.
 type grypeRuleFile struct {

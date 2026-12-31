@@ -2716,9 +2716,18 @@ than letting them disappear, because a finding somebody excluded and a finding n
 identical once the scanner has dropped it.
 
 An exclusion the scanner records in no output format cannot be counted, such as a
-`#trivy:ignore` comment in an IaC file. Where a run read a `.semgrepignore`, or a `.gitleaks.toml`
-with an allowlist, the block names each file once per repository, `.semgrepignore kept some files
-from semgrep; what it covered is not listed`, and `report.json` lists it under `unlistedSetAsides`. Where a scanner reports
+`#trivy:ignore` comment in an IaC file. Where a run read a file that can keep findings from a scanner
+without a record, the block names the file once per repository and scanner, `.semgrepignore kept some files
+from semgrep; what it covered is not listed`, and `report.json` lists it under `unlistedSetAsides`:
+
+- a `.semgrepignore`, a `.retireignore`, a `.retireignore.json` or a `kics.config`;
+- a `.gitleaks.toml`, or a file it extends, with an allowlist;
+- a `trivy.yaml` with a setting that chooses what is reported, such as `severity`, `scan.skip-dirs` or
+  `vulnerability.ignore-status`;
+- a Grype configuration file with a setting such as `exclude`. The matches its `ignore` rules set aside
+  are counted under `scanner exclusions`.
+
+Where a scanner reports
 only some of its exclusions, its page in the [catalog](catalog.md) says which.
 [`config.exclude`](#configexclude) keeps the finding and the reason in every case.
 

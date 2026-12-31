@@ -1,0 +1,1 @@
+- **A run names each settings file that can keep findings from a scanner without a record.** This now covers `trivy.yaml`, a Grype configuration file, `.retireignore` and `kics.config`, beside `.semgrepignore` and `.gitleaks.toml`.

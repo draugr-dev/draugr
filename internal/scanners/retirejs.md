@@ -89,6 +89,15 @@ the other scanner and its rule id, and the fix list has one upgrade naming both 
 Two of the lockfile scanner's findings are never joined through retire.js's identifiers. A scanner
 that reported two identifiers as two findings has said they are two flaws.
 
+## Exclusions
+
+Retire.js reads `.retireignore` and `.retireignore.json` at the root of the checkout, and leaves what they
+match out of its report. Draugr cannot say what that was, so the run names the file:
+`.retireignore can keep findings from retirejs; what it covered is not listed`, and `report.json` lists it
+under `unlistedSetAsides`. A pull request that adds or edits either file is
+[held to its base](../../docs/reference/cli.md#files-recorded-for-each-scanner) until it merges. A component scoped with `paths` is scanned without them.
+[`config.exclude`](../../docs/reference/saga-schema.md#configexclude) keeps the finding and its reason.
+
 ## The advisory database
 
 retire.js **bundles no database.** It fetches one on first use, currently

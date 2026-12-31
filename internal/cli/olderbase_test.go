@@ -155,6 +155,38 @@ func TestAnOlderBaseIsReadAtItsCommit(t *testing.T) {
 	})
 }
 
+// Each release recorded more of the files, so a file is read at the base's commit where the release that
+// wrote the base report did not record it, and not where it did.
+func TestAnOlderBaseIsReadForTheFilesItsReleaseDidNotRecord(t *testing.T) {
+	ctx := context.Background()
+	repo := gitRepo(t)
+	commitFile(t, repo, "src/.semgrepignore", "a\n")
+	commitFile(t, repo, ".trivyignore", "a\n")
+	rev := commitFile(t, repo, ".retireignore", "a\n")
+	identity := identityOf(ctx, repo, repo)
+	for _, tc := range []struct {
+		version, repository, path string
+		read                      bool
+		why                       diff.Unread
+	}{
+		{"0.189.3", repo, "src/.semgrepignore", true, ""},
+		{"0.189.4", repo, "src/.semgrepignore", false, ""},
+		{"0.189.3", repo, ".retireignore", true, ""},
+		{"0.209.0", repo, ".retireignore", true, ""},
+		{"0.209.1", repo, ".retireignore", false, ""},
+		{"0.209.0", repo, ".trivyignore", false, ""},
+		// A file an image scan read names no repository, so there is no commit to read it at.
+		{"0.209.0", "", ".trivyignore", false, diff.CommitUnknown},
+		{"0.209.1", "", ".trivyignore", false, ""},
+	} {
+		head := engine.Declarations{Files: []engine.DeclaredFile{{Kind: engine.FileScanner, Repository: tc.repository, Path: tc.path, Digests: []string{"x"}}}}
+		got, ob := readOlderBase(ctx, repo, baseReport(tc.version, identity, []string{rev}), engine.Declarations{}, head)
+		if (len(got.Files) == 1) != tc.read || ob.unread[[2]string{tc.repository, tc.path}].why != tc.why {
+			t.Errorf("%s, %q in %q: files = %v, unread = %v", tc.version, tc.path, tc.repository, got.Files, ob.unread)
+		}
+	}
+}
+
 // A repository the descriptor names by URL is read from the checkout the comparison runs in, and one
 // named by a relative path from that checkout, by its remote where it has one.
 func TestAnOlderBaseIsReadFromTheCheckoutItRunsIn(t *testing.T) {

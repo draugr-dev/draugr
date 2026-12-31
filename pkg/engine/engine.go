@@ -1713,6 +1713,9 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 					if at := e.revisionKey(jobCtx, scanner, pj.Job, commit); at != "" {
 						key += "@" + at
 					}
+					if at := workingFilesKey(scanner, pj.Job.Target); at != "" {
+						key += "@" + at
+					}
 					rep, storedAt, hit := cacheGet(e.cache, key)
 					if hit {
 						slog.DebugContext(jobCtx, "cache hit",
@@ -1898,9 +1901,11 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	res.ContextFloors = e.contextFloors
 	res.Consent = effectConsent(model.Config.AllowEffects, e.allowEffects)
 	res.Declared = e.declarations(model, time.Now())
-	res.Declared.Files = slices.Concat(scannerFiles, e.vexFiles(&model), e.settingFiles(planned, &model))
+	workingFiles, workingUnlisted := e.workingFiles(planned)
+	res.Declared.Files = slices.Concat(scannerFiles, workingFiles, e.vexFiles(&model), e.settingFiles(planned, &model))
 	sortDeclaredFiles(res.Declared.Files)
-	res.Unlisted = unlisted
+	res.Unlisted = slices.Concat(unlisted, workingUnlisted)
+	sortUnlisted(res.Unlisted)
 	res.SBOMFailures = sbomFailures
 	res.Skipped = skipped
 	res.FailedScans = sortFailedScans(failedScans)

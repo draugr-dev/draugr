@@ -91,6 +91,7 @@ func NewGrypeFS() plugin.Scanner {
 	}
 	s.inventory = &inventoryOutput{args: grypeInventoryArgs, parse: parseGrypeInventory}
 	s.spreadPoms = true
+	s.unlisted = toolUnlisted("grype")
 	return s
 }
 

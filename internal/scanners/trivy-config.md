@@ -204,7 +204,7 @@ Two exclusions leave no record: an inline `#trivy:ignore:<id>` comment, which Tr
 every output format, and any exclusion on a Trivy older than 0.53.0.
 
 A pull request that adds or edits `.trivyignore`, `.trivyignore.yaml` or `trivy.yaml` at the root of
-the checkout, or a check file or directory `checks` names, is held to its base until it merges, as
+the checkout, a file `trivy.yaml` names, or a check file or directory `checks` names, is held to its base until it merges, as
 [`draugr diff`](../../docs/reference/cli.md#draugr-diff-basesarif-headsarif) describes.
 [`config.exclude`](../../docs/reference/saga-schema.md#configexclude) keeps the finding and its reason.
 

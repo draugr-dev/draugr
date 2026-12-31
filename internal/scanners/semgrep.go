@@ -73,6 +73,7 @@ func NewSemgrep() plugin.Scanner {
 	s.preflight = semgrepPreflight
 	s.settingFiles = semgrepSettingFiles
 	s.unlisted = semgrepUnlisted
+	s.named = semgrepIncluded
 	return s
 }
 
