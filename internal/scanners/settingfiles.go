@@ -109,7 +109,11 @@ func gitleaksUnlisted(dir string, cfg plugin.Config) []string {
 		return nil
 	}
 	var out []string
-	for _, name := range append([]string{gitleaksRepoConfig}, gitleaksExtended(dir, cfg)...) {
+	names := []string{gitleaksRepoConfig}
+	for _, file := range gitleaksExtended(dir, cfg) {
+		names = append(names, file.name)
+	}
+	for _, name := range names {
 		b, err := os.ReadFile(filepath.Join(dir, filepath.FromSlash(name))) // #nosec G304 -- the checkout's own ruleset and the files it extends, resolved inside it
 		if err == nil && gitleaksDeclaresAllowlist(b) {
 			out = append(out, name)

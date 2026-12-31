@@ -124,3 +124,42 @@ func TestAFileOutsideTheCheckoutIsRecordedAnewAtEachRevision(t *testing.T) {
 		t.Error("a file of the checkout changed with the revision alone")
 	}
 }
+
+// A shared ruleset the descriptor names may extend another shared file. That one is held to its content,
+// so a change that leaves it alone passes, and one that cannot be read is held.
+func TestAFileTheDescriptorsRulesetExtendsIsRecordedByItsContent(t *testing.T) {
+	shared := t.TempDir()
+	second, third := filepath.Join(shared, "second.toml"), filepath.Join(shared, "third.toml")
+	extends := func(path string) string { return "[extend]\npath = '" + path + "'\n" }
+	writeInto(t, shared, "first.toml", extends(second))
+	writeInto(t, shared, "second.toml", extends(third))
+	writeInto(t, shared, "third.toml", "title = 'a'\n")
+	writeInto(t, shared, "into.toml", extends("own.toml"))
+	dirs := []string{writeTree(t, map[string]string{"a": ""}), writeTree(t, map[string]string{"own.toml": extends(third)})}
+	at := func(dir, ruleset, rev string) map[string]string {
+		p := NewGitleaks().(repoScanner).provenance(plugin.RepositoryTarget{URL: "r"},
+			git.Tree{Dir: dir, Revision: rev}, plugin.Config{"config": filepath.Join(shared, ruleset)})
+		return configDetail(sarif.Report{Provenance: []sarif.Provenance{p}}, sarif.DetailConfigFile)
+	}
+	base := at(dirs[0], "first.toml", "a")
+	for _, dir := range dirs {
+		if head := at(dir, "first.toml", "b"); base[second] == "" || base[third] == "" || head[second] != base[second] || head[third] != base[third] {
+			t.Errorf("unchanged files are recorded as %v and then %v", base, head)
+		}
+	}
+	// The repository's own file chose this one, so its content is in no record.
+	if a, b := at(dirs[1], "into.toml", "a"), at(dirs[1], "into.toml", "b"); a[third] == "" || a[third] == b[third] || a[third] == base[third] {
+		t.Errorf("a file the repository extends is recorded as %q, then %q", a[third], b[third])
+	}
+	writeInto(t, shared, "third.toml", "title = 'b'\n")
+	if edited := at(dirs[0], "first.toml", "b"); edited[third] == base[third] || edited[second] != base[second] {
+		t.Errorf("an edit to third.toml recorded %v, from %v", edited, base)
+	}
+	if err := os.Remove(third); err != nil {
+		t.Fatal(err)
+	}
+	gone, later := at(dirs[0], "first.toml", "b"), at(dirs[0], "first.toml", "c")
+	if gone[third] == "" || gone[third] == base[third] || gone[third] == later[third] {
+		t.Errorf("a missing file is recorded as %q, then %q", gone[third], later[third])
+	}
+}

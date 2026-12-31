@@ -5,7 +5,6 @@ import (
 	"path"
 	"path/filepath"
 	"regexp"
-	"slices"
 	"strings"
 
 	"github.com/pelletier/go-toml/v2"
@@ -17,6 +16,14 @@ import (
 
 // A scanner's configuration file can name another file, whose content then decides what the scan
 // reports. Each is recorded as the file that names it is, so editing it is held to the base too.
+
+// namedFile is a file a scanner's configuration names, by its path from the root of the checkout or
+// its absolute one.
+type namedFile struct {
+	name string
+	// operators says the descriptor's own ruleset leads to it, through no file of the repository.
+	operators bool
+}
 
 // retireIgnoreFiles are the files of rules Retire.js reads from the directory it runs in. It leaves what
 // they match out of its report.
@@ -62,8 +69,8 @@ var semgrepInclude = regexp.MustCompile(`^[ \t]*:include[ \t]*([^ \t]*)[ \t]*$`)
 // semgrepIncluded names the files each .semgrepignore in the checkout includes, by their path from the
 // root. Semgrep resolves one against the directory of the file that names it, and follows no
 // `:include` in the file it reads.
-func semgrepIncluded(dir string, _ plugin.Config) []string {
-	var out []string
+func semgrepIncluded(dir string, _ plugin.Config) []namedFile {
+	var out []namedFile
 	for _, name := range semgrepUnlisted(dir, nil) {
 		root, err := os.OpenRoot(dir)
 		if err != nil {
@@ -79,21 +86,21 @@ func semgrepIncluded(dir string, _ plugin.Config) []string {
 			switch {
 			case m == nil || m[1] == "":
 			case path.IsAbs(m[1]):
-				out = append(out, path.Clean(m[1]))
+				out = append(out, namedFile{name: path.Clean(m[1])})
 			default:
-				out = append(out, path.Join(path.Dir(name), m[1]))
+				out = append(out, namedFile{name: path.Join(path.Dir(name), m[1])})
 			}
 		}
 	}
-	slices.Sort(out)
-	return slices.Compact(out)
+	return out
 }
 
 // gitleaksExtended names the files the scan's ruleset extends, by their path from the root of the
 // checkout, where Gitleaks resolves them. The ruleset is the one the descriptor names or the
 // repository's own. A repository whose own ruleset is refused is scanned without it, so names none.
-func gitleaksExtended(dir string, cfg plugin.Config) []string {
+func gitleaksExtended(dir string, cfg plugin.Config) []namedFile {
 	from := configPath(cfg, "config")
+	operators := from != ""
 	if from == "" {
 		own, err := gitleaksRepoRuleset(dir)
 		if err != nil || own == "" {
@@ -101,7 +108,7 @@ func gitleaksExtended(dir string, cfg plugin.Config) []string {
 		}
 		from = own
 	}
-	var out []string
+	var out []namedFile
 	for range gitleaksMaxExtends {
 		raw, err := os.ReadFile(from) // #nosec G304 -- the ruleset the scan runs with, and the files it extends
 		if err != nil {
@@ -125,20 +132,40 @@ func gitleaksExtended(dir string, cfg plugin.Config) []string {
 			from = filepath.Join(dir, target)
 			target = filepath.ToSlash(filepath.Clean(target))
 		}
-		out = append(out, target)
+		// A file of the repository's is the repository's to write, and so is what it extends in turn.
+		operators = operators && leadsOut(target)
+		out = append(out, namedFile{name: target, operators: operators})
 	}
 	return out
+}
+
+// leadsOut reports whether a name leads out of the checkout as written.
+func leadsOut(name string) bool {
+	return path.IsAbs(name) || !filepath.IsLocal(filepath.FromSlash(name))
 }
 
 // namedDigest is the digest a file a scanner's configuration names is recorded by, and false where
 // nothing is there and the scanner reads nothing.
 //
-// A file outside the checkout is one the scanner reads and Draugr does not: whoever wrote the
-// repository chose it, and a digest of a short secret is enough to test guesses against. What it holds
-// may have changed, so its digest is one no other revision has, and every change is held.
-func namedDigest(tree git.Tree, name string) (string, bool) {
-	outside := path.IsAbs(name) || !filepath.IsLocal(filepath.FromSlash(name))
-	if !outside {
+// A file outside the checkout that the descriptor's ruleset leads to is recorded by its content, as the
+// ruleset is. One the repository leads to is a file the scanner reads and Draugr does not: whoever wrote
+// the repository chose it, and a digest of a short secret is enough to test guesses against. What that
+// one holds may have changed, as may one that cannot be read, so its digest is one no other revision
+// has, and every change is held.
+func namedDigest(tree git.Tree, file namedFile) (string, bool) {
+	name := file.name
+	switch {
+	case leadsOut(name) && file.operators:
+		at := filepath.FromSlash(name)
+		if !filepath.IsAbs(at) {
+			at = filepath.Join(tree.Dir, at)
+		}
+		if info, err := os.Stat(at); err == nil && info.Mode().IsRegular() {
+			if raw, err := os.ReadFile(at); err == nil { // #nosec G304 -- a file the descriptor's ruleset extends, read to digest it
+				return git.ContentDigest(raw), true
+			}
+		}
+	case !leadsOut(name):
 		if _, err := os.Lstat(filepath.Join(tree.Dir, filepath.FromSlash(name))); err != nil {
 			return "", false
 		}

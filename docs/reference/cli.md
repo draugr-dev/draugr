@@ -1762,9 +1762,10 @@ Each is read at the root of the checkout unless the table says otherwise. A scan
 and Grype's files from the directory Draugr runs in, so those are recorded there, with no repository beside
 their name.
 
-Where a `.semgrepignore`, or a Gitleaks ruleset the descriptor names, points at a file outside the
-checkout, Draugr does not read that file, so the gate fails on every change until it is trusted. Copy the
-file into the repository to avoid that. Draugr ignores a Trivy or Grype setting that points outside the
+Where a `.semgrepignore` includes a file outside the checkout, Draugr does not read that file, so the gate
+fails on every change until it is trusted. Copy the file into the repository to avoid that. A Gitleaks
+ruleset the descriptor names may extend a file outside the checkout. That file is held to its base like the
+ruleset, and one that cannot be read fails the gate. Draugr ignores a Trivy or Grype setting that points outside the
 checkout.
 
 ---

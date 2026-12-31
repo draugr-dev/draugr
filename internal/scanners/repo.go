@@ -94,7 +94,7 @@ type repoScanner struct {
 	unlisted func(dir string, cfg plugin.Config) []string
 	// named, when set, names the files the tool's configuration files point it at, by their path from
 	// the root of the checkout in dir, for a tool internal/toolconfig does not answer for.
-	named func(dir string, cfg plugin.Config) []string
+	named func(dir string, cfg plugin.Config) []namedFile
 	// settingFiles, when set, names the files and directories the job's settings point the tool
 	// at, as written (see plugin.SettingFiler).
 	settingFiles func(cfg plugin.Config) []string
@@ -584,10 +584,10 @@ func (s repoScanner) provenance(repo plugin.RepositoryTarget, tree git.Tree, cfg
 		record(name)
 	}
 	if s.named != nil {
-		for _, name := range s.named(tree.Dir, cfg) {
-			if digest, ok := namedDigest(tree, name); ok && !recorded[name] {
-				p.Detail = append(p.Detail, sarif.Field{Key: sarif.DetailConfigFile + name, Value: digest})
-				recorded[name] = true
+		for _, file := range s.named(tree.Dir, cfg) {
+			if digest, ok := namedDigest(tree, file); ok && !recorded[file.name] {
+				p.Detail = append(p.Detail, sarif.Field{Key: sarif.DetailConfigFile + file.name, Value: digest})
+				recorded[file.name] = true
 			}
 		}
 	}
