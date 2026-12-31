@@ -612,6 +612,7 @@ func parseGosec(out []byte, dir string, cfg plugin.Config) (sarif.Report, error)
 			rep.Results = slices.DeleteFunc(rep.Results, outOfSelection)
 		}
 		markNolintSuppressed(&rep, dir)
+		rateCredentialValues(&rep, dir)
 		reports = append(reports, rep)
 	}
 	if dir != "" && docs != len(runs) {

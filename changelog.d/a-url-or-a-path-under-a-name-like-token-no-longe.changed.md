@@ -1,0 +1,1 @@
+- **A URL or a path under a name like `token` no longer ranks as high as a password.** gosec reports both as `G101`. Where the whole value is a path, a URL or a SQL statement that holds no credential, the finding is now one level lower and its evidence line says which (https://github.com/draugr-dev/draugr/issues/2885).
