@@ -154,6 +154,18 @@ named by the final stage or by an earlier stage it starts from. It reads the nam
 contact the registry. Any other base leaves the finding as Trivy wrote it, as does a tag given by a
 variable or a `USER` after the base.
 
+A base Draugr does not recognize, such as `nginxinc/nginx-unprivileged` or an image your team builds,
+can also set a user, and the finding is reported all the same. To check, find the image the final
+stage starts from, through any earlier stage it names. Pull it and run
+`docker image inspect --format '{{.Config.User}}' <image>`:
+
+- **Nothing, or `root` or `0` before any colon**: the container starts as root. Add a `USER` line
+  naming another user, unless the base's entrypoint needs root and
+  [drops it itself](#images-whose-entrypoint-drops-root).
+- **Any other user**: add a `USER` line that names it, or exclude DS-0002 with
+  [`config.exclude`](../../docs/reference/saga-schema.md#configexclude), giving the Dockerfile in
+  `paths` and the base image and its user in `reason`.
+
 ## Saga options
 
 ```yaml
