@@ -12,6 +12,16 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.209.1] - 2026-12-31
+
+### Fixed
+
+- **A run names each settings file that can set findings aside without listing them.** This now includes `trivy.yaml`, Grype's settings files, `.retireignore` and `kics.config`, as well as `.semgrepignore` and `.gitleaks.toml`.
+
+### Security
+
+- **A pull request can no longer pass the gate on new findings through a scanner settings file Draugr did not record.** Affected: 0.20.0 to 0.209.0. Check merged pull requests for changes to the [files without an asterisk](https://github.com/draugr-dev/draugr/blob/main/docs/reference/cli.md#files-recorded-for-each-scanner), and for images to any Trivy or Grype settings. Then scan again with each file as it was before.
+
 ## [0.209.0] - 2026-12-31
 
 ### Added
@@ -8135,7 +8145,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.209.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.209.1...HEAD
+[0.209.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.209.1
 [0.209.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.209.0
 [0.208.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.1
 [0.208.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.0
