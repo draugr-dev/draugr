@@ -17,7 +17,7 @@ vulnerable shop, in four steps:
 
 Video: [Draugr: from a first scan to a pull-request gate](https://youtu.be/TamJZNOjIag) (3:50).
 
-Every block of output comes from Draugr 0.208.1 on demo commit `bb729745`, run on 2026-12-30. A
+Every block of output comes from Draugr 0.209.0 on demo commit `bb729745`, run on 2026-12-31. A
 newer release or commit prints different counts, and so can a later day, because the scanners read
 advisory databases that change over time. A line reading `…` stands for lines cut from the output.
 
@@ -27,14 +27,14 @@ advisory databases that change over time. A line reading `…` stands for lines 
 
 ## 1. Scan with nothing declared
 
-Install Draugr 0.208.1 into `~/.local/bin`, which [install](install.md) covers in full, and check
+Install Draugr 0.209.0 into `~/.local/bin`, which [install](install.md) covers in full, and check
 the version.
 
 ```console
-$ curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.208.1 sh
+$ curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.209.0 sh
 …
 $ draugr version
-draugr 0.208.1 (commit …)
+draugr 0.209.0 (commit …)
 ```
 
 Clone the demo at the commit this page was written against.
@@ -71,15 +71,15 @@ The demo is deliberately vulnerable, so this scan fails. That is the expected re
 ```console
 $ draugr scan .
 …
-DRAUGR  FAIL  draugr-demo  17.144s
+DRAUGR  FAIL  draugr-demo  16.695s
 
- 37 P1 29 P2 22 P3 0 P4
+ 38 P1 28 P2 22 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
  `draugr classify` asks how exposed and critical each one is.
 
 CONTROLS
   iac      FAIL   4 P1 5 P2 12 P3
-  sast     FAIL   14 P1 6 P2 4 P3
+  sast     FAIL   15 P1 5 P2 4 P3
   sca      FAIL   18 P1 18 P2 6 P3
   secrets  FAIL   1 P1
 …
@@ -89,7 +89,7 @@ SIGNALS
   floor         nothing raised
   reachability  govulncheck · 3 reachable, 8 unreachable (6 findings only it reported)
 …
-DRAUGR  FAIL  37 P1 29 P2 22 P3 0 P4
+DRAUGR  FAIL  38 P1 28 P2 22 P3 0 P4
   iac, sast, sca and secrets fail
   FIX FIRST  CVE-2021-38561 · golang.org/x/text v0.3.0 → v0.3.7 · checkout/go.mod:5
 draugr: policy verdict: fail
@@ -177,9 +177,9 @@ still written.
 ```console
 $ draugr scan --no-publish --report sarif -o before
 …
-DRAUGR  FAIL  draugr-demo 1.0  15.953s
+DRAUGR  FAIL  draugr-demo 1.0  10.658s
 
- 347 P1 770 P2 266 P3 0 P4
+ 342 P1 777 P2 266 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
  `draugr classify` asks how exposed and critical each one is.
 …
@@ -189,10 +189,10 @@ CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
       2 uncommitted files  not in commit bb729745 · --working-tree reads them
 
 COMPONENTS
-  api         FAIL   332 P1 760 P2 255 P3
+  api         FAIL   326 P1 768 P2 255 P3
   platform    FAIL   3 P1 7 P2 11 P3
   storefront  FAIL   8 P1 1 P2
-  worker      FAIL   4 P1 2 P2
+  worker      FAIL   5 P1 1 P2
 …
 ```
 
@@ -219,9 +219,9 @@ Scan again.
 ```console
 $ draugr scan --no-publish --report sarif -o after --top 1
 …
-DRAUGR  FAIL  draugr-demo 1.0  15.239s
+DRAUGR  FAIL  draugr-demo 1.0  10.476s
 
- 340 P1 762 P2 261 P3 20 P4
+ 334 P1 770 P2 262 P3 19 P4
 …
 CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
   ✗ unread-files · licenses · api
@@ -230,10 +230,10 @@ CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
       web/package-lock.json  records no license for 1 package
 …
 COMPONENTS
-  api         FAIL   332 P1 760 P2 255 P3
+  api         FAIL   326 P1 768 P2 255 P3
   storefront  FAIL   8 P1 1 P2
   platform    pass   3 P3 18 P4
-  worker      pass   1 P2 3 P3 2 P4
+  worker      pass   1 P2 4 P3 1 P4
 
 SIGNALS
   KEV           2 findings listed · 2 raised
@@ -243,13 +243,13 @@ SIGNALS
   floor         nothing raised
   reachability  govulncheck · 3 reachable, 8 unreachable (6 findings only it reported)
 …
-FIX FIRST  1 of 1383 findings, gate failures first, then by priority
+FIX FIRST  1 of 1385 findings, gate failures first, then by priority
   P1  critical  CVE-2020-11023
       Untrusted code execution via <option> tag in HTML passed to DOM manipulation methods
       ↑ KEV · scanner trivy · jquery 1.8.3 → 3.5.0
       web/package-lock.json:12 · and 1 more · also found by retirejs
 …
-DRAUGR  FAIL  340 P1 762 P2 261 P3 20 P4 · 1355 distinct findings
+DRAUGR  FAIL  334 P1 770 P2 262 P3 19 P4 · 1357 distinct findings
   iac, images, licenses, sast, sca and secrets fail · unread-files in api and storefront fail the run
   FIX FIRST  CVE-2020-11023 · jquery 1.8.3 → 3.5.0 · web/package-lock.json:12
 ```
@@ -261,8 +261,8 @@ DRAUGR  FAIL  340 P1 762 P2 261 P3 20 P4 · 1355 distinct findings
 - **`↑ KEV`** marks a finding raised to critical because it is on CISA's Known Exploited
   Vulnerabilities catalog, here a jQuery 1.8.3 flaw in the storefront's lockfile.
   [Signals](../concepts/prioritization.md#signals) lists every mark.
-- **`1355 distinct findings`** counts a finding once when several components report it. The bands
-  count it in each of those components, so they add up to the 1383 that `FIX FIRST` counts.
+- **`1357 distinct findings`** counts a finding once when several components report it. The bands
+  count it in each of those components, so they add up to the 1385 that `FIX FIRST` counts.
 
 `--top 1` keeps the list to its first row.
 
@@ -272,13 +272,15 @@ DRAUGR  FAIL  340 P1 762 P2 261 P3 20 P4 · 1355 distinct findings
 
 ```console
 $ draugr diff before/results.sarif after/results.sarif
-DRAUGR DIFF  pass  27 reranked (27 lowered)  1358 unchanged
+DRAUGR DIFF  pass  27 reranked (27 lowered)  1360 unchanged
 
- reranked        0 P1 1 P2 6 P3 20 P4
- unchanged       340 P1 761 P2 255 P3 0 P4
+ reranked        0 P1 1 P2 7 P3 19 P4
+ unchanged       334 P1 769 P2 255 P3 0 P4
  still accepted  2 P1 0 P2 0 P3 0 P4
 
 Gate: fails on any P1 this change introduces.
+
+Partial: licenses did not check every file in full, so a finding there would be missing here.
 
 Nothing is new or fixed. Only priorities changed.
 
@@ -296,15 +298,15 @@ RERANKED  27 · 27 lowered
 …
   P1 → P3   high      CVE-2021-23337  trivy        worker     worker/package-lock.json:73
             nodejs-lodash: command injection via template
+  P1 → P3   high      ↓               Semgrep OSS  worker     worker/reconcile.js:54
+            javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell
+            Detected non-literal calls to spawn(). This could lead to a command injection vulnerability.
   P1 → P3   high      ↓               Semgrep OSS  worker     worker/reconcile.js:33
             javascript.jsonwebtoken.security.jwt-hardcode.hardcoded-jwt-secret
             A hard-coded credential was detected. It is not recommended to store credentials in source-code…
 …
   P2 → P4   medium    CVE-2020-28500  trivy        worker     worker/package-lock.json:73
             nodejs-lodash: ReDoS via the toNumber, trim and trimEnd functions
-  P2 → P4   medium    ↓               Semgrep OSS  worker     worker/reconcile.js:54
-            javascript.lang.security.audit.dangerous-spawn-shell.dangerous-spawn-shell
-            Detected non-literal calls to spawn(). This could lead to a command injection vulnerability.
 …
 ```
 
@@ -313,8 +315,13 @@ Every finding is in both runs, so the declarations moved bands and fixed nothing
 critical Draugr assumed to the internal and supporting the descriptor declares. The worker's
 critical lodash flaw went from P1 to P2, its highs to P3 and its mediums to P4. The rows cut here
 are more worker and platform findings that moved the same way. The diff's unchanged count includes
-the two findings the descriptor accepts, which the scan's `1 of 1383` leaves out. Both runs read KEV
+the two findings the descriptor accepts, which the scan's `1 of 1385` leaves out. Both runs read KEV
 and EPSS, so the diff shows only what the declarations did.
+
+The `Partial` line is about the files `CAVEATS` listed in the scans, which record no license for some
+packages. The `licenses` control has no answer for those packages, so the diff cannot show a finding
+on them.
+
 [Reranked findings](../guides/pr-diff.md#reranked-findings) covers the table, and
 [classify components](../guides/classify-components.md) helps you choose the two values for your
 own application.
@@ -350,13 +357,15 @@ The comment is the diff in Markdown. Render it from the two runs of step 2.
 $ draugr diff before/results.sarif after/results.sarif --format markdown
 ## Draugr diff
 
-✅ **pass** · ↕️ 27 reranked (27 lowered) · 1358 unchanged
+✅ **pass** · ↕️ 27 reranked (27 lowered) · 1360 unchanged
 
-_reranked_ · 0 P1 · **1 P2** · **6 P3** · **20 P4**<br>
-_unchanged_ · **340 P1** · **761 P2** · **255 P3** · 0 P4<br>
+_reranked_ · 0 P1 · **1 P2** · **7 P3** · **19 P4**<br>
+_unchanged_ · **334 P1** · **769 P2** · **255 P3** · 0 P4<br>
 _still accepted_ · **2 P1** · 0 P2 · 0 P3 · 0 P4
 
 _Gate: fails on any P1 this change introduces._
+
+_Partial: licenses did not check every file in full, so a finding there would be missing here._
 
 Nothing is new or fixed. Only priorities changed.
 …
@@ -366,13 +375,15 @@ Run the gate itself, and read its exit code.
 
 ```console
 $ draugr diff before/results.sarif after/results.sarif --fail-on-new P1 --view compact --top 1
-DRAUGR DIFF  pass  27 reranked (27 lowered)  1358 unchanged
+DRAUGR DIFF  pass  27 reranked (27 lowered)  1360 unchanged
 
- reranked        0 P1 1 P2 6 P3 20 P4
- unchanged       340 P1 761 P2 255 P3 0 P4
+ reranked        0 P1 1 P2 7 P3 19 P4
+ unchanged       334 P1 769 P2 255 P3 0 P4
  still accepted  2 P1 0 P2 0 P3 0 P4
 
 Gate: fails on any P1 this change introduces.
+
+Partial: licenses did not check every file in full, so a finding there would be missing here.
 
 Nothing is new or fixed. Only priorities changed.
 
