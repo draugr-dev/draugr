@@ -2,8 +2,10 @@ package scanners
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -150,6 +152,7 @@ func semgrepErrorType(raw json.RawMessage) string {
 // skip is: a rule that timed out on such a file still says so.
 func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixes []string) []sarif.Input {
 	reasons := map[string][]string{}
+	noCode := map[string]bool{}
 	own := map[string]bool{}
 	held := map[string]bool{}
 	for _, s := range cov.Paths.Skipped {
@@ -165,6 +168,7 @@ func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixe
 			continue
 		}
 		reasons[p] = append(reasons[p], semgrepSizeReason)
+		noCode[p] = isMedia(filepath.Join(dir, filepath.FromSlash(p)))
 	}
 	// A test file Semgrep's built-in list left out, where Draugr could not pass the list in its place.
 	if dir != "" && semgrepBuiltinInForce(dir) {
@@ -217,12 +221,47 @@ func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixe
 	out := make([]sarif.Input, 0, len(paths))
 	for _, p := range paths {
 		if r, ok := reasons[p]; ok {
-			out = append(out, sarif.Input{Path: p, Unread: strings.Join(r, ", ")})
+			in := sarif.Input{Path: p, Unread: strings.Join(r, ", ")}
+			switch {
+			case len(r) > 1:
+				// Several gaps, of which one may be code nobody read.
+			case r[0] == semgrepFixpointReason:
+				in.Extent = sarif.ExtentNotTraced
+			case noCode[p]:
+				in.Extent = sarif.ExtentNoCode
+			}
+			out = append(out, in)
 			continue
 		}
 		out = append(out, sarif.Input{Path: p, Unread: semgrepOwnReportReason, DraugrOutput: true})
 	}
 	return out
+}
+
+// mediaExtensions are the names of image, audio, video and font files. An SVG is not one: it is text,
+// and can hold a script.
+var mediaExtensions = map[string]bool{
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".avif": true, ".bmp": true,
+	".ico": true, ".icns": true, ".tif": true, ".tiff": true, ".heic": true, ".psd": true,
+	".mp3": true, ".wav": true, ".ogg": true, ".oga": true, ".flac": true, ".m4a": true, ".aac": true, ".opus": true,
+	".mp4": true, ".m4v": true, ".mov": true, ".webm": true, ".mkv": true, ".avi": true, ".ogv": true, ".mpg": true, ".mpeg": true,
+	".woff": true, ".woff2": true, ".ttf": true, ".otf": true, ".ttc": true, ".eot": true,
+}
+
+// isMedia reports whether the file at name is an image, audio, video or font: named as one, and
+// binary, by a zero byte near its start as git tells binary from text. The name alone would let
+// source be passed over by renaming it. A file that cannot be read is not reported as one.
+func isMedia(name string) bool {
+	if !mediaExtensions[strings.ToLower(filepath.Ext(name))] {
+		return false
+	}
+	f, err := os.Open(name) // #nosec G304 -- a file in the checkout being scanned
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	head, err := io.ReadAll(io.LimitReader(f, 8000))
+	return err == nil && bytes.IndexByte(head, 0) >= 0
 }
 
 // semgrepTimeoutReason says which rules timed out on a file: the count first, so a reason cut to

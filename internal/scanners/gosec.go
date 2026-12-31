@@ -7,8 +7,10 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"os"
 	"os/exec"
+	"path"
 	"path/filepath"
 	"slices"
 	"strconv"
@@ -572,7 +574,11 @@ func parseGosec(out []byte, dir string, cfg plugin.Config) (sarif.Report, error)
 			case rec.Module.NoPackages && i < len(runs) && builtElsewhere(runs, runs[i].mod):
 				// Every package of the module is another platform's, and that platform's run reads it.
 			case rec.Module.NoPackages:
-				inputs = append(inputs, sarif.Input{Path: rec.Module.GoMod, Unread: string(manifests.NoGoPackages), Analysis: true})
+				in := sarif.Input{Path: rec.Module.GoMod, Unread: string(manifests.NoGoPackages), Analysis: true}
+				if dir != "" && !holdsGoFile(filepath.Join(dir, filepath.FromSlash(path.Dir(rec.Module.GoMod)))) {
+					in.Extent = sarif.ExtentNoCode
+				}
+				inputs = append(inputs, in)
 			default:
 				failed = append(failed, "over "+rec.Module.GoMod+": "+rec.Module.Failed)
 			}
@@ -620,6 +626,34 @@ func parseGosec(out []byte, dir string, cfg plugin.Config) (sarif.Report, error)
 		return merged, &moduleFailures{failed: failed, read: len(reports) > 0}
 	}
 	return merged, nil
+}
+
+// holdsGoFile reports whether the module at mod holds a Go file, other than in a module nested in it,
+// which has a run of its own. The go command lists no package both for a module without one and for a
+// module whose every file a build tag leaves out, and only the first has no code. A folder that
+// cannot be read counts as holding one.
+func holdsGoFile(mod string) bool {
+	found := errors.New("found")
+	return filepath.WalkDir(mod, func(p string, d fs.DirEntry, err error) error {
+		if err != nil {
+			return err
+		}
+		if !d.IsDir() {
+			if filepath.Ext(p) == ".go" {
+				return found
+			}
+			return nil
+		}
+		if p != mod {
+			if d.Name() == ".git" {
+				return filepath.SkipDir
+			}
+			if _, err := os.Stat(filepath.Join(p, "go.mod")); err == nil {
+				return filepath.SkipDir
+			}
+		}
+		return nil
+	}) != nil
 }
 
 // builtElsewhere reports whether runs hold a run for another platform over the module at mod.

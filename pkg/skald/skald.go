@@ -1093,6 +1093,9 @@ type unreadFileReport struct {
 	Reason     string `json:"reason"`
 	// Partly marks a file the scans took some packages from and not all; Reason says what was left.
 	Partly bool `json:"partly,omitempty"`
+	// Extent is "no-code" for a file with no code to check and "not-fully-traced" for one the scanner
+	// opened and stopped tracing data through. Absent for every other unread file.
+	Extent string `json:"extent,omitempty"`
 }
 
 // missedFileReport is a dependency file one scanner of a control read no packages from while
@@ -1366,7 +1369,7 @@ func RenderJSONFor(w io.Writer, project string, release saga.Release, run engine
 				files.Read-- // the engine counts a file read in part as read; here it is counted once
 			}
 			files.Unread = append(files.Unread, unreadFileReport{
-				Repository: u.Repository, Path: u.Path, Reason: u.Reason, Partly: u.Partly,
+				Repository: u.Repository, Path: u.Path, Reason: u.Reason, Partly: u.Partly, Extent: string(u.Extent),
 			})
 		}
 		for _, m := range cov.Missed {

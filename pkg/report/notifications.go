@@ -32,7 +32,7 @@ func notifications(d Data) []sarif.Notification {
 	ns := make([]sarif.Notification, 0, len(cs))
 	causes := make([]cause, 0, len(cs))
 	for _, c := range cs {
-		causes = append(causes, cause{c.component, c.reason()})
+		causes = append(causes, cause{c.component, c.reason(), c.noCode})
 		level := sarif.LevelWarning
 		if c.fails(d) {
 			level = sarif.LevelError
@@ -43,7 +43,7 @@ func notifications(d Data) []sarif.Notification {
 		}
 		ns = append(ns, sarif.Notification{
 			Kind: string(c.key), Level: level, Message: message,
-			Component: c.component, Controls: c.controls, Locations: c.locations,
+			Component: c.component, Controls: c.controls, Locations: c.locations, NoCode: c.noCode,
 		})
 	}
 	return scrubbedNotifications(append(out, cutToLimit(ns, causes)...))
@@ -92,7 +92,11 @@ func scanErrorNotifications(d Data) []sarif.Notification {
 
 // cause is what makes two caveats of a kind say the same thing about different files: the component
 // and the reason.
-type cause struct{ component, reason string }
+type cause struct {
+	component, reason string
+	// noCode apart, so many large images do not leave out the one source file over the same limit.
+	noCode bool
+}
 
 // cutToLimit keeps notificationsPerKind of each run of one kind, in their order, and closes a kind it
 // cut with a notification saying how many it left out. report.json lists every scan error and every
