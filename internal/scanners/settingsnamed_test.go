@@ -158,8 +158,16 @@ func TestAFileTheDescriptorsRulesetExtendsIsRecordedByItsContent(t *testing.T) {
 	if err := os.Remove(third); err != nil {
 		t.Fatal(err)
 	}
-	gone, later := at(dirs[0], "first.toml", "b"), at(dirs[0], "first.toml", "c")
-	if gone[third] == "" || gone[third] == base[third] || gone[third] == later[third] {
-		t.Errorf("a missing file is recorded as %q, then %q", gone[third], later[third])
+	held := func(state string) {
+		now, later := at(dirs[0], "first.toml", "b"), at(dirs[0], "first.toml", "c")
+		if now[third] == "" || now[third] == base[third] || now[third] == later[third] {
+			t.Errorf("a file that is %s is recorded as %q, then %q", state, now[third], later[third])
+		}
 	}
+	held("missing")
+	// A directory in its place is there and no account can read it as a file.
+	if err := os.Mkdir(third, 0o700); err != nil {
+		t.Fatal(err)
+	}
+	held("unreadable")
 }
