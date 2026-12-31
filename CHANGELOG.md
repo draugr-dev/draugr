@@ -22,13 +22,13 @@ _Nothing yet._
 
 - **A Dockerfile built on a distroless `nonroot` image is no longer told to add `USER`.** Its `DS-0002` finding names the base image and the user it sets, and is listed after the rest of its band. The band and the gate do not change. Reports carry the evidence as `baseUser`.
 
-- **An entrypoint script that calls its own functions can now show that it drops root.** Draugr reads what each function runs. A script that prepares a volume or a group in one, then starts the application with `gosu` or `su-exec`, is named on the `DS-0002` finding instead of being told to add `USER`, which can break it.
+- **An entrypoint script that drops root inside its own functions is now recognized.** Where it prepares a volume or a group in one, then starts the application with `gosu` or `su-exec`, the `DS-0002` finding names the script instead of asking for `USER`, which can break it. The finding is listed after the rest of its band.
 
-- **Semgrep findings from low-confidence rules now rank one level higher.** Low confidence means the tool could not tell, so it no longer lowers a finding, and the evidence line still shows it. Expect more P1 findings, most from `path-join-resolve-traversal`: 541 more across 82 open-source services. Audit rules still rank one level lower. Imported Bandit findings change the same way (https://github.com/draugr-dev/draugr/issues/2891).
+- **Semgrep findings from low-confidence rules now rank one level higher, so a gate that passed may fail.** Low confidence means the tool could not tell, so it no longer lowers a finding. Across 82 open-source services this gave 10% more P1 findings, nearly all from `path-join-resolve-traversal`. Audit rules still rank lower. Imported Bandit findings change too (https://github.com/draugr-dev/draugr/issues/2891).
 
 ### Fixed
 
-- **A Debian rating no longer reads as `low` where Debian may have written `unimportant`.** Trivy reports both words as low, so the finding now says `Debian marks this flaw unimportant or low`. Debian uses `unimportant` for a flaw that does not affect its package, or is no problem in practice.
+- **Beside a higher score, a Debian `low` now reads `Debian marks this flaw unimportant or low`.** Trivy reports both words as low. Debian uses `unimportant` for a flaw that does not affect its package, or is no problem in practice.
 
 - **A finding in several Dockerfiles names the one most likely to ship.** The row named `Dockerfile.e2e` when `Dockerfile` had the same problem. The plain name now comes first, and a Dockerfile or Compose file named for CI or tests comes last. Priorities are unchanged.
 
@@ -36,13 +36,15 @@ _Nothing yet._
 
 - **A Semgrep finding hidden by a `nosemgrep` comment keeps its rating.** Where comments hid every result of a rule, Draugr rated them on the rule's level alone, so a medium or a critical finding read as high in `draugr diff` and the pull-request comment. It now has the severity and priority it has without the comment.
 
-- **A Go package that does not compile no longer loses gosec's data-flow rules without a word.** Uncommitted generated code is a common cause. The report now names the file and the error as an `unread-files` caveat, and counts the packages affected. `config.gate.failOnCaveats: [unread-files]` fails the run on it.
+- **The report says when a Go package that does not compile missed gosec's data-flow checks, which trace input through code.** Uncommitted generated code is a common cause. An `unread-files` caveat names the file and the error, and counts the packages affected. Where `config.gate.failOnCaveats` lists `unread-files`, a run that passed may now fail.
 
-- **See beside a `PASS` how much of the code a scan did not check.** `draugr scan` adds `Partial: 1 file unread · 12 files not fully traced.` to the verdict, and `draugr diff` and the pull-request comment name the control. Large images and other files with no code are not counted. `CAVEATS` now shows each reason whole.
+- **A passing scan says how many files it did not check in full.** The verdict reads, for example, `Partial: 1 file unread · 12 files not fully traced.` `draugr diff` and the pull-request comment name the control. Large pictures, fonts and other files with no code are not counted. `CAVEATS` now shows each reason whole.
+
+- **A long property in a `pom.xml` no longer expands without limit.** Draugr resolves a dependency's name, version or scope only up to 1,024 bytes, so a value repeated many times cannot use up memory. A longer one is left unresolved, as an undefined property is.
 
 - **The ERRORS table says when a scanner crashed.** Its Why column now reads, for example, `crashed: fatal error: fault (SIGSEGV: segmentation violation)`, where it showed only `segmentation violation)`.
 
-- **The report names who last changed an exclusion, whichever part they edited.** `--evidence`, `report.json` and the HTML report read the history of the first line only, so an extended or deleted `expires` kept the name and date of an earlier commit. They now name the last commit to change any field of the entry, a deleted one included.
+- **The report names who last changed an exclusion, whichever field they edited.** `--evidence`, `report.json` and the HTML report followed the entry's first line only, so extending or deleting `expires` kept an earlier commit's name and date. They now name the last commit to change any field, or to delete one.
 
 - **Two scans started together no longer break each other after a Grype upgrade.** The first scan by a new Grype rewrites its vulnerability database, and a second one started then failed with `bad db checksum`. Draugr now locks that cache while it is rewritten, so the second scan waits.
 
@@ -50,7 +52,7 @@ _Nothing yet._
 
 ### Security
 
-- **A scanned repository's `.gitleaks.toml` can only extend a file in that repository.** Up to 0.208.1, `path` under `[extend]` could name any rules file on the scanning machine. Such a repository is now scanned with the built-in rules, with a warning. Look for a `path` outside the repository, and name shared rules with `secrets.gitleaks.config` in the descriptor.
+- **A scanned repository's `.gitleaks.toml` can only extend a file in that repository.** Up to 0.208.1, `path` under `[extend]` could name any file on the scanning machine, and the error could show whether it exists. Check yours for one outside the repository: the built-in rules replace such a ruleset, so findings its allowlist hid return. Name shared rules with `secrets.gitleaks.config`.
 
 ## [0.208.1] - 2026-12-30
 
