@@ -108,6 +108,12 @@ A `.gitleaks.toml` that is a link is read only when it resolves to a file inside
 link that points outside it or to nothing, or a directory, is not read; the repository is scanned
 with the built-in rules and the run logs a warning.
 
+The same holds for a file it extends with `[extend] path`, which has to be a `.toml` file inside the
+repository, named relative to its root. Where it is not, the repository's ruleset is not read. For
+rules kept elsewhere, name the ruleset with `config`.
+
+A `.gitleaks.toml` that is not valid TOML fails the scan.
+
 ## Draugr's own rules
 
 Every scan runs a ruleset Draugr composes, which **extends** whatever the scan would otherwise have

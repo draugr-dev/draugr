@@ -119,7 +119,7 @@ func gitleaksUnlisted(dir string, cfg plugin.Config) []string {
 // `[[rules.allowlists]]`, or a key that sets one, `allowlist = { … }` or `allowlist.paths = […]`.
 // A comment that mentions the word declares nothing.
 //
-// Read line by line rather than parsed, with no TOML parser among the dependencies. A line inside a
+// Read line by line rather than parsed, so a file that is not valid TOML is still answered for. A line inside a
 // multi-line string that reads like a declaration counts as one, which errs toward saying the file
 // may have kept something.
 func gitleaksDeclaresAllowlist(toml []byte) bool {

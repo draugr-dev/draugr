@@ -1,0 +1,1 @@
+- **A scanned repository's `.gitleaks.toml` can only extend a file in that repository.** Up to 0.208.1, `path` under `[extend]` could name any rules file on the scanning machine. Such a repository is now scanned with the built-in rules, with a warning. Look for a `path` outside the repository, and name shared rules with `secrets.gitleaks.config` in the descriptor.
