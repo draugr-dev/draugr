@@ -1,1 +1,0 @@
-- **See beside a `PASS` how much of the code a scan did not check.** `draugr scan` adds `Partial: 1 file unread · 12 files not fully traced.` to the verdict, and `draugr diff` and the pull-request comment name the control. Large images and other files with no code are not counted. `CAVEATS` now shows each reason whole.

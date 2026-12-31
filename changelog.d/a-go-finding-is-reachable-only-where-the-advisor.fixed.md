@@ -1,1 +1,0 @@
-- **A Go finding is `reachable` only where the advisory says where the flaw is.** Some advisories name the module and no function in it, and any use of the module showed as a call path to the flaw. Those findings now say `module used, the advisory names no function`. Their priority is unchanged.
