@@ -1,1 +1,0 @@
-- **A run names each settings file that can set findings aside without listing them.** This now includes `trivy.yaml`, Grype's settings files, `.retireignore` and `kics.config`, as well as `.semgrepignore` and `.gitleaks.toml`.
