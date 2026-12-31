@@ -123,7 +123,7 @@ func TestAFindingWithoutObjectsIsComparedByItsMessage(t *testing.T) {
 	if gainedObjects(head.Results[0], old) {
 		t.Error("gainedObjects with no objects at the base, want false")
 	}
-	if objectSetKey(old) != "" {
+	if sarif.ObjectSetKey(old) != "" {
 		t.Error("objectSetKey for a finding without objects, want empty")
 	}
 }

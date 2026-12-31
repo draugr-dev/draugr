@@ -321,6 +321,67 @@ func TestGitLabCodeQualityCarriesEveryControl(t *testing.T) {
 	}
 }
 
+// GitLab pairs two pipelines by the fingerprint alone, so what moves without the finding changing
+// must not move it, and what makes it another finding must.
+func TestGitLabCodeQualityFingerprintFollowsTheFinding(t *testing.T) {
+	inCode := sarif.Result{
+		Tool: "semgrep", RuleID: "shell-true", Level: sarif.LevelError, Message: "a shell runs this",
+		Location: sarif.Location{URI: "app.py", StartLine: 5}, Component: "api",
+		PartialFingerprints: map[string]string{sarif.LineHashKey: "abc"},
+	}
+	inPackage := sarif.Result{
+		Tool: "trivy", RuleID: "CVE-2026-1", Message: "a flaw", Component: "api",
+		Location:            sarif.Location{URI: "go.mod", StartLine: 7},
+		Package:             &sarif.Package{Name: "example.com/lib", Version: "1.0.0"},
+		PartialFingerprints: map[string]string{sarif.LineHashKey: "def"},
+	}
+	plain := sarif.Result{Tool: "testssl", RuleID: "tls1", Message: "TLS 1.0 is offered", Component: "api"}
+	fingerprint := func(r sarif.Result) string {
+		return gitlabCodeQualityFingerprints([]glFinding{{res: r}})[0]
+	}
+	for _, c := range []struct {
+		name   string
+		res    sarif.Result
+		change func(*sarif.Result)
+		same   bool
+	}{
+		{"a line added above", inCode, func(r *sarif.Result) { r.Location.StartLine++ }, true},
+		{"a reworded message", inCode, func(r *sarif.Result) { r.Message = "a shell runs that" }, true},
+		{"another severity", inCode, func(r *sarif.Result) { r.Level = sarif.LevelWarning }, true},
+		{"other code", inCode, func(r *sarif.Result) { r.PartialFingerprints = map[string]string{sarif.LineHashKey: "xyz"} }, false},
+		{"another component", inCode, func(r *sarif.Result) { r.Component = "web" }, false},
+		{"a neighbor upgraded", inPackage, func(r *sarif.Result) { r.PartialFingerprints = map[string]string{sarif.LineHashKey: "xyz"} }, true},
+		{"the package upgraded", inPackage, func(r *sarif.Result) { r.Package = &sarif.Package{Name: "example.com/lib", Version: "1.1.0"} }, false},
+		{"another severity, nothing but a message", plain, func(r *sarif.Result) { r.Level = sarif.LevelWarning }, true},
+		{"another message, nothing else to go by", plain, func(r *sarif.Result) { r.Message = "TLS 1.1 is offered" }, false},
+	} {
+		changed := c.res
+		c.change(&changed)
+		if same := fingerprint(c.res) == fingerprint(changed); same != c.same {
+			t.Errorf("%s: the same fingerprint = %v, want %v", c.name, same, c.same)
+		}
+	}
+}
+
+// GitLab shows equal fingerprints as one entry, so two findings that read alike need two, and the
+// order the report lists them in must not decide which is which.
+func TestGitLabCodeQualityNumbersFindingsThatReadAlike(t *testing.T) {
+	at := func(line int) glFinding {
+		return glFinding{res: sarif.Result{
+			Tool: "semgrep", RuleID: "shell-true", Location: sarif.Location{URI: "app.py", StartLine: line},
+			PartialFingerprints: map[string]string{sarif.LineHashKey: "abc"},
+		}}
+	}
+	down := gitlabCodeQualityFingerprints([]glFinding{at(5), at(50)})
+	up := gitlabCodeQualityFingerprints([]glFinding{at(50), at(5)})
+	if down[0] == down[1] {
+		t.Error("two findings share a fingerprint, so GitLab shows one of them")
+	}
+	if down[0] != up[1] || down[1] != up[0] {
+		t.Error("the fingerprints follow the order of the report rather than the lines")
+	}
+}
+
 func TestGitLabCodeQualityRanksByPriority(t *testing.T) {
 	// Priority, not severity, the opposite of the security reports, because this widget has no policy
 	// engine behind it and is read as an ordered list of what to look at.

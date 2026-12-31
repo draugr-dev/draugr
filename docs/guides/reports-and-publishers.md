@@ -804,6 +804,10 @@ Code Quality carries the **priority**, because it has no policy engine behind it
 reviewer reads in order, and the useful order is the one that accounts for what the component is
 exposed to. The flaw's severity, the same one, leads the description, so nothing is lost.
 
+A merge request compares its findings with the target branch's by `fingerprint`. It stays the same
+when a finding moves to another line or its severity changes. It follows the package and its version
+for a dependency, and the text around the line for a finding in code.
+
 | Priority | Code Quality severity |
 |---|---|
 | P1 | `blocker` |
