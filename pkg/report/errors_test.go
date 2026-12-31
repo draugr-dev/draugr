@@ -54,6 +54,10 @@ func TestShortReasonKeepsWhatWentWrong(t *testing.T) {
 			"file has 4f2a9c1e7b3d, commit is 123509aace3d. Fix commit, or run the tool again"},
 		{"sarif-import: reports/bandit.sarif: names repository draugr-demo, which component api does not declare",
 			"names repository draugr-demo, which component api does not declare"},
+		// A message that ends in the value it is about keeps the clause that says what is wrong with it.
+		{"run grype: exit status 1: invalid VEX status in vex-add setting: vex.json",
+			"invalid VEX status in vex-add setting: vex.json"},
+		{"run x: exit status 1: rules/custom.yaml", "rules/custom.yaml"},
 		// A registry's request id is not a reason; the clause before it is.
 		{"run trivy: exit status 1: … UNAUTHORIZED: authentication required, visit https://aka.ms/acr/authorization for more information. CorrelationId: 5bf38f62-783a-4cad-a09e-5262470783fa",
 			"authentication required"},

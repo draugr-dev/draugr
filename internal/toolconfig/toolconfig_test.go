@@ -109,12 +109,14 @@ external-sources: {enable: true, maven: {base-url: "http://elsewhere.example"}}
 registry: {auth: [{authority: x}]}
 ignore: [{vulnerability: CVE-1, reason: not used}]
 only-fixed: true
+vex-add: [affected]
 match: {golang: {using-cpes: true}}
 `,
 		".syft.yaml": "log: {file: /tmp/x, level: trace}\nexclude: ['./vendor/**']\n",
 	})
 	want := map[string]any{"only-fixed": true, "match": map[string]any{"golang": map[string]any{"using-cpes": true}},
-		"ignore": []any{map[string]any{"vulnerability": "CVE-1", "reason": "not used"}}}
+		"vex-add": []any{"affected"},
+		"ignore":  []any{map[string]any{"vulnerability": "CVE-1", "reason": "not used"}}}
 	if got := given(t, dir, "grype", "dir:.", "-o", "sarif"); !reflect.DeepEqual(got, want) {
 		t.Errorf("Grype is given %v, want %v", got, want)
 	}

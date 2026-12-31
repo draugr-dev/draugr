@@ -1,0 +1,1 @@
+- **The ERRORS table keeps the reason when a scanner's message ends in a file name.** It shows `invalid VEX status in vex-add setting: vex.json` where it showed `vex.json`.

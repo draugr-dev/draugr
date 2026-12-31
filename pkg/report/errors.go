@@ -71,6 +71,9 @@ var kindOrder = []string{"repository", "image", "host", "cluster", "account", "f
 // bareFailure matches a clause that says something failed and not what.
 var bareFailure = regexp.MustCompile(`^(?i:fatal|error|exit status \d+)$`)
 
+// fileNameOnly matches a clause that is only a file's name or path.
+var fileNameOnly = regexp.MustCompile(`^[\w./-]*\w\.\w+$`)
+
 // identifierOnly matches a clause that is only an identifier: a UUID, a request id, a digest.
 var identifierOnly = regexp.MustCompile(`^(?:sha256:)?[0-9a-fA-F]{8,}(?:-[0-9a-fA-F]{4,})*$`)
 
@@ -145,6 +148,13 @@ func shortReason(detail string, width int) string {
 			reason = strings.Join(strings.Fields(quotedSpan.ReplaceAllString(reason, "")), " ")
 		} else {
 			reason = prev
+		}
+	}
+	// "invalid VEX status in vex-add setting: vex.json" ends in the value it is about, and the clause
+	// before says what is wrong with it.
+	if prev := len(parts) - 2; prev >= 0 && fileNameOnly.MatchString(reason) {
+		if before := strings.TrimSpace(parts[prev]); !bareFailure.MatchString(before) {
+			reason = before + ": " + reason
 		}
 	}
 	return truncate(strings.TrimSuffix(reason, "."), width)

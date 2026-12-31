@@ -83,8 +83,10 @@ var tools = map[string]tool{
 			"distro", "platform", "name", "by-cve", "show-suppressed", "match-upstream-kernel-headers",
 			"search.scope", "search.unindexed-archives", "search.indexed-archives",
 			"match.*", "fix-channel.*",
+			// The VEX statuses that bring back a match an ignore rule set aside, not a file.
+			"vex-add",
 		},
-		paths: []string{"vex-documents", "vex-add"},
+		paths: []string{"vex-documents"},
 		// Grype lists each match a rule, a fix state or a VEX statement ignored.
 		recorded: []string{
 			"ignore", "only-fixed", "only-notfixed", "ignore-wontfix", "vex-documents", "vex-add",
