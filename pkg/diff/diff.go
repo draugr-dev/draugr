@@ -381,7 +381,7 @@ func distinct(results []sarif.Result) []sarif.Result {
 	seen := make(map[string]bool, len(results))
 	out := make([]sarif.Result, 0, len(results))
 	for _, res := range results {
-		k := identity(res) + "\x00" + strconv.Itoa(res.Location.StartLine) + "\x00" + res.PartialFingerprints[sarif.LineHashKey]
+		k := sarif.Identity(res) + "\x00" + strconv.Itoa(res.Location.StartLine) + "\x00" + res.PartialFingerprints[sarif.LineHashKey]
 		if seen[k] {
 			continue
 		}
@@ -409,8 +409,8 @@ func match(base, head []sarif.Result) map[int]int {
 	pair := make(map[int]int, len(head))
 	used := make([]bool, len(base))
 	for _, key := range []func(sarif.Result) string{
-		contentKey, identity, packageKey, objectSetKey,
-		anyComponent(contentKey), anyComponent(identity), anyComponent(packageKey), anyComponent(objectSetKey),
+		sarif.ContentKey, sarif.Identity, sarif.PackageKey, sarif.ObjectSetKey,
+		anyComponent(sarif.ContentKey), anyComponent(sarif.Identity), anyComponent(sarif.PackageKey), anyComponent(sarif.ObjectSetKey),
 	} {
 		pool := map[string][]int{}
 		for _, b := range byLine(base) {
@@ -444,75 +444,6 @@ func byLine(rs []sarif.Result) []int {
 	return idx
 }
 
-// contentKey is a finding's content fingerprint with its tool and subject, or empty where the
-// finding has no fingerprint.
-//
-// **The message is the weak part of the identity, and some scanners put the commit in it.**
-// Gitleaks describes a secret with context that changes between two scans of the same unchanged
-// file, so the finding hashes differently on either side and is reported as new *and* fixed at
-// once. A diff that invents a finding and retires it in the same breath is one a reviewer learns
-// to scroll past, which costs more than the case it was built for.
-//
-// So a content fingerprint, where the finding has one, is tried first. Draugr computes it from the
-// lines around the finding rather than taking a scanner's word for it, so it means the same thing
-// whichever tool reported it.
-//
-// Identity is still tried after it, because matching on either can only find more pairs than
-// matching on one. A fingerprint that differs, which is what happens when the lines around a
-// finding were edited, would otherwise make it new and fixed for the opposite reason.
-func contentKey(r sarif.Result) string {
-	hash := r.PartialFingerprints[sarif.LineHashKey]
-	if hash == "" {
-		return ""
-	}
-	// The tool and the subject stay in the key. A content hash identifies a place in a file, and
-	// two scanners finding different things there are two findings.
-	return strings.Join([]string{
-		"content", r.Tool, r.RuleID, r.Location.URI, hash, r.Component,
-		sarif.RepositoryIdentity(r.Repository),
-	}, "\x00")
-}
-
-// packageKey is a finding about an installed package, keyed by the advisory and the package at its
-// version without the message, or empty for a finding that names no package.
-//
-// Such a finding's message is the vulnerability feed's prose: the advisory's description, the
-// version that fixes it, and whether it has an exploit score yet. The feed rewrites all three
-// without the package changing, and an image finding has no line to fingerprint, so keyed on
-// identity alone the same package in the same image would be reported fixed under the old wording
-// and new under the current one, failing a gate on a change that touched nothing. The package at
-// its version is what the finding is about: upgrading it changes the key, and the old finding is
-// fixed.
-func packageKey(r sarif.Result) string {
-	if r.Package == nil || r.Package.Name == "" {
-		return ""
-	}
-	return strings.Join([]string{
-		"package", r.Tool, r.RuleID, r.Location.URI, r.Package.Name, r.Package.Version, r.Component,
-		sarif.RepositoryIdentity(r.Repository),
-	}, "\x00")
-}
-
-// objectSetKey is a finding that lists the objects failing one check, keyed by the check and where
-// it was read without the message, or empty for a finding that lists none.
-//
-// Such a finding's message is its list of objects, so one pod joining a check's list changes the
-// message of a check that still fails for every object it failed for before. Keyed on identity
-// alone, the check would be reported fixed under its old message and new under its current one,
-// telling a reviewer a change fixed what it did not.
-//
-// The objects themselves decide what the pair is: Compare reports a check that gained one as new,
-// and one that kept or lost some as unchanged.
-func objectSetKey(r sarif.Result) string {
-	if len(r.Objects) == 0 {
-		return ""
-	}
-	return strings.Join([]string{
-		"objects", r.Tool, r.RuleID, r.Location.URI, r.Component,
-		sarif.RepositoryIdentity(r.Repository),
-	}, "\x00")
-}
-
 // gainedObjects reports whether head lists an object base did not, for two findings that both list
 // the objects failing a check.
 func gainedObjects(head, base sarif.Result) bool {
@@ -539,36 +470,6 @@ func anyComponent(key func(sarif.Result) string) func(sarif.Result) string {
 		r.Component = ""
 		return key(r)
 	}
-}
-
-// identity is a stable, line-insensitive key for cross-scan comparison. It deliberately
-// excludes the start line (line numbers drift as code moves, which would otherwise report an
-// unchanged finding as fixed+new) and the severity level (a re-scored finding is still the same
-// underlying issue). For CVE findings (SCA/images) the ruleID is the CVE and the URI is the
-// package/image, so this is stable; for SAST it keys on rule + file + message.
-//
-// It names a kind of finding in a place, not one finding: a file can hold several findings with
-// the same identity, and match pairs them one to one rather than as one.
-func identity(r sarif.Result) string {
-	// Component and repository are included for the opposite reason line and level are not: they do
-	// not drift, they are the subject. The same flaw at the same line in two components is two
-	// findings carrying two classifications, so one can be P1 and the other P4; the same file in two
-	// repositories is two projects to fix. Keyed without them, a diff keeps whichever it saw first
-	// and reports the other as neither new nor fixed. It simply is not there.
-	//
-	// The repository by its identity rather than as written, so a baseline from a scan that spelled
-	// it `…/api.git` and a head that spelled it `…/api` agree about which findings they share.
-	parts := []string{
-		r.Tool, r.RuleID, r.Location.URI, r.Message, r.Component,
-		sarif.RepositoryIdentity(r.Repository),
-	}
-	// An imported file can place one advisory in two packages at one line under one message, and the
-	// package is then what makes them two findings, as it does for the fingerprint. Only there, so
-	// every other finding pairs as it did.
-	if pkg := r.ImportedPackage(); pkg != "" {
-		parts = append(parts, pkg)
-	}
-	return strings.Join(parts, "\x00")
 }
 
 // sortMoves orders moves the way sortResults orders findings, by the head copy.

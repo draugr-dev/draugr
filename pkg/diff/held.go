@@ -512,7 +512,7 @@ func (r Result) TrustChange(base, head engine.Declarations, baseRecorded bool, r
 
 // arrivedHere reports whether f is one of the accepted findings the base had no finding of.
 func (r Result) arrivedHere(f sarif.Result) bool {
-	return slices.ContainsFunc(r.arrived, func(a sarif.Result) bool { return identity(a) == identity(f) })
+	return slices.ContainsFunc(r.arrived, func(a sarif.Result) bool { return sarif.Identity(a) == sarif.Identity(f) })
 }
 
 // excusedBy reports whether a descriptor rule set f aside, the one kind of acceptance a change's

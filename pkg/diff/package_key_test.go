@@ -76,10 +76,10 @@ func TestThePackagePairsWithinItsComponent(t *testing.T) {
 
 // A finding that names no package has no package key, so it pairs as it did, by its message.
 func TestAFindingWithNoPackageHasNoPackageKey(t *testing.T) {
-	if k := packageKey(sarif.Result{Tool: "semgrep", RuleID: "sqli"}); k != "" {
+	if k := sarif.PackageKey(sarif.Result{Tool: "semgrep", RuleID: "sqli"}); k != "" {
 		t.Errorf("packageKey = %q, want empty", k)
 	}
-	if k := packageKey(sarif.Result{Tool: "trivy", Package: &sarif.Package{}}); k != "" {
+	if k := sarif.PackageKey(sarif.Result{Tool: "trivy", Package: &sarif.Package{}}); k != "" {
 		t.Errorf("packageKey of an unnamed package = %q, want empty", k)
 	}
 }
