@@ -142,6 +142,32 @@ medium or low. gosec writes SARIF level `error` for `HIGH` and `MEDIUM` rules al
 a tag on the rule, so Draugr reads the tag rather than the level. A rule without a rating tag keeps
 the level gosec wrote.
 
+### Values that are not credentials
+
+`G101`, *Potential hardcoded credentials*, reports a string given to a name such as `token` or
+`password`, whatever the string is. Where the whole value shows that it is something else, the finding
+is one level lower, medium in place of high, and its evidence line says what the value is:
+
+| The value is | Example | Evidence line |
+|---|---|---|
+| a path of two segments or more | `/settings/security/password` | `value is a path` |
+| an `http` or `https` URL with no user, query or fragment | `https://oauth2.googleapis.com/token` | `value is a URL` |
+| a SQL statement with no quoted text | `SELECT id, token FROM tokens WHERE id = $1` | `value is a SQL statement` |
+
+Every other value keeps gosec's rating:
+
+- One word, such as `invalid_credentials`, or a sentence, because a password or a passphrase can look
+  the same.
+- A path or a URL with a segment that does not read as words, because a key can start with a slash and
+  a chat webhook's address is itself the secret.
+- A statement that sets several names, or a struct or a map with several such keys, unless every value
+  passes. gosec reports the statement and not which value it meant.
+- A value in the format of a known key, which gosec names in its message.
+
+The finding stays in the report and in the gate's count, and `results.sarif` keeps the level gosec
+wrote beside the rating. An [imported gosec file](sarif-import.md#each-tools-own-rating) keeps gosec's
+rating, because the import has no source to read the value from.
+
 ## What a `#nosec` becomes
 
 gosec reports it as a SARIF suppression of kind `inSource`, which Draugr keeps and marks with
