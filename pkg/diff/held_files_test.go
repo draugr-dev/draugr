@@ -384,3 +384,15 @@ func TestTheHeadlineCountsWhatHeldTheRun(t *testing.T) {
 		})
 	}
 }
+
+func TestTheWayPastFilesTheBaseCouldNotRecordAgreesInNumber(t *testing.T) {
+	for want, files := range map[string][]FileChange{
+		"it accepts a.ignore as it is now, unchecked":                   {{Path: "a.ignore", BaseUnread: CommitMissing}},
+		"it accepts a.ignore and trivy.yaml as they are now, unchecked": {{Path: "a.ignore", BaseUnread: CommitMissing}, {Path: "trivy.yaml", BaseUnread: CommitMissing}},
+	} {
+		notes := strings.Join(Held{Digest: "d", Files: files}.Notes(), "\n")
+		if !strings.Contains(notes, want) {
+			t.Errorf("notes do not say %q:\n%s", want, notes)
+		}
+	}
+}

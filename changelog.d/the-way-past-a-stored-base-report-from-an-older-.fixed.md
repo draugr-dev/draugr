@@ -1,0 +1,1 @@
+- **The way past a stored base report from an older release reads correctly for several files.** The run says the switch accepts them "as they are now".
