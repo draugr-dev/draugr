@@ -723,7 +723,11 @@ func looksLikeTimestamp(f string) bool {
 // So leading links are dropped until what remains fits, never below the last two, and the result is
 // marked with a leading ellipsis. A single link too long to fit falls back to eliding its middle,
 // which is the only option left when there is no boundary to cut on.
-func shorten(line string) string {
+func shorten(line string) string { return Shorten(line) }
+
+// Shorten is shorten for a scanner whose tool's words are read from its output rather than from the
+// error, because the tool gives its reason among log lines only the scanner can tell apart.
+func Shorten(line string) string {
 	if len([]rune(line)) <= maxErrDetail {
 		return line
 	}
