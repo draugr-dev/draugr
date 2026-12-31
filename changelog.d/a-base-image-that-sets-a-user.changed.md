@@ -1,0 +1,1 @@
+- **A Dockerfile built on a distroless `nonroot` image is no longer told to add `USER`.** Its `DS-0002` finding names the base image and the user it sets, and is listed after the rest of its band. The band and the gate do not change. Reports carry the evidence as `baseUser`.

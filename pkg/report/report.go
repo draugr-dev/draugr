@@ -874,6 +874,9 @@ type finding struct {
 	// another user, on a finding saying the image runs as root. It lists the finding after the rest of
 	// its band, which is unchanged; the scanner's detail sentence names the line.
 	privilegeDrop *sarif.PrivilegeDrop
+	// baseUser is the base image that sets a user other than root, on the same kind of finding, and
+	// lists it the same way.
+	baseUser *sarif.BaseUser
 	// detail is the scanner's sentence about this occurrence, where the message is the rule's title.
 	detail                                             string
 	control, ruleID, tool, priority, location, message string
@@ -1361,6 +1364,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		pkg:             findingPackage(control, res.Package),
 		module:          res.Module,
 		privilegeDrop:   res.PrivilegeDrop,
+		baseUser:        res.BaseUser,
 		operatingSystem: res.OperatingSystem,
 		upgradePolicy:   res.UpgradePolicy,
 		policyFrom:      res.UpgradePolicyFrom,
@@ -1403,12 +1407,15 @@ func laterRank(f finding) int {
 	return 0
 }
 
-// droppedOrder places a finding inside its band: 1 where the image's entrypoint script starts the
-// application as another user (sarif.Result.PrivilegeDrop), which lists it after the rest, and 0
-// otherwise. groupActions ranks an action by the least of its findings', so an action clearing one
+// notRoot reports whether a finding saying an image runs as root carries evidence that its
+// application does not: an entrypoint script that drops root, or a base image that sets a user.
+func (f finding) notRoot() bool { return f.privilegeDrop != nil || f.baseUser != nil }
+
+// droppedOrder places a finding inside its band: 1 where the image's application is known to run as
+// another user (notRoot), which lists it after the rest, and 0 otherwise. groupActions ranks an action by the least of its findings', so an action clearing one
 // finding without that evidence ranks as that finding does.
 func droppedOrder(f finding) int {
-	if f.privilegeDrop != nil {
+	if f.notRoot() {
 		return 1
 	}
 	return 0

@@ -276,6 +276,8 @@ type sarifProperties struct {
 	// PrivilegeDrop is Result.PrivilegeDrop. It survives the file because the order a report lists
 	// findings in reads it, and because it is the scanner's evidence a reader checks the order against.
 	PrivilegeDrop *PrivilegeDrop `json:"privilegeDrop,omitempty"`
+	// BaseUser is Result.BaseUser, and survives the file for the reason PrivilegeDrop does.
+	BaseUser *BaseUser `json:"baseUser,omitempty"`
 	// Image and OperatingSystem describe the container a finding was found in. They survive the file
 	// for the reason Repository does. A report is written and read back by `draugr diff` and by every
 	// platform format, and a fact that exists only in memory is one all of them have to do without.
@@ -630,7 +632,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 			res.Priority != "" || res.Image != "" || res.Correlation != nil ||
 			res.OperatingSystem != "" || res.Layer != nil || res.OSEndOfLife ||
 			res.ProviderOperated || res.BuiltUpstream || res.Historical || res.NonShipping != "" || res.Aside != "" || res.Scanner != "" || len(res.Platforms) > 0 || res.DetectSecretsBaseline || res.Undecided || len(res.Labels) > 0 || len(res.Objects) > 0 ||
-			res.Module != nil || res.PrivilegeDrop != nil || len(res.CWE) > 0 || res.Converter != nil || res.WriteAccess != nil {
+			res.Module != nil || res.PrivilegeDrop != nil || res.BaseUser != nil || len(res.CWE) > 0 || res.Converter != nil || res.WriteAccess != nil {
 			sr.Properties = &sarifProperties{
 				Tool: tool, Control: res.Control, Priority: res.Priority, Component: res.Component, Detail: res.Detail,
 				Title:    title,
@@ -651,6 +653,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 				Reachability:          res.Reachability,
 				Shipped:               res.Shipped,
 				PrivilegeDrop:         res.PrivilegeDrop,
+				BaseUser:              res.BaseUser,
 				Correlation:           res.Correlation,
 				OSEndOfLife:           res.OSEndOfLife,
 				ProviderOperated:      res.ProviderOperated,
@@ -1062,6 +1065,7 @@ func (rr runReader) result(sr sarifResult) Result {
 		res.Package = sr.Properties.Package
 		res.Module = sr.Properties.Module
 		res.PrivilegeDrop = sr.Properties.PrivilegeDrop
+		res.BaseUser = sr.Properties.BaseUser
 		res.Reachability = sr.Properties.Reachability
 		res.Shipped = sr.Properties.Shipped
 		res.Correlation = sr.Properties.Correlation
