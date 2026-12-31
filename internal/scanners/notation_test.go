@@ -107,7 +107,13 @@ func TestNotationClassifiesWhatItWasTold(t *testing.T) {
 		// The row that matters. A registry nobody could reach must not read as unsigned.
 		{"a registry it could not reach",
 			"Error: unable to resolve the reference: dial tcp: lookup acme.azurecr.io: no such host",
-			"", "verifying"},
+			"", "exit status 1: unable to resolve the reference: dial tcp: lookup acme.azurecr.io: no such host"},
+		// The last line says only that every signature failed, and the log says why.
+		{"a refusal it has no finding for",
+			`level=warning msg=Signature sha256:b1c5 failed verification with error: signature is not in the supported format` + "\n" +
+				"Error: signature verification failed for all the signatures associated with acme.azurecr.io/payments@sha256:abc",
+			"", "exit status 1: signature is not in the supported format"},
+		{"nothing at all", "", "", "exit status 1"},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
@@ -126,6 +132,20 @@ func TestNotationClassifiesWhatItWasTold(t *testing.T) {
 				t.Fatalf("results = %v, want one %s", rep.Results, c.wantRule)
 			}
 		})
+	}
+}
+
+// The reason reaches the terminal, the report and a pull request's comment, so a credential in a URL
+// notation repeats does not travel with it.
+func TestNotationReasonLeavesOutCredentials(t *testing.T) {
+	for said, want := range map[string]string{
+		`Error: Get "https://robot:hunter2@registry.example/v2/": EOF`:                        `Get "https://registry.example/v2/": EOF`,
+		`Error: Get "https://blobs.example/a/b?X-Amz-Signature=c0ffee&X-Amz-Date=1": timeout`: `Get "https://blobs.example/a/b": timeout`,
+		"level=info msg=starting": "",
+	} {
+		if got := notationReason(said); got != want {
+			t.Errorf("notationReason(%q) = %q, want %q", said, got, want)
+		}
 	}
 }
 

@@ -1,0 +1,1 @@
+- **A signature check that could not finish says why.** Where notation stops for a reason other than the image's signature, such as a registry that cannot be reached, the run shows the reason it gave instead of only `exit status 1`.

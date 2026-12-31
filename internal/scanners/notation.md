@@ -65,7 +65,7 @@ verification failed for all the signatures`.
 | `does not match the X.509 trusted identities` | `provenance-unexpected-identity` |
 | `certificate chain does not contain any trusted certificate` | `provenance-unexpected-identity` |
 | `has no applicable trust policy statement` | an error: the scope Draugr wrote did not match the image it was built from |
-| anything else | an error the control reports |
+| anything else | an error the control reports, with the reason notation gave |
 
 Reading a message is weaker than reading an exit code, and it is what this tool offers. It fails in
 the safe direction: wording that changes upstream turns a finding into an error rather than into a
