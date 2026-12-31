@@ -18,6 +18,8 @@ type Settings struct {
 	// Names are the files those settings name, by their path from the directory, sorted. Their content
 	// decides what the tool reports as the settings do.
 	Names []string
+	// ignorefile is the file of rules the settings name, in place of the tool's own.
+	ignorefile []string
 }
 
 // Loaded returns what the program binary takes from the configuration in dir, or in the current
@@ -64,6 +66,16 @@ func Files(binary, dir string) []string {
 	return slices.Compact(out)
 }
 
+// Rules are the files of rules the program binary sets findings aside by in dir, or in the current
+// directory where dir is empty: the one its configuration names as ignorefile, or else its own.
+func Rules(binary, dir string) []string {
+	t := tools[binary]
+	if s, ok := Loaded(binary, dir); ok && slices.Contains(s.Set, "ignorefile") {
+		return s.ignorefile
+	}
+	return slices.DeleteFunc(Files(binary, dir), func(name string) bool { return !slices.Contains(t.ignores, name) })
+}
+
 // Hides are the settings binary's configuration in dir makes that can keep findings from the report
 // with no record of them, and the file that makes them. Settings under a prefix in except are left out:
 // the ones a scan of another kind reads.
@@ -108,6 +120,9 @@ func (t tool) collect(s *Settings, prefix string, m map[string]any) {
 		s.Set = append(s.Set, key)
 		if slices.Contains(t.paths, key) {
 			s.Names = append(s.Names, fileNames(v)...)
+			if key == "ignorefile" {
+				s.ignorefile = fileNames(v)
+			}
 		}
 	}
 }

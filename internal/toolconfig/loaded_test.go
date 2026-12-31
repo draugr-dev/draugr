@@ -98,3 +98,19 @@ func TestHidesNamesTheSettingsThatLeaveNoRecord(t *testing.T) {
 		}
 	}
 }
+
+// The file of rules a configuration names replaces the tool's own.
+func TestRulesAreTheOnesTheToolReads(t *testing.T) {
+	noOperatorConfig(t)
+	own := map[string]string{".trivyignore": "", ".trivyignore.yaml": ""}
+	if got := Rules("trivy", treeOf(t, own)); !slices.Equal(got, []string{".trivyignore", ".trivyignore.yaml"}) {
+		t.Errorf("Rules = %v", got)
+	}
+	own["trivy.yaml"], own["a.txt"] = "ignorefile: a.txt\nseverity: [LOW]\n", ""
+	if got := Rules("trivy", treeOf(t, own)); !slices.Equal(got, []string{"a.txt"}) {
+		t.Errorf("Rules = %v, want a.txt", got)
+	}
+	if got := Rules("grype", treeOf(t, map[string]string{".grype.yaml": "ignore: []"})); len(got) != 0 {
+		t.Errorf("Rules = %v", got)
+	}
+}

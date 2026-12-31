@@ -47,8 +47,13 @@ func (e *Engine) workingFiles(planned []PlannedJob) ([]DeclaredFile, []UnlistedS
 				files = append(files, DeclaredFile{Kind: FileScanner, Path: name, Digests: []string{digest}})
 			}
 		}
+		// Trivy's report on an image does not list what a rule set aside, as its report on a checkout does.
+		hiding := toolconfig.Rules(binary, "")
 		if file, keys := toolconfig.Hides(binary, "", "misconfiguration."); len(keys) > 0 {
-			unlisted = append(unlisted, UnlistedSetAside{File: file, Scanner: pj.Job.Scanner})
+			hiding = append(hiding, file)
+		}
+		for _, name := range hiding {
+			unlisted = append(unlisted, UnlistedSetAside{File: name, Scanner: pj.Job.Scanner})
 		}
 	}
 	return files, unlisted

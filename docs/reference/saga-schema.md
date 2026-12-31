@@ -2725,7 +2725,9 @@ from semgrep; what it covered is not listed`, and `report.json` lists it under `
 - a `trivy.yaml` with a setting that chooses what is reported, such as `severity`, `scan.skip-dirs` or
   `vulnerability.ignore-status`;
 - a Grype configuration file with a setting such as `exclude`. The matches its `ignore` rules set aside
-  are counted under `scanner exclusions`.
+  are counted under `scanner exclusions`;
+- in a scan of an image, a `.trivyignore`, a `.trivyignore.yaml` or the file `ignorefile` names, since
+  Trivy's report on an image does not list what they set aside.
 
 Where a scanner reports
 only some of its exclusions, its page in the [catalog](catalog.md) says which.

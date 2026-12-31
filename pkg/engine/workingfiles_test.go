@@ -86,7 +86,7 @@ func TestAnImageScanRecordsTheConfigurationInTheWorkingDirectory(t *testing.T) {
 	if !reflect.DeepEqual(res.Declared.Files, want) {
 		t.Errorf("files = %+v\nwant %+v", res.Declared.Files, want)
 	}
-	if want := []UnlistedSetAside{{File: ".grype.yml", Scanner: "grype"}, {File: "trivy.yaml", Scanner: "trivy"}}; !reflect.DeepEqual(res.Unlisted, want) {
+	if want := []UnlistedSetAside{{File: ".grype.yml", Scanner: "grype"}, {File: "accepted.txt", Scanner: "trivy"}, {File: "trivy.yaml", Scanner: "trivy"}}; !reflect.DeepEqual(res.Unlisted, want) {
 		t.Errorf("unlisted = %+v, want %+v", res.Unlisted, want)
 	}
 
