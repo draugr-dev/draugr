@@ -40,7 +40,7 @@ Video: [Saga fragments: one descriptor in several files, and what they may not c
 
 Who accepted a finding is whoever approved the change that wrote its exclusion, recorded in that
 change's review where the branch requires one. A scan's `report.json` names each exclusion's file
-and line and the last commit to change that line, whose author wrote the line, and `draugr scan
+and line and the last commit to change what it says, with that commit's author, and `draugr scan
 --evidence` prints it under **Decisions**. The [report
 schema](../reference/report-schema.md#what-each-exclusion-carries) says when that history is
 reliable, and [Full history](../reference/report-schema.md#full-history) how to check out enough

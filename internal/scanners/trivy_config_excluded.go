@@ -30,7 +30,7 @@ const trivyConfigExclusionsArg = "--show-suppressed"
 // writes JSON, which is converted to SARIF with the exclusions added; any other command's output is
 // returned as Trivy wrote it. Converted SARIF also gives a check of a Dockerfile as a whole the
 // region of the whole file (see withWholeFileRegions). Either way a DS-0002 finding whose entrypoint script drops root carries
-// that line (see withEntrypointDrops), and the Terraform modules Trivy's log says it could not load or did not
+// that line (see withRootUserEvidence), and the Terraform modules Trivy's log says it could not load or did not
 // evaluate, and the Helm charts it could not render, are returned beside it (see
 // trivyUnloadedModules, trivyUnevaluatedModules and trivySkippedCharts).
 func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (stdout, stderr []byte, err error)) func(context.Context, string, []string) ([]byte, []sarif.Input, error) {
@@ -42,7 +42,7 @@ func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (st
 		unread := mergeUnread(slices.Concat(trivyUnloadedModules(stderr, dir), trivyUnevaluatedModules(stderr, dir),
 			trivySkippedCharts(stderr, dir)))
 		if !slices.Contains(argv, trivyConfigExclusionsArg) {
-			out, err = withEntrypointDrops(out, dir)
+			out, err = withRootUserEvidence(out, dir)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -84,7 +84,7 @@ func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (st
 		if out, err = withWholeFileRegions(out, excluded, dir); err != nil {
 			return nil, nil, err
 		}
-		if out, err = withEntrypointDrops(out, dir); err != nil {
+		if out, err = withRootUserEvidence(out, dir); err != nil {
 			return nil, nil, err
 		}
 		return out, inputs, nil

@@ -8,10 +8,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/draugr-dev/draugr/internal/english"
 )
 
 // Level is the severity of a result, mirroring SARIF's result.level.
@@ -300,6 +303,10 @@ type Result struct {
 	// Evidence, never a verdict: the band and the counts stay as they are, and the finding is listed
 	// after the others in its band. Not part of Fingerprint, for the reason Escalation is not.
 	PrivilegeDrop *PrivilegeDrop `json:"privilegeDrop,omitempty"`
+	// BaseUser is the base image that sets a user other than root for an image a finding says runs as
+	// root. Nil on every finding but a Dockerfile's "image user should not be root" whose base is known
+	// to set one. Evidence as PrivilegeDrop is, and it orders the finding the same way.
+	BaseUser *BaseUser `json:"baseUser,omitempty"`
 	// Aliases are the other identifiers the scanner reported for this same finding, beside the one
 	// its rule id carries. retire.js names an advisory's CVEs and its GitHub advisory id together,
 	// and a rule id holds one of them; govulncheck names the Go advisory id beside the CVE or GitHub
@@ -591,6 +598,19 @@ type PrivilegeDrop struct {
 	Line int    `json:"line"`
 }
 
+// BaseUser is the base image of a Dockerfile's final stage, where that image sets a user other than
+// root and the Dockerfile sets none after it. An image takes its user from its base, so one with no
+// USER of its own runs as that user.
+type BaseUser struct {
+	// Image is the base image as the Dockerfile names it.
+	Image string `json:"image"`
+	// User is the user the base image sets.
+	User string `json:"user"`
+	// File is the Dockerfile, relative to the repository root, and Line the line of the FROM.
+	File string `json:"file"`
+	Line int    `json:"line"`
+}
+
 // Package is the dependency a finding is about.
 //
 // Scanners have always known this and only ever said it in prose. Trivy's message reads "Package:
@@ -858,6 +878,9 @@ type Reachability struct {
 	// nothing about the flaw, which is why they are not Paths. A call in a file the analyzer did not
 	// name is "".
 	UsedFrom []string `json:"usedFrom,omitempty"`
+	// Programs are the built programs in an image the verdict was read from, each one linked with the
+	// package at the finding's version. Empty for a verdict read from source.
+	Programs []string `json:"programs,omitempty"`
 	// RankedAs is the severity the priority band was computed from, set only when the state
 	// moved it. The report still displays the scanner's own severity; this explains a P3 sitting
 	// on a "high" row, the way Escalation.To explains a P1 on a "medium" one.
@@ -1341,6 +1364,9 @@ type Report struct {
 	// control with no findings and no entry here ran and found nothing; one with an entry was not
 	// read at all. Read only, like AutomationID: MarshalOptions.Notifications writes them.
 	ScanErrors map[string][]string `json:"-"`
+	// UnreadBy are the controls that left files unread, read back from the unread-files notifications
+	// as ScanErrors is. Such a control ran, and a finding in a file it did not read is not here.
+	UnreadBy []string `json:"-"`
 	// Rules is the metadata the scanner published about the rules it applied, keyed by rule id. A
 	// result names its rule; the rule is what explains it. Carrying this through is what lets a
 	// reader, in a terminal, an editor, or a pull request. Find out what "DS-0002" means. Not every
@@ -2256,6 +2282,11 @@ const (
 	// another build tag, is outside it. Not a proof of absence, because the builds read may not be
 	// every build that ships.
 	MethodNotBuilt = "not-built"
+	// MethodProgramSymbols listed the functions of a built program and looked for the vulnerable one.
+	// A program that lacks the function cannot run it. One that holds it may never call it, so this
+	// method decides unreachable and never reachable. Bounded by the programs read, which Programs
+	// names.
+	MethodProgramSymbols = "program-symbols"
 )
 
 // ProvesAbsence reports whether a method's unreachable verdict is strong enough to lower a band.
@@ -2270,11 +2301,30 @@ const (
 // de-escalation, and one added later gets the strict reading until somebody classifies it here.
 func ProvesAbsence(method string) bool {
 	switch method {
-	case MethodCallGraph, MethodDataFlow:
+	case MethodCallGraph, MethodDataFlow, MethodProgramSymbols:
 		return true
 	default:
 		return false
 	}
+}
+
+// ProgramList names the programs a sentence is about, cut to the first where there are many.
+func ProgramList(paths []string) string {
+	if len(paths) > 2 {
+		return fmt.Sprintf("%s and %d other programs", ProgramName(paths[0]), len(paths)-1)
+	}
+	names := make([]string, len(paths))
+	for i, p := range paths {
+		names[i] = ProgramName(p)
+	}
+	return english.And(names)
+}
+
+// ProgramName is a program's path as a sentence prints it. Whoever built the image chose the path, and
+// the sentence goes to a terminal and into a pull request comment, so what either would act on, such
+// as an escape sequence, a link or a mention, is percent-encoded. A usual path is unchanged.
+func ProgramName(path string) string {
+	return strings.NewReplacer("@", "%40", ":", "%3A").Replace((&url.URL{Path: path}).EscapedPath())
 }
 
 // StrongerThan reports whether r claims more exposure than other, which is the verdict to keep where
@@ -2292,7 +2342,7 @@ func (r *Reachability) exposure() int {
 		return -1
 	case r.State == ReachabilityReachable:
 		return 3
-	case r.State == ReachabilityUnknown && len(r.UsedFrom) > 0:
+	case r.State == ReachabilityUnknown && len(r.UsedFrom)+len(r.Programs) > 0:
 		return 2
 	case r.State == ReachabilityUnreachable:
 		return 1

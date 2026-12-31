@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
 	"slices"
 	"strings"
 	"sync"
@@ -655,5 +656,27 @@ func TestGrypePackagesToleratesOutputItCannotRead(t *testing.T) {
 	// detail, not a failed scan.
 	if got := grypePackages([]byte("{not json")); got != nil {
 		t.Errorf("got %+v, want nil", got)
+	}
+}
+
+func TestAGrypeImageScanNamesTheProgramsItsGoFindingsAreAbout(t *testing.T) {
+	match := func(purl, path string) string {
+		return `{"vulnerability":{"id":"CVE-1"},"artifact":{"purl":"` + purl + `","locations":[{"path":"` + path + `","layerID":"sha256:one"}]}}`
+	}
+	doc := `{"matches":[` + strings.Join([]string{
+		match("pkg:golang/stdlib@1.24.6", "/usr/bin/runc"), match("pkg:golang/stdlib@1.24.6", "/usr/bin/runc"),
+		match("pkg:golang/golang.org/x/net@v0.1.0", "/usr/bin/runc"), match("pkg:golang/stdlib@1.24.6", "/usr/bin/ctr"),
+		match("pkg:deb/debian/runc@1", "/var/lib/dpkg/status"),
+	}, ",") + `]}`
+	rep, err := parseGrypeImageSARIF(grypeOutput(grypeImageSARIF, doc), nil, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := []sarif.ImageContents{{Scanner: "grype", Matched: true, Binaries: []sarif.Binary{
+		{Path: "usr/bin/runc", Layer: "sha256:one", Packages: []string{"pkg:golang/stdlib@1.24.6", "pkg:golang/golang.org/x/net@v0.1.0"}},
+		{Path: "usr/bin/ctr", Layer: "sha256:one", Packages: []string{"pkg:golang/stdlib@1.24.6"}},
+	}}}
+	if !reflect.DeepEqual(rep.Images, want) {
+		t.Errorf("images = %+v, want %+v", rep.Images, want)
 	}
 }

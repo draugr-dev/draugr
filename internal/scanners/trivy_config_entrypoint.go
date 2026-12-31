@@ -37,10 +37,11 @@ var trivyRootUserRules = map[string]bool{"DS-0002": true, "DS002": true}
 // shell; a larger file is left unread rather than read whole.
 const maxEntrypointBytes = 256 << 10
 
-// withEntrypointDrops adds privilegeDrop to the properties of each DS-0002 result of Trivy's SARIF
-// whose Dockerfile's entrypoint script drops root, read from the checkout at dir. SARIF with no such
+// withRootUserEvidence adds, to the properties of each DS-0002 result of Trivy's SARIF, what the
+// checkout at dir says of the user the image runs as: baseUser where its base image sets one, and
+// privilegeDrop where its entrypoint script drops root. SARIF with no such
 // result is returned unchanged.
-func withEntrypointDrops(sarifOut []byte, dir string) ([]byte, error) {
+func withRootUserEvidence(sarifOut []byte, dir string) ([]byte, error) {
 	if len(sarifOut) == 0 || !bytes.Contains(sarifOut, []byte("DS")) {
 		return sarifOut, nil
 	}
@@ -54,7 +55,7 @@ func withEntrypointDrops(sarifOut []byte, dir string) ([]byte, error) {
 		return sarifOut, nil
 	}
 	defer func() { _ = root.Close() }()
-	read := map[string]*sarif.PrivilegeDrop{}
+	read := map[string]rootUserEvidence{}
 	changed := false
 	runs, _ := doc["runs"].([]any)
 	for _, run := range runs {
@@ -74,12 +75,12 @@ func withEntrypointDrops(sarifOut []byte, dir string) ([]byte, error) {
 			if file == "" {
 				continue
 			}
-			drop, seen := read[file]
+			found, seen := read[file]
 			if !seen {
-				drop = entrypointDrop(root, file)
-				read[file] = drop
+				found = readRootUser(root, file)
+				read[file] = found
 			}
-			if drop == nil {
+			if found.sentence == "" {
 				continue
 			}
 			props := jsonObject(result["properties"])
@@ -87,10 +88,15 @@ func withEntrypointDrops(sarifOut []byte, dir string) ([]byte, error) {
 				props = map[string]any{}
 				result["properties"] = props
 			}
-			props["privilegeDrop"] = drop
-			// In place of Trivy's sentence, which asks for a USER the script's own start would break.
-			// The sentence is the finding's detail, and its identity is the rule's title.
-			props["detail"] = privilegeDropSentence(drop)
+			if found.base != nil {
+				props["baseUser"] = found.base
+			} else {
+				props["privilegeDrop"] = found.drop
+			}
+			// In place of Trivy's sentence, which asks for a USER that would change nothing or break the
+			// script's own start. The sentence is the finding's detail, and its identity is the rule's
+			// title.
+			props["detail"] = found.sentence
 			changed = true
 		}
 	}
@@ -98,6 +104,26 @@ func withEntrypointDrops(sarifOut []byte, dir string) ([]byte, error) {
 		return sarifOut, nil
 	}
 	return json.Marshal(doc)
+}
+
+// rootUserEvidence is what a Dockerfile says of the user its image runs as, and the sentence that
+// says it. At most one of base and drop is set, and with neither the sentence is empty.
+type rootUserEvidence struct {
+	base     *sarif.BaseUser
+	drop     *sarif.PrivilegeDrop
+	sentence string
+}
+
+// readRootUser reads the Dockerfile at file in root. The base image first: one that sets a user starts
+// the entrypoint as that user, so there is no root for a script to drop.
+func readRootUser(root *os.Root, file string) rootUserEvidence {
+	if base := baseImageUser(root, file); base != nil {
+		return rootUserEvidence{base: base, sentence: baseUserSentence(base)}
+	}
+	if drop := entrypointDrop(root, file); drop != nil {
+		return rootUserEvidence{drop: drop, sentence: privilegeDropSentence(drop)}
+	}
+	return rootUserEvidence{}
 }
 
 // privilegeDropSentence is what a DS-0002 finding with an entrypoint that drops root says about its
@@ -191,6 +217,7 @@ func readBounded(root *os.Root, name string) (string, bool) {
 type dockerInstruction struct {
 	name string // upper case
 	args string
+	line int // where it starts, counted from 1
 }
 
 // dockerHeredoc matches a BuildKit heredoc in an instruction, whose body lines are not instructions.
@@ -202,7 +229,7 @@ func dockerInstructions(src string) ([]dockerInstruction, bool) {
 	var out []dockerInstruction
 	var cur *dockerInstruction
 	directives := true
-	for _, raw := range strings.Split(src, "\n") {
+	for i, raw := range strings.Split(src, "\n") {
 		trimmed := strings.TrimSpace(strings.TrimRight(raw, "\r"))
 		if strings.HasPrefix(trimmed, "#") {
 			if directives && cur == nil {
@@ -222,7 +249,7 @@ func dockerInstructions(src string) ([]dockerInstruction, bool) {
 		if cur == nil {
 			fields := strings.Fields(text)
 			cur = &dockerInstruction{name: strings.ToUpper(fields[0]),
-				args: strings.TrimSpace(strings.TrimPrefix(text, fields[0]))}
+				args: strings.TrimSpace(strings.TrimPrefix(text, fields[0])), line: i + 1}
 		} else {
 			cur.args = strings.TrimSpace(cur.args + " " + text)
 		}

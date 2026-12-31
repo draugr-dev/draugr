@@ -49,6 +49,9 @@ func (e *Engine) applyShipped(controls map[string]plugin.ControlResult, model sa
 	modules := map[moduleFile]string{}
 	for _, cr := range controls {
 		for _, c := range cr.Report.Images {
+			if c.Matched {
+				continue
+			}
 			images[c.Component] = append(images[c.Component], c)
 		}
 		for _, p := range cr.Report.Inventory {

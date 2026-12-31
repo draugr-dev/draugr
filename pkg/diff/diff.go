@@ -94,6 +94,8 @@ type Result struct {
 	Unrun         []string
 	NoBaseFor     []string
 	UnrunAccepted bool
+	// UnreadBy are the controls that left files unread in the head scan: see sarif.Report.UnreadBy.
+	UnreadBy []string
 	// NotCompared are the base's findings from a control the head scan could not run. They are not
 	// fixed: nothing at the head looked for them.
 	NotCompared []sarif.Result

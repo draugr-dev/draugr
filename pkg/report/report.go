@@ -874,6 +874,9 @@ type finding struct {
 	// another user, on a finding saying the image runs as root. It lists the finding after the rest of
 	// its band, which is unchanged; the scanner's detail sentence names the line.
 	privilegeDrop *sarif.PrivilegeDrop
+	// baseUser is the base image that sets a user other than root, on the same kind of finding, and
+	// lists it the same way.
+	baseUser *sarif.BaseUser
 	// detail is the scanner's sentence about this occurrence, where the message is the rule's title.
 	detail                                             string
 	control, ruleID, tool, priority, location, message string
@@ -1361,6 +1364,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		pkg:             findingPackage(control, res.Package),
 		module:          res.Module,
 		privilegeDrop:   res.PrivilegeDrop,
+		baseUser:        res.BaseUser,
 		operatingSystem: res.OperatingSystem,
 		upgradePolicy:   res.UpgradePolicy,
 		policyFrom:      res.UpgradePolicyFrom,
@@ -1403,12 +1407,15 @@ func laterRank(f finding) int {
 	return 0
 }
 
-// droppedOrder places a finding inside its band: 1 where the image's entrypoint script starts the
-// application as another user (sarif.Result.PrivilegeDrop), which lists it after the rest, and 0
-// otherwise. groupActions ranks an action by the least of its findings', so an action clearing one
+// notRoot reports whether a finding saying an image runs as root carries evidence that its
+// application does not: an entrypoint script that drops root, or a base image that sets a user.
+func (f finding) notRoot() bool { return f.privilegeDrop != nil || f.baseUser != nil }
+
+// droppedOrder places a finding inside its band: 1 where the image's application is known to run as
+// another user (notRoot), which lists it after the rest, and 0 otherwise. groupActions ranks an action by the least of its findings', so an action clearing one
 // finding without that evidence ranks as that finding does.
 func droppedOrder(f finding) int {
-	if f.privilegeDrop != nil {
+	if f.notRoot() {
 		return 1
 	}
 	return 0
@@ -2262,6 +2269,10 @@ func unreachableCredit(r *sarif.Reachability) string {
 	if r == nil || r.State != sarif.ReachabilityUnreachable || r.RankedAs == "" {
 		return ""
 	}
+	if len(r.Programs) > 0 {
+		// A finding on an image does not say which program it is about, and this verdict is about them.
+		return "no vulnerable function in " + sarif.ProgramList(r.Programs) + attribution(r)
+	}
 	credit := strings.TrimSuffix(strings.TrimPrefix(attribution(r), " ("), ")")
 	if r.Build == nil || len(r.Build.Platforms) == 0 || credit == "" {
 		return credit
@@ -2608,7 +2619,7 @@ func (g GateSettings) chosen() bool {
 	return g.FailOnPriority != "" && g.FailOnPriority != norn.DefaultPriority
 }
 
-// decision is one acceptance: where it is written, git's record of that line, why, when it lapses,
+// decision is one acceptance: where it is written, git's record of it, why, when it lapses,
 // and how many findings it covers.
 type decision struct {
 	// key is decisionKey of every finding this decision covers.
@@ -2675,7 +2686,7 @@ func acceptedVia(res sarif.Result) string {
 // are two decisions with two histories. A suppression that names no line, as one read from an
 // older report, falls back to the reason and the date alone.
 //
-// Who wrote the exclusion is git's record of its line, from the report's descriptor block.
+// Who last changed the exclusion is git's record, from the report's descriptor block.
 //
 // Only what this project decided. A supplier's analysis and a comment in the source are both
 // reasons a finding stopped counting, and neither is a decision anybody here recorded: counting
@@ -2781,7 +2792,7 @@ func recordedIn(res sarif.Result) string {
 }
 
 // exclusionEntries indexes the report's descriptor block by where each exclusion is written: its
-// fields as the descriptor wrote them, and git's record of its line.
+// fields as the descriptor wrote them, and git's record of it.
 func exclusionEntries(d Data) map[exclusionKey]*skald.Exclusion {
 	out := map[exclusionKey]*skald.Exclusion{}
 	if d.Descriptor == nil {

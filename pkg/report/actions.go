@@ -803,9 +803,9 @@ func actionFor(f finding) (key, title string, kind skald.ActionKind, byRule bool
 
 	// The same rule in several places is one thing to understand and apply, whether that is a
 	// missing directive in three Dockerfiles or a credential committed to four files. Except a
-	// Dockerfile whose entrypoint already drops root, which the findings list places after the rest
-	// of its band: grouped with one that runs as root, it would rank as that one does.
-	case f.privilegeDrop != nil:
+	// Dockerfile whose application is known not to run as root, which the findings list places after
+	// the rest of its band: grouped with one that runs as root, it would rank as that one does.
+	case f.notRoot():
 		return f.control + "\x00" + f.ruleID + "\x00dropped", titleFor(f), ruleKind(f), true
 	default:
 		return f.control + "\x00" + f.ruleID, titleFor(f), ruleKind(f), true
@@ -1230,15 +1230,15 @@ func (f finding) addedDetail() string {
 // c4b9e437-… has automatic rotation…". Its identifier gives way first, since the location names the
 // resource, and its end after that.
 //
-// The sentence on an image whose entrypoint drops root opens with the script's file and line, which
-// is what the reader checks, so it keeps its start.
+// The sentence on an image that does not run as root after all opens with the evidence, the script's
+// file and line or the base image, which is what the reader checks, so it keeps its start.
 func elideOccurrence(a action, width int) string {
 	sentence, count := a.summary, ""
 	if i := strings.LastIndex(sentence, " · +"); i >= 0 {
 		sentence, count = sentence[:i], sentence[i:]
 	}
 	room := max(width-utf8.RuneCountInString(count), minTitleWidth)
-	if len(a.findings) > 0 && a.findings[0].privilegeDrop != nil {
+	if len(a.findings) > 0 && a.findings[0].notRoot() {
 		if utf8.RuneCountInString(sentence) <= room {
 			return sentence + count
 		}

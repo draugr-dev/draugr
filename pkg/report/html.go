@@ -287,7 +287,7 @@ type htmlChip struct {
 }
 
 // htmlDecision is one acceptance: why, where it is written, when it lapses, how many findings it
-// covers and in which bands, and, opened, every field the entry set, git's record of its line and
+// covers and in which bands, and, opened, every field the entry set, git's record of it and
 // the findings themselves. The count alone says how much was set aside and never what was
 // acceptable about it.
 //
@@ -304,7 +304,7 @@ type htmlDecision struct {
 	P1, P2, P3, P4 int
 	// Fields are the entry's own, in the descriptor's order, one per field it set.
 	Fields []htmlField
-	// History is git's record of the line, empty where the report carries none, and Unavailable
+	// History is git's record of the entry, empty where the report carries none, and Unavailable
 	// marks a record that says why git could not name a commit.
 	History     string
 	Unavailable bool

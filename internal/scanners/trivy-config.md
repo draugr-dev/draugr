@@ -131,6 +131,29 @@ A script that cannot be read, a drop on only some of root's paths, or a drop to 
 finding without the line, ranked with the rest of its band. Draugr does not read supervisord.conf,
 so an image that drops root there still gets the finding as Trivy wrote it.
 
+### Images whose base sets a user
+
+An image takes its user from its base image, so one with no `USER` of its own does not always run as
+root. Google's distroless images set the user `nonroot` in the tags ending in `nonroot`. Where a
+Dockerfile's final stage starts from one and no `USER` follows, the `DS-0002` finding carries the
+base image as `baseUser`, and its sentence names it:
+
+```
+  P1  high      DS-0002
+      Image user should not be 'root'
+      gcr.io/distroless/static:nonroot already sets the user nonroot, so the image does not run as root
+      scanner trivy · fix change the infrastructure
+      Dockerfile:1
+```
+
+The finding keeps its band, still counts toward the gate, and is listed after the other findings of
+its band. To clear it, add `USER nonroot`, or exclude DS-0002 for this Dockerfile with a reason.
+
+Draugr recognizes `gcr.io/distroless/<image>:nonroot` and `:debug-nonroot`, with or without a digest,
+named by the final stage or by an earlier stage it starts from. It reads the name only and does not
+contact the registry. Any other base leaves the finding as Trivy wrote it, as does a tag given by a
+variable or a `USER` after the base.
+
 ## Saga options
 
 ```yaml

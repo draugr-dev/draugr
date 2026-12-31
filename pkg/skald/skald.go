@@ -367,6 +367,10 @@ type findingReport struct {
 	// another user, on a Dockerfile finding that says the image runs as root. Evidence that orders the
 	// finding after the rest of its band and leaves the band as it is. Absent on every other finding.
 	PrivilegeDrop *sarif.PrivilegeDrop `json:"privilegeDrop,omitempty"`
+	// BaseUser is the base image that sets a user other than root, on a Dockerfile finding that says
+	// the image runs as root. Evidence that orders the finding as PrivilegeDrop does. Absent on every
+	// other finding.
+	BaseUser *sarif.BaseUser `json:"baseUser,omitempty"`
 	// CWE are the CWE ids of the flaw, where the file the finding was read from states them: a
 	// declared converter's, or one of the tool imports that read a CWE. Absent on every other finding.
 	CWE []string `json:"cwe,omitempty"`
@@ -401,7 +405,7 @@ type suppressionNote struct {
 	StatementID string `json:"statementId,omitempty"`
 	Digest      string `json:"digest,omitempty"`
 	// Line is the line in Source a descriptor rule starts at. Source and Line match the rule's
-	// entry in descriptor.exclusions, which carries git's record of that line.
+	// entry in descriptor.exclusions, which carries git's record of it.
 	Line int `json:"line,omitempty"`
 }
 
@@ -860,10 +864,9 @@ type DescriptorRef struct {
 }
 
 // Exclusion is one config.exclude entry: every field it sets, the file and line it is written at,
-// and git's record of that line.
+// and git's record of who last changed it.
 //
-// The record of who set a finding aside is the repository's history of the line, which a reviewer
-// reads with git blame. The report carries it where the history is reliable and says why where it
+// The record of who set a finding aside is the repository's history of the entry. The report carries it where the history is reliable and says why where it
 // is not, so a platform reading the report can show it without the checkout.
 //
 // The entry's own fields travel with it because a reason is only auditable against what it
@@ -884,7 +887,7 @@ type Exclusion struct {
 	Expires string `json:"expires,omitempty"`
 	// VEX is the claim the entry makes for `--report vex`, absent where it makes none.
 	VEX *ExclusionVEX `json:"vex,omitempty"`
-	// GitHistory is what `git blame` says about Line. Absent where nobody asked, as a caller
+	// GitHistory is what git's history says about the entry. Absent where nobody asked, as a caller
 	// building a report from a model does.
 	GitHistory *saga.LineHistory `json:"gitHistory,omitempty"`
 }
@@ -1532,6 +1535,7 @@ func toFinding(control string, res sarif.Result) findingReport {
 		Platforms:     res.Platforms,
 		Undecided:     res.Undecided,
 		PrivilegeDrop: res.PrivilegeDrop,
+		BaseUser:      res.BaseUser,
 		CWE:           res.CWE,
 		Converter:     res.Converter,
 	}

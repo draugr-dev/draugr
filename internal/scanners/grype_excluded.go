@@ -124,12 +124,17 @@ type grypeMatch struct {
 		Upstreams []struct {
 			Name string `json:"name"`
 		} `json:"upstreams"`
-		Locations []struct {
-			Path       string `json:"path"`
-			AccessPath string `json:"accessPath"`
-		} `json:"locations"`
+		Locations []grypeLocation `json:"locations"`
 	} `json:"artifact"`
 	AppliedIgnoreRules []grypeIgnoreRule `json:"appliedIgnoreRules"`
+}
+
+// grypeLocation is a file Grype read a package from.
+type grypeLocation struct {
+	Path       string `json:"path"`
+	AccessPath string `json:"accessPath"`
+	// LayerID is the digest, before compression, of the image layer that holds the file.
+	LayerID string `json:"layerID"`
 }
 
 // grypeMatchDetail is one way Grype matched a package to an advisory.

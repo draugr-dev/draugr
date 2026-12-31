@@ -35,7 +35,7 @@ import (
 // errorRowsShown caps both blocks, as the findings are capped: --top 0 shows every row.
 const errorRowsShown = 10
 
-// whyWidth keeps a row's reason to one line beside its other columns. The whole of it is in
+// whyWidth keeps an error row's reason to one line beside its other columns. The whole of it is in
 // --format json.
 const whyWidth = 80
 
@@ -941,7 +941,7 @@ func writeCaveatGroupRows(w io.Writer, col tui.Painter, cols int, indent string,
 	widest, whatWidth := 0, 0
 	for _, r := range rows {
 		whatWidth = max(whatWidth, utf8.RuneCountInString(r.what))
-		widest = max(widest, utf8.RuneCountInString(r.what)+2+utf8.RuneCountInString(truncate(r.reason(), whyWidth)))
+		widest = max(widest, utf8.RuneCountInString(r.what)+2+utf8.RuneCountInString(r.reason()))
 	}
 	// A row folded by reason names its files under its reason, so they count toward the width too.
 	for _, r := range rows {
@@ -952,7 +952,7 @@ func writeCaveatGroupRows(w io.Writer, col tui.Painter, cols int, indent string,
 	if cols <= 0 || len(indent)+widest <= cols {
 		t := tui.NewTable(col).Indent(indent).StyledNotes()
 		for _, r := range rows {
-			t.RowWithNotes(namedUnder(col, r), tui.Styled(tui.StyleStrong, r.what), tui.Styled(cDim, truncate(r.reason(), whyWidth)))
+			t.RowWithNotes(namedUnder(col, r), tui.Styled(tui.StyleStrong, r.what), tui.Styled(cDim, r.reason()))
 		}
 		t.Render(w)
 		return

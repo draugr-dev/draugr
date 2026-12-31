@@ -138,6 +138,9 @@ func onGosecWorkspace(run func(ctx context.Context, dir string, argv, env []stri
 // which for a package directory is the file's bare name, so main.go in two packages would read
 // alike. The SARIF goes to a file and the same issues, in the same order, to stdout as JSON, which
 // names each file in full, and gosecUnderModule puts each location back relative to the module.
+//
+// gosec's log goes to a file too. With the JSON report's errors it says which packages gosec skipped
+// its data-flow rules for (gosecSkips), which the SARIF does not.
 func onGosecPackages(run func(ctx context.Context, dir string, argv, env []string) ([]byte, error)) func(ctx context.Context, dir string, argv, env []string) ([]byte, error) {
 	return func(ctx context.Context, dir string, argv, env []string) ([]byte, error) {
 		mod := gosecModuleDir(argv)
@@ -150,9 +153,15 @@ func onGosecPackages(run func(ctx context.Context, dir string, argv, env []strin
 				tags = append(tags, a)
 			}
 		}
-		pkgs, err := goListPackages(ctx, mod, tags, env)
+		all, err := goListPackages(ctx, mod, tags, env)
 		if err != nil {
 			return nil, fmt.Errorf("go list -e -deps ./... cannot load the module, so gosec did not run: %w", err)
+		}
+		var pkgs []string
+		for _, p := range all {
+			if p.Analyzed {
+				pkgs = append(pkgs, p.Dir)
+			}
 		}
 		if p, ok := runGoPlatform(ctx); ok {
 			// A run for another platform reads only the packages holding code the host does not
@@ -172,16 +181,28 @@ func onGosecPackages(run func(ctx context.Context, dir string, argv, env []strin
 		}
 		defer func() { _ = os.RemoveAll(tmp) }()
 		report := filepath.Join(tmp, "report.sarif")
-		cmd := append(slices.Clip(argv[:len(argv)-1]), "-out", report, "-stdout", "-verbose", "json")
+		logFile := filepath.Join(tmp, "gosec.log")
+		cmd := append(slices.Clip(argv[:len(argv)-1]), "-out", report, "-stdout", "-verbose", "json", "-log", logFile)
 		issues, err := run(ctx, dir, append(cmd, pkgs...), env)
+		log, logErr := os.ReadFile(logFile) // #nosec G304 -- the file gosec wrote in the directory MkdirTemp just made
 		if err != nil {
+			if logErr == nil {
+				// gosec writes why it failed to its log, which -log takes off stderr.
+				err = fmt.Errorf("%w: %s", err, lastLogLine(log))
+			}
 			return nil, err
 		}
 		doc, err := os.ReadFile(report) // #nosec G304 -- the file gosec wrote in the directory MkdirTemp just made
 		if err != nil {
 			return nil, fmt.Errorf("gosec wrote no SARIF report: %w", err)
 		}
-		return gosecUnderModule(doc, issues, mod)
+		if logErr != nil {
+			// Without the log, a package gosec skipped rules for would go unreported.
+			return nil, fmt.Errorf("gosec wrote no log: %w", logErr)
+		}
+		return gosecUnderModule(doc, issues, mod, func(errs map[string][]gosecError) []gosecSkip {
+			return gosecSkips(log, errs, all, pkgs, mod)
+		})
 	}
 }
 
@@ -224,27 +245,28 @@ func gosecTags(cfg plugin.Config) []string {
 // errNoGoPackages is a module the go command lists no package of, under gosec's build tags.
 var errNoGoPackages = errors.New("no Go packages")
 
-// gosecPackageDir is the `go list -f` template that prints the directory of each package the
-// pattern matched and gosec analyzes, one with a non-test Go file in the build, and nothing for a
-// package listed only as a dependency (-deps).
-const gosecPackageDir = `{{if not .DepOnly}}{{if or .GoFiles .CgoFiles}}{{.Dir}}{{end}}{{end}}`
+// gosecPackageLine is the `go list -f` template that prints a line for each package outside the
+// standard library, as goListLine reads it: whether gosec analyzes the package, one the pattern
+// matched with a non-test Go file in the build, its import path, its directory and its imports.
+const gosecPackageLine = `{{if not .Standard}}{{if .DepOnly}}no{{else if or .GoFiles .CgoFiles}}yes{{else}}no{{end}}` +
+	"\t{{.ImportPath}}\t{{.Dir}}\t{{range .Imports}}{{.}} {{end}}{{end}}"
 
 // goListPackages loads the packages of the module at dir, and every package they import, with the
-// go command, and returns the directories of the module's own packages that hold a non-test Go
-// file. A variable so a test can stand in for the go command.
-var goListPackages = func(ctx context.Context, dir string, flags, env []string) ([]string, error) {
-	argv := append([]string{"go", "list", "-e", "-deps", "-f", gosecPackageDir}, flags...)
+// go command, and returns them all, standard library apart. A variable so a test can stand in for the
+// go command.
+var goListPackages = func(ctx context.Context, dir string, flags, env []string) ([]goListedPackage, error) {
+	argv := append([]string{"go", "list", "-e", "-deps", "-f", gosecPackageLine}, flags...)
 	out, err := toolexec.RunWithEnv(ctx, dir, append(argv, "./..."), env)
 	if err != nil {
 		return nil, err
 	}
-	var dirs []string
+	var pkgs []goListedPackage
 	for line := range strings.SplitSeq(string(out), "\n") {
-		if line != "" {
-			dirs = append(dirs, line)
+		if p, ok := goListLine(line); ok {
+			pkgs = append(pkgs, p)
 		}
 	}
-	return dirs, nil
+	return pkgs, nil
 }
 
 // gosecIssue is one issue of gosec's JSON report: the rule, and the file's path in full, which its
@@ -258,9 +280,13 @@ type gosecIssue struct {
 // mod, taken from the issue at the same position in gosec's JSON report, which gosec writes from
 // the same list in the same order. A rule or a count that differs between the two is an error,
 // since then no position can be trusted. A file outside the module keeps the URI gosec wrote.
-func gosecUnderModule(report, issues []byte, mod string) ([]byte, error) {
+//
+// skips, given the errors of the JSON report, says what gosec left out, which the document returned
+// carries under gosecSkippedKey.
+func gosecUnderModule(report, issues []byte, mod string, skips func(map[string][]gosecError) []gosecSkip) ([]byte, error) {
 	var listed struct {
-		Issues []gosecIssue `json:"Issues"`
+		Issues []gosecIssue            `json:"Issues"`
+		Errors map[string][]gosecError `json:"Golang errors"`
 	}
 	if err := json.Unmarshal(issues, &listed); err != nil {
 		return nil, fmt.Errorf("read gosec's JSON report: %w", err)
@@ -299,6 +325,9 @@ func gosecUnderModule(report, issues []byte, mod string) ([]byte, error) {
 	}
 	if n != len(listed.Issues) {
 		return nil, fmt.Errorf("gosec's SARIF report holds %d results and its JSON report %d issues", n, len(listed.Issues))
+	}
+	if left := skips(listed.Errors); len(left) > 0 {
+		doc[gosecSkippedKey] = left
 	}
 	return json.Marshal(doc)
 }
@@ -520,7 +549,7 @@ func parseGosec(out []byte, dir string, cfg plugin.Config) (sarif.Report, error)
 	selected := commaList(cfg, "include") != "" || commaList(cfg, "exclude") != ""
 	dec := json.NewDecoder(bytes.NewReader(out))
 	var reports []sarif.Report
-	var inputs []sarif.Input
+	var inputs, skipped []sarif.Input
 	var failed []string
 	docs := 0
 	for {
@@ -557,6 +586,17 @@ func parseGosec(out []byte, dir string, cfg plugin.Config) (sarif.Report, error)
 			return sarif.Report{}, err
 		}
 		if i < len(runs) {
+			var left struct {
+				Skipped []gosecSkip `json:"draugrSkipped"`
+			}
+			if err := json.Unmarshal(doc, &left); err != nil {
+				return sarif.Report{}, fmt.Errorf("read what gosec skipped: %w", err)
+			}
+			platform := ""
+			if runs[i].build != nil {
+				platform = runs[i].build.Platform.String()
+			}
+			skipped = append(skipped, gosecSkipInputs(left.Skipped, dir, runs[i].mod, platform)...)
 			underModule(&rep, dir, runs[i].mod)
 			if b := runs[i].build; b != nil {
 				onlyPlatformCode(&rep, dir, b)
@@ -573,6 +613,7 @@ func parseGosec(out []byte, dir string, cfg plugin.Config) (sarif.Report, error)
 	}
 	merged := sarif.Merge(joinPlatforms(reports)...)
 	merged.Inputs = append(merged.Inputs, inputs...)
+	merged.Inputs = append(merged.Inputs, firstPerPath(skipped)...)
 	merged.Inputs = append(merged.Inputs, unbuiltInputs(dir, unbuilt, "gosec")...)
 	markGenerated(dir, merged.Results)
 	if len(failed) > 0 {

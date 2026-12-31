@@ -1,8 +1,10 @@
-// Package registry asks a container registry whether it will serve an image's manifest to this
-// machine, with the credentials a scanner running here would use.
+// Package registry asks a container registry about an image, with the credentials a scanner running
+// here would use.
 //
-// One request per image, for the manifest and never a layer, so the answer costs what the first
-// step of a pull costs. It answers "can a scan reach this image", not "what is in it".
+// Check asks whether the registry will serve the image's manifest to this machine. It makes one
+// request per image, for the manifest and never a layer, so the answer costs what the first step of
+// a pull costs. Open reads which layers the image has, and Image.Extract fetches one of them for the
+// files a caller names.
 package registry
 
 import (
@@ -64,32 +66,46 @@ func (c *Client) Check(ctx context.Context, ref string) error {
 		return fmt.Errorf("read the credential for %s: %w", r.Host, err)
 	}
 
-	scheme := "https"
-	code, challenge, err := c.manifest(ctx, scheme, r, "")
-	if err != nil && plainHTTPAllowed(r.Host) {
-		// A registry on this machine or a private network is often served without TLS, and the
-		// scanners fall back to plain HTTP for exactly these addresses.
-		scheme = "http"
-		code, challenge, err = c.manifest(ctx, scheme, r, "")
-	}
+	_, code, err := c.connect(ctx, r, cred)
 	if err != nil {
 		return err
-	}
-	if code == http.StatusUnauthorized {
-		authz, err := c.authorize(ctx, challenge, r, cred)
-		if err != nil {
-			return err
-		}
-		if authz != "" {
-			if code, _, err = c.manifest(ctx, scheme, r, authz); err != nil {
-				return err
-			}
-		}
 	}
 	if code/100 == 2 {
 		return nil
 	}
 	return &StatusError{Code: code, Host: r.Host, Anonymous: cred.empty()}
+}
+
+// session is how a registry accepted a request for one repository: the scheme it answers on, and
+// the Authorization header it took, empty for a registry that asked for none.
+type session struct{ scheme, authz string }
+
+// connect asks for r's manifest, answering the registry's challenge if it makes one, and returns
+// what worked with the status of the last answer.
+func (c *Client) connect(ctx context.Context, r Reference, cred Credential) (session, int, error) {
+	s := session{scheme: "https"}
+	code, challenge, err := c.manifest(ctx, s.scheme, r, "")
+	if err != nil && plainHTTPAllowed(r.Host) {
+		// A registry on this machine or a private network is often served without TLS, and the
+		// scanners fall back to plain HTTP for exactly these addresses.
+		s.scheme = "http"
+		code, challenge, err = c.manifest(ctx, s.scheme, r, "")
+	}
+	if err != nil {
+		return session{}, 0, err
+	}
+	if code != http.StatusUnauthorized {
+		return s, code, nil
+	}
+	if s.authz, err = c.authorize(ctx, challenge, r, cred); err != nil {
+		return session{}, 0, err
+	}
+	if s.authz != "" {
+		if code, _, err = c.manifest(ctx, s.scheme, r, s.authz); err != nil {
+			return session{}, 0, err
+		}
+	}
+	return s, code, nil
 }
 
 func (c *Client) credential(ctx context.Context, host string) (Credential, error) {
@@ -100,10 +116,49 @@ func (c *Client) credential(ctx context.Context, host string) (Credential, error
 }
 
 func (c *Client) http() *http.Client {
+	client := http.Client{Transport: http.DefaultTransport}
 	if c.HTTP != nil {
-		return c.HTTP
+		client = *c.HTTP
 	}
-	return &http.Client{Transport: http.DefaultTransport}
+	if client.CheckRedirect == nil {
+		client.CheckRedirect = checkRedirect
+	}
+	return &client
+}
+
+// checkRedirect keeps a credential from following a redirect off the service it is for. net/http
+// drops it on another domain, and keeps it for a subdomain, for another port of the host, and from
+// https to http, where it would cross the network in the clear.
+func checkRedirect(req *http.Request, via []*http.Request) error {
+	if len(via) >= 10 {
+		return errors.New("stopped after 10 redirects")
+	}
+	from, to := via[0].URL, req.URL
+	if via[0].Method == http.MethodPost && (from.Scheme != to.Scheme || from.Host != to.Host) {
+		// The one POST sends an identity token in its body, which a 307 or 308 sends again.
+		return errors.New("the token service redirected to another service")
+	}
+	upgraded := from.Scheme == "http" && to.Scheme == "https" && from.Hostname() == to.Hostname()
+	if !upgraded && (from.Scheme != to.Scheme || from.Host != to.Host) {
+		req.Header.Del("Authorization")
+	}
+	return nil
+}
+
+// do sends a request. Its error names the registry and not the address, because a registry answers a
+// blob request with a redirect to storage whose address carries a signature: whoever reads the error,
+// in a report or a pull request comment, could fetch the layer with it.
+func (c *Client) do(req *http.Request) (*http.Response, error) {
+	resp, err := c.http().Do(req)
+	var ue *url.Error
+	if errors.As(err, &ue) {
+		cause := ue.Err
+		if strings.Contains(cause.Error(), "Location header") {
+			cause = errors.New("it answered with a redirect that cannot be followed")
+		}
+		return nil, fmt.Errorf("request to %s: %w", req.URL.Host, cause)
+	}
+	return resp, err
 }
 
 // manifest asks for the manifest with a HEAD request, so no body is transferred, and returns the
@@ -118,7 +173,7 @@ func (c *Client) manifest(ctx context.Context, scheme string, r Reference, authz
 	if authz != "" {
 		req.Header.Set("Authorization", authz)
 	}
-	resp, err := c.http().Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return 0, "", err
 	}
@@ -191,7 +246,7 @@ func (c *Client) token(ctx context.Context, params map[string]string, r Referenc
 	if err != nil {
 		return "", fmt.Errorf("token request: %w", err)
 	}
-	resp, err := c.http().Do(req)
+	resp, err := c.do(req)
 	if err != nil {
 		return "", err
 	}
@@ -205,7 +260,7 @@ func (c *Client) token(ctx context.Context, params map[string]string, r Referenc
 		Token       string `json:"token"`
 		AccessToken string `json:"access_token"`
 	}
-	if err := json.NewDecoder(resp.Body).Decode(&body); err != nil {
+	if err := json.NewDecoder(&bounded{r: resp.Body, left: maxDocument, limit: maxDocument}).Decode(&body); err != nil {
 		return "", fmt.Errorf("read the token response: %w", err)
 	}
 	if body.Token != "" {

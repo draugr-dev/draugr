@@ -194,11 +194,12 @@ Draugr reports as one SARIF tool, so every finding keeps its own attribution in 
 | `escalation` | Why the band is higher than the severity: the dataset, the fact, and the day it was fetched. `cve` names the CVE KEV or EPSS matched where the rule id names none and the CVE came from the finding's aliases, as on a Grype finding named `GHSA-…` |
 | `exploited` | The KEV listing of the finding's CVE, whether or not it raised the severity: `signal` (`kev`), `detail` (`on KEV`), `asOf`, and `cve` where the rule id names no CVE, as on `escalation`. Absent where KEV does not list the CVE or was not consulted. Each entry in `report.json`'s `findings` carries the same object |
 | `cveLookup` | The CVEs Draugr found for a finding that names none, in its rule id or its aliases, so KEV and EPSS could match it: `cves` (the record's CVE aliases, uppercase), `id` (the id that led to `record`: a `GO-…` id itself, or a `GHSA-…` id the record lists), `record` (the record that lists them), `dataset` (`govulndb`, or `osv-npm`, `osv-pypi`, `osv-crates.io` or `osv-go` for OSV.dev's advisories) and `asOf`. A CVE from OSV.dev's advisories also carries `source` (the database the record came from, `GitHub Advisory Database`), `license` (the record's license as an SPDX id, `CC-BY-4.0`), `licenseUrl` and `url` (the record on osv.dev). A CVE here was looked up, not reported by the scanner. Where the record lists exactly one CVE, correlation also counts the finding once with another scanner's copy keyed on that CVE, in the same component, repository or image, package and version. Absent where the finding names a CVE, no current copy of the database was read, or the id leads to no record or to more than one. Each entry in `report.json`'s `findings` carries the same object |
-| `reachability` | Whether your code can reach the vulnerable code, which analyzer decided, and how. `reachability.platforms` names the build, as `windows/amd64`, where the verdict came from code only another platform builds. `state: not-built` means the module is in none of the packages the analyzed build compiled, and `reachability.build` names that build: `platforms`, the machine's own first, and `tags`, absent where no build tag was set. An `unreachable` verdict from Draugr's own govulncheck run carries `reachability.build` too, naming the build its call graph covered. It is evidence shown beside the finding and moves nothing, because the platforms analyzed may not be all that ship: no `rankedAs`, and no count in `reachability`. An `unknown` verdict carries `reachability.reason` where the analyzer can say why, such as `module used, the advisory names no function`, and then `reachability.usedFrom`, the files that call into the module, relative to it |
+| `reachability` | Whether your code can reach the vulnerable code, which analyzer decided, and how. `reachability.platforms` names the build, as `windows/amd64`, where the verdict came from code only another platform builds. `state: not-built` means the module is in none of the packages the analyzed build compiled, and `reachability.build` names that build: `platforms`, the machine's own first, and `tags`, absent where no build tag was set. An `unreachable` verdict from Draugr's own govulncheck run carries `reachability.build` too, naming the build its call graph covered. It is evidence shown beside the finding and moves nothing, because the platforms analyzed may not be all that ship: no `rankedAs`, and no count in `reachability`. An `unknown` verdict carries `reachability.reason` where the analyzer can say why, such as `module used, the advisory names no function`, and then `reachability.usedFrom`, the files that call into the module, relative to it. A verdict read from the Go programs in an image has the method `program-symbols` and carries `reachability.programs`, the paths in the image it was read from |
 | `shipped` | The version of the finding's package that each Go binary built from its `go.mod` installs, on a Go dependency finding whose component declares images. A binary is built from a `go.mod` where the module its build information names is the one the `go.mod`'s `module` line declares. `state` is `installed` where one of them installs the finding's version, `not-installed` where none does, and `unknown` where none does and an image the component declares was not read, which `unread` lists. `binaries[]` lists each one as `image`, `path` in the image and `version` of the package it installs, absent where it installs none. `complete` is `true` where the component declares [`ships: images`](saga-schema.md#components), that its images are everything it ships. Only `not-installed` with `complete` moves the band, one level down, with `rankedAs` set, and not where `reachability` already lowered it. Absent where no binary in a declared image was built from the `go.mod` |
 | `historical` | `true` on a finding from a commit in the repository's history. Absent on a finding from the current tree. The location is the path the file had in that commit |
 | `module` | The downloaded Terraform module an `iac` finding lies in: `source` and `version` as the calling `module` block gives them, and the `file` and `line` inside the module. The finding's location is the `module` block. Absent on a finding in the repository's own files. Each entry in `report.json`'s `findings` carries it under the same name |
 | `privilegeDrop` | The line of an image's entrypoint script that starts the application as another user, on an `iac` `DS-0002` finding (*Image user should not be 'root'*): `command` (`su-exec`, `gosu`, `setpriv`, `runuser`, `s6-setuidgid` or `chpst`), `user` as the script writes it, and the script's `file`, relative to the repository root, and `line`. Absent where the script was not read or does not drop root on every path a start as root takes; [trivy-config](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root) says what is read. |
+| `baseUser` | The base image that sets a user other than root, on an `iac` `DS-0002` finding: `image` as the Dockerfile names it, `user`, and the Dockerfile's `file`, relative to the repository root, and `line` of the `FROM`. Absent where the base image is not one Draugr recognizes; [trivy-config](../../internal/scanners/trivy-config.md#images-whose-base-sets-a-user) lists them. Each entry in `report.json`'s `findings` carries it under the same name |
 | `cwe` | The CWE ids of the flaw, such as `CWE-1321`, where the file a finding was read from states them: a declared converter's, or a Checkmarx, GitLab, Semgrep JSON, SonarQube or Veracode Pipeline Scan import. Absent on a finding from a scanner Draugr runs, and on an imported SARIF file's findings. Each entry in `report.json`'s `findings` carries it under the same name |
 | `draugr/converter` | The declared converter that wrote the finding: `name`, `version`, `contract`, the `sha256` of the file read, `set` (the properties it set on this finding, such as `package` and `cwe`) and `raise` where it asked for one. Absent on a finding no converter wrote. Each entry in `report.json`'s `findings` carries it as `converter`. [Converter contract](converter-contract.md#the-stamp) |
 | `nonShipping` | The kind of directory the finding's file sits under where it holds documentation, examples or tests: `docs`, `example` or `test`, and `test` for a Go test file wherever it sits. Absent on a finding in shipped code. Set by `sast`, `iac` and `sca`, counted or suppressed, and by `secrets`, always counted. Each entry in `report.json`'s `findings` carries it under the same name. [Non-shipping paths](saga-schema.md#non-shipping-paths) lists the directories |
@@ -268,7 +269,7 @@ entry, with `justification` as its own field and the rest in its `properties`.
 | `author`, `asserted` | For a `vex` suppression, who made the claim and the date they made it. For an alert dismissed in GitHub, who dismissed it and the day they did |
 | `service` | For an alert dismissed in GitHub, where it was dismissed: `GitHub code scanning` or `Dependabot` |
 | `source` | The descriptor file a rule was written in, where the descriptor is split across several, or the VEX document a claim came from. For a `setting` suppression, the key that decided, such as `config.controls.sca.devDependencies` |
-| `line` | For a rule in the descriptor, the line in `source` it starts at. With `source` it names the rule's entry in [`descriptor.exclusions[]`](#what-each-exclusion-carries), which carries git's record of who wrote it |
+| `line` | For a rule in the descriptor, the line in `source` it starts at. With `source` it names the rule's entry in [`descriptor.exclusions[]`](#what-each-exclusion-carries), which carries git's record of who last changed it |
 | `statementId` | For a `vex` suppression, the statement's `@id` within its document, where the supplier gave one |
 | `digest` | For a `vex` suppression, the sha256 of the document as Draugr read it |
 
@@ -329,7 +330,7 @@ jq -r '.descriptor.contributed // {} | to_entries[] | "\(.key)  \(.value | join(
 `report.json` lists the merged descriptor's [`config.exclude`](saga-schema.md#configexclude)
 entries as `descriptor.exclusions[]`, in the order `descriptor.effective` lists them. Each entry
 carries every field it sets, the file and line it is written at, and the last commit to change
-that line, as `git blame` names it.
+what it says.
 
 | Field | Meaning |
 |---|---|
@@ -340,18 +341,24 @@ that line, as `git blame` names it.
 | `expires` | the entry's `expires`, `YYYY-MM-DD`. Absent where the entry sets none |
 | `vex.status`, `vex.justification` | the entry's [`vex`](saga-schema.md#configexclude) claim. Absent where the entry makes none; `justification` is absent where the claim gives none |
 | `gitHistory.path` | the file's path in the repository that holds it. Absent where no git repository holds the file |
-| `gitHistory.commit`, `gitHistory.author`, `gitHistory.date` | the last commit to change the line, its author's name, and its author date in RFC 3339 with the author's offset. Present only where the history is reliable |
+| `gitHistory.commit`, `gitHistory.author`, `gitHistory.date` | the last commit to change what the entry says, its author's name, and its author date in RFC 3339 with the author's offset. Present only where the history is reliable |
 | `gitHistory.unavailable` | why no commit is reported. Present exactly where `commit` is absent |
 
 A finding an entry set aside names it by the same `source` and `line`, on the finding's
 [`suppressed`](#suppressions) object in `report.json` and in its suppression's `properties` in
 `results.sarif`.
 
-**The history is git's record, reported only where it is reliable.** That is where the checkout
-holds the line's history and the last commit to change the line is not the boundary of a shallow
-clone. A shallow clone attributes every line it holds no history for to its boundary commit,
-whoever wrote the line, so a line at the boundary is reported as unavailable rather than
-attributed. No email address is recorded, and nothing is fetched to deepen a clone.
+**The history is that of the whole entry.** Adding, editing or deleting any field counts, so a commit
+that deletes `expires`, which makes the exception permanent, is the one named. A commit that only
+moves the entry, reformats it or changes a comment is passed over, and a renamed file is followed to
+its earlier name. `git blame` can name another commit, because it reads the lines that are there and
+cannot show a deleted one.
+
+**It is reported only where it is reliable.** That is where the checkout holds the entry's history
+and the last commit to change it is not the boundary of a shallow clone. Every older change appears
+to come from that boundary commit, whoever made it, so an entry last changed there is reported as
+unavailable rather than attributed. No email address is recorded, and nothing is fetched to deepen a
+clone.
 
 | `unavailable` | What to do |
 |---|---|
@@ -360,8 +367,8 @@ attributed. No email address is recorded, and nothing is fetched to deepen a clo
 | `the file is not committed` | commit the file, and scan the commit |
 | `the file is in no git repository` | scan from inside the repository |
 | `git is not installed` | install git |
-| `git blame failed: <git's message>`, `git rev-parse failed: <git's message>` | fix what git's message names, such as a repository owned by another user |
-| `git blame did not answer within 10s` | retry; blame on a very large file or repository can exceed 10s |
+| `git failed: <git's message>`, `git rev-parse failed: <git's message>` | fix what git's message names, such as a repository owned by another user, or a partial clone that does not hold an earlier version of the file |
+| `git did not answer within 10s` | retry; reading a very long history can exceed 10s |
 
 A fragment fetched from another repository always names a `revision`, and Draugr clones its
 repository with full history to check that revision out. Its entries carry that repository's

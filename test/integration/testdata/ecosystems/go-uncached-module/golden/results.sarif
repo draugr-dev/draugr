@@ -18,6 +18,35 @@
                 {
                   "physicalLocation": {
                     "artifactLocation": {
+                      "uri": "main.go",
+                      "uriBaseId": "%SRCROOT%"
+                    }
+                  },
+                  "properties": {
+                    "repository": "./go-uncached-module"
+                  }
+                }
+              ],
+              "message": {
+                "text": "main.go: gosec: data-flow rules skipped for 1 package: line 9: could not import golang.org/x/text/language (invalid package name: \"\")"
+              },
+              "properties": {
+                "component": "go-uncached-module",
+                "controls": [
+                  "sast"
+                ],
+                "kind": "unread-files"
+              }
+            },
+            {
+              "descriptor": {
+                "id": "unread-files"
+              },
+              "level": "warning",
+              "locations": [
+                {
+                  "physicalLocation": {
+                    "artifactLocation": {
                       "uri": "go.mod",
                       "uriBaseId": "%SRCROOT%"
                     }

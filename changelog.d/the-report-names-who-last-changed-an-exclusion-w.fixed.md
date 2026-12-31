@@ -1,0 +1,1 @@
+- **The report names who last changed an exclusion, whichever part they edited.** `--evidence`, `report.json` and the HTML report read the history of the first line only, so an extended or deleted `expires` kept the name and date of an earlier commit. They now name the last commit to change any field of the entry, a deleted one included.

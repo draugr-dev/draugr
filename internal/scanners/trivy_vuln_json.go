@@ -137,6 +137,10 @@ type trivyPackage struct {
 	// Licenses are the package's licenses as Trivy found them, in the lockfile or in an installed
 	// copy of the package, and empty where it found none.
 	Licenses []string `json:"Licenses"`
+	// Layer is the image layer the package was found in.
+	Layer struct {
+		DiffID string `json:"DiffID"`
+	} `json:"Layer"`
 }
 
 // line is the first line of the package's own entry in its manifest, or 0 where Trivy's parser
@@ -800,6 +804,9 @@ func trivyImageContents(doc trivyVulnDoc, cfg plugin.Config) (sarif.ImageContent
 		}
 		bin := sarif.Binary{Path: res.Target}
 		for _, p := range res.Packages {
+			if bin.Layer == "" {
+				bin.Layer = p.Layer.DiffID // one file, so one layer for everything read from it
+			}
 			if p.Identifier.PURL == "" {
 				continue
 			}

@@ -3,6 +3,7 @@ package sarif
 import (
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -79,6 +80,24 @@ func (s *sarifInvocations) UnmarshalJSON(data []byte) error {
 
 // ScanErrorKind is the notification kind Draugr writes for a control that could not run.
 const ScanErrorKind = "scan-error"
+
+// UnreadFilesKind is the notification kind Draugr writes for a file a control did not read in full.
+const UnreadFilesKind = "unread-files"
+
+// unreadByOf adds the controls the run's unread-files notifications name to into, sorted and each
+// once. The controls and not a count: a notification can stand for several files, and a long list is
+// cut, so counting them would come out short.
+func unreadByOf(invocations sarifInvocations, into []string) []string {
+	for _, inv := range invocations {
+		for _, n := range inv.ToolExecutionNotifications {
+			if n.Properties.Kind == UnreadFilesKind {
+				into = append(into, n.Properties.Controls...)
+			}
+		}
+	}
+	slices.Sort(into)
+	return slices.Compact(into)
+}
 
 // scanErrorsOf is what the run's scan-error notifications say, by control: each message without the
 // control's name, which the writer puts in front of it.
