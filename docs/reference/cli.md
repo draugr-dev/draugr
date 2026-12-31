@@ -1750,7 +1750,7 @@ A change that adds or edits one of these files fails the gate until the pipeline
 | Scanner | Files | Files they name |
 |---|---|---|
 | Trivy | `.trivyignore`\*, `.trivyignore.yaml`\*, `trivy.yaml`\* | `ignorefile`, `vulnerability.vex`, `misconfiguration.helm.values` and `misconfiguration.terraform.vars` |
-| Grype | `.grype.yaml`\*, `.grype/config.yaml`\*, and either name ending in `.yml`, `.json` or `.toml` | `vex-documents` and `vex-add` |
+| Grype | `.grype.yaml`\*, `.grype/config.yaml`\*, and either name ending in `.yml`, `.json` or `.toml` | `vex-documents` |
 | Gitleaks | `.gitleaksignore`\*, `.gitleaks.toml`\* | `path` under `[extend]`, two files deep |
 | Semgrep | `.semgrepignore`\* in any directory | `:include` |
 | Retire.js | `.retireignore`, `.retireignore.json` | |
