@@ -152,7 +152,7 @@ is one level lower, medium in place of high, and its evidence line says what the
 |---|---|---|
 | a path of two segments or more | `/settings/security/password` | `value is a path` |
 | an `http` or `https` URL with no user, query or fragment | `https://oauth2.googleapis.com/token` | `value is a URL` |
-| a SQL statement with no quoted text or comment in it | `SELECT id, token FROM tokens WHERE id = $1` | `value is a SQL statement` |
+| a SQL statement with no quoted text, hex value or comment in it | `SELECT id, token FROM tokens WHERE id = $1` | `value is a SQL statement` |
 
 Every other value keeps gosec's rating:
 

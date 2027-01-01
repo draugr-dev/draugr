@@ -87,6 +87,8 @@ func TestValueShape(t *testing.T) {
 		"INSERT INTO users (password) VALUES ($a$hunter2$a$)": "",
 		"UPDATE users SET token = $1 -- was hunter2":          "",
 		"UPDATE users SET token = $1 /* was hunter2 */":       "",
+		"SELECT id FROM tokens WHERE id = ? # was hunter2":    "",
+		"SELECT id FROM tokens WHERE k = 0x68756e7465723232":  "",
 		"-- was hunter2\nUPDATE users SET token = $1":         "",
 		"-- a comment and nothing else\n":                     "",
 		"-- name: GetToken :one\nhunter2 = the password here": "",

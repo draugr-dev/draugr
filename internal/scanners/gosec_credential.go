@@ -291,8 +291,9 @@ var sqlStatement = regexp.MustCompile(`(?is)^(?:select\s.+\sfrom\s|insert\s+into
 var sqlComment = regexp.MustCompile(`^\s*--[^\n]*\n`)
 
 // sqlFreeText is where a statement can hold any text at all: a quoted string, PostgreSQL's `$$` or
-// `$tag$` quotes, or a comment.
-var sqlFreeText = regexp.MustCompile("['\"]|\\$[A-Za-z_]*\\$|--|/\\*")
+// `$tag$` quotes, a hex value, or a comment. MySQL starts a comment with `#` too, so PostgreSQL's
+// operators that hold one, such as `#>`, count as well.
+var sqlFreeText = regexp.MustCompile("(?i)['\"#]|\\$[A-Za-z_]*\\$|--|/\\*|\\b0x[0-9a-f]")
 
 // plainComment is a comment line above a statement that holds letters alone, as the name sqlc
 // writes there is: `-- name: GetUserByID :one`.
