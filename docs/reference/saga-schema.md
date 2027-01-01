@@ -1562,9 +1562,10 @@ evidence is not something to trim.
 Narrowing an artifact is otherwise refused, and for a good reason, a file that claims to be the scan
 and is not misleads whatever reads it, most sharply `draugr diff`, which reads a missing finding as
 a fixed one. What makes this different is that it is **declared**: written in the descriptor, and
-recorded inside the artifact it produced, so a consumer can tell a narrowed file from a whole one.
-`--min-priority` on the command line still trims only what is printed; `--artifact-min-priority` is
-the flag that narrows a file, and it says so in the file.
+recorded inside the SARIF it produced, so a consumer can tell a narrowed file from a whole one. Only
+SARIF names the band; a narrowed `report.json` lists fewer `findings` than its `priorities` count.
+`--min-priority` on the command line leaves the SARIF complete; `--artifact-min-priority` is the flag
+that narrows it, and it records the band the same way.
 
 The `github` publisher renders the `sarif` report for itself, so `kind: github` is the whole of
 it. It never stores a secret in

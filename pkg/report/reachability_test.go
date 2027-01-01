@@ -364,3 +364,28 @@ func TestAVerdictReadFromProgramsNamesThem(t *testing.T) {
 		t.Errorf("credit = %q, want %q", got, want)
 	}
 }
+
+// An analyzer that failed somewhere says where and why beside whatever else it has to say, so a
+// reader of this block alone knows what to fix.
+func TestAnAnalyzerThatFailedSaysWhereAndWhy(t *testing.T) {
+	fail := func(component, target string) engine.FailedScan {
+		return engine.FailedScan{Scanner: "govulncheck", Control: "sca", Component: component, Target: target,
+			Detail: "run govulncheck: govulncheck needs Go, and no go is on PATH"}
+	}
+	d := Data{Run: engine.Result{
+		Reachability: engine.ReachabilitySummary{Analyzers: []engine.AnalyzerReachability{{Analyzer: "govulncheck"}}},
+		FailedScans:  []engine.FailedScan{fail("api", "go"), fail("api", "go2"), {Scanner: "trivy-fs", Detail: "other"}},
+	}}
+	const reason = "govulncheck needs Go, and no go is on PATH"
+	rows, _ := reachabilityBlock(d)
+	if want := "govulncheck  failed: " + reason; len(rows) != 1 || rows[0] != want {
+		t.Errorf("rows = %q, want %q", rows, want)
+	}
+	d.Components = []ComponentVerdict{{}, {}}
+	d.Run.FailedScans = append(d.Run.FailedScans, fail("web", "go3"))
+	d.Run.Reachability.Analyzers[0].Reachable = 2
+	rows, _ = reachabilityBlock(d)
+	if want := "govulncheck  2 reachable, 0 unreachable · failed in api and web: " + reason; len(rows) != 1 || rows[0] != want {
+		t.Errorf("rows = %q, want %q", rows, want)
+	}
+}

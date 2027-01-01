@@ -395,6 +395,28 @@ func TestRunScanInvalidArtifactMinPriority(t *testing.T) {
 	}
 }
 
+// A flag that had no file to act on says so, and says nothing where it had one.
+func TestArtifactMinPrioritySaysWhenItHasNothingToNarrow(t *testing.T) {
+	for name, tc := range map[string]struct {
+		opts scanOptions
+		want string
+	}{
+		"no flag":              {scanOptions{}, ""},
+		"no -o":                {scanOptions{artifactMinPriority: "P1"}, "without -o <dir> this run writes none"},
+		"default reports":      {scanOptions{artifactMinPriority: "P1", outputDir: "out"}, ""},
+		"one it narrows":       {scanOptions{artifactMinPriority: "P1", outputDir: "out", reports: []string{"html", "code-scanning"}}, ""},
+		"none that it narrows": {scanOptions{artifactMinPriority: "P1", outputDir: "out", reports: []string{"html", "junit"}}, "--report names none of them"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var out bytes.Buffer
+			noteNothingToNarrow(&out, tc.opts)
+			if tc.want == "" && out.Len() > 0 || !strings.Contains(out.String(), tc.want) {
+				t.Errorf("note = %q, want %q", out.String(), tc.want)
+			}
+		})
+	}
+}
+
 // The flag accepts what config.allowEffects accepts. An unknown kind would accept nothing, and the
 // run would go ahead without the effect while report.json listed the typo as allowed.
 func TestRunScanRefusesAnUnknownAllowedEffect(t *testing.T) {
@@ -789,6 +811,51 @@ components:
 	}
 	if !strings.Contains(err.Error(), "github publisher missing") {
 		t.Errorf("the publishing failure must survive in the message, got %v", err)
+	}
+}
+
+func TestRunScanSaysTheGatePassedWhenOnlyPublishingFailed(t *testing.T) {
+	saga := `
+project: app
+release:
+  version: "1.0"
+config:
+  controllers:
+    images:
+      enabled: true
+  publishers:
+    - kind: github
+      repo: acme/web
+components:
+  - name: c
+    images:
+      - image: repo/x:1
+`
+	for _, k := range []string{"GITHUB_ACTIONS", "GITHUB_TOKEN", "GITHUB_SHA", "GITHUB_REF", "GITHUB_REPOSITORY"} {
+		t.Setenv(k, "")
+	}
+	const passed = "the gate passed, but publishing failed: "
+	for name, tc := range map[string]struct {
+		level  sarif.Level
+		noGate bool
+		want   bool
+	}{
+		"the gate passed":                          {level: sarif.LevelNote, want: true},
+		"the gate failed and --no-gate ignored it": {level: sarif.LevelError, noGate: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := runScan(context.Background(), writeSaga(t, saga),
+				scanOptions{failOn: "error", format: "console", noGate: tc.noGate}, fakeRegistry(tc.level), &bytes.Buffer{})
+			if err == nil {
+				t.Fatal("a publisher that could not deliver must fail the run")
+			}
+			if !strings.Contains(err.Error(), "github publisher missing") {
+				t.Errorf("the message must say what failed, got %v", err)
+			}
+			if got := strings.HasPrefix(err.Error(), passed); got != tc.want {
+				t.Errorf("leads with %q = %v, want %v: %v", passed, got, tc.want, err)
+			}
+		})
 	}
 }
 

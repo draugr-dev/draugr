@@ -83,6 +83,11 @@ records it, the date its publisher built it. A copy the tool will not use, such 
 past its age limit, is marked `refused as too old`. A scan's `--evidence` records the same dates,
 and `report.json` keeps them under `scannerData`.
 
+With a descriptor, it also lists each feed that descriptor reads: KEV, EPSS, the OSV.dev advisories
+and the Go vulnerability database. A feed the scan would fail without is marked `✗`, and doctor then
+exits non-zero. Run `draugr doctor --offline <descriptor>` on the connected machine before copying,
+and again on the runner. Without `--offline`, it answers for a scan that can still download.
+
 Trivy records its download date inside the cache. Grype, Nuclei and retire.js do not, so their
 download date is the files' modification time, and a copy made without `cp -p` or `rsync -a` reads
 as downloaded on the day it was copied.

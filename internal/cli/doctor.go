@@ -32,6 +32,7 @@ import (
 	"github.com/draugr-dev/draugr/pkg/saga"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/exploitdata"
 	"github.com/draugr-dev/draugr/pkg/report"
 	"github.com/draugr-dev/draugr/pkg/skald"
 	"github.com/draugr-dev/draugr/pkg/tui"
@@ -89,9 +90,10 @@ func newDoctorCommand() *cobra.Command {
 		Long: "Report which external scanner tools are present, missing, or out of date, with an\n" +
 			"install hint for each.\n\n" +
 			"Given a Saga, also validates the descriptor, checks only the tools its enabled\n" +
-			"controls need, and checks each target: repositories resolve, paths exist, images\n" +
-			"are readable and hosts connect; without one, checks every tool. Exits non-zero\n" +
-			"when the descriptor is invalid, a required tool is missing or a target check fails.",
+			"controls need, lists the feeds its scan reads, and checks each target:\n" +
+			"repositories resolve, paths exist, images are readable and hosts connect; without\n" +
+			"one, checks every tool. Exits non-zero when the descriptor is invalid, a required\n" +
+			"tool or feed is missing, or a target check fails.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sagaPath := ""
@@ -194,7 +196,7 @@ func runDoctor(
 		}
 		if err != nil {
 			if run.json {
-				_ = writeDoctorJSON(w, dv, &descriptorReport{Path: sagaPath, Valid: false, Error: err.Error()}, nil, nil, 0, nil, nil, nil, nil)
+				_ = writeDoctorJSON(w, dv, &descriptorReport{Path: sagaPath, Valid: false, Error: err.Error()}, nil, nil, 0, nil, nil, nil, nil, nil)
 			} else {
 				col := tui.For(w)
 				// The reason is carried by the error, which the CLI prints. Written here too it
@@ -294,13 +296,17 @@ func runDoctor(
 	if run.data != nil {
 		data = run.data(ctx, reg, model)
 	}
+	feedStates, err := doctorFeeds(reg, model, time.Now())
+	if err != nil {
+		return err
+	}
 
 	if run.json {
 		var desc *descriptorReport
 		if sagaPath != "" {
 			desc = &descriptorReport{Path: sagaPath, Valid: true}
 		}
-		if err := writeDoctorJSON(w, dv, desc, statuses, run.pins, missing, uncovered, checks, orgPolicy, data); err != nil {
+		if err := writeDoctorJSON(w, dv, desc, statuses, run.pins, missing, uncovered, checks, orgPolicy, data, feedStates); err != nil {
 			return err
 		}
 	} else {
@@ -319,7 +325,7 @@ func runDoctor(
 		if len(statuses) > 0 {
 			writeDoctorTable(w, statuses, run.pins)
 		}
-		writeDoctorData(w, data)
+		writeDoctorData(w, data, feedStates)
 		if len(checks) > 0 {
 			writeTargetChecks(w, checks)
 		}
@@ -390,6 +396,9 @@ func runDoctor(
 	}
 	if unwritable > 0 {
 		return errors.New(unwritableAdvice(statuses))
+	}
+	if advice := feedAdvice(feedStates); advice != "" {
+		return errors.New(advice)
 	}
 	// After the missing-tool checks and before the surface note: a target this machine cannot
 	// reach fails the scan the way a missing tool does, where an uncovered surface only narrows it.
@@ -822,18 +831,21 @@ func doctorData(ctx context.Context, reg *engine.Registry, model *saga.Model) []
 }
 
 // writeDoctorData lists each data source in the words the scan's evidence block uses, so the two
-// answers read alike. Nothing when no scanner reports one.
-func writeDoctorData(w io.Writer, data []engine.ScannerData) {
+// answers read alike, then each feed the descriptor reads. Nothing when there is neither.
+func writeDoctorData(w io.Writer, data []engine.ScannerData, feedStates []exploitdata.FeedState) {
+	col := tui.For(w)
 	var lines []string
 	for _, d := range data {
 		if l := report.DataSourceState(d); l != "" {
 			lines = append(lines, l)
 		}
 	}
+	for _, f := range feedStates {
+		lines = append(lines, feedLine(col, f))
+	}
 	if len(lines) == 0 {
 		return
 	}
-	col := tui.For(w)
 	_, _ = fmt.Fprintf(w, "\n%s\n", doctorHeading(col, "Data"))
 	for _, l := range lines {
 		_, _ = fmt.Fprintf(w, "  %s\n", l)
@@ -932,6 +944,7 @@ type unwritableReport struct {
 func writeDoctorJSON(
 	w io.Writer, dv draugrReport, desc *descriptorReport, statuses []tools.Status, pins map[string]toolPin,
 	missing int, uncovered []string, checks []preflight.Check, policy *skald.PolicyCheck, data []engine.ScannerData,
+	feedStates []exploitdata.FeedState,
 ) error {
 	report := struct {
 		Draugr     draugrReport      `json:"draugr"`
@@ -953,9 +966,13 @@ func writeDoctorJSON(
 		// Data is the state of each data source the scanners read, in report.json's scannerData
 		// form.
 		Data []skald.ScannerData `json:"data,omitempty"`
+		// Feeds are the feeds the descriptor's scan reads from the cache, each with what would fail
+		// the scan, where anything does.
+		Feeds []feedReport `json:"feeds,omitempty"`
 	}{
 		Draugr: dv, Descriptor: desc, Tools: make([]toolReport, 0, len(statuses)), Missing: missing,
 		UncoveredSurfaces: uncovered, Targets: checks, Policy: policy, Data: skald.ScannerDataFrom(data),
+		Feeds: feedReports(feedStates),
 	}
 	if dir, err := tools.BinDir(); err == nil {
 		report.ToolsDir = dir

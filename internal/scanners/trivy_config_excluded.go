@@ -53,13 +53,17 @@ func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (st
 			return nil, nil, err
 		}
 		inputs := slices.Concat(unread, trivyConfigRead(checked, unread))
+		convertible, paths, err := trivyPathsConvertKeeps(report)
+		if err != nil {
+			return nil, nil, err
+		}
 		f, err := os.CreateTemp("", "draugr-trivy-config-*.json")
 		if err != nil {
 			return nil, nil, err
 		}
 		path := f.Name()
 		defer func() { _ = os.Remove(path) }()
-		if _, err := f.Write(report); err != nil {
+		if _, err := f.Write(convertible); err != nil {
 			_ = f.Close()
 			return nil, nil, err
 		}
@@ -69,6 +73,9 @@ func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (st
 		sarifOut, _, err := run(ctx, dir, []string{"trivy", "convert", "--quiet", "--format", "sarif", path})
 		if err != nil {
 			return nil, nil, fmt.Errorf("convert its JSON report to SARIF: %w", err)
+		}
+		if sarifOut, err = withTrivyPaths(sarifOut, paths); err != nil {
+			return nil, nil, err
 		}
 		calls, err := trivyDownloadedModuleCalls(report, dir)
 		if err != nil {

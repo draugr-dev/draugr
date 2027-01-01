@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -59,46 +60,44 @@ func TestRateGateServesCallersInOrder(t *testing.T) {
 	// Each caller reserves its slot and releases the lock, so a later arrival cannot overtake an
 	// earlier one and no caller is starved while others keep arriving.
 	//
-	// The clock fixes the arrival order. The gate reads it once, under its lock, while reserving, so
-	// a caller blocked in the clock holds the lock and the next caller cannot reserve until it lets
-	// go. The clock stands still, so each reservation is exactly one interval after the previous one
-	// on any machine.
-	const callers = 5
-	g := &rateGate{interval: 20 * time.Millisecond}
-	base := time.Now()
-	reserving := make(chan struct{})
-	clock := func() time.Time {
-		reserving <- struct{}{}
-		return base
-	}
+	// In a bubble, time moves only when every goroutine is waiting on it. Each caller reserves before
+	// the next arrives, and each one served is recorded before the clock reaches the next slot, so the
+	// order is the gate's on any machine and never the scheduler's.
+	synctest.Test(t, func(t *testing.T) {
+		const callers, interval = 5, time.Minute
+		g := &rateGate{interval: interval}
+		start := time.Now()
 
-	var mu sync.Mutex
-	var order []int
-	var wg sync.WaitGroup
-	for i := range callers {
-		wg.Add(1)
-		// Sequential reservation, concurrent waiting: this is how the engine uses it.
-		go func() {
-			defer wg.Done()
-			if err := g.wait(context.Background(), clock); err != nil {
-				t.Error(err)
-				return
+		var mu sync.Mutex
+		served := map[int]time.Duration{}
+		var order []int
+		for i := range callers {
+			go func() {
+				if err := g.wait(t.Context(), time.Now); err != nil {
+					t.Error(err)
+					return
+				}
+				mu.Lock()
+				defer mu.Unlock()
+				order = append(order, i)
+				served[i] = time.Since(start)
+			}()
+			synctest.Wait()
+		}
+		time.Sleep(callers * interval)
+		synctest.Wait()
+
+		mu.Lock()
+		defer mu.Unlock()
+		if want := []int{0, 1, 2, 3, 4}; !slices.Equal(order, want) {
+			t.Errorf("callers were served in the order %v, want arrival order %v", order, want)
+		}
+		for i := range callers {
+			if want := time.Duration(i) * interval; served[i] != want {
+				t.Errorf("caller %d was served after %s, want %s", i, served[i], want)
 			}
-			mu.Lock()
-			order = append(order, i)
-			mu.Unlock()
-		}()
-		<-reserving
-	}
-	wg.Wait()
-
-	want := make([]int, callers)
-	for i := range want {
-		want[i] = i
-	}
-	if !slices.Equal(order, want) {
-		t.Errorf("callers were served in the order %v, want arrival order %v", order, want)
-	}
+		}
+	})
 }
 
 func TestRateGateStopsWaitingWhenCanceled(t *testing.T) {

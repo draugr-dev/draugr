@@ -28,8 +28,13 @@ const maxEmbeddedSARIF = 8 << 20 // 8 MiB
 // messages contain commas constantly, so CSV needs quoting that spreadsheet importers handle
 // inconsistently, and several locales expect ';' as the delimiter instead. No field here can
 // contain a tab, so TSV needs no escaping at all and opens on a double-click.
+//
+// Severity is the rating the report shows and ranks by. Scanner severity is what the scanner said,
+// and Movement the marks that explain the difference, as the report prints them. Both are last, so a
+// script that reads columns by position finds the others where they were.
 var tsvColumns = []string{
 	"Priority", "Severity", "Score", "Rule", "Control", "Scanner", "Location", "Message", "Reference",
+	"Scanner severity", "Movement",
 }
 
 // buildSARIFDownload renders the run as SARIF and returns it as a data URI, or reports that it
@@ -66,9 +71,13 @@ func buildTSVDownload(s summary) template.URL {
 }
 
 func writeTSVRow(sb *strings.Builder, f finding, prefix string) {
+	var moved []string
+	for _, m := range marks(f) {
+		moved = append(moved, m.text())
+	}
 	fields := []string{
-		dash(f.priority), string(f.severity), scoreStr(f), f.ruleID, f.control, dash(f.scannerName()),
-		whereShown(f.location), prefix + f.message, f.helpURI,
+		dash(f.priority), string(rankedSeverity(f)), scoreStr(f), f.ruleID, f.control, dash(f.scannerName()),
+		whereShown(f.location), prefix + f.message, f.helpURI, string(f.severity), strings.Join(moved, ", "),
 	}
 	for i, v := range fields {
 		if i > 0 {

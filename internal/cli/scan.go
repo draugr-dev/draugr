@@ -9,6 +9,7 @@ import (
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -200,9 +201,8 @@ func newScanCommand() *cobra.Command {
 		"do not cache an image identified only by a tag: a tag can be rebuilt, so a hit can be right about the key and wrong about the image")
 	cmd.Flags().StringVar(&opts.minPriority, "min-priority", "", "list findings at or above this priority band (P1-P4)")
 	cmd.Flags().StringVar(&opts.artifactMinPriority, "artifact-min-priority", "",
-		"also narrow the -o artifacts to this band, and record the band inside them; "+
-			"--min-priority alone narrows only what is printed, because a file that silently "+
-			"omits findings is read as a scan that did not find them")
+		"narrow the sarif, code-scanning and json reports -o writes to this band, and record the band in the two SARIF ones; "+
+			"--min-priority alone leaves SARIF complete")
 	cmd.Flags().StringSliceVar(&opts.allowEffects, "allow-effects", nil,
 		"accept scanner effects for this run ("+saga.EffectKindList()+"); config.allowEffects is the reviewed equivalent")
 	cmd.Flags().StringVar(&opts.kevFile, "kev", "", "CISA KEV catalog: a file path, or `auto`/`cache` to read ~/.draugr/feeds. A CVE on it is escalated to critical")
@@ -238,7 +238,7 @@ func newScanCommand() *cobra.Command {
 	cmd.Flags().DurationVar(&opts.policyWait, "policy-wait", publish.DefaultPolicyWait,
 		"total time to wait for the draugr-api servers' policy verdict on the published run; a verdict not decided by then "+
 			"is named on the POLICY line, and is an error under --policy (0 = do not wait)")
-	cmd.Flags().IntVar(&opts.top, "top", 10, "console: max rows in the ranked table; findings of one rule share a row (0 = every finding, one row each)")
+	cmd.Flags().IntVar(&opts.top, "top", 10, "console: max rows in the ranked list; findings of one rule share a row (0 = every finding, one row each)")
 	cmd.Flags().BoolVar(&opts.noTips, "no-tips", false,
 		"suppress the console's contextual tips and progress line (also DRAUGR_NO_TIPS, or output.tips: false in draugr.config.yaml)")
 	cmd.Flags().StringSliceVar(&opts.components, "components", nil,
@@ -358,6 +358,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	if opts.artifactMinPriority, err = validatePriority("--artifact-min-priority", opts.artifactMinPriority); err != nil {
 		return err
 	}
+	noteNothingToNarrow(os.Stderr, opts)
 	// Before the scan, not after. A typo discovered once the scanners have finished is a wasted
 	// pipeline minute for a mistake that was visible on the command line.
 	// The gate as this run reads it: a per-control threshold for a control --controls leaves out
@@ -795,6 +796,11 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 			return alsoPublish(err, publishErr)
 		}
 	}
+	// A failed delivery and a failed gate look the same in a checks list, so the message says which
+	// this is. Under --no-gate the verdict may still be a fail, and then it claims no pass.
+	if publishErr != nil && verdict.Verdict == norn.Pass {
+		return fmt.Errorf("the gate passed, but publishing failed: %w", publishErr)
+	}
 	return publishErr
 }
 
@@ -802,8 +808,8 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 //
 // Both are worth knowing and only one can be the exit message, so the run's own outcome leads:
 // a gate that failed is what the reader has to act on, and a publisher that could not deliver
-// the evidence is the second sentence rather than the first. When the run itself was fine, the
-// publishing failure is the outcome and stands alone.
+// the evidence is the second sentence rather than the first. When the run itself was fine, runScan
+// reports the publishing failure as the outcome.
 func alsoPublish(outcome, publishErr error) error {
 	if publishErr == nil {
 		return outcome
@@ -952,6 +958,31 @@ func writable(formats []string, data report.Data) (written []string, unwritten [
 		written = append(written, f)
 	}
 	return written, unwritten
+}
+
+// bandedArtifacts are the formats --artifact-min-priority narrows.
+var bandedArtifacts = []string{"sarif", report.CodeScanningFormat, "json"}
+
+// noteNothingToNarrow says on w that --artifact-min-priority was passed to a run that writes none of
+// the files it narrows. Said rather than refused, because the run is complete without it.
+func noteNothingToNarrow(w io.Writer, opts scanOptions) {
+	if opts.artifactMinPriority == "" {
+		return
+	}
+	why := "without -o <dir> this run writes none"
+	if opts.outputDir != "" {
+		if len(opts.reports) == 0 || slices.ContainsFunc(opts.reports, func(f string) bool {
+			return slices.Contains(bandedArtifacts, f)
+		}) {
+			return
+		}
+		why = "--report names none of them"
+	}
+	note := "--artifact-min-priority narrows the sarif, code-scanning and json reports, and " + why + ", so it changed nothing."
+	if cols := tui.Columns(w); cols > 0 {
+		note = strings.Join(tui.Wrap(note, cols), "\n")
+	}
+	_, _ = fmt.Fprintln(w, note)
 }
 
 // firstNonEmpty returns the first value that is set.

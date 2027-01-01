@@ -170,10 +170,18 @@ cannot know whether a statement was meant for it.
 
 ## Keep it in version control
 
-The document is deterministic: the same run renders the same bytes, and its `@id` is a digest of its
-own content. So committing `openvex.json` gives you a diff that shows a decision changing rather
-than a file being regenerated, and because the `@id` moves with the content, a consumer caching by
-identifier cannot serve superseded claims.
+The `@id` is a digest of the author and the statements. It stays the same on every scan until one of
+them changes, so a consumer caching by identifier fetches a new copy only when they do.
+
+`timestamp` is the time of the scan, so it changes every time. After a scan, check whether anything
+else changed in your committed `out/openvex.json`:
+
+```bash
+git diff -I '"timestamp"' -- out/openvex.json
+```
+
+If this prints nothing, discard the new timestamp with `git restore out/openvex.json`. Otherwise,
+commit the file. A Draugr upgrade shows as a change to `tooling`.
 
 ## Reading somebody else's VEX
 
@@ -231,14 +239,15 @@ config:
     - url: https://platform.internal/vex/current.openvex.json
 ```
 
-Scoping is still done by the document. A statement names the package it is about, so a project-wide
-source widens which findings are *considered*. It does not let any statement claim more than it
-says.
+Scoping is still done by the document. Where a statement names a package, it covers only that one, so
+a project-wide source widens which findings are *considered*.
 
-A team publishing a [fragment](../reference/saga-schema.md#fragments) can declare the source in it,
-and every project pulling that fragment picks it up without knowing where the document lives. Use
-`url` or `repository` there rather than `path`: a fragment travels between repositories, and a
-relative path resolved against whoever ran the scan is one that works on a laptop and misses in CI.
+A [fragment](../reference/saga-schema.md#fragments) cannot hold `config.vexSources`. A team publishing
+one declares the source under `vex:` on the component it ships, where it applies to that component's
+findings, and every project pulling that fragment picks it up without knowing where the document
+lives. Use `url` or `repository` there rather than `path`: a fragment travels between repositories,
+and a relative path resolved against whoever ran the scan is one that works on a laptop and misses in
+CI.
 
 ### What a claim can and cannot do
 
@@ -276,6 +285,12 @@ the two names side by side are what shows it:
 UNMATCHED
   VEX  CVE-2023-45803 · pkg:pypi/urllib3
 ```
+
+A statement covers only the packages its `@id`s name: the subcomponents' where a product lists them,
+and the product's otherwise. A subcomponent, or a product without subcomponents, that has no `@id`
+covers nothing, even with `identifiers.purl` set, and is listed as `CVE-2023-45803 · names a package
+with no @id`. Ask the supplier to put the package URL in `@id`. A statement that lists no products
+covers every package in the components its source applies to.
 
 Run without `--controls` or `--components` to check every statement. **Unmatched** lists a
 statement only when everything it could match was scanned:

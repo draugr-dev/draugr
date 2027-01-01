@@ -1845,6 +1845,7 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// repository as the descriptor writes it, and taken out of them before the controls aggregate:
 	// the declaration records each file once, where every scanner that read the checkout repeats it.
 	scannerFiles, unlisted := takeConfigFiles(planned, reports)
+	e.settleCoverageNotes(planned, reports)
 	byCtl := make(map[string][]sarif.Report)
 	for i, pj := range planned {
 		if reports[i] != nil {
@@ -2167,6 +2168,40 @@ func statesCoverage(p sarif.Provenance) bool {
 	return slices.ContainsFunc(p.Fields, func(f sarif.Field) bool { return f.Key == "coverage" })
 }
 
+// settleCoverageNotes takes a reachability analyzer's note that it found nothing to analyze out of a
+// job's report where another job of the same analyzer and component had something: it analyzed it, or
+// failed on it. The note is about one tree, and is printed about the component, where "no go.mod
+// found" beside a go.mod nothing could read sends a reader looking for a file that is there.
+//
+// reports is indexed as planned is, nil for a job that returned none.
+func (e *Engine) settleCoverageNotes(planned []PlannedJob, reports []*sarif.Report) {
+	type key struct{ control, scanner, component string }
+	analyzes := func(pj PlannedJob) bool {
+		sc, ok := e.reg.Scanner(pj.Job.Scanner)
+		return ok && sc.Info().Reachability
+	}
+	had := map[key]bool{}
+	for i, pj := range planned {
+		if analyzes(pj) && (reports[i] == nil || !slices.ContainsFunc(reports[i].Provenance, statesCoverage)) {
+			had[key{pj.Control, pj.Job.Scanner, pj.Component}] = true
+		}
+	}
+	for i, pj := range planned {
+		if reports[i] == nil || !had[key{pj.Control, pj.Job.Scanner, pj.Component}] {
+			continue
+		}
+		// Copied, because a cached or deduplicated report is shared with other components' jobs.
+		provenance := slices.Clone(reports[i].Provenance)
+		for j, p := range provenance {
+			if statesCoverage(p) {
+				provenance[j].Component = ""
+				provenance[j].Fields = slices.DeleteFunc(slices.Clone(p.Fields), func(f sarif.Field) bool { return f.Key == "coverage" })
+			}
+		}
+		reports[i].Provenance = provenance
+	}
+}
+
 // stampJobFields returns a copy of report with the per-run facts about the job that produced it:
 // which component it belongs to, who publishes what was scanned, and the priority band its
 // classification earns.
@@ -2406,7 +2441,7 @@ func applyExclusions(controls map[string]plugin.ControlResult, rules []saga.Excl
 				continue // already suppressed upstream; leave the original reason intact
 			}
 			for ri, rule := range rules {
-				if rule.Matches(res.Location.URI, res.RuleID) {
+				if rule.MatchesResult(*res) {
 					matched[ri] = true
 					// Said rather than left to be inferred. A reader of the report asks who decided
 					// this was acceptable, and the answer is different for each of the three
@@ -2695,9 +2730,6 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 		n := 0
 		for i := range cr.Report.Results {
 			res := &cr.Report.Results[i]
-			if res.Suppressed() {
-				continue // this project already decided; its own reason stands
-			}
 			ix := indexFor(res.Component)
 			purl := ""
 			if res.Package != nil {
@@ -2718,7 +2750,10 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 			// acted on. Reporting `affected` as unmatched would tell a supplier their correct statement was
 			// ignored.
 			used[res.Component][key] = true
-			if !vex.Suppresses(claim.Status) {
+			// This project already decided on the finding, and its own reason stands. Asked after the claim
+			// is recorded: a statement that names an excluded finding correctly is not one that lined up
+			// with nothing, and listing it sends the reader to look for a naming mismatch.
+			if res.Suppressed() || !vex.Suppresses(claim.Status) {
 				continue
 			}
 			res.Suppression = &sarif.Suppression{

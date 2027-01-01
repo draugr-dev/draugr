@@ -14,10 +14,13 @@ type Claim struct {
 	// Vulnerability is the identifier the statement is about, e.g. "CVE-2024-1234".
 	Vulnerability string
 	// PURL is the package the claim applies to, the subcomponent when the statement named one,
-	// otherwise the product itself. Empty when the statement identified neither by package URL, in
-	// which case the claim applies to every finding for that vulnerability in the component that
-	// declared the source. See Index.
+	// otherwise the product itself. Empty when the statement named no product at all, in which case
+	// the claim applies to every finding for that vulnerability in the component that declared the
+	// source, and when Unidentified. See Index.
 	PURL string
+	// Unidentified marks a claim about a product or subcomponent that carries no @id. Which package
+	// it is about cannot be read, so it covers no finding and is reported as unmatched.
+	Unidentified bool
 	// Status is the claim: not_affected, affected, fixed, under_investigation.
 	Status string
 	// Justification is VEX's vocabulary term, present only with not_affected.
@@ -75,13 +78,13 @@ func (d Document) Claims(source string) []Claim {
 		for _, p := range st.Products {
 			if len(p.Subcomponents) == 0 {
 				c := base
-				c.PURL = normalizePURL(p.ID)
+				c.about(p.ID)
 				out = append(out, c)
 				continue
 			}
 			for _, sub := range p.Subcomponents {
 				c := base
-				c.PURL = normalizePURL(sub.ID)
+				c.about(sub.ID)
 				out = append(out, c)
 			}
 		}
@@ -93,6 +96,13 @@ func (d Document) Claims(source string) []Claim {
 		}
 	}
 	return out
+}
+
+// about makes c a claim about the package id names. A subcomponent without an id never falls back
+// to its product: the statement says the claim is about something narrower.
+func (c *Claim) about(id string) {
+	c.PURL = normalizePURL(id)
+	c.Unidentified = c.PURL == ""
 }
 
 // prose picks the human-readable half of a statement.
@@ -149,14 +159,22 @@ type Index struct {
 	// no package and so apply to any finding for that vulnerability in this component.
 	byVulnPURL map[string]Claim
 	byVuln     map[string]Claim
+	// unidentified holds the claims whose package cannot be read. Each once, because a statement may
+	// list several such products and is one line to report.
+	unidentified map[Claim]bool
 	// count is how many claims went in, before conflicts were resolved.
 	count int
 }
 
 // NewIndex builds a lookup from claims, resolving conflicts by conceded exposure.
 func NewIndex(claims []Claim) *Index {
-	ix := &Index{byVulnPURL: map[string]Claim{}, byVuln: map[string]Claim{}, count: len(claims)}
+	ix := &Index{byVulnPURL: map[string]Claim{}, byVuln: map[string]Claim{},
+		unidentified: map[Claim]bool{}, count: len(claims)}
 	for _, c := range claims {
+		if c.Unidentified {
+			ix.unidentified[c] = true
+			continue
+		}
 		if c.PURL == "" {
 			keepStronger(ix.byVuln, c.Vulnerability, c)
 			continue
@@ -215,6 +233,9 @@ func (ix *Index) Unmatched(used map[string]bool) []Claim {
 		if !used[key] {
 			out = append(out, c)
 		}
+	}
+	for c := range ix.unidentified {
+		out = append(out, c)
 	}
 	for vuln, c := range ix.byVuln {
 		if !used[vuln] {

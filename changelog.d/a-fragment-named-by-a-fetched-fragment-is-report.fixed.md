@@ -1,1 +1,0 @@
-- **A fragment named by a fetched fragment is reported with its repository and commit.** `--evidence`, `report.json` and `draugr validate --resolved` named it by a temporary folder that changed on every run, so a committed resolved descriptor never matched. A fetched fragment that names a file outside its own repository is now refused.

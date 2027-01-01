@@ -47,14 +47,16 @@ smallest file the contract accepts is the header and the results:
  "converter": {"name": "npm-audit"}, "source": {"tool": "npm audit"},
  "commit": "7de995591d35d5cc0c7745d13cc00c948dea1672",
  "results": [{"ruleId": "GHSA-xvch-5gv4-984h", "message": "Prototype Pollution in minimist",
-   "severity": "critical", "package": {"name": "minimist", "version": "1.2.5"}, "cwe": ["CWE-1321"]}]}
+   "severity": "critical", "package": {"name": "minimist", "version": "1.2.5",
+   "ecosystem": "npm"}, "cwe": ["CWE-1321"]}]}
 ```
 
 Read the tool's output and write one result per flaw. The npm audit converter reads each advisory npm
 lists against a package and takes the installed version from `package-lock.json`.
 
-- **Use the advisory id the tool reports as `ruleId`**, a GHSA or CVE id, so the finding merges with
-  another scanner's copy of the same advisory instead of counting twice.
+- **Use the advisory id the tool reports as `ruleId`**, a GHSA or CVE id, and give `package` its
+  `ecosystem` or `purl`. The finding then merges with another scanner's copy of the same advisory.
+  Without either key it counts twice.
 - **Write paths relative to the repository's root**, as the import reads them.
 - **Take `commit` as an argument**, such as `$GITHUB_SHA`. The contract requires it, and Draugr
   refuses a file converted on another commit than the one it scans.

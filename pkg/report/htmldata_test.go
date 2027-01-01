@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"html"
 	"regexp"
+	"slices"
 	"strings"
 	"testing"
 
@@ -234,5 +235,33 @@ func TestRenderedReportsStateTheGate(t *testing.T) {
 	}
 	if !strings.Contains(page.String(), "fails on P2") {
 		t.Error("the html report does not say what the verdict was measured against")
+	}
+}
+
+// A spreadsheet sorted by severity has to agree with the report, so a raised finding carries the
+// severity it ranks by, the scanner's own rating beside it and the signal that raised it.
+func TestTSVSeverityIsTheReports(t *testing.T) {
+	f := finding{ruleID: "CVE-2020-11023", priority: "P1", severity: sarif.SeverityMedium, ranked: sarif.SeverityCritical,
+		escalation: &sarif.Escalation{Signal: "kev"}}
+	e := finding{ruleID: "CVE-2019-11358", priority: "P1", severity: sarif.SeverityMedium, ranked: sarif.SeverityHigh,
+		escalation: &sarif.Escalation{Signal: "epss", Detail: "EPSS 0.87"}}
+	plain := finding{ruleID: "CVE-1", priority: "P3", severity: sarif.SeverityLow, ranked: sarif.SeverityLow}
+	column := func(row []string, name string) string { return row[slices.Index(tsvColumns, name)] }
+	for _, tc := range []struct {
+		f                        finding
+		severity, scanner, moved string
+	}{{f, "critical", "medium", "↑ KEV"}, {e, "high", "medium", "↑ EPSS 0.87"}, {plain, "low", "low", ""}} {
+		var b strings.Builder
+		writeTSVRow(&b, tc.f, "")
+		row := strings.Split(strings.TrimSuffix(b.String(), "\n"), "\t")
+		if got := column(row, "Severity"); got != tc.severity {
+			t.Errorf("%s: severity %q, want %q", tc.f.ruleID, got, tc.severity)
+		}
+		if got := column(row, "Scanner severity"); got != tc.scanner {
+			t.Errorf("%s: scanner severity %q, want %q", tc.f.ruleID, got, tc.scanner)
+		}
+		if got := column(row, "Movement"); got != tc.moved {
+			t.Errorf("%s: movement %q, want %q", tc.f.ruleID, got, tc.moved)
+		}
 	}
 }

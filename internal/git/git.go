@@ -497,13 +497,18 @@ func notRepository(ctx context.Context, path string) bool {
 // Subdirectory returns the root of the work tree holding path, and where path sits in it as a
 // slash-separated path with no trailing slash. rel is empty when path is the root, and ok is false
 // when path is not a local directory in a work tree, which includes a bare repository.
+//
+// It answers for a checkout another user owns too, which git may still clone. Whether it does is for
+// the clone to say, about the root rather than about a folder that is no repository.
 func Subdirectory(ctx context.Context, path string) (root, rel string, ok bool) {
 	if !IsLocalPath(path) {
 		return "", "", false
 	}
-	out, err := exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "--show-toplevel", "--show-prefix").Output() // #nosec G204 -- the descriptor's own repository path
+	ask := exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "--show-toplevel", "--show-prefix") // #nosec G204 -- the descriptor's own repository path
+	ask.Env = append(os.Environ(), "LC_ALL=C")                                                          // refusedRoot reads git's words
+	out, err := ask.Output()
 	if err != nil {
-		return "", "", false
+		return refusedRoot(path, err)
 	}
 	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(lines) == 0 || lines[0] == "" {
