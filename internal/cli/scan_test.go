@@ -91,7 +91,7 @@ components:
 func writeSaga(t *testing.T, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "draugr.saga.yaml")
-	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil { // #nosec G703 -- under t.TempDir()
 		t.Fatal(err)
 	}
 	return p

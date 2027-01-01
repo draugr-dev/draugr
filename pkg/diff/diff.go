@@ -188,10 +188,15 @@ func Compare(base, head sarif.Report) Result {
 		}
 		r.place(res, was, inBase)
 	}
+	inRule := byRule(baseRes)
 	for _, c := range carriedOver(headRes, pair, held) {
 		var was sarif.Result
 		if c.base >= 0 {
 			was = baseRes[c.base]
+		}
+		if c.base >= 0 && strongerCopyAdded(headRes[c.head], was, baseRes, inRule) {
+			r.New = append(r.New, headRes[c.head])
+			continue
 		}
 		r.place(headRes[c.head], was, c.base >= 0)
 	}
@@ -276,7 +281,8 @@ type carried struct{ head, base int }
 // matches and is left out of every count as correlated. Read by its own fingerprint alone, the flaw
 // would be new at the head, and a gate on new findings would fail a change on a flaw the base
 // already had. So a counted copy whose flaw the base held in another scanner's name takes that base
-// finding's place: unchanged, reranked from its band, or whatever else the pair makes it.
+// finding's place: unchanged, reranked from its band, or whatever else the pair makes it, except
+// where strongerCopyAdded says the change added it.
 //
 // A copy is the counted one's where it is counted under it, in the same component, repository and
 // image, under a scanner and rule its alsoFoundBy names, and it was paired with a base finding. One
@@ -296,6 +302,63 @@ func carriedOver(head []sarif.Result, pair map[int]int, held []int) []carried {
 		if c >= 0 {
 			out[i].base = pair[c]
 		}
+	}
+	return out
+}
+
+// strongerCopyAdded reports whether res, a counted copy the base has no finding of, puts its flaw
+// in a file where the base did not have it and ranks above every copy the base counted.
+//
+// The base finding of another copy, was, then says nothing about it. A dependency the base holds in
+// a tool's lockfile at P3 is not what a change adds at P1 in the application's, and read as that
+// finding reranked it would pass a gate at P1. A copy in a file where the base had the flaw is the
+// same flaw under another scanner's name, and one that ranks no higher is a flaw the base already
+// counted. A base copy that was set aside was not counted, so it holds nothing back.
+//
+// inRule indexes base by rule, from byRule.
+func strongerCopyAdded(res, was sarif.Result, base []sarif.Result, inRule map[string][]int) bool {
+	if res.Suppressed() || res.Component != was.Component {
+		return false
+	}
+	names := append([]sarif.Observation{{Tool: res.Reporter(), RuleID: res.RuleID}}, res.Correlation.AlsoFoundBy...)
+	band, severity := 0, sarif.Severity("")
+	consider := func(b sarif.Result) (sameFile bool) {
+		if !b.Suppressed() {
+			band = max(band, prioritization.Priority(b.Priority).Rank())
+			if b.RankedSeverity().AtLeast(severity) {
+				severity = b.RankedSeverity()
+			}
+		}
+		return b.Location.URI == res.Location.URI
+	}
+	if consider(was) {
+		return false
+	}
+	for _, n := range names {
+		for _, i := range inRule[n.RuleID] {
+			b := base[i]
+			if b.Reporter() == n.Tool && sameFlawIn(b, res) && consider(b) {
+				return false
+			}
+		}
+	}
+	return prioritization.Priority(res.Priority).Rank() > band ||
+		res.RankedSeverity() != severity && res.RankedSeverity().AtLeast(severity)
+}
+
+// sameFlawIn reports whether b, under a name res's flaw goes by, is that flaw in the same component,
+// repository, image and package. One advisory can cover two packages, which are two flaws.
+func sameFlawIn(b, res sarif.Result) bool {
+	return b.Component == res.Component && b.Image == res.Image &&
+		sarif.RepositoryIdentity(b.Repository) == sarif.RepositoryIdentity(res.Repository) &&
+		(b.Package == nil || res.Package == nil || b.Package.Name == res.Package.Name)
+}
+
+// byRule is the findings' indexes by rule id.
+func byRule(rs []sarif.Result) map[string][]int {
+	out := make(map[string][]int, len(rs))
+	for i, r := range rs {
+		out[r.RuleID] = append(out[r.RuleID], i)
 	}
 	return out
 }

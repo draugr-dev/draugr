@@ -106,9 +106,10 @@ routes their issues.
   component's code, so a flaw that flows across the boundary is not traced.
   [Scan a monorepo](monorepos.md) covers this and the root files several components share.
 - **Regrouping later does not make findings new.** `draugr diff` reports the findings of a split or
-  renamed component as moved, and a gate on new findings does not read moved findings. Where the new
-  component declares a different exposure or criticality, the finding is also listed with its
-  changed priority, and that declaration is the part to check. See
+  renamed component as moved, and a gate on new findings does not read moved findings. A split with
+  `paths` still fails that gate until the pipeline trusts the change, as does renaming a component
+  that declares no repository. Where the new component declares a different exposure or criticality,
+  the finding is also listed with its changed priority, and that declaration is the part to check. See
   [Gate PRs on new findings](pr-diff.md#moved-findings).
 
 **Next:** [classify each component](classify-components.md).

@@ -1,0 +1,1 @@
+- **A flaw a change adds where it ranks higher is new.** When `base` has a vulnerable package in one file and a pull request adds it to another in that component at a higher band or severity, `draugr diff` and `draugr scan --base` list it as new, so a gate on new findings can fail on it.

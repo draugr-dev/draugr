@@ -1493,8 +1493,9 @@ components, then a `PRIORITY CHANGED` table with a row for each finding whose pr
 its component.
 
 **Reranked** is a finding in both scans and excused in neither, in the same component, whose priority band
-changed: a component that declared its exposure or criticality, or a new exploitation signal. A
-`RERANKED` table lists each with the band it had and the band it has (`P1 → P3`), raised ones
+changed: a component that declared its exposure or criticality, or a new exploitation signal. The
+exception is a [higher-ranked copy in another file](../guides/pr-diff.md#reranked-findings), which is
+new. A `RERANKED` table lists each with the band it had and the band it has (`P1 → P3`), raised ones
 first, and the headline counts how many were raised and how many lowered. A line under the heading
 names a component's changed exposure or criticality. The line under a row names what moved that
 finding alone, such as `↑ KEV` or `↓ unreachable`. Both appear only where both scans record the
@@ -1745,7 +1746,8 @@ objects failing a check such as a `kubernetes` one, by the same without the mess
 each of those again without the component, which is how a moved finding is found. A check that
 gained an object is new; one that only kept or lost objects is unchanged, never fixed. The line number and the severity are
 never part of it, so a finding that moved within a file or was re-scored is unchanged, or reranked
-where its band changed, rather than fixed and new. The [diff guide](../guides/pr-diff.md#what-counts-as-the-same-finding) has the
+where its band changed, rather than fixed and new, except for a
+[higher-ranked copy in another file](../guides/pr-diff.md#reranked-findings). The [diff guide](../guides/pr-diff.md#what-counts-as-the-same-finding) has the
 detail.
 
 ### Files recorded for each scanner

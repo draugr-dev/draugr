@@ -124,7 +124,8 @@ Both rows are one credential, moved from `config.go` to `settings.go`, and a gat
 
 Whatever is in `head` and not in `base` is **new**; in `base` and not in `head` is **fixed**; in
 both at the same priority band is **unchanged**, and in both at another band is
-[**reranked**](#reranked-findings).
+[**reranked**](#reranked-findings). The exception is a
+[higher-ranked copy in another file](#reranked-findings), which is new.
 
 Three more, for the findings somebody decided about rather than changed:
 
@@ -263,8 +264,15 @@ names that scanner and the table has no Scanner column, in the console and in th
 ### Moved findings
 
 A moved finding is one that changed component and nothing else. The gate does not read moved
-findings, as it does not read accepted ones, so a pull request that divides a repository into
-components passes a gate on new findings whatever backlog the repository carries.
+findings, as it does not read accepted ones, so a pull request that only renames a component with
+repositories passes a gate on new findings, whatever backlog they carry. Renaming a component that
+declares no repository fails it until the pipeline trusts the change.
+
+A pull request that splits a component with `paths` fails the gate until the pipeline
+[trusts the change](#when-a-pull-request-changes-its-own-descriptor). A split can leave files that no
+component reads, and Draugr does not work out whether the parts add up to what the old component
+read. A component added to read the rest, with an `ignore` entry for each of the others, does not
+change the verdict. The findings are still listed as moved.
 
 A move lists one row per pair of components, with how many findings moved and how their priorities
 changed. A finding whose priority changed is listed again on its own row, because the component it
@@ -274,38 +282,39 @@ the pull request to check. Here one component, `shop`, is split into `api`, `che
 
 ```console
 $ draugr diff out-base/results.sarif out-head/results.sarif --fail-on-new P1
-DRAUGR DIFF  pass  45 moved  0 unchanged
+DRAUGR DIFF  FAIL  1 control narrowed  37 moved  0 unchanged
 
- moved  20 P1 24 P2 1 P3 0 P4
+ moved  21 P1 15 P2 1 P3 0 P4
 
 Gate: fails on any P1 this change introduces.
+This change alters what sca reads on shop (paths no longer reading all of the repository), so what it adds there may not have been looked for.
+If this change is intended, add --trust-descriptor-change 7ee2bdf34405c219 to the pipeline file in this pull request; it trusts this change only, not a later edit.
 
-Nothing is new or fixed.
+Nothing is new where this change still scans.
 
-MOVED  45
+MOVED  37
   From  To          Findings  Priority
-  shop  api         32        unchanged
-  shop  checkout    6         4 P1 → P2
-  shop  storefront  7         2 P1 → P2
+  shop  api         30        unchanged
+  shop  checkout    5         5 P1 → P2
+  shop  storefront  2         unchanged
 
-PRIORITY CHANGED  6, by priority
-  Priority  Severity  Rule            Scanner  Component          Location
-  P1 → P2   high      CVE-2020-14040  trivy    shop → checkout    checkout/go.mod:5
+PRIORITY CHANGED  5, by priority
+  Priority  Severity  Rule            Scanner  Component        Location
+  P1 → P2   high      CVE-2020-14040  trivy    shop → checkout  checkout/go.mod:5
             possibility to trigger an infinite loop in encoding/unicode could lead to crash
-  P1 → P2   high      CVE-2021-38561  trivy    shop → checkout    checkout/go.mod:5
+  P1 → P2   high      CVE-2021-38561  trivy    shop → checkout  checkout/go.mod:5
             golang: out-of-bounds read in golang.org/x/text/language leads to DoS
-  P1 → P2   high      CVE-2022-32149  trivy    shop → checkout    checkout/go.mod:5
+  P1 → P2   high      CVE-2022-32149  trivy    shop → checkout  checkout/go.mod:5
             golang: golang.org/x/text/language: ParseAcceptLanguage takes a long time to parse complex tags
-  P1 → P2   high      CVE-2026-56852  trivy    shop → checkout    checkout/go.mod:5
+  P1 → P2   high      CVE-2026-56851  trivy    shop → checkout  checkout/go.mod:5
+            Denial of Service via out-of-bounds slice error in Nickname profile
+  P1 → P2   high      CVE-2026-56852  trivy    shop → checkout  checkout/go.mod:5
             Denial of Service via invalid UTF-8 input
-  P1 → P2   high      NSWG-ECO-328    trivy    shop → storefront  web/package-lock.json:12
-            Cross-Site Scripting (XSS)
-  P1 → P2   high      NSWG-ECO-329    trivy    shop → storefront  web/package-lock.json:12
-            XSS via improper selector detection
 
 TRY
   --view compact     one line each, to see how much there is
   --format markdown  the comment a pull request gets
+draugr: differential gate: this change alters what sca reads on shop (paths no longer reading all of the repository)
 ```
 
 `checkout` declares `exposure: internal`, so its findings rank lower than they did under `shop`,
@@ -319,6 +328,12 @@ A reranked finding is one in both scans and excused in neither, in the same comp
 priority band changed. Declaring a component's `exposure` and `criticality`, a new exploitation
 signal and a reachability verdict all do it. Reranked findings are not counted as unchanged, and the
 gate does not read them, since nobody introduced them.
+
+A flaw that several scanners report, or that one package has in several files of a component, is one
+finding, listed under the copy that ranks highest. When a change adds it to another file, at a higher
+band or severity than every copy `base` counted, the finding is **new** and the gate reads it. A
+second scanner's report in a file where `base` already had the flaw is never new: it is reranked if
+the band changes, and unchanged otherwise.
 
 The headline says how many were raised and how many lowered. The `RERANKED` table lists each finding
 with the band it had and the band it has, raised ones first. Here the `worker` and `platform` components
