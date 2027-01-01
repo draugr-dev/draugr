@@ -17,7 +17,7 @@ vulnerable shop, in four steps:
 
 Video: [Draugr: from a first scan to a pull-request gate](https://youtu.be/TamJZNOjIag) (3:50).
 
-Every block of output comes from Draugr 0.209.1 on demo commit `bb729745`, run on 2026-12-31. A
+Every block of output comes from Draugr 0.210.0 on demo commit `bb729745`, run on 2026-12-31. A
 newer release or commit prints different counts, and so can a later day, because the scanners read
 advisory databases that change over time. A line reading `…` stands for lines cut from the output.
 
@@ -27,14 +27,14 @@ advisory databases that change over time. A line reading `…` stands for lines 
 
 ## 1. Scan with nothing declared
 
-Install Draugr 0.209.1 into `~/.local/bin`, which [install](install.md) covers in full, and check
+Install Draugr 0.210.0 into `~/.local/bin`, which [install](install.md) covers in full, and check
 the version.
 
 ```console
-$ curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.209.1 sh
+$ curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.210.0 sh
 …
 $ draugr version
-draugr 0.209.1 (commit …)
+draugr 0.210.0 (commit …)
 ```
 
 Clone the demo at the commit this page was written against.
@@ -71,7 +71,7 @@ The demo is deliberately vulnerable, so this scan fails. That is the expected re
 ```console
 $ draugr scan .
 …
-DRAUGR  FAIL  draugr-demo  15.34s
+DRAUGR  FAIL  draugr-demo  15.284s
 
  38 P1 28 P2 22 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
@@ -177,7 +177,7 @@ still written.
 ```console
 $ draugr scan --no-publish --report sarif -o before
 …
-DRAUGR  FAIL  draugr-demo 1.0  11.798s
+DRAUGR  FAIL  draugr-demo 1.0  11.668s
 
  342 P1 777 P2 266 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
@@ -219,7 +219,7 @@ Scan again.
 ```console
 $ draugr scan --no-publish --report sarif -o after --top 1
 …
-DRAUGR  FAIL  draugr-demo 1.0  11.059s
+DRAUGR  FAIL  draugr-demo 1.0  11.241s
 
  334 P1 770 P2 262 P3 19 P4
 …
