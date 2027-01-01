@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"fmt"
 	"maps"
+	"net/url"
 	"path"
 	"reflect"
 	"slices"
@@ -445,6 +446,23 @@ func (e ExcludeRule) Matches(uri, ruleID string) bool {
 		return false
 	}
 	return true
+}
+
+// MatchesResult reports whether a finding falls under this exclusion, as Matches does by its file and
+// rule id.
+//
+// A trivy-config finding is also matched by its path percent-encoded, `a%20b/Dockerfile` for
+// `a b/Dockerfile`. Draugr printed that form for those findings up to 0.211.0, so it is what an
+// exclusion written from a report then names.
+func (e ExcludeRule) MatchesResult(res sarif.Result) bool {
+	if e.Matches(res.Location.URI, res.RuleID) {
+		return true
+	}
+	if res.Scanner != "trivy-config" {
+		return false
+	}
+	u, err := url.Parse(res.Location.URI)
+	return err == nil && e.Matches(u.String(), res.RuleID)
 }
 
 // CoversFile reports whether the files this exclusion is limited to include uri. One that names no
