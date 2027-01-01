@@ -346,3 +346,14 @@ func TestAStatementThatIdentifiesNoPackageExcusesNothing(t *testing.T) {
 		t.Errorf("unmatched = %+v, want the statement once", unmatched)
 	}
 }
+
+// A suppression says when the claim that made it covers every version, later ones included.
+func TestASuppressionSaysWhenItsClaimCoversEveryVersion(t *testing.T) {
+	for purl, every := range map[string]bool{"pkg:npm/a": true, "pkg:npm/a@1": false} {
+		controls := controlsWith(finding("api", "CVE-1", "pkg:npm/a@1"))
+		applyVEX(controls, vex.Set{Project: []vex.Resolved{resolved("Acme Ltd", "CVE-1", purl, "not_affected", "v.json")}}, all)
+		if sup := controls["sca"].Report.Results[0].Suppression; sup == nil || sup.EveryVersion != every {
+			t.Errorf("%s: suppression = %+v, want everyVersion %v", purl, sup, every)
+		}
+	}
+}

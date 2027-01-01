@@ -287,6 +287,7 @@ entry, with `justification` as its own field and the rest in its `properties`.
 | `source` | The descriptor file a rule was written in, where the descriptor is split across several, or the VEX document a claim came from. For a `setting` suppression, the key that decided, such as `config.controls.sca.devDependencies` |
 | `line` | For a rule in the descriptor, the line in `source` it starts at. With `source` it names the rule's entry in [`descriptor.exclusions[]`](#what-each-exclusion-carries), which carries git's record of who last changed it |
 | `statementId` | For a `vex` suppression, the statement's `@id` within its document, where the supplier gave one |
+| `everyVersion` | `true` for a `vex` suppression whose claim names a package URL with no version, and so covers every version, later ones included. Absent otherwise, including for a claim that lists no products |
 | `digest` | For a `vex` suppression, the sha256 of the document as Draugr read it |
 
 A finding [imported](../guides/importing-sarif.md) from another tool's file, whose `scanner` is

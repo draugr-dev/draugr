@@ -2703,6 +2703,8 @@ type decision struct {
 // source was written by whoever was editing the file, possibly to get a build green.
 func acceptedVia(res sarif.Result) string {
 	switch {
+	case res.Imported() && res.Suppression.EveryVersion:
+		return "VEX (covers every version)"
 	case res.Imported():
 		return "VEX"
 	case res.SetAsideInImport():
