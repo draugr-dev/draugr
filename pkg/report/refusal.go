@@ -137,7 +137,7 @@ func htmlUnreachedTargets(d Data) (regs []htmlRegistry, rest []htmlUnreached, co
 	}
 	for _, m := range others {
 		rest = append(rest, htmlUnreached{Kind: m.Kind, Name: shownTarget(m.Kind, m.Target), Full: m.Target,
-			Components: componentsLabel(m.Components), Why: shortReason(m.Detail, whyWidth)})
+			Components: componentsLabel(m.Components), Why: shortReason(m.Detail)})
 	}
 	return regs, rest, fmt.Sprintf("%d of %s not reached", len(missed), english.Count(len(d.Run.Targets), "target"))
 }

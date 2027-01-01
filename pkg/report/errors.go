@@ -36,8 +36,8 @@ import (
 // errorRowsShown caps both blocks, as the findings are capped: --top 0 shows every row.
 const errorRowsShown = 10
 
-// whyWidth keeps an error row's reason to one line beside its other columns. The whole of it is in
-// --format json.
+// whyWidth is the longest reason a row holds beside its other columns. A longer one goes under its
+// target, wrapped.
 const whyWidth = 80
 
 // notReached is the run's targets every scanner tried and failed to read, by kind in the order a
@@ -103,22 +103,22 @@ func kubeRefusal(m []string) string {
 // clause, or the one before when the last only repeats the address. "git clone: exit status 128:
 // remote: Repository not found. fatal: repository 'https://…' not found" says "Repository not
 // found". The whole message is in --format json.
-func shortReason(detail string, width int) string {
+func shortReason(detail string) string {
 	line := strings.Join(strings.Fields(detail), " ")
 	// Git's refusal of a repository another user owns names the cause first and ends with a general
 	// line about access.
 	if said, refused := git.OwnershipRefusal(line); refused {
-		return truncate(said, width)
+		return said
 	}
 	// The API server's refusal opens with the identity the request was made as, which the reader
 	// chose when they ran the scan and which can take most of the width. What they have to grant is
 	// the verb, the resource, its API group and where, so the reason is those.
 	if m := kubeForbidden.FindStringSubmatch(line); m != nil {
-		return truncate(kubeRefusal(m), width)
+		return kubeRefusal(m)
 	}
 	// A tool that crashed: the word is the reason, and what follows it has colons of its own.
 	if _, crash, ok := strings.Cut(line, ": crashed: "); ok {
-		return truncate("crashed: "+crash, width)
+		return "crashed: " + crash
 	}
 	parts := strings.Split(line, ": ")
 	reason := strings.TrimSpace(parts[len(parts)-1])
@@ -141,7 +141,7 @@ func shortReason(detail string, width int) string {
 		if len(kept) > 0 {
 			prev = strings.Join(kept, ", ")
 		}
-		return truncate(strings.TrimSuffix(prev, "."), width)
+		return strings.TrimSuffix(prev, ".")
 	}
 	if (strings.Contains(reason, "://") || quotedSpan.MatchString(reason)) && len(parts) > 1 {
 		prev := strings.TrimSpace(parts[len(parts)-2])
@@ -163,7 +163,7 @@ func shortReason(detail string, width int) string {
 			reason = before + ": " + reason
 		}
 	}
-	return truncate(strings.TrimSuffix(reason, "."), width)
+	return strings.TrimSuffix(reason, ".")
 }
 
 // targetError reports whether a control's error is a failure to reach a target, which the errors
@@ -801,7 +801,7 @@ func writeErrors(w io.Writer, col tui.Painter, d Data) {
 		rows := make([]unreachedRow, len(rest))
 		for i, m := range rest {
 			rows[i] = unreachedRow{name: m.Kind + " " + shownTarget(m.Kind, m.Target), components: m.Components,
-				why: shortReason(m.Detail, whyWidth)}
+				why: shortReason(m.Detail)}
 		}
 		writeUnreached(w, col, cols, "  ", "Target", rows)
 	}
@@ -832,10 +832,11 @@ type unreachedRow struct {
 	why        string
 }
 
-// writeUnreached draws rows as a table when the table fits a terminal cols wide, and otherwise each
-// target on a line of its own with its components and reason on the line under it. A table cut to
-// fit would cut the reason, which is the one column a reader needs whole, and the target's name is
-// an address, useless shortened. A cols of zero is a file or a pipe, with no width to respect.
+// writeUnreached draws rows as a table when the table fits a terminal cols wide and no reason is
+// longer than whyWidth, and otherwise each target on a line of its own with its components and
+// reason wrapped under it. A table cut to fit would cut the reason, whose end is often what to do
+// about it, and the target's name is an address, useless shortened. A cols of zero is a file or a
+// pipe, with no width to respect.
 func writeUnreached(w io.Writer, col tui.Painter, cols int, indent, first string, rows []unreachedRow) {
 	headers := []string{first, "Components"}
 	withWhy := slices.ContainsFunc(rows, func(r unreachedRow) bool { return r.why != "" })
@@ -858,14 +859,20 @@ func writeUnreached(w io.Writer, col tui.Painter, cols int, indent, first string
 		natural += n
 	}
 
-	if cols > 0 && natural > cols {
+	if (cols > 0 && natural > cols) || (withWhy && widths[2] > whyWidth) {
+		width := messageWidth
+		if cols > 0 {
+			width = min(width, max(cols-len(indent)-2, minBelow))
+		}
 		for _, r := range rows {
 			below := componentsLabel(r.components)
 			if r.why != "" {
 				below += " · " + r.why
 			}
 			_, _ = fmt.Fprintf(w, "%s%s\n", indent, col.Paint(tui.StyleStrong, r.name))
-			_, _ = fmt.Fprintf(w, "%s  %s\n", indent, col.Paint(cDim, truncate(below, max(cols-len(indent)-2, minBelow))))
+			for _, line := range wrapLines(below, width, maxReasonLines) {
+				_, _ = fmt.Fprintf(w, "%s  %s\n", indent, col.Paint(cDim, line))
+			}
 		}
 		return
 	}
@@ -880,9 +887,13 @@ func writeUnreached(w io.Writer, col tui.Painter, cols int, indent, first string
 	t.Render(w)
 }
 
-// minBelow is the narrowest the line under a target is cut to, on a terminal too narrow for its
-// indent: below that, a cut says less than a wrap does.
+// minBelow is the narrowest the lines under a target are wrapped to, on a terminal too narrow for
+// its indent.
 const minBelow = 40
+
+// maxReasonLines holds a reason under its target to a few lines, so a tool that fails by printing
+// its usage doesn't bury the report. A reason Draugr wrote fits.
+const maxReasonLines = 6
 
 // componentsLabel names a target's components with the word for them, for a line that has no
 // column heading to say what they are.

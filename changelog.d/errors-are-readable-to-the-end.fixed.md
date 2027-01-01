@@ -1,0 +1,1 @@
+- **Errors are readable to the end.** The console, HTML and markdown reports show the whole reason a target was not reached, whose end is often what to do. A missing copy of `config.exploitability.advisories` no longer suggests a file path, which the key does not take.

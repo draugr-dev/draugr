@@ -293,7 +293,17 @@ func componentVerdictWord(d Data, c ComponentVerdict) string {
 	return "pass"
 }
 
-// writeScanErrors lists what stopped each control, under the Controls table.
+// maxErrorLength keeps a tool that fails by printing its usage from filling a comment, and is past
+// the end of any reason Draugr writes.
+const maxErrorLength = 1000
+
+// wholeError is a control's error on one line, as the markdown and HTML reports print it.
+func wholeError(msg string) string {
+	return truncate(strings.Join(strings.Fields(msg), " "), maxErrorLength)
+}
+
+// writeScanErrors lists what stopped each control, under the Controls table, each in full: the end
+// of a reason is often what to do about it.
 func writeScanErrors(w io.Writer, s summary) {
 	if len(s.scanErrors) == 0 {
 		return
@@ -302,7 +312,7 @@ func writeScanErrors(w io.Writer, s summary) {
 	_, _ = fmt.Fprintln(w)
 	for _, name := range sortedKeys(s.scanErrors) {
 		for _, msg := range dedupeMessages(s.scanErrors[name]) {
-			_, _ = fmt.Fprintf(w, "- `%s` · %s\n", name, findingSummary(msg))
+			_, _ = fmt.Fprintf(w, "- `%s` · %s\n", name, wholeError(msg))
 		}
 	}
 	_, _ = fmt.Fprintln(w)
