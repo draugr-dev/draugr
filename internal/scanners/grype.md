@@ -97,12 +97,12 @@ reachability verdict reported under any of them reaches it.
 
 ## Writing an exclusion that covers both
 
-Grype's rule identifier is the vulnerability followed by the package it was found in.
-`CVE-2020-14343-pyyaml`, where Trivy's is the bare `CVE-2020-14343`. **An exclusion naming the CVE
-exactly therefore suppresses Trivy's finding and not Grype's**, which is the worst shape a gap can
-take: a judgement someone recorded, applied to half the report, with nothing saying so.
+Grype's rule identifier is the vulnerability followed by the package it was found in,
+`CVE-2020-14343-pyyaml`, where Trivy's is the bare `CVE-2020-14343`. An exclusion naming the CVE
+covers Grype's copy where Trivy reports the same flaw. Where only Grype reports it, the exact id does
+not match.
 
-Use a trailing `*`, which `config.exclude` supports:
+To cover both cases, use a trailing `*`, which `config.exclude` supports:
 
 ```yaml
 config:

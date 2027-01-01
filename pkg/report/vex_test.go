@@ -183,6 +183,19 @@ func TestVEXConflictingInstancesResolveToTheStrongestClaim(t *testing.T) {
 	}
 }
 
+// Grype writes an advisory with its package appended. Its copy and Trivy's are one vulnerability to
+// whoever consumes the document, so an exclusion on one file never reads as not_affected while the
+// other scanner's copy still counts.
+func TestVEXMakesOneStatementForEveryScannersSpelling(t *testing.T) {
+	excused := vexResult("CVE-2020-14343", &sarif.Suppression{Kind: "external", Origin: sarif.OriginSaga,
+		Justification: "not deployed", VEXStatus: saga.VEXNotAffected})
+	doc := buildVEX(vexData(excused, vexResult("CVE-2020-14343-pyyaml", nil)))
+	if len(doc.Statements) != 1 || doc.Statements[0].Vulnerability.Name != "CVE-2020-14343" ||
+		doc.Statements[0].Status != saga.VEXUnderInvestigation {
+		t.Errorf("statements %+v, want one, CVE-2020-14343 under_investigation", doc.Statements)
+	}
+}
+
 // VEX is about vulnerabilities. A hardcoded secret is a real finding with no CVE to be unaffected
 // by, and describing it as one would misrepresent it to every consumer of the document.
 func TestVEXOnlyVulnerabilityFindingsBecomeStatements(t *testing.T) {

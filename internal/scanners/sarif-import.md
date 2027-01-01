@@ -840,8 +840,9 @@ A person's dismissal sets that alert aside and no other finding. Where the contr
 reports the same flaw, such as Trivy's copy of a dismissed Dependabot alert's advisory, that copy
 still counts, and the alert stays a finding of its own under ACCEPTED, naming who dismissed it. The
 dismissal is recorded only in GitHub, so it does not reach a finding Draugr's own scanner reported. To set
-the flaw aside in every copy, add it to
-[`config.exclude`](../../docs/reference/saga-schema.md#configexclude).
+the flaw aside in every copy, add the rule id
+of the copy that still counts to [`config.exclude`](../../docs/reference/saga-schema.md#configexclude)
+without `paths`.
 
 A bot's dismissal counts because a workflow is not a person's decision about the finding, and an
 account whose type GitHub does not state is not assumed to be a person. Its detail names the account,

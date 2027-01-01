@@ -1106,6 +1106,23 @@ type Suppression struct {
 	// then who dismissed it, Asserted when, and Source the alert. Empty for a suppression read from a
 	// file and for every one Draugr makes.
 	Service string `json:"service,omitempty"`
+	// files is the files the decision is limited to (LimitTo). Held for the run and never written:
+	// Source and Line name the rule that holds the paths.
+	files *FileScope
+}
+
+// LimitTo limits the decision to the files a descriptor rule's `paths` name.
+func (s *Suppression) LimitTo(files *FileScope) { s.files = files }
+
+// Files is the files the decision is limited to, and nil for a decision about the flaw wherever it
+// is, such as a rule that names only rule ids. Known only in the run that made the decision.
+func (s Suppression) Files() *FileScope { return s.files }
+
+// FileScope is the files a suppression covers. A pointer to one keeps Suppression comparable, and
+// every finding one rule sets aside shares the rule's.
+type FileScope struct {
+	// Covers reports whether a finding located at uri is in one of the files.
+	Covers func(uri string) bool
 }
 
 // Where says where a tool recorded that it suppressed a finding: dismissed in GitHub's service for an
