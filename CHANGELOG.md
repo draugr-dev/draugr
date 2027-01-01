@@ -22,6 +22,8 @@ _Nothing yet._
 
 - **`minPriority` on a `github` publisher's report now narrows its upload, and `minPriority` or a `template` now changes a comment publisher's comment.** If your descriptor already sets a band for `github`, the next upload from the default branch resolves the alerts below it (https://github.com/draugr-dev/draugr/issues/2954).
 
+- **A run whose findings are all below `--min-priority`, or a publisher's `minPriority`, no longer says `No findings`.** The console, HTML, markdown, JUnit and pull-request comments say how many are hidden and at which band, and `--view actions` says it too (https://github.com/draugr-dev/draugr/issues/2984).
+
 - **`--report vex` names a vulnerability once, by its own id.** A finding from Grype was published as `CVE-2020-14343-pyyaml`, which no consumer matches, beside a statement for the CVE. Both are now one statement, with the least favorable status. Regenerate a VEX document you have shared.
 
 ### Security
