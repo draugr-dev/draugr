@@ -60,3 +60,24 @@ func TestAnImportedSuppressionNamesItsDocumentAndStatement(t *testing.T) {
 		}
 	}
 }
+
+// An imported claim about every version of a package says so beside the finding it excused, and one
+// about a single version has no such key.
+func TestAnImportedSuppressionSaysItCoversEveryVersion(t *testing.T) {
+	for _, every := range []bool{true, false} {
+		run := engine.Result{Controls: map[string]plugin.ControlResult{
+			"sca": {Control: "sca", Report: sarif.Report{Results: []sarif.Result{
+				{RuleID: "CVE-1", Level: sarif.LevelError, Priority: "P2", Suppression: &sarif.Suppression{
+					Kind: "external", Justification: "j", Origin: sarif.OriginVEX, EveryVersion: every,
+				}},
+			}}},
+		}}
+		var buf bytes.Buffer
+		if err := RenderJSON(&buf, saga.Release{Version: "1"}, run, sampleVerdict(), "P4"); err != nil {
+			t.Fatal(err)
+		}
+		if got := bytes.Contains(buf.Bytes(), []byte(`"everyVersion": true`)); got != every {
+			t.Errorf("everyVersion %v: report.json has it = %v\n%s", every, got, buf.String())
+		}
+	}
+}

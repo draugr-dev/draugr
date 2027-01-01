@@ -311,6 +311,7 @@ type Accepted struct {
 	Origin           string `json:"origin,omitempty" jsonschema:"saga (a rule in the descriptor), vex (a supplier's statement this project accepted), tool or scanner (an annotation in the source)"`
 	Author           string `json:"author,omitempty" jsonschema:"who made an imported VEX statement"`
 	Asserted         string `json:"asserted,omitempty" jsonschema:"when an imported VEX statement was made"`
+	EveryVersion     bool   `json:"everyVersion,omitempty" jsonschema:"an imported VEX statement names the package by a URL with no version, so it covers every version, later ones included"`
 	Source           string `json:"source,omitempty" jsonschema:"the descriptor, fragment or VEX document the decision was written in"`
 	Line             int    `json:"line,omitempty" jsonschema:"for a rule in the descriptor, the line in source it starts at; report.json carries that line's git history in descriptor.exclusions[].gitHistory"`
 	VEXStatus        string `json:"vexStatus,omitempty" jsonschema:"not_affected, affected or fixed; empty reads as affected"`
@@ -566,7 +567,7 @@ func acceptedFrom(res sarif.Result) Accepted {
 		RuleID: res.RuleID, Severity: string(res.Severity("")), RankedSeverity: string(res.RankedSeverity()),
 		Location:  locationOf(res),
 		Component: res.Component, Justification: s.Justification,
-		Expires: s.Expires, Origin: s.Origin, Author: s.Author, Asserted: s.Asserted, Source: s.Source,
+		Expires: s.Expires, Origin: s.Origin, Author: s.Author, Asserted: s.Asserted, EveryVersion: s.EveryVersion, Source: s.Source,
 		Line: s.Line, VEXStatus: s.VEXStatus, VEXJustification: s.VEXJustification,
 	}
 	if p := res.Package; p != nil {

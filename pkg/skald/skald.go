@@ -404,6 +404,8 @@ type suppressionNote struct {
 	Source      string `json:"source,omitempty"`
 	StatementID string `json:"statementId,omitempty"`
 	Digest      string `json:"digest,omitempty"`
+	// EveryVersion says an imported claim gave the package no version, and so covers every one.
+	EveryVersion bool `json:"everyVersion,omitempty"`
 	// Line is the line in Source a descriptor rule starts at. Source and Line match the rule's
 	// entry in descriptor.exclusions, which carries git's record of it.
 	Line int `json:"line,omitempty"`
@@ -1844,7 +1846,7 @@ func suppressionOf(res sarif.Result) *suppressionNote {
 	return &suppressionNote{
 		Justification: s.Justification, Origin: s.Origin,
 		Author: s.Author, Asserted: s.Asserted, Source: s.Source, StatementID: s.StatementID, Digest: s.Digest,
-		Line: s.Line,
+		EveryVersion: s.EveryVersion, Line: s.Line,
 	}
 }
 

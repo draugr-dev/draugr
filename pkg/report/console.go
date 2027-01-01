@@ -2985,12 +2985,20 @@ func lapses(expires string) string {
 // against their own inventory.
 func claimSummary(c vex.Claim) string {
 	if c.Unidentified {
-		return c.Vulnerability + " · names a package with no @id"
+		return c.Vulnerability + " · names no package URL"
 	}
-	if c.PURL == "" {
-		return c.Vulnerability
+	about := c.Vulnerability
+	if c.PURL != "" {
+		about += " · " + c.PURL
 	}
-	return c.Vulnerability + " · " + c.PURL
+	if c.NeedsVersion() {
+		return about + " · a fixed statement needs a version"
+	}
+	// A product's own IRI or a CPE is an id OpenVEX allows, and no finding is named by one.
+	if c.PURL != "" && !strings.HasPrefix(c.PURL, "pkg:") {
+		return about + " · not a package URL"
+	}
+	return about
 }
 
 // checkEnding says what ends an action that asks the reader to check something, when the check

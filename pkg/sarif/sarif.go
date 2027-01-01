@@ -464,6 +464,8 @@ type sarifSuppressionProperties struct {
 	// from, so a consumer can quote the one to its supplier and tell revisions of the other apart.
 	StatementID string `json:"statementId,omitempty"`
 	Digest      string `json:"digest,omitempty"`
+	// EveryVersion is an imported claim about every version of the package.
+	EveryVersion bool `json:"everyVersion,omitempty"`
 	// Line is the line in Source the exclusion starts at.
 	Line int `json:"line,omitempty"`
 	// VEXStatus and VEXJustification are what the exclusion declared the suppression means as a claim
@@ -600,12 +602,12 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 		if s := res.Suppression; s != nil {
 			sup := sarifSuppression{Kind: s.Kind, Justification: s.Justification}
 			if s.Expires != "" || s.Origin != "" || s.Author != "" || s.Asserted != "" || s.Source != "" ||
-				s.StatementID != "" || s.Digest != "" || s.Line != 0 ||
+				s.StatementID != "" || s.Digest != "" || s.EveryVersion || s.Line != 0 ||
 				s.VEXStatus != "" || s.VEXJustification != "" || s.Service != "" {
 				sup.Properties = &sarifSuppressionProperties{
 					Expires: s.Expires,
 					Origin:  s.Origin, Author: s.Author, Asserted: s.Asserted, Source: s.Source,
-					StatementID: s.StatementID, Digest: s.Digest, Line: s.Line,
+					StatementID: s.StatementID, Digest: s.Digest, EveryVersion: s.EveryVersion, Line: s.Line,
 					VEXStatus: s.VEXStatus, VEXJustification: s.VEXJustification, Service: s.Service,
 				}
 			}
@@ -839,7 +841,7 @@ func readSuppression(sups []sarifSuppression) *Suppression {
 	if p := first.Properties; p != nil {
 		sup.Expires = p.Expires
 		sup.Author, sup.Asserted, sup.Source, sup.Line = p.Author, p.Asserted, p.Source, p.Line
-		sup.StatementID, sup.Digest = p.StatementID, p.Digest
+		sup.StatementID, sup.Digest, sup.EveryVersion = p.StatementID, p.Digest, p.EveryVersion
 		sup.VEXStatus, sup.VEXJustification, sup.Service = p.VEXStatus, p.VEXJustification, p.Service
 		if p.Origin != "" {
 			// Draugr's own, read back as what it was written as.

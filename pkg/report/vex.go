@@ -217,6 +217,9 @@ func importedStatement(sup *sarif.Suppression) vexStatement {
 		claim += " (" + sup.VEXJustification + ")"
 	}
 	note := who + " asserts " + claim
+	if sup.EveryVersion {
+		note += " for every version of the package"
+	}
 	if sup.Source != "" {
 		note += " in " + sup.Source
 	}

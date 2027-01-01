@@ -1,8 +1,11 @@
 package vex
 
 import (
+	"slices"
 	"sort"
 	"strings"
+
+	"github.com/draugr-dev/draugr/pkg/saga"
 )
 
 // Claim is one supplier statement, resolved to the form a run can act on.
@@ -13,13 +16,16 @@ import (
 type Claim struct {
 	// Vulnerability is the identifier the statement is about, e.g. "CVE-2024-1234".
 	Vulnerability string
+	// aliases are the vulnerability's other names, joined, so that a Claim stays comparable.
+	aliases string
 	// PURL is the package the claim applies to, the subcomponent when the statement named one,
 	// otherwise the product itself. Empty when the statement named no product at all, in which case
 	// the claim applies to every finding for that vulnerability in the component that declared the
 	// source, and when Unidentified. See Index.
 	PURL string
-	// Unidentified marks a claim about a product or subcomponent that carries no @id. Which package
-	// it is about cannot be read, so it covers no finding and is reported as unmatched.
+	// Unidentified marks a claim about a product or subcomponent named by neither an @id nor a package
+	// URL. Which package it is about cannot be read, so it covers no finding and is reported as
+	// unmatched.
 	Unidentified bool
 	// Status is the claim: not_affected, affected, fixed, under_investigation.
 	Status string
@@ -64,6 +70,7 @@ func (d Document) Claims(source string) []Claim {
 		}
 		base := Claim{
 			Vulnerability: st.Vulnerability.Name,
+			aliases:       strings.Join(st.Vulnerability.Aliases, aliasSeparator),
 			Status:        st.Status,
 			Justification: st.Justification,
 			Statement:     prose(st),
@@ -78,19 +85,20 @@ func (d Document) Claims(source string) []Claim {
 		for _, p := range st.Products {
 			if len(p.Subcomponents) == 0 {
 				c := base
-				c.about(p.ID)
+				c.about(p.ID, p.Identifiers)
 				out = append(out, c)
 				continue
 			}
 			for _, sub := range p.Subcomponents {
 				c := base
-				c.about(sub.ID)
+				c.about(sub.ID, sub.Identifiers)
 				out = append(out, c)
 			}
 		}
 		// A statement with no products at all still says something about the vulnerability. Kept with
 		// an empty PURL, which Index treats as applying to any package, narrowed by the component that
-		// declared the source, which is the whole reason that scoping exists.
+		// declared the source, which is the whole reason that scoping exists. A `fixed` one is kept too,
+		// to be reported: see NeedsVersion.
 		if len(st.Products) == 0 {
 			out = append(out, base)
 		}
@@ -98,11 +106,76 @@ func (d Document) Claims(source string) []Claim {
 	return out
 }
 
-// about makes c a claim about the package id names. A subcomponent without an id never falls back
-// to its product: the statement says the claim is about something narrower.
-func (c *Claim) about(id string) {
+// about makes c a claim about the package a product or subcomponent names: by its id, or by the
+// package URL beside it where the id is absent or is not one. A subcomponent naming neither never
+// falls back to its product: the statement says the claim is about something narrower.
+func (c *Claim) about(id string, other Identifiers) {
 	c.PURL = normalizePURL(id)
+	if beside := normalizePURL(other.PURL); beside != "" && !isPURL(c.PURL) {
+		c.PURL = beside
+	}
 	c.Unidentified = c.PURL == ""
+}
+
+// aliasSeparator joins a claim's aliases. No identifier holds it.
+const aliasSeparator = "\x00"
+
+// names are every name the claim's vulnerability goes by, each once.
+func (c Claim) names() []string {
+	names := []string{c.Vulnerability}
+	for _, alias := range strings.Split(c.aliases, aliasSeparator) {
+		if alias != "" && !slices.Contains(names, alias) {
+			names = append(names, alias)
+		}
+	}
+	return names
+}
+
+// EveryVersion reports a claim about a package with no version, which covers each of its versions.
+func (c Claim) EveryVersion() bool {
+	_, version := splitVersion(c.PURL)
+	return isPURL(c.PURL) && version == "" && c.Status != saga.VEXFixed
+}
+
+// NeedsVersion reports a `fixed` claim about a package with no version, or about no package at all,
+// which covers nothing. OpenVEX defines the status as "these product versions contain a fix", and
+// without a version the claim does not say which do: read as all of them, it would excuse the release
+// that has the flaw.
+func (c Claim) NeedsVersion() bool {
+	if c.Status != saga.VEXFixed || c.Unidentified {
+		return false
+	}
+	_, version := splitVersion(c.PURL)
+	return c.PURL == "" || isPURL(c.PURL) && version == ""
+}
+
+// covers reports whether the claim names the package at purl, which is normalized: that version of
+// it, or any version where the claim gives none.
+func (c Claim) covers(purl string) bool {
+	if c.PURL == "" || purl == "" || c.NeedsVersion() {
+		return false
+	}
+	name, version := splitVersion(c.PURL)
+	gotName, gotVersion := splitVersion(purl)
+	return name == gotName && (version == gotVersion || c.EveryVersion())
+}
+
+func isPURL(s string) bool { return strings.HasPrefix(s, "pkg:") }
+
+// splitVersion cuts a normalized package URL into the package and its version, the version with the
+// `@` that starts it and empty where there is none.
+//
+// An npm scope opens with an `@` too, right after a slash, where a version never starts. It is
+// written both as it is and as %40, and the two are one package.
+func splitVersion(purl string) (name, version string) {
+	name = purl
+	if i := strings.LastIndex(purl, "@"); i > 0 && purl[i-1] != '/' {
+		name, version = purl[:i], purl[i:]
+	}
+	if isPURL(name) {
+		name = strings.ReplaceAll(name, "/%40", "/@")
+	}
+	return name, version
 }
 
 // prose picks the human-readable half of a statement.
@@ -155,41 +228,38 @@ func normalizePURL(id string) string {
 // findings. That is the failure that turns one vendor's assurance into a silent suppression
 // somewhere nobody was looking.
 type Index struct {
-	// byVulnPURL is keyed on vulnerability + normalized purl; byVuln holds the claims that named
-	// no package and so apply to any finding for that vulnerability in this component.
-	byVulnPURL map[string]Claim
-	byVuln     map[string]Claim
-	// unidentified holds the claims whose package cannot be read. Each once, because a statement may
-	// list several such products and is one line to report.
-	unidentified map[Claim]bool
+	// claims are the distinct claims, in the order given.
+	claims []Claim
+	// byName lists the claims about a vulnerability under each name it goes by.
+	byName map[string][]Claim
 	// count is how many claims went in, before conflicts were resolved.
 	count int
 }
 
-// NewIndex builds a lookup from claims, resolving conflicts by conceded exposure.
+// NewIndex builds a lookup from claims. Each claim is held once, because a statement may list
+// several products no package can be read from and is one line to report.
 func NewIndex(claims []Claim) *Index {
-	ix := &Index{byVulnPURL: map[string]Claim{}, byVuln: map[string]Claim{},
-		unidentified: map[Claim]bool{}, count: len(claims)}
+	ix := &Index{byName: map[string][]Claim{}, count: len(claims)}
+	seen := map[Claim]bool{}
 	for _, c := range claims {
-		if c.Unidentified {
-			ix.unidentified[c] = true
+		if seen[c] {
 			continue
 		}
-		if c.PURL == "" {
-			keepStronger(ix.byVuln, c.Vulnerability, c)
-			continue
+		seen[c] = true
+		ix.claims = append(ix.claims, c)
+		for _, name := range c.names() {
+			ix.byName[name] = append(ix.byName[name], c)
 		}
-		keepStronger(ix.byVulnPURL, c.Vulnerability+"\x00"+c.PURL, c)
 	}
 	return ix
 }
 
-// keepStronger stores c unless what is already there concedes more exposure.
-func keepStronger(m map[string]Claim, key string, c Claim) {
-	if prev, seen := m[key]; seen && statusRank[prev.Status] >= statusRank[c.Status] {
-		return
+// stronger is the claim of the two that concedes more exposure, and a where they concede the same.
+func stronger(a, b Claim) Claim {
+	if statusRank[b.Status] > statusRank[a.Status] {
+		return b
 	}
-	m[key] = c
+	return a
 }
 
 // Count is how many claims this index was built from.
@@ -197,25 +267,41 @@ func (ix *Index) Count() int { return ix.count }
 
 // Lookup finds the claim covering a finding, if there is one.
 //
-// A claim naming the package beats one that named no package: the specific statement is the one
-// the supplier thought about.
+// Several can: one for the exact version, one for every version, and one under each of the
+// vulnerability's names. The one conceding the most exposure decides, whichever form it takes, and
+// the first of those that concede the same. A claim naming the package beats one that named no
+// package: the specific statement is the one the supplier thought about.
 //
-// The key it matched on comes back with it, and has to, because the two maps are keyed
-// differently. A caller that reconstructed the key from the finding would record the wrong one
-// every time a lookup fell through to a package-less claim, and Unmatched would then report a
-// claim that had in fact been applied, a supplier told their correct statement was ignored.
-func (ix *Index) Lookup(vulnerability, purl string) (claim Claim, key string, ok bool) {
+// Every claim that covers the finding comes back with it, for Unmatched. One that lost to another was
+// still read and still matched, and reporting it as unmatched would tell a supplier their correct
+// statement was ignored.
+func (ix *Index) Lookup(vulnerability, purl string) (claim Claim, covering []Claim, ok bool) {
 	if ix == nil || vulnerability == "" {
-		return Claim{}, "", false
+		return Claim{}, nil, false
 	}
-	if purl != "" {
-		k := vulnerability + "\x00" + normalizePURL(purl)
-		if c, found := ix.byVulnPURL[k]; found {
-			return c, k, true
+	purl = normalizePURL(purl)
+	var named, blanket []Claim
+	for _, c := range ix.byName[vulnerability] {
+		switch {
+		case c.covers(purl):
+			named = append(named, c)
+		case c.PURL == "" && !c.Unidentified && !c.NeedsVersion():
+			blanket = append(blanket, c)
 		}
 	}
-	c, found := ix.byVuln[vulnerability]
-	return c, vulnerability, found
+	covering = slices.Concat(named, blanket)
+	if len(covering) == 0 {
+		return Claim{}, nil, false
+	}
+	deciding := named
+	if len(named) == 0 {
+		deciding = blanket
+	}
+	claim = deciding[0]
+	for _, c := range deciding[1:] {
+		claim = stronger(claim, c)
+	}
+	return claim, covering, true
 }
 
 // Unmatched names the claims nothing in the run matched, sorted.
@@ -224,25 +310,17 @@ func (ix *Index) Lookup(vulnerability, purl string) (claim Claim, key string, ok
 // working, the same argument the descriptor's own exclusions are held to. Usually it means the
 // supplier and the scanner disagree about how a package is named, which is a real finding about
 // the document rather than a quiet no-op.
-func (ix *Index) Unmatched(used map[string]bool) []Claim {
+func (ix *Index) Unmatched(used map[Claim]bool) []Claim {
 	if ix == nil {
 		return nil
 	}
 	var out []Claim
-	for key, c := range ix.byVulnPURL {
-		if !used[key] {
+	for _, c := range ix.claims {
+		if !used[c] {
 			out = append(out, c)
 		}
 	}
-	for c := range ix.unidentified {
-		out = append(out, c)
-	}
-	for vuln, c := range ix.byVuln {
-		if !used[vuln] {
-			out = append(out, c)
-		}
-	}
-	sort.Slice(out, func(i, j int) bool {
+	sort.SliceStable(out, func(i, j int) bool {
 		if out[i].Vulnerability != out[j].Vulnerability {
 			return out[i].Vulnerability < out[j].Vulnerability
 		}

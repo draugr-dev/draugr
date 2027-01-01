@@ -65,6 +65,7 @@ func TestEveryResultFieldSurvivesResultsSARIF(t *testing.T) {
 func TestEachSuppressionFieldSurvivesResultsSARIFAlone(t *testing.T) {
 	for name, sup := range map[string]Suppression{
 		"statement":         {Kind: "external", Justification: "j", StatementID: "stmt-1"},
+		"every version":     {Kind: "external", Justification: "j", EveryVersion: true},
 		"digest":            {Kind: "external", Justification: "j", Digest: "sha256:abc"},
 		"vex status":        {Kind: "external", Justification: "j", VEXStatus: "not_affected"},
 		"vex justification": {Kind: "external", Justification: "j", VEXJustification: "component_not_present"},

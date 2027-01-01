@@ -2706,7 +2706,7 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 	// was looking, so the index a finding is asked about is built from what its own component
 	// declared, plus whatever the project declared for everything.
 	indexes := map[string]*vex.Index{}
-	used := map[string]map[string]bool{}
+	used := map[string]map[vex.Claim]bool{}
 	applied := map[string]int{} // by document location, for provenance
 
 	indexFor := func(component string) *vex.Index {
@@ -2722,7 +2722,7 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 		}
 		ix := vex.NewIndex(claims)
 		indexes[component] = ix
-		used[component] = map[string]bool{}
+		used[component] = map[vex.Claim]bool{}
 		return ix
 	}
 
@@ -2742,14 +2742,16 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 			if vuln == "" {
 				vuln = res.RuleID
 			}
-			claim, key, ok := ix.Lookup(vuln, purl)
+			claim, covering, ok := ix.Lookup(vuln, purl)
 			if !ok {
 				continue
 			}
 			// Recorded as used whatever the status, because a claim that matched a finding was read and
 			// acted on. Reporting `affected` as unmatched would tell a supplier their correct statement was
 			// ignored.
-			used[res.Component][key] = true
+			for _, c := range covering {
+				used[res.Component][c] = true
+			}
 			// This project already decided on the finding, and its own reason stands. Asked after the claim
 			// is recorded: a statement that names an excluded finding correctly is not one that lined up
 			// with nothing, and listing it sends the reader to look for a naming mismatch.
@@ -2764,6 +2766,7 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 				Asserted:         claim.Timestamp,
 				Source:           claim.Source,
 				StatementID:      claim.StatementID,
+				EveryVersion:     claim.EveryVersion(),
 				Digest:           claim.Digest,
 				VEXStatus:        claim.Status,
 				VEXJustification: claim.Justification,

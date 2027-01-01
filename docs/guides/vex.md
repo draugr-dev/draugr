@@ -249,6 +249,37 @@ lives. Use `url` or `repository` there rather than `path`: a fragment travels be
 and a relative path resolved against whoever ran the scan is one that works on a laptop and misses in
 CI.
 
+### What a statement covers
+
+A statement covers a finding when both of these match:
+
+- **The vulnerability**: its `name` or one of its `aliases` is the id the finding is reported under.
+  The finding's other ids are not compared, so a statement that names only a CVE does not cover a
+  finding reported under a GHSA id.
+- **The package**: the package URL in `@id`, or in `identifiers.purl` where `@id` is absent or is not a
+  package URL. Where a product lists subcomponents, theirs are read and the product's is not. A
+  product with no subcomponents is read as the package itself, so a statement that names only the
+  supplier's image or application covers none of the libraries inside it. Ask the supplier to list
+  the library under `subcomponents`.
+
+Qualifiers such as `?arch=amd64` and subpaths are ignored. The name and version are compared as
+written, capitals included: `pkg:pypi/Urllib3` does not cover `urllib3`.
+
+| Package URL in the statement | Covers |
+|---|---|
+| `pkg:pypi/urllib3@1.24.1` | That version |
+| `pkg:pypi/urllib3` | Every version, including ones released after the statement was made |
+| `pkg:pypi/urllib3`, status `fixed` | Nothing. `fixed` says which versions hold the fix, so it needs one |
+| None, such as a product named only by CPE | Nothing |
+| The statement lists no products | Every package in the components its source applies to |
+| The statement lists no products, status `fixed` | Nothing. It names no version that holds the fix |
+
+A finding excused by a package URL with no version says so: `everyVersion` in `report.json`, and `VEX
+(covers every version)` in the HTML report. Under **Unmatched**, a `fixed` statement with no version
+or no products reads `a fixed statement needs a version`, an `@id` that is not a package URL, with none in
+`identifiers.purl`, reads `not a package URL`, and a product with neither field reads `names no
+package URL`.
+
 ### What a claim can and cannot do
 
 **Only `not_affected` and `fixed` suppress.** A supplier telling you that you *are* affected is
@@ -258,9 +289,10 @@ worth reporting and must never be the reason a finding stops counting.
 stands. A supplier's claim is additional evidence, not an override, and the reason whose author you
 can ask about is the more useful one to keep.
 
-**Contradictions resolve toward exposure.** If two statements disagree about one package, the one
-conceding *more* exposure wins. Believing the safer of two contradictory claims is how a tool
-talks somebody into shipping something.
+**Contradictions resolve toward exposure.** If two statements disagree about one finding, the one
+conceding *more* exposure wins, whether it names the exact version or every version, under any of the
+vulnerability's names. A statement naming the package beats one that lists no products. Believing the
+safer of two contradictory claims is how a tool talks somebody into shipping something.
 
 **Nothing is silent.** The console names what was excused and by whom:
 
@@ -278,19 +310,13 @@ ACCEPTED
 
 A statement that matched nothing gets a block of its own, because a document doing nothing looks
 exactly like one that is working, and it is named by the vulnerability and package that did not line
-up rather than counted. Usually the supplier and the scanner name the same package differently, and
-the two names side by side are what shows it:
+up rather than counted. Compare it with the package and version on the finding: usually the statement
+names another version, or spells the package differently.
 
 ```console
 UNMATCHED
-  VEX  CVE-2023-45803 · pkg:pypi/urllib3
+  VEX  CVE-2023-45803 · pkg:pypi/urllib3@1.26.17
 ```
-
-A statement covers only the packages its `@id`s name: the subcomponents' where a product lists them,
-and the product's otherwise. A subcomponent, or a product without subcomponents, that has no `@id`
-covers nothing, even with `identifiers.purl` set, and is listed as `CVE-2023-45803 · names a package
-with no @id`. Ask the supplier to put the package URL in `@id`. A statement that lists no products
-covers every package in the components its source applies to.
 
 Run without `--controls` or `--components` to check every statement. **Unmatched** lists a
 statement only when everything it could match was scanned:

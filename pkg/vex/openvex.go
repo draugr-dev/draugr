@@ -81,6 +81,8 @@ type Statement struct {
 // has not revised their tooling is exactly the supplier whose claims are hardest to get hold of.
 type Vulnerability struct {
 	Name string `json:"name"`
+	// Aliases are the other names the same flaw is known under, such as the GHSA id of a CVE.
+	Aliases []string `json:"aliases,omitempty"`
 }
 
 // UnmarshalJSON accepts both the object form and the bare string of OpenVEX 0.1.0.
@@ -107,12 +109,20 @@ func (v *Vulnerability) UnmarshalJSON(data []byte) error {
 // found. Matching only on the product would miss every such statement, which is most of them.
 type Product struct {
 	ID            string         `json:"@id"`
+	Identifiers   Identifiers    `json:"identifiers"`
 	Subcomponents []Subcomponent `json:"subcomponents,omitempty"`
 }
 
 // Subcomponent is a component inside a product, identified the same way.
 type Subcomponent struct {
-	ID string `json:"@id"`
+	ID          string      `json:"@id"`
+	Identifiers Identifiers `json:"identifiers"`
+}
+
+// Identifiers are the other ways a document names a product or subcomponent. Only the package URL is
+// read: a finding carries one, and has no CPE or file hash to compare.
+type Identifiers struct {
+	PURL string `json:"purl,omitempty"`
 }
 
 // Load reads an OpenVEX document from a file.

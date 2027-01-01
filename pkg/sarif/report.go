@@ -1094,6 +1094,9 @@ type Suppression struct {
 	// StatementID is, for an imported claim, the statement's id within its VEX document, where the
 	// supplier gave one. Empty for a descriptor rule, and for a statement with no id.
 	StatementID string `json:"statementId,omitempty"`
+	// EveryVersion is set for an imported claim that names the package with no version, which covers
+	// every version of it, including any released after the claim was made.
+	EveryVersion bool `json:"everyVersion,omitempty"`
 	// Digest is, for an imported claim, the sha256 of the VEX document as read, so a reader can tell
 	// which revision of a document excused the finding. Empty for a descriptor rule.
 	Digest string `json:"digest,omitempty"`
