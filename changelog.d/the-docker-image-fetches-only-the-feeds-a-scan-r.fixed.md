@@ -1,0 +1,1 @@
+- **The Docker image fetches only the feeds a scan reads.** A network that cannot reach a feed's host no longer stops a scan that does not read it. Build the image again with `--no-cache` to get this. Where the image cannot tell which feeds are read, it fetches KEV, EPSS and the Go database, and says why.
