@@ -400,6 +400,46 @@ had in `base` (`fromPriority`), which way it went (`direction`) and what changed
 with its `input`, the `from` and `to` values the scans recorded and the console's `text`), counted
 in the summary's `reranked`, `raised` and `lowered`.
 
+### Known flaws in more files
+
+A pull request can add a dependency with a known flaw to one lockfile while another in the same
+component, such as an example app's, already holds it. Within a component that flaw is one finding
+however many files hold it, so a second copy that ranks no higher is not new and passes the gate. The
+`IN MORE FILES` table names the file it was added to:
+
+```console
+$ draugr diff out-base/results.sarif out-head/results.sarif --fail-on-new P3
+DRAUGR DIFF  pass  2 unchanged
+
+ unchanged  0 P1 2 P2 0 P3 0 P4
+
+Gate: fails on any P3 this change introduces.
+
+Nothing is new or fixed.
+
+IN MORE FILES  2 findings, by priority
+  The base already has each of these in another file, so none is new.
+
+  Priority  Severity  Rule            Package       Added in
+  P2        medium    CVE-2020-11022  jquery 3.4.1  package-lock.json
+            already in examples/package-lock.json
+  P2        medium    CVE-2020-11023  jquery 3.4.1  package-lock.json
+            already in examples/package-lock.json
+
+TRY
+  --view compact     one line each, to see how much there is
+  --format markdown  the comment a pull request gets
+```
+
+An added copy at a higher band or severity than every copy `base` counted is
+[**new**](#reranked-findings) instead, and the gate reads it. Renaming a lockfile adds no row, since
+the flaw is in as many files as before. Renaming the file a finding is listed under still reads as
+[new and fixed](#what-counts-as-the-same-finding), and a gate on new findings reads it.
+
+`--top` caps the rows, `--view compact` drops the line naming the files that already had the flaw,
+and `--view verdict` leaves the table out. `--format markdown` carries the table under `### In more files`. `--format json` lists each
+finding under `inMoreFiles`, with every file in `addedFiles` and `baseFiles`.
+
 ### Where the base comes from
 
 | | How | What it costs |

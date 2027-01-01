@@ -59,6 +59,7 @@ func (r Result) ownExclusions(rules []saga.ExcludeRule) (Result, []sarif.Result)
 	listed := again(apart)
 	r.New, r.Fixed, r.Unchanged, r.Accepted, r.Unaccepted = listed.New, listed.Fixed, listed.Unchanged, listed.Accepted, listed.Unaccepted
 	r.Moved, r.Objects, r.arrived, r.headResults = listed.Moved, listed.Objects, listed.arrived, apart
+	r.InMoreFiles = listed.InMoreFiles
 	return r, excused
 }
 
