@@ -349,6 +349,10 @@ config:
       trustRoot: .draugr/sigstore-root.json
 ```
 
+With `trustRoot` set, a scan fetches no trust root. It still asks the transparency log about a
+signature with no inclusion proof, and `--offline` stops that: the image is then reported as not
+checked.
+
 Produce the file on a machine with a network (`cosign initialize` populates `~/.sigstore`) and
 carry it across. Without it, a runner that cannot reach the log reports an error rather than a
 pass: a check that could not run has not passed.

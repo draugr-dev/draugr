@@ -1,0 +1,1 @@
+- **`draugr doctor` fails on an effect nobody accepted.** It lists what the descriptor's scan does besides reading, and fails where the scan would refuse a scanner because its `mutate` or `privilege` effect is not in `config.allowEffects`. Pass doctor the `--allow-effects` you pass to the scan.

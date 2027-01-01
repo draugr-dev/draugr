@@ -2107,7 +2107,9 @@ With a descriptor, it **exits non-zero** when:
 - a required tool is missing, has no data, or cannot write where it keeps its data;
 - a [feed](#draugr-feeds-status) the scan would fail without is missing from the cache, or is a
   `govulndb` copy that is too old or fails its checks;
-- a target check fails;
+- a target check fails, or a Sigstore `trustRoot` file the scan verifies against is missing or is not
+  one;
+- the scan would refuse a scanner because nobody accepted its [effects](#effects);
 - under `--policy`, the organization's [policy](#policy) would refuse or fail the scan;
 - a `draugr-api` publisher has an endpoint with neither a token nor a
   [login](#draugr-login-server), or a token without an endpoint, or a `tokenEnv` that
@@ -2246,7 +2248,8 @@ image       python:3.8-slim                                     ✓ in the local
 image       ghcr.io/acme/api:2.1                                ✗ 403 forbidden, no credential for ghcr.io
 ```
 
-The scope flags `draugr scan` takes narrow the target checks to the components and controls they
+The scope flags `draugr scan` takes narrow the target checks, the trust root
+check and the [effects](#effects) to the components and controls they
 select; the tool, network and data lists still cover the whole descriptor, and without a descriptor
 the flags do nothing. `--offline` skips every check that needs the network and marks each
 `not checked: --offline`, while a local repository and the local Docker daemon are still checked.
@@ -2296,6 +2299,25 @@ POLICY  payments · version 7 · https://draugr.example
 A login that has expired, been revoked, or lacks the `check` scope leaves the policy not checked,
 and the reason names the `draugr login` command to run. So does a descriptor with no `project:`, a
 project your token cannot reach, and one you hold no role in, each named in the reason.
+
+### Effects
+
+Given a descriptor, doctor lists what its scanners do besides reading, and whether each
+[effect](../trust-and-operations/what-a-scan-does.md) that needs accepting has been:
+
+```console
+$ draugr doctor draugr.saga.yaml
+EFFECTS  (what this scan's scanners do besides reading)
+  Scanner         Effect     Consent         What happens
+  kube-bench-job  mutate     ✗ not accepted  creates a short-lived Job in the cluster and deletes it when the scan finishes
+  kube-bench-job  privilege  ✗ not accepted  that Job runs with hostPID and mounts host paths read-only, which is what reading a node's kubelet and control-plane configuration requires
+draugr: the scan would not run kube-bench-job without accepting mutate and privilege: add mutate and privilege to config.allowEffects in your Saga, or to --allow-effects here and on the scan
+```
+
+A scanner with an effect marked `✗` would not run, so doctor exits non-zero. Accept it in
+[`config.allowEffects`](saga-schema.md#configalloweffects), or pass the `--allow-effects` you pass to
+the scan. `--json` carries the list under `effects`, each with `scanner`, `kind`, `detail` and, where
+it needs accepting, `consent`, which is `accepted` or `refused`.
 
 ### Network
 
@@ -2360,6 +2382,7 @@ The list is **reported, not failed**, unless `--fail-on-uncovered` is passed or
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--json` | `false` | Emit the report as JSON instead of tables. A tool not at the version Draugr tests carries `testedVersion`; a tool not at its configured pin carries `pinnedVersion` and `pinnedIn`, the file that pins it, in its place. `govulncheck` carries `buildGo`, the Go it was built with, and `testedGo` where that Go is older than the one Draugr builds it with |
+| `--allow-effects` | - | Count these scanner effects as accepted, as the same flag on [`draugr scan`](#scanners-that-do-more-than-read) does |
 | `--fail-on-uncovered` | `false` | Exit non-zero when the descriptor declares a surface no enabled control looks at. Also the behavior when [`config.gate.failOnCaveats`](saga-schema.md#configgate) lists `not-checked` |
 | `--strict` | `false` | Exit non-zero when a tool is not at its configured pin, or not the version Draugr tests where it has none, or is a `govulncheck` built with an older Go than Draugr builds it with, with or without a descriptor. With one, a missing tool's message comes first |
 | `--policy` | `false` | Ask the `draugr-api` server for the organization's policy, sending the token. Exit non-zero when it could not be checked, as well as when a scan would be refused or fail by it |
