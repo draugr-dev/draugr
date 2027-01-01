@@ -37,6 +37,26 @@ func TestAnUnexpectedSignerRowNamesTheIdentityByTheSignersKeys(t *testing.T) {
 	}
 }
 
+// An image no signer covers: the identity that signed it is what the reader declares a signer from.
+func TestAnUncoveredImagesRowNamesTheIdentityThatSignedIt(t *testing.T) {
+	f := finding{priority: "P1", severity: "high", ruleID: "provenance-not-covered",
+		message: "No signer covers this image, which is signed by chainguard-images/images/.github/workflows/release.yaml@refs/heads/main."}
+	for width, want := range map[int]string{
+		120: "      repository chainguard-images/images · workflow .github/workflows/release.yaml · ref refs/heads/main\n",
+		80:  "      repository chainguard-images/images · workflow release.yaml · ref main\n",
+	} {
+		var b bytes.Buffer
+		writeBlockHead(&b, tui.Plain(), f, width)
+		if got := b.String(); !strings.Contains(got, want) {
+			t.Errorf("at %d columns:\n%s\nwant %q", width, got, want)
+		}
+	}
+	unsigned := finding{ruleID: "provenance-not-covered", message: "No signer covers this image and it carries no signature in the registry."}
+	if who, ok := uncoveredSigner(unsigned); ok {
+		t.Errorf("an unsigned image is read as signed by %q", who)
+	}
+}
+
 // An identity that is not a GitHub workflow's is printed as it is, and a message in another form,
 // such as Notation's, keeps the row it always had.
 func TestOtherSignersKeepTheirOwnWords(t *testing.T) {

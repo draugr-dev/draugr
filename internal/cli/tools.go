@@ -30,7 +30,8 @@ func newToolsCommand() *cobra.Command {
 		Use:   "tools",
 		Short: "Manage the external scanner tools Draugr uses",
 		Long: "Provision and inspect the external scanners (trivy, gitleaks, …) Draugr runs.\n\n" +
-			"Installs are opt-in and checksum-verified. A scan never downloads anything.",
+			"Installs are opt-in and checksum-verified. A scan never installs or updates a tool. The\n" +
+			"scanners still fetch their rules and vulnerability data, unless --offline is set.",
 	}
 	cmd.AddCommand(newToolsInstallCommand())
 	cmd.AddCommand(newToolsUninstallCommand())

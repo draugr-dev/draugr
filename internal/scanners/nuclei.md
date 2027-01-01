@@ -202,8 +202,8 @@ write to the endpoint. `put-method-enabled` uploads a file with `PUT` and checks
 `intrusive` to `-etags`, so a default `dast` run skips them. `intrusive: true` does not widen
 [what a scan reaches](#reach).
 
-`intrusive: true` runs them. The job then declares the `mutate` effect, and the run stops before
-any request unless the descriptor accepts it:
+`intrusive: true` runs them. The job then declares the `mutate` effect. Unless the run accepts
+it, that job never starts. The other jobs still run, and the run fails:
 
 ```yaml
 config:
@@ -249,7 +249,7 @@ first runs the default templates at the URL, as a host without one does. The sec
 document with `-dast`, which sends injection payloads into every parameter of every operation the
 document keeps and requests each operation. A `GET` that changes state, such as one that resets a
 database, runs like any other, and `methods` limits which operations run, not what is sent. The job
-declares the `mutate` effect, and the run stops before any request unless the descriptor accepts it:
+declares the `mutate` effect. Unless the run accepts it, neither of the host's two runs starts, and the run fails:
 
 ```yaml
 config:

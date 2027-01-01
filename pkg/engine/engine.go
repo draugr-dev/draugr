@@ -559,8 +559,8 @@ func (e *Engine) validateConfigs(label string, jobs []plugin.ScanJob, permitted 
 
 // consentFor refuses a scanner whose declared effects have not been accepted.
 //
-// Checked while planning, so a run that is not permitted to do what it would do stops before it
-// checks out a repository or reaches a cluster. And the message says what the scanner would have
+// Checked while planning, so a job that is not permitted to do what it would do never starts:
+// it checks out no repository and reaches no cluster. And the message says what the scanner would have
 // done rather than only that it was blocked, because a refusal nobody can act on is its own kind
 // of dead end.
 func consentFor(info plugin.ScannerInfo, allowed map[plugin.EffectKind]bool) error {

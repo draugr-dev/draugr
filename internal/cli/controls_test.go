@@ -30,6 +30,11 @@ func TestRunControls(t *testing.T) {
 	if !strings.Contains(s, "gosec*") || !strings.Contains(s, "opt-in scanner") {
 		t.Errorf("expected gosec marked opt-in with a footnote\n%s", s)
 	}
+	// The key a descriptor takes is not the scanner's name where that has a hyphen.
+	_, footnote, _ := strings.Cut(s, "a name with a hyphen is camelCase: ")
+	if line, _, _ := strings.Cut(footnote, "\n"); !strings.Contains(line, "mendSca") || strings.Contains(line, "gosec") {
+		t.Errorf("the footnote lists %q; want the keys that differ from their scanner's name", line)
+	}
 }
 
 func TestControlsCommandViaCobra(t *testing.T) {

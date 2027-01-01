@@ -82,6 +82,7 @@ func runControls(w io.Writer, reg *engine.Registry, showOptions bool, only strin
 	_, _ = fmt.Fprintln(w, col.Paint(tui.StyleMuted, "CONTROLS"))
 	t := tui.NewTable(col, headers...)
 	optIn, analyzer := false, false
+	var camel []string // the keys of the opt-in scanners whose name is not their key
 	for _, ctrl := range reg.Controllers() {
 		info := ctrl.Info()
 		if only != "" && info.Name != only {
@@ -99,6 +100,9 @@ func runControls(w io.Writer, reg *engine.Registry, showOptions bool, only strin
 			case s.optIn:
 				names = append(names, s.name+"*")
 				optIn = true
+				if key := controllers.ScannerConfigKey(s.name); key != s.name && !slices.Contains(camel, key) {
+					camel = append(camel, key)
+				}
 			default:
 				names = append(names, s.name)
 			}
@@ -124,6 +128,10 @@ func runControls(w io.Writer, reg *engine.Registry, showOptions bool, only strin
 	if optIn {
 		_, _ = fmt.Fprintln(w, "\n"+col.Paint(tui.StyleMuted,
 			"* opt-in scanner. Enable with config.controls.<control>.<scanner>.enabled: true in the Saga."))
+		if len(camel) > 0 {
+			_, _ = fmt.Fprintln(w, col.Paint(tui.StyleMuted,
+				"  As a key, a name with a hyphen is camelCase: "+strings.Join(camel, ", ")+"."))
+		}
 	}
 	if analyzer {
 		_, _ = fmt.Fprintln(w, col.Paint(tui.StyleMuted,
@@ -215,7 +223,11 @@ func writeScannerOptions(w io.Writer, col tui.Painter, reg *engine.Registry, onl
 			continue
 		}
 		opts := plugin.Options(info.ConfigSchema)
-		_, _ = fmt.Fprintln(w, "\n  "+col.Paint(tui.StyleAccent, info.Name))
+		heading := col.Paint(tui.StyleAccent, info.Name)
+		if key := controllers.ScannerConfigKey(info.Name); key != info.Name {
+			heading += col.Paint(tui.StyleMuted, " · key "+key)
+		}
+		_, _ = fmt.Fprintln(w, "\n  "+heading)
 		if len(opts) == 0 {
 			_, _ = fmt.Fprintln(w, "    "+col.Paint(tui.StyleMuted,
 				"no options, configured by choosing it; any other key is an error"))

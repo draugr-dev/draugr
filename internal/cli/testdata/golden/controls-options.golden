@@ -37,6 +37,7 @@ Draugr executes third-party tools rather than bundling them, so each stays under
 license. `draugr tools list` shows which are installed and where.
 
 * opt-in scanner. Enable with config.controls.<control>.<scanner>.enabled: true in the Saga.
+  As a key, a name with a hyphen is camelCase: kubeBench, kubeBenchJob, mendLicenses, grypeFs, mendSca, osvScanner.
 † reachability analyzer. Enable with config.reachability.analyzers: [<scanner>] in the Saga.
 
 EFFECTS  (scanners that do more than read)
@@ -70,13 +71,13 @@ What each scanner accepts in its Saga block:
   cosign
     no options, configured by choosing it; any other key is an error
 
-  draugr-headers
+  draugr-headers · key draugrHeaders
     no options, configured by choosing it; any other key is an error
 
-  draugr-k8s-policies
+  draugr-k8s-policies · key draugrK8sPolicies
     no options, configured by choosing it; any other key is an error
 
-  draugr-tls
+  draugr-tls · key draugrTls
     Option           Type     What it does
     expiryErrorDays  integer  Report an error when the certificate expires within this many days. Defaults to 14.
     expiryWarnDays   integer  Report a warning when the certificate expires within this many days. Defaults to 30. Lower it for endpoints with automated renewal so the gate only fires when renewal has failed.
@@ -99,19 +100,19 @@ What each scanner accepts in its Saga block:
     Option  Type     What it does
     byCve   boolean  Report a finding under its CVE rather than the advisory ID the source used, where a CVE exists. On by default. Turn it off to see the advisory identifier Grype matched on.
 
-  grype-fs
+  grype-fs · key grypeFs
     Option  Type     What it does
     byCve   boolean  Report a finding under its CVE rather than the advisory ID the source used, where a CVE exists. On by default. Turn it off to see the advisory identifier Grype matched on.
 
   kics
     no options, configured by choosing it; any other key is an error
 
-  kube-bench
+  kube-bench · key kubeBench
     Option     Type    What it does
     configDir  string  Path to kube-bench's cfg/ tree of benchmark definitions. Needed when the binary is on PATH and its cfg lives beside it rather than in /etc/kube-bench/cfg.
     targets    string  Comma-separated kube-bench targets to run, e.g. "master,node". Defaults to policies, the section a scan from outside the control plane can answer.
 
-  kube-bench-job
+  kube-bench-job · key kubeBenchJob
     Option        Type    What it does
     image         string  kube-bench image the Job runs. Pin it to a digest for a reproducible benchmark, and to an internal mirror where the cluster cannot reach a public registry.
     namespace     string  Namespace to create the Job in. It must already exist; Draugr does not create namespaces.
@@ -119,7 +120,7 @@ What each scanner accepts in its Saga block:
     targets       string  Comma-separated kube-bench targets to run, e.g. "master,node".
     timeout       string  How long to wait for the Job to finish, e.g. "5m".
 
-  mend-licenses
+  mend-licenses · key mendLicenses
     Option                   Type    What it does
     productToken (required)  string  The Mend product this component reports into. Required. It identifies a product and grants no access, so it belongs in the descriptor rather than the environment.
     deny                     array   SPDX identifiers that fail the gate, e.g. ["AGPL-3.0-only", "SSPL-1.0"]. "unknown" matches any license the scanner could not identify.
@@ -128,7 +129,7 @@ What each scanner accepts in its Saga block:
     settings                 object  Unified Agent configuration keys, passed through verbatim. The agent runs over a checkout already restricted to the component's paths and ignore.
     warn                     array   SPDX identifiers reported as warnings rather than failures, e.g. ["GPL-3.0-only"]. "unknown" matches any license the scanner could not identify.
 
-  mend-sca
+  mend-sca · key mendSca
     Option                   Type    What it does
     productToken (required)  string  The Mend product this component reports into. Required. It identifies a product and grants no access, so it belongs in the descriptor rather than the environment.
     project                  string  Prefix for each Mend project name, <project>-<repository>. Each repository reports into its own project, suffixed with the paths and an 8-character hash when the component sets paths or ignore. Unset, names start at the repository.
@@ -150,7 +151,7 @@ What each scanner accepts in its Saga block:
     templates    array    Template files or directories to run instead of the community set, relative to where Draugr runs. Tag exclusions apply to them too, so a template of yours that writes to the endpoint should carry the intrusive tag. They run as written, including any that connect to another port or host.
     timeout      string   How long to wait for each response, in whole seconds, e.g. "30s". 1s to 10m.
 
-  osv-scanner
+  osv-scanner · key osvScanner
     no options, configured by choosing it; any other key is an error
 
   prowler
@@ -170,12 +171,12 @@ What each scanner accepts in its Saga block:
     dbRepository  array  OCI repositories to pull the vulnerability database from, in priority order. Point it at an internal mirror where the runner cannot reach a public registry.
     pkgTypes      array  Which package types to analyze. Defaults to both. Narrow it to ["library"] when the OS layer is somebody else's responsibility, a base image maintained by a platform team, so the report covers what this component controls. One of: os, library.
 
-  trivy-config
+  trivy-config · key trivyConfig
     Option      Type   What it does
     checks      array  Paths to Rego check files, or directories of them, relative to where Draugr runs. Adds your own misconfiguration rules to Trivy's built-in ones. Without namespaces, every check must declare a package, and the package's first name is the namespace it runs under.
     namespaces  array  Top-level Rego package names whose checks Trivy evaluates, e.g. ["user"] for package user.tags. Unset, Draugr derives the list from the package lines in checks; set, only the listed namespaces run.
 
-  trivy-fs
+  trivy-fs · key trivyFs
     Option             Type     What it does
     dbRepository       array    OCI repositories to pull the vulnerability database from, in priority order. Point it at an internal mirror where the runner cannot reach a public registry.
     detectionPriority  string   How Trivy decides which version of a dependency is installed. One of: precise, comprehensive.
@@ -184,7 +185,7 @@ What each scanner accepts in its Saga block:
     pkgTypes           array    Which package types to analyze. Defaults to both. Narrow it to ["library"] when the OS layer is somebody else's responsibility, a base image maintained by a platform team, so the report covers what this component controls. One of: os, library.
     resolveMaven       boolean  Fetch each dependency's pom from Maven Central and the repositories the pom names, to read a pom.xml's transitive dependencies. Sends every dependency's coordinates to them. Ignored with --offline.
 
-  trivy-license
+  trivy-license · key trivyLicense
     Option  Type     What it does
     deny    array    SPDX identifiers that fail the gate, e.g. ["AGPL-3.0-only", "SSPL-1.0"]. "unknown" matches any license the scanner could not identify. A GNU license the scanner names by its bare id, such as GPL-3.0, matches an entry for its -only or -or-later form.
     full    boolean  Also read LICENSE files and source headers, not only package metadata. Finds licenses no manifest declares, and is markedly slower, it reads every file rather than the dependency list.
