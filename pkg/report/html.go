@@ -1338,8 +1338,19 @@ func toHTMLAction(a action) htmlAction {
 type htmlRepo struct {
 	Name        string
 	Revision    string
-	Uncommitted int
+	Uncommitted string
 	Local       bool
+}
+
+// uncommittedCell is what the repository table says of a checkout's uncommitted files, or "" for none.
+func uncommittedCell(r RepositoryProvenance) string {
+	switch {
+	case r.UncommittedUnread != "":
+		return "not counted"
+	case r.Uncommitted > 0:
+		return strconv.Itoa(r.Uncommitted) + " uncommitted"
+	}
+	return ""
 }
 
 // htmlRepos names each repository by something portable, and says so when there is nothing
@@ -1353,7 +1364,7 @@ type htmlRepo struct {
 func htmlRepos(refs []RepositoryProvenance) []htmlRepo {
 	out := make([]htmlRepo, 0, len(refs))
 	for _, r := range refs {
-		e := htmlRepo{Name: r.URL, Revision: r.Short(), Uncommitted: r.Uncommitted}
+		e := htmlRepo{Name: r.URL, Revision: r.Short(), Uncommitted: uncommittedCell(r)}
 		if e.Revision == "" {
 			e.Revision = "unknown"
 		}
@@ -2815,7 +2826,7 @@ lists the other fields.</p>
 {{range .Scanned}}<tr>
   <td>{{.Name}}{{if .Local}} <span class="ctl-none">local checkout, no remote</span>{{end}}</td>
   <td><code>{{.Revision}}</code></td>
-  <td>{{if .Uncommitted}}{{.Uncommitted}} uncommitted{{else}}&mdash;{{end}}</td>
+  <td>{{if .Uncommitted}}{{.Uncommitted}}{{else}}&mdash;{{end}}</td>
 </tr>{{end}}
 </tbody>
 </table>

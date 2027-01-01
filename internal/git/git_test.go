@@ -133,7 +133,7 @@ func TestCheckoutOfARemoteReportsNoUncommittedWork(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer cleanup()
-	if UncommittedFiles(context.Background(), "https://example.test/x.git") != 0 {
+	if n, _ := UncommittedFiles(context.Background(), "https://example.test/x.git"); n != 0 {
 		t.Error("a remote cannot have uncommitted files")
 	}
 	if co.Revision == "" {
