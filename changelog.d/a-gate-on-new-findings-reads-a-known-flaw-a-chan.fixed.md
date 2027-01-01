@@ -1,0 +1,1 @@
+- **A gate on new findings reads a known flaw a change adds where it ranks higher.** When `base` has a vulnerable package in one file and a pull request adds it in another at a higher band or severity, `draugr diff` and `draugr scan --base` list it as new instead of reranked, so `--fail-on-new` can fail on it.

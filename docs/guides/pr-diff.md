@@ -320,6 +320,11 @@ priority band changed. Declaring a component's `exposure` and `criticality`, a n
 signal and a reachability verdict all do it. Reranked findings are not counted as unchanged, and the
 gate does not read them, since nobody introduced them.
 
+A flaw found in several files, or by several scanners, is one finding, listed under the copy that
+ranks highest. When a change adds the flaw to another file and that copy ranks above every copy in
+`base`, the finding is **new** and the gate reads it at its new band. When a second scanner finds the
+flaw in a file where `base` already had it, the finding is reranked.
+
 The headline says how many were raised and how many lowered. The `RERANKED` table lists each finding
 with the band it had and the band it has, raised ones first. Here the `worker` and `platform` components
 declared their context between the two scans, and a line under the heading names what each declared:
