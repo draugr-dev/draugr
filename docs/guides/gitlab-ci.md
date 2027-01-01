@@ -203,6 +203,7 @@ draugr:
     DRAUGR_DIFF_VIEW: actions             # the comment lists what to do, not every finding
     DRAUGR_GATE_DEFAULT_BRANCH: "false"   # keep the default branch green so the widgets populate
     DRAUGR_TOOLS: "false"                 # a runner image that already has the scanners
+    DRAUGR_CACHE_DIR: .draugr/cache       # reuse scan results; a `cache:` keeps them between pipelines
 ```
 
 ## Make the second scan cheap
@@ -213,8 +214,8 @@ and a cache that expired or was never written costs time rather than correctness
 scanned and both sides still come from the same binary.
 
 A `cache:` key on the job does it. See [caching and
-performance](caching-and-performance.md#on-gitlab-and-azure) for the keys, and for why a
-merge-request job should pull rather than push the result cache.
+performance](caching-and-performance.md#on-gitlab-and-azure) for the keys, and for when a job should
+read the result cache without writing it.
 
 ## Scanners the runner needs
 
