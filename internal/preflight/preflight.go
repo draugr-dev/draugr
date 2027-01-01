@@ -374,7 +374,7 @@ var errNotChecked = errors.New("not checked")
 
 func (p Probes) withDefaults() Probes {
 	if p.Revision == nil {
-		p.Revision = git.ResolveRevision
+		p.Revision = git.ResolveForClone
 	}
 	if p.Paths == nil {
 		p.Paths = git.PathsAt
@@ -573,6 +573,9 @@ func reason(err error, rawURL string) string {
 	msg = userinfo.ReplaceAllString(msg, "://")
 	if errors.Is(err, context.DeadlineExceeded) {
 		return "no answer before the timeout"
+	}
+	if said, refused := git.OwnershipRefusal(msg); refused {
+		return said
 	}
 	line, _, _ := strings.Cut(strings.TrimSpace(msg), "\n")
 	return strings.TrimPrefix(line, "fatal: ")
