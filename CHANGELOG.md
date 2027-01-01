@@ -20,13 +20,14 @@ _Nothing yet._
 
 ### Fixed
 
-- **A flaw a change adds where it ranks higher is new.** When `base` has a vulnerable package in one file and a pull request adds it to another in that component at a higher band or severity, `draugr diff` and `draugr scan --base` list it as new, so a gate on new findings can fail on it.
-
-- **An exclusion for one folder no longer hides a flaw elsewhere.** `config.exclude` with `paths`, or a path-scoped `.trivyignore.yaml` entry, also set aside copies in files it did not name, such as your root lockfile. Those now count, so a passing gate can fail after upgrading. Add the file to `paths` to set it aside.
-
 - **`minPriority` on a `github` publisher's report now narrows its upload, and `minPriority` or a `template` now changes a comment publisher's comment.** If your descriptor already sets a band for `github`, the next upload from the default branch resolves the alerts below it (https://github.com/draugr-dev/draugr/issues/2954).
 
-- **`--report vex` names a vulnerability once, by its own id.** A finding from Grype was published as `CVE-2020-14343-pyyaml`, which no consumer matches, beside a statement for the CVE. Both are now one statement, with the least favorable status.
+- **`--report vex` names a vulnerability once, by its own id.** A finding from Grype was published as `CVE-2020-14343-pyyaml`, which no consumer matches, beside a statement for the CVE. Both are now one statement, with the least favorable status. Regenerate a VEX document you have shared.
+
+### Security
+
+- **An exclusion with `paths` no longer sets aside the same package flaw in other files, where a gate could pass it.** Affected: 0.103.0 to 0.210.0, with `paths` in `config.exclude` or `.trivyignore.yaml`. Scan `main` again and read the findings in files your `paths` do not name. To exclude one on purpose, add its file.
+- **The gate on new findings no longer passes a flaw that a change adds at a higher rank than the copy in `base`.** Affected: 0.188.0 to 0.210.0, `draugr diff` and `draugr scan --base`. Look in past diffs for findings listed as raised, or run `draugr diff` again on saved results, and fix those still on `main`.
 
 ## [0.210.0] - 2027-01-01
 
