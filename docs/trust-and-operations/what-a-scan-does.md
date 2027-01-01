@@ -25,7 +25,8 @@ draugr controls   # which scanners declare what
 draugr doctor     # which of them your own descriptor would invoke
 ```
 
-Neither runs a scan, so both are safe against a repository you are still deciding about.
+Neither runs a scan, so both are safe against a repository you are still deciding about. `doctor`
+exits non-zero where the scan would refuse a scanner because nobody [accepted](#consent) its effects.
 
 ## Disclosure
 

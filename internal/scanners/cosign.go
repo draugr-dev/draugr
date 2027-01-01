@@ -5,6 +5,8 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io/fs"
+	"os"
 	"os/exec"
 	"regexp"
 	"strings"
@@ -231,6 +233,49 @@ func (s *cosignVerifier) Prewarm(ctx context.Context) error {
 	return nil
 }
 
+// ReadsLocalData says a job verifies against the descriptor's own trust root, so the public one need
+// not be fetched (implements plugin.LocalDataReader).
+func (s *cosignVerifier) ReadsLocalData(cfg plugin.Config) bool {
+	return expectationFrom(cfg).TrustRoot != ""
+}
+
+// TrustRootOf is the Sigstore trust root file a job verifies against, and "" for a job that names
+// none.
+func TrustRootOf(job plugin.ScanJob) string {
+	if job.Scanner != cosignScannerName {
+		return ""
+	}
+	return expectationFrom(job.Config).TrustRoot
+}
+
+// trustRootMediaType begins the mediaType of every version of a Sigstore trusted-root file.
+const trustRootMediaType = "application/vnd.dev.sigstore.trustedroot"
+
+// CheckTrustRoot says why path cannot be used as a trust root, naming the setting and the file.
+//
+// Checked before cosign runs, because cosign reports a missing file as "no such file or directory"
+// and nothing else, which printed beside an image reads as the image missing.
+func CheckTrustRoot(path string) error {
+	raw, err := os.ReadFile(path) // #nosec G304 -- the file the descriptor names
+	if err != nil {
+		reason := err
+		if pe, ok := errors.AsType[*fs.PathError](err); ok {
+			reason = pe.Err
+		}
+		// In brackets rather than after a colon, because the console gives a reason from its last colon.
+		return fmt.Errorf("the provenance control's trustRoot, %s, cannot be read (%w); a relative path is "+
+			"read from the directory draugr runs in", path, reason)
+	}
+	var root struct {
+		MediaType string `json:"mediaType"`
+	}
+	if err := json.Unmarshal(raw, &root); err != nil || !strings.HasPrefix(root.MediaType, trustRootMediaType) {
+		return fmt.Errorf("the provenance control's trustRoot, %s, is not a Sigstore trusted-root file; copy "+
+			"trusted_root.json from ~/.sigstore on a machine that ran `cosign initialize`", path)
+	}
+	return nil
+}
+
 // DataState reports the Sigstore trust root's version and when this machine last fetched it
 // (implements plugin.DataStater).
 func (s *cosignVerifier) DataState(ctx context.Context) []plugin.DataState {
@@ -251,6 +296,11 @@ func (s *cosignVerifier) Scan(ctx context.Context, target plugin.Target, cfg plu
 	expect := expectationFrom(cfg)
 	if err := offlineRefusal(expect); err != nil {
 		return sarif.Report{}, err
+	}
+	if expect.TrustRoot != "" {
+		if err := CheckTrustRoot(expect.TrustRoot); err != nil {
+			return sarif.Report{}, err
+		}
 	}
 	result, observed, err := s.check(ctx, ref, expect)
 	if err != nil {

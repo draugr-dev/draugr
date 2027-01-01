@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -324,9 +325,9 @@ func TestCosignPrefersTheDigest(t *testing.T) {
 func TestCosignPassesTheTrustRoot(t *testing.T) {
 	s, calls := stubCosign(t, ok(signedJSON))
 	cfg := expecting()
-	cfg["trustRoot"] = "/etc/draugr/root.json"
+	cfg["trustRoot"] = trustRootFile(t)
 	scan(t, s, cfg)
-	if !strings.Contains(strings.Join((*calls)[0], " "), "--trusted-root /etc/draugr/root.json") {
+	if !strings.Contains(strings.Join((*calls)[0], " "), "--trusted-root "+cfg["trustRoot"].(string)) {
 		t.Errorf("the cached root should reach cosign: %v", (*calls)[0])
 	}
 }
@@ -896,7 +897,7 @@ func TestCosignRunsOfflineWithATrustRoot(t *testing.T) {
 	offline(t)
 	s, calls := stubCosign(t, ok(signedJSON))
 	cfg := expecting()
-	cfg["trustRoot"] = "/etc/draugr/root.json"
+	cfg["trustRoot"] = trustRootFile(t)
 	if rep := scan(t, s, cfg); len(rep.Results) != 0 {
 		t.Errorf("a signature verified offline is not a finding: %v", rep.Results)
 	}
@@ -919,9 +920,9 @@ func TestCosignOnlinePassesNoOfflineFlag(t *testing.T) {
 // signer. It is reported as not checked, never as somebody else's signature or as unsigned, both
 // for a declared signer and for an image the control only observes.
 func TestCosignReportsAnUnprovenSignatureAsNotChecked(t *testing.T) {
-	observing := plugin.Config{"unmatched": "observe", "trustRoot": "/etc/draugr/root.json"}
+	observing := plugin.Config{"unmatched": "observe", "trustRoot": trustRootFile(t)}
 	declared := expecting()
-	declared["trustRoot"] = "/etc/draugr/root.json"
+	declared["trustRoot"] = trustRootFile(t)
 	for name, cfg := range map[string]plugin.Config{"declared": declared, "observed": observing} {
 		t.Run(name, func(t *testing.T) {
 			offline(t)
@@ -959,5 +960,55 @@ func TestCosignOfflineEffectsLeaveOutTheTransparencyLog(t *testing.T) {
 	}
 	if strings.Contains(got[0].Detail, "transparency log") || !strings.Contains(got[0].Detail, "registry") {
 		t.Errorf("offline effect = %q, want the registry alone", got[0].Detail)
+	}
+}
+
+// trustRootFile is a Sigstore trusted-root file, as far as anything here reads into one.
+func trustRootFile(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "root.json")
+	if err := os.WriteFile(path, []byte(`{"mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// cosign says "no such file or directory" of a missing root and nothing else, which beside an image
+// reads as the image missing. The setting and the file are named instead, and cosign is not run.
+func TestCosignNamesATrustRootItCannotUse(t *testing.T) {
+	dir := t.TempDir()
+	for name, tc := range map[string]struct {
+		content *string
+		want    string
+	}{
+		"missing":    {nil, "cannot be read (no such file or directory); a relative path"},
+		"empty JSON": {new("{}"), "is not a Sigstore trusted-root file"},
+		"not JSON":   {new("root"), "is not a Sigstore trusted-root file"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(dir, strings.ReplaceAll(name, " ", "-")+".json")
+			if tc.content != nil {
+				if err := os.WriteFile(path, []byte(*tc.content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s, calls := stubCosign(t, ok(signedJSON))
+			cfg := expecting()
+			cfg["trustRoot"] = path
+			_, err := s.Scan(context.Background(), plugin.ImageTarget{Ref: "ghcr.io/acme/p:1.0"}, cfg)
+			if want := "the provenance control's trustRoot, " + path + ", " + tc.want; err == nil || !strings.HasPrefix(err.Error(), want) {
+				t.Errorf("err = %v, want %s", err, want)
+			}
+			if len(*calls) != 0 {
+				t.Errorf("cosign ran: %v", *calls)
+			}
+		})
+	}
+}
+
+func TestCosignReadsLocalDataOnlyWithATrustRoot(t *testing.T) {
+	s := NewCosign().(plugin.LocalDataReader)
+	if s.ReadsLocalData(expecting()) || !s.ReadsLocalData(plugin.Config{"trustRoot": "root.json"}) {
+		t.Error("a job reads its own trust root exactly where it names one")
 	}
 }

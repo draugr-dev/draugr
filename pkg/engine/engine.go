@@ -1454,8 +1454,12 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 		if warmed[name] {
 			continue
 		}
-		warmed[name] = true
 		if sc, ok := e.reg.Scanner(name); ok {
+			// Before the scanner is marked as warmed, because another of its jobs may need the fetch.
+			if local, ok := sc.(plugin.LocalDataReader); ok && local.ReadsLocalData(pj.Job.Config) {
+				continue
+			}
+			warmed[name] = true
 			if pw, ok := sc.(plugin.Prewarmer); ok {
 				began := time.Now()
 				// Named on the progress display only once it has taken a second. Most refreshes find
