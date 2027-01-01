@@ -23,6 +23,14 @@ func gitThatRefusesTheClone(t *testing.T, src, sha string) {
 	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
+// asAnotherUser has git treat every repository as another user's, which a test cannot arrange without
+// root. The system configuration is left out, because a CI image's can trust every directory.
+func asAnotherUser(t *testing.T) {
+	t.Helper()
+	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+	t.Setenv("GIT_CONFIG_NOSYSTEM", "1")
+}
+
 // A checkout whose folder git trusts and whose .git folder it does not answers from inside and
 // cannot be cloned, so it does not resolve for a caller asking whether a scan can read it.
 func TestARepositoryGitWouldNotCloneDoesNotResolve(t *testing.T) {
@@ -46,9 +54,7 @@ func TestResolvingAgreesWithTheClone(t *testing.T) {
 	if err := os.Mkdir(sub, 0o750); err != nil {
 		t.Fatal(err)
 	}
-	// Git reads this to treat every repository as another user's, which a test cannot arrange
-	// without root.
-	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+	asAnotherUser(t)
 	for name, tc := range map[string]struct {
 		safe    []string
 		url     string
@@ -107,7 +113,7 @@ func TestAnotherUsersCheckoutIsNotCountedAsClean(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(src, "new.txt"), []byte("new"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+	asAnotherUser(t)
 	config := filepath.Join(t.TempDir(), "gitconfig")
 	t.Setenv("GIT_CONFIG_GLOBAL", config)
 	if n, unread := UncommittedFiles(t.Context(), src); n != 0 || !strings.Contains(unread, "another user owns") || !strings.Contains(unread, "safe.directory") {
@@ -171,7 +177,7 @@ func TestARepositoryGitClonesResolvesThoughItAnswersNothingInside(t *testing.T) 
 // Paths in another user's checkout are found where this machine's git would clone it, and only there.
 func TestPathsInAnotherUsersCheckoutAgreeWithTheClone(t *testing.T) {
 	src, sha := initRepo(t)
-	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+	asAnotherUser(t)
 	// The switch makes Draugr's own temporary repositories another user's too, so those are trusted.
 	own, config := t.TempDir(), filepath.Join(t.TempDir(), "gitconfig")
 	if err := os.WriteFile(config, []byte("[safe]\n\tdirectory = "+own+"/*\n"), 0o600); err != nil {
