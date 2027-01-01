@@ -356,8 +356,15 @@ func standIns(rs []sarif.Result, counted, copies []int) []int {
 	return out
 }
 
-// copyOf reports whether cp is another scanner's copy of the flaw counted is counted for.
+// copyOf reports whether cp is another copy of the flaw counted is counted for.
+//
+// Never a copy set aside for one that counts, or the other way round. An exclusion limited to files
+// leaves a flaw's copies in two groups, each counted once, and a copy set aside in an example says
+// nothing about whether the base had the flaw in the application.
 func copyOf(cp, counted sarif.Result) bool {
+	if cp.Suppressed() != counted.Suppressed() {
+		return false
+	}
 	if cp.Correlation.CountedUnder != counted.Reporter() || cp.Component != counted.Component ||
 		cp.Image != counted.Image ||
 		sarif.RepositoryIdentity(cp.Repository) != sarif.RepositoryIdentity(counted.Repository) {
