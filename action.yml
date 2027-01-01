@@ -44,8 +44,8 @@ inputs:
     description: >-
       Narrow the uploaded SARIF to this priority band (P1-P4), so review comments carry what is
       urgent rather than everything. The file records the band it was narrowed to, so nothing
-      reading it later mistakes it for a complete scan. Overrides `minPriority` on the Saga's
-      sarif report.
+      reading it later mistakes it for a complete scan. A publisher in the Saga keeps its own
+      `minPriority`, and this does not change what it delivers.
     required: false
     default: ""
   code-scanning:
