@@ -3965,6 +3965,42 @@ func correlationKeyOf(res sarif.Result) (correlationKey, bool) {
 	}, true
 }
 
+// spellPythonVersions is results with each Python package's version in its one PEP 440 spelling, so
+// `jinja2==2.10` from a tool that copies requirements.txt and `2.10.0` from one that resolves it are
+// the same dependency to everything that compares them. The results passed in keep what their
+// scanners wrote.
+//
+// A version some copy read from a range is left as every copy wrote it. A range's minimum is not what
+// installs, and the same number elsewhere pins it: joinRangeMinimums alone decides which pinned copy
+// such a copy belongs with.
+func spellPythonVersions(results []sarif.Result) []sarif.Result {
+	type subject struct{ component, repository, image, pkg, version string }
+	subjectOf := func(res sarif.Result) (subject, bool) {
+		if res.Package == nil || packageKind(res.Package) != "pypi" {
+			return subject{}, false
+		}
+		id, ok := packageIdentity(res.Package)
+		return subject{res.Component, placedRepository(res), res.Image, id, versionorder.PyPIVersion(res.Package.Version)}, ok
+	}
+	ranged := map[subject]bool{}
+	for _, res := range results {
+		if s, ok := subjectOf(res); ok && readFromRange(res) {
+			ranged[s] = true
+		}
+	}
+	spelled := slices.Clone(results)
+	for i, res := range results {
+		s, ok := subjectOf(res)
+		if !ok || ranged[s] {
+			continue
+		}
+		pkg := *res.Package
+		pkg.Version, pkg.PURL = s.version, versionorder.PyPIPURL(pkg.PURL)
+		spelled[i].Package = &pkg
+	}
+	return spelled
+}
+
 // packageNameKey keys a package on its package URL type, name and version, and false for a package
 // short of any of them.
 //
@@ -4065,6 +4101,7 @@ func purlType(purl string) string {
 // whose installed version is inside that range (alertCopies). Without a version it has no key of its
 // own, so an alert that matches nothing is in no group, as before.
 func correlationGroups(results []sarif.Result) [][]int {
+	results = spellPythonVersions(results)
 	parent := make([]int, len(results))
 	keys := make([]correlationKey, len(results))
 	keyed := make([]bool, len(results))
@@ -4434,8 +4471,9 @@ func sharesTool(a, b map[string]bool) bool {
 // reported twice, so the comparison ignores case. A Go module's version is compared with its leading
 // "v" too, as go.mod writes it, so `golang.org/x/text@0.3.0` from a tool that leaves the "v" off is
 // the same dependency as `golang.org/x/text@v0.3.0`. A pseudo-version and a +incompatible suffix are
-// kept as written. Every other ecosystem is compared as written. The finding keeps the URL its
-// scanner wrote; only the key is folded.
+// kept as written. Every other ecosystem is compared as written, a Python package's version in the
+// spelling spellPythonVersions gives it. The finding keeps the URL its scanner wrote; only the key is
+// folded.
 //
 // An operating system's package (deb, rpm, apk) is written differently by the two image scanners,
 // and every difference is one of notation. Grype adds `upstream=` naming the source package where

@@ -283,7 +283,7 @@ score. Their own JSON keeps all of it, so import that instead and name the forma
 trivy fs --format json -o reports/trivy.json .
 govulncheck -format json ./... > reports/govulncheck.json    # one file per Go module, see below
 grype dir:. -o json=reports/grype.json    # a directory scan; an image scan is refused
-osv-scanner scan --format json . > reports/osv-scanner.json    # an image scan is refused
+osv-scanner scan source -r --format json --output-file reports/osv-scanner.json . || [ $? -eq 1 ]    # 1 means it found something; an image scan is refused
 ```
 
 ```yaml
