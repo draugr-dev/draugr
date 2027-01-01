@@ -1020,6 +1020,7 @@ type summary struct {
 	// reported so a short list next to large counts isn't mystifying.
 	minPriority    string
 	hidden         int
+	hiddenBy       map[string][]finding // the same findings, by control
 	verdict        norn.Verdict
 	prioritized    bool
 	p1, p2, p3, p4 int
@@ -1281,7 +1282,12 @@ func summarize(d Data) summary {
 		for _, f := range s.findings {
 			if atOrAbove(f.priority, d.MinPriority) {
 				kept = append(kept, f)
+				continue
 			}
+			if s.hiddenBy == nil {
+				s.hiddenBy = map[string][]finding{}
+			}
+			s.hiddenBy[f.control] = append(s.hiddenBy[f.control], f)
 		}
 		s.hidden = len(s.findings) - len(kept)
 		s.findings = kept

@@ -67,17 +67,15 @@ func renderVerdict(w io.Writer, col tui.Painter, d Data) {
 	writeReports(w, col, d)
 	writePublished(w, col, d)
 	writePublishing(w, col, d)
-	writeVerdictTry(w, col, d, len(s.findings) > 0)
+	writeVerdictTry(w, col, d, len(s.findings)+s.hidden > 0)
 }
 
 // writeVerdictCounts is the count in each band, or how many findings there are where none was
 // ranked, with the run's own line where it found nothing.
 func writeVerdictCounts(w io.Writer, col tui.Painter, s summary, d Data) {
 	switch {
-	case len(s.findings) == 0 && len(d.Run.ScanErrors) > 0:
-		_, _ = fmt.Fprintf(w, " %s\n", col.Paint(cDim, noFindingsWithErrors))
-	case len(s.findings) == 0:
-		line, tick := cleanRunLine(d)
+	case len(s.findings)+s.hidden == 0:
+		line, tick := emptyLine(s, d)
 		style := cDim
 		if tick {
 			style = cPass
@@ -90,7 +88,7 @@ func writeVerdictCounts(w io.Writer, col tui.Painter, s summary, d Data) {
 		}
 		_, _ = fmt.Fprintln(w, chips)
 	default:
-		_, _ = fmt.Fprintf(w, " %s\n", english.Count(len(s.findings), "finding"))
+		_, _ = fmt.Fprintf(w, " %s\n", english.Count(len(s.findings)+s.hidden, "finding"))
 	}
 }
 

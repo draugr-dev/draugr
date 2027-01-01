@@ -333,6 +333,42 @@ func cleanRunLine(d Data) (line string, tick bool) {
 	return "No findings in what is committed. ✓", true
 }
 
+// emptyLine is what a run that lists no findings closes on, in every human format, and whether it
+// closes on a tick.
+//
+// A band that hid every finding leaves the same empty list as a clean run, and "No findings" there
+// would contradict the counts above it, so the line says what was hidden and gets no tick.
+func emptyLine(s summary, d Data) (line string, tick bool) {
+	line, tick = cleanRunLine(d)
+	if len(d.Run.ScanErrors) > 0 {
+		line, tick = noFindingsWithErrors, false
+	}
+	if s.hidden == 0 {
+		return line, tick
+	}
+	hidden := "Nothing at " + strings.ToUpper(s.minPriority) + " or above. " + hiddenCount(s.hidden) + "."
+	if tick {
+		return hidden, false
+	}
+	return hidden + strings.TrimPrefix(line, "No findings."), false
+}
+
+// hiddenCount says how many findings a band left out of the listing.
+func hiddenCount(n int) string { return english.Count(n, "lower-priority finding") + " hidden" }
+
+// narrowedTo names the band the listing was narrowed to and how many findings that hid, or "" for a
+// run that lists everything.
+func narrowedTo(s summary) string {
+	if s.minPriority == "" {
+		return ""
+	}
+	band := strings.ToUpper(s.minPriority) + " and above"
+	if s.hidden > 0 {
+		band += "; " + hiddenCount(s.hidden)
+	}
+	return band
+}
+
 // reason is detail without the controls it closes with, which the console's group heading names.
 func (c caveat) reason() string {
 	if c.by == "" {
