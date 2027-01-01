@@ -152,17 +152,24 @@ is one level lower, medium in place of high, and its evidence line says what the
 |---|---|---|
 | a path of two segments or more | `/settings/security/password` | `value is a path` |
 | an `http` or `https` URL with no user, query or fragment | `https://oauth2.googleapis.com/token` | `value is a URL` |
-| a SQL statement with no quoted text | `SELECT id, token FROM tokens WHERE id = $1` | `value is a SQL statement` |
+| a SQL statement with no quoted text or comment in it | `SELECT id, token FROM tokens WHERE id = $1` | `value is a SQL statement` |
 
 Every other value keeps gosec's rating:
 
 - One word, such as `invalid_credentials`, or a sentence, because a password or a passphrase can look
   the same.
-- A path or a URL with a segment that does not read as words, because a key can start with a slash and
-  a chat webhook's address is itself the secret.
+- A path or a URL with a segment, or a part of its host name, that does not read as words. A key can
+  start with a slash, and a webhook's address is itself the secret, in its path or in its host name.
+- A SQL statement with a comment, other than comment lines of letters alone above it, such as the
+  `-- name: GetToken :one` that sqlc writes.
 - A statement that sets several names, or a struct or a map with several such keys, unless every value
   passes. gosec reports the statement and not which value it meant.
 - A value in the format of a known key, which gosec names in its message.
+
+A word is letters with at most two digits after them. It has at most 16 letters in one case in a row,
+and a run of more than eight has no four consonants together. Some real words fail that, such as
+`subscriptions`, and the finding then keeps its rating. A key of 16 lower-case letters or fewer can
+pass it, and the finding then ranks one level lower.
 
 The finding stays in the report and in the gate's count, and `results.sarif` keeps the level gosec
 wrote beside the rating. An [imported gosec file](sarif-import.md#each-tools-own-rating) keeps gosec's

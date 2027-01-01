@@ -28,6 +28,8 @@ func TestValueShape(t *testing.T) {
 
 		"SELECT id, token FROM tokens WHERE id = $1":              "a SQL statement",
 		"-- name: GetToken :one\n-- by id\nselect *\nfrom tokens": "a SQL statement",
+		"-- name: GetTokenByID :one\nselect * from tokens":        "a SQL statement",
+		"SELECT id FROM tokens WHERE id = $1 AND app = $2":        "a SQL statement",
 		"\n\tUPDATE tokens\n\tSET used_at = ?":                    "a SQL statement",
 		"INSERT INTO tokens (id) VALUES (?)":                      "a SQL statement",
 		"DELETE FROM tokens WHERE id = ?":                         "a SQL statement",
@@ -57,6 +59,19 @@ func TestValueShape(t *testing.T) {
 		"https://hooks.example.com/services/T00000000/B00000000/XXXXXXXXXXXXXXXXXXXXXXXX": "",
 		"https://chat.example.com/api/webhooks/1234567890/aB3dE6gH9jK2mN5pQ8sT":           "",
 
+		// A service can give each webhook a host of its own, and a key can be letters alone.
+		"https://2aabfe228f219e9cb0eb53f16947ccf2.ingest.example.com/api": "",
+		"https://fomrienriwnlvmhecfeh.hooks.example.com/run":              "",
+		"https://hooks-vhapsfjrtaen.example.com/run":                      "",
+		"https://hooks.example.com/run/vhapsfijaenrltskewqt":              "",
+		"https://hooks.example.com/run/vhapsfjrtaen":                      "",
+		"https://hooks.example.com/run/banamerolisutakep":                 "",
+		"/hooks/vhapsfjrtaen/token":                                       "",
+		"https://10.0.0.1/token":                                          "",
+		// Words that are long, or that run several together, are still words.
+		"https://management.example.com/resourceGroupName/authentication": "a URL",
+		"https://auth-service.example.com/oauth2/token":                   "a URL",
+
 		// A URL that carries a credential, or may.
 		"https://user:hunter2@example.com/token": "",
 		"https://user@example.com/token":         "",
@@ -68,6 +83,11 @@ func TestValueShape(t *testing.T) {
 		"ALTER USER app WITH PASSWORD 'hunter2'":              "",
 		"UPDATE users SET password = 'hunter2'":               "",
 		`INSERT INTO users (password) VALUES ("hunter2")`:     "",
+		"INSERT INTO users (password) VALUES ($$hunter2$$)":   "",
+		"INSERT INTO users (password) VALUES ($a$hunter2$a$)": "",
+		"UPDATE users SET token = $1 -- was hunter2":          "",
+		"UPDATE users SET token = $1 /* was hunter2 */":       "",
+		"-- was hunter2\nUPDATE users SET token = $1":         "",
 		"-- a comment and nothing else\n":                     "",
 		"-- name: GetToken :one\nhunter2 = the password here": "",
 	} {
