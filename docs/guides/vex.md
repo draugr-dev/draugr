@@ -170,10 +170,18 @@ cannot know whether a statement was meant for it.
 
 ## Keep it in version control
 
-The document is deterministic: the same run renders the same bytes, and its `@id` is a digest of its
-own content. So committing `openvex.json` gives you a diff that shows a decision changing rather
-than a file being regenerated, and because the `@id` moves with the content, a consumer caching by
-identifier cannot serve superseded claims.
+The `@id` is a digest of the author and the statements. It stays the same on every scan until one of
+them changes, so a consumer caching by identifier fetches a new copy only when they do.
+
+`timestamp` is the time of the scan, so it changes every time. After a scan, check whether anything
+else changed in your committed `out/openvex.json`:
+
+```bash
+git diff -I '"timestamp"' -- out/openvex.json
+```
+
+If this prints nothing, discard the new timestamp with `git restore out/openvex.json`. Otherwise,
+commit the file. A Draugr upgrade shows as a change to `tooling`.
 
 ## Reading somebody else's VEX
 

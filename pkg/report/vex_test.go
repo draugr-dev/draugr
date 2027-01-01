@@ -3,6 +3,7 @@ package report
 import (
 	"bytes"
 	"encoding/json"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -281,6 +282,25 @@ func TestVEXRenderIsDeterministic(t *testing.T) {
 			t.Errorf("statements are not sorted: %q before %q",
 				doc.Statements[i-1].Vulnerability.Name, doc.Statements[i].Vulnerability.Name)
 		}
+	}
+}
+
+// Two scans of an unchanged commit make the same statements at different times. A consumer caching by
+// @id has to see one document, so only the timestamp may differ.
+func TestVEXIDIsTheSameOnALaterScan(t *testing.T) {
+	d := vexData(
+		vexResult("CVE-2024-0001", nil),
+		vexResult("CVE-2024-0002", &sarif.Suppression{Kind: "external", Justification: "accepted"}),
+	)
+	first := buildVEX(d)
+	d.Generated = d.Generated.Add(24 * time.Hour)
+	later := buildVEX(d)
+	if first.Timestamp == later.Timestamp {
+		t.Fatal("the timestamp is not the time of the scan")
+	}
+	later.Timestamp = first.Timestamp
+	if !reflect.DeepEqual(first, later) {
+		t.Errorf("more than the timestamp changed on a later scan:\n%+v\n%+v", first, later)
 	}
 }
 
