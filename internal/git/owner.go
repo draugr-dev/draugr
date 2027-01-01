@@ -3,8 +3,10 @@ package git
 import (
 	"context"
 	"errors"
+	"os"
 	"os/exec"
 	"path"
+	"path/filepath"
 	"regexp"
 )
 
@@ -31,11 +33,7 @@ func OwnershipRefusal(message string) (string, bool) {
 // folder. A safe.directory setting can name the first and not the second, and then `rev-parse`
 // answers for a repository no scan can read. `ls-remote` opens the repository the way a clone does.
 func refusedForOwner(ctx context.Context, url string) error {
-	source := url
-	if root, _, ok := Subdirectory(ctx, url); ok {
-		source = root
-	}
-	_, err := exec.CommandContext(ctx, "git", "ls-remote", "--quiet", source, "HEAD").Output() // #nosec G204 -- the descriptor's own repository path
+	_, err := exec.CommandContext(ctx, "git", "ls-remote", "--quiet", cloned(ctx, url), "HEAD").Output() // #nosec G204 -- the descriptor's own repository path
 	if exit, ok := err.(*exec.ExitError); ok {
 		if _, refused := OwnershipRefusal(string(exit.Stderr)); refused {
 			return err
@@ -44,10 +42,55 @@ func refusedForOwner(ctx context.Context, url string) error {
 	return nil
 }
 
+// cloned is the repository a scan of the local path url clones: the root of the checkout holding it, or
+// url itself where it is in none, such as a bare repository.
+func cloned(ctx context.Context, url string) string {
+	if root, _, ok := Subdirectory(ctx, url); ok {
+		return root
+	}
+	return url
+}
+
 // refusedInside reports whether err is git refusing a command run inside another user's checkout.
 func refusedInside(err error) bool {
 	exit, ok := errors.AsType[*exec.ExitError](err)
 	return ok && dubiousOwnership.Match(exit.Stderr)
+}
+
+// refusedRoot is Subdirectory's answer where err is git refusing the checkout that holds dir because
+// another user owns it: the root is the folder the refusal names.
+//
+// A bare repository is refused by its own folder, and a command run inside .git by that one. Neither is
+// a work tree, and neither holds a .git, which a work tree's root always does.
+func refusedRoot(dir string, err error) (root, rel string, ok bool) {
+	exit, isExit := errors.AsType[*exec.ExitError](err)
+	if !isExit {
+		return "", "", false
+	}
+	m := dubiousOwnership.FindSubmatch(exit.Stderr)
+	if m == nil {
+		return "", "", false
+	}
+	root = string(m[1])
+	if _, err := os.Lstat(filepath.Join(root, ".git")); err != nil {
+		return "", "", false
+	}
+	// Git names the root with every symbolic link followed, so dir is compared the same way.
+	at, err := filepath.Abs(dir)
+	if err != nil {
+		return "", "", false
+	}
+	if at, err = filepath.EvalSymlinks(at); err != nil {
+		return "", "", false
+	}
+	rel, err = filepath.Rel(filepath.FromSlash(root), at)
+	if err != nil || !filepath.IsLocal(rel) {
+		return "", "", false
+	}
+	if rel == "." {
+		rel = ""
+	}
+	return root, filepath.ToSlash(rel), true
 }
 
 // refusesInside reports whether git refuses commands run inside the checkout at path because
@@ -65,7 +108,7 @@ func refusesInside(ctx context.Context, path string) bool {
 func ResolveForClone(ctx context.Context, url, revision string) (string, error) {
 	commit, err := ResolveRevision(ctx, url, revision)
 	if IsLocalPath(url) && refusedInside(err) {
-		if served, servedErr := resolveServed(ctx, url, revision); servedErr == nil {
+		if served, servedErr := resolveServed(ctx, cloned(ctx, url), revision); servedErr == nil {
 			return served, nil
 		}
 	}
