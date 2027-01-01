@@ -14,6 +14,7 @@ package versionorder
 
 import (
 	"net/url"
+	"regexp"
 	"strings"
 
 	"github.com/google/osv-scalibr/semantic"
@@ -171,6 +172,82 @@ func GoPURL(purl string) string {
 		return purl
 	}
 	return base[:at+1] + GoModuleVersion(base[at+1:]) + tail
+}
+
+// pep440 is a Python version as PEP 440's appendix B parses one, with every spelling it accepts.
+var pep440 = regexp.MustCompile(`^v?(?:(\d+)!)?(\d+(?:\.\d+)*)` +
+	`(?:[-_.]?(alpha|a|beta|b|preview|pre|c|rc)[-_.]?(\d*))?` +
+	`(?:-(\d+)|[-_.]?(post|rev|r)[-_.]?(\d*))?` +
+	`(?:[-_.]?(dev)[-_.]?(\d*))?` +
+	`(?:\+([a-z0-9]+(?:[-_.][a-z0-9]+)*))?$`)
+
+// pep440Pre is the one spelling of each pre-release name.
+var pep440Pre = map[string]string{"alpha": "a", "a": "a", "beta": "b", "b": "b",
+	"preview": "rc", "pre": "rc", "c": "rc", "rc": "rc"}
+
+// PyPIVersion is a Python version in one spelling, so that two versions PEP 440 orders as equal are
+// the same string: "2.10" for "2.10", "2.10.0" and "v2.10", and "1rc1" for "1.0-RC1". A version that
+// does not parse is returned as written.
+func PyPIVersion(v string) string {
+	m := pep440.FindStringSubmatch(strings.ToLower(strings.TrimSpace(v)))
+	if m == nil {
+		return v
+	}
+	number := func(s string) string {
+		if s = strings.TrimLeft(s, "0"); s == "" {
+			return "0"
+		}
+		return s
+	}
+	release := strings.Split(m[2], ".")
+	for i := range release {
+		release[i] = number(release[i])
+	}
+	for len(release) > 1 && release[len(release)-1] == "0" {
+		release = release[:len(release)-1]
+	}
+	out := strings.Join(release, ".")
+	if epoch := number(m[1]); epoch != "0" {
+		out = epoch + "!" + out
+	}
+	if m[3] != "" {
+		out += pep440Pre[m[3]] + number(m[4])
+	}
+	if m[5] != "" || m[6] != "" {
+		out += ".post" + number(m[5]+m[7])
+	}
+	if m[8] != "" {
+		out += ".dev" + number(m[9])
+	}
+	if m[10] != "" {
+		local := strings.FieldsFunc(m[10], func(r rune) bool { return strings.ContainsRune("-_.", r) })
+		for i, part := range local {
+			if strings.Trim(part, "0123456789") == "" {
+				local[i] = number(part)
+			}
+		}
+		out += "+" + strings.Join(local, ".")
+	}
+	return out
+}
+
+// PyPIPURL is a Python package URL with its version written as PyPIVersion writes it, and any other
+// package URL, or one with no version, as written.
+func PyPIPURL(purl string) string {
+	base, query, hasQuery := strings.Cut(purl, "?")
+	at := strings.LastIndex(base, "@")
+	if !strings.HasPrefix(base, "pkg:pypi/") || at < 0 {
+		return purl
+	}
+	version, err := url.PathUnescape(base[at+1:])
+	if err != nil {
+		return purl
+	}
+	base = base[:at+1] + url.PathEscape(PyPIVersion(version))
+	if hasQuery {
+		return base + "?" + query
+	}
+	return base
 }
 
 // MavenCoordinate is the groupId:artifactId a Maven package URL names, and false for any other
