@@ -94,6 +94,33 @@ func TestJUnitNamesWhatTheBandHidPerControl(t *testing.T) {
 	}
 }
 
+// A control with findings on both sides of the band lists the ones above it and counts the rest. Where
+// its scan also failed, the count is in the error, because a passing testcase beside it would say the
+// control ran in full.
+func TestJUnitCountsWhatTheBandHidBesideWhatItLists(t *testing.T) {
+	const note = "only P2 and above listed, 1 lower-priority finding hidden"
+	d := allHiddenData(1)
+	sca := d.Run.Controls["sca"]
+	sca.Report.Results = append(sca.Report.Results, sarif.Result{RuleID: "LOW", Level: sarif.LevelNote, Priority: "P3", Message: "later"})
+	d.Run.Controls["sca"] = sca
+	d.MinPriority = "P2"
+	out := renderWith(t, junitReporter{}, d)
+	for _, want := range []string{
+		`<testsuite name="sca" tests="2" failures="1" errors="0">`,
+		`<testcase name="` + note + `" classname="sca">`,
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("junit lacks %s:\n%s", want, out)
+		}
+	}
+
+	d.Run.ScanErrors = map[string][]string{"sca": {"trivy: exit status 1"}}
+	out = renderWith(t, junitReporter{}, d)
+	if !strings.Contains(out, note+"</error>") || strings.Contains(out, `name="`+note) {
+		t.Errorf("the count belongs in the scan error, not in a passing testcase:\n%s", out)
+	}
+}
+
 // On a run judged on its change, a new finding that met the gate and is below the band is named as
 // hidden, where "nothing new" would contradict the exit code.
 func TestJUnitNamesAHiddenFindingThatFailedTheChange(t *testing.T) {
