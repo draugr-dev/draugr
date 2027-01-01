@@ -38,6 +38,9 @@ func nothingChanged(r Result) string {
 	}
 	// A change that is not committed is not in the head scan, so "already there" would vouch for a
 	// change nobody scanned.
+	if len(r.LeftOut) > 0 && r.leftOutFiles() == 0 {
+		return "Nothing new was reported, but any uncommitted changes were not compared."
+	}
 	if len(r.LeftOut) > 0 {
 		return "Nothing new was reported, but the uncommitted changes were not compared."
 	}

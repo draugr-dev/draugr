@@ -288,13 +288,16 @@ func caveats(d Data) []caveat {
 func uncommittedCaveats(repos []RepositoryProvenance) []caveat {
 	var dirty []RepositoryProvenance
 	for _, r := range repos {
-		if !r.WorkingTree && r.Uncommitted > 0 {
+		if r.LeftOut() {
 			dirty = append(dirty, r)
 		}
 	}
 	out := make([]caveat, 0, len(dirty))
 	for _, r := range dirty {
 		what := english.Count(r.Uncommitted, "uncommitted file")
+		if r.UncommittedUnread != "" {
+			what = "uncommitted files not counted"
+		}
 		if len(dirty) > 1 {
 			what = repositoryName(r.URL) + ": " + what
 		}
@@ -302,7 +305,12 @@ func uncommittedCaveats(repos []RepositoryProvenance) []caveat {
 		if rev := r.Short(); rev != "" {
 			detail = "not in commit " + rev
 		}
-		out = append(out, caveat{what: what, detail: detail + " · --working-tree reads them",
+		detail += " · --working-tree reads them"
+		// --working-tree asks git the question it just refused.
+		if r.UncommittedUnread != "" {
+			detail = r.UncommittedUnread
+		}
+		out = append(out, caveat{what: what, detail: detail,
 			key: saga.CaveatUncommittedFiles, repository: true})
 	}
 	return out
@@ -329,7 +337,7 @@ func cleanRunLine(d Data) (line string, tick bool) {
 		}
 	}
 	for _, r := range d.Repositories {
-		if !r.WorkingTree && r.Uncommitted > 0 {
+		if r.LeftOut() {
 			dirty = append(dirty, r)
 		}
 	}

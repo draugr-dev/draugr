@@ -1208,6 +1208,9 @@ CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that d
     2 uncommitted files  not in commit b447e384 · --working-tree reads them
 ```
 
+Where Git would not count them, such as in a checkout another user owns, the row says
+`uncommitted files not counted` and why.
+
 Files Draugr itself loads from disk are not counted, whether or not they are committed: the
 descriptor the scan was given, its fragments and its configuration file, such as
 `draugr.config.yaml`. Its reports are not counted either: those in `.draugr/out`, in the folder `-o`

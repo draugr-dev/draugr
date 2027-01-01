@@ -26,7 +26,7 @@ func (uncommittedRecorder) Info() plugin.ScannerInfo { return plugin.ScannerInfo
 func (uncommittedRecorder) Scan(ctx context.Context, target plugin.Target, _ plugin.Config) (sarif.Report, error) {
 	url := target.(plugin.RepositoryTarget).URL
 	fields := []sarif.Field{{Key: "repository", Value: url}}
-	if n := git.UncommittedFiles(ctx, url); n > 0 {
+	if n, _ := git.UncommittedFiles(ctx, url); n > 0 {
 		fields = append(fields, sarif.Field{Key: "uncommitted", Value: strconv.Itoa(n)})
 	}
 	return sarif.Report{Tool: "recorder", Provenance: []sarif.Provenance{{Tool: "recorder", Fields: fields}}}, nil

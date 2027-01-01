@@ -616,6 +616,9 @@ func repoProvenance(scanner, url string, tree git.Tree) sarif.Provenance {
 	if tree.Dirty > 0 {
 		fields = append(fields, sarif.Field{Key: "uncommitted", Value: strconv.Itoa(tree.Dirty)})
 	}
+	if tree.DirtyUnread != "" {
+		fields = append(fields, sarif.Field{Key: "uncommittedUnread", Value: tree.DirtyUnread})
+	}
 	if tree.WorkingTree {
 		fields = append(fields, sarif.Field{Key: "workingTree", Value: "true"})
 	}

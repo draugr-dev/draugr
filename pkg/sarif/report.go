@@ -2215,9 +2215,17 @@ type RepositoryRef struct {
 	// Uncommitted counts files in the working copy. Not part of what was scanned unless
 	// WorkingTree is set, in which case they are precisely what was.
 	Uncommitted int `json:"uncommitted,omitempty"`
+	// UncommittedUnread is why git could not count those files, and empty when it did.
+	UncommittedUnread string `json:"uncommittedUnread,omitempty"`
 	// WorkingTree reports that the scan read the checkout on disk rather than a commit, so the
 	// result is not reproducible from the revision alone.
 	WorkingTree bool `json:"workingTree,omitempty"`
+}
+
+// LeftOut reports whether the scan read a commit while the checkout held uncommitted files, or while
+// git could not say whether it did.
+func (r RepositoryRef) LeftOut() bool {
+	return !r.WorkingTree && (r.Uncommitted > 0 || r.UncommittedUnread != "")
 }
 
 // Short renders the revision the way a human refers to a commit, with git's own "+" for a tree
@@ -2244,6 +2252,8 @@ func (p Provenance) Repository() (RepositoryRef, bool) {
 			r.Revision = f.Value
 		case "uncommitted":
 			r.Uncommitted, _ = strconv.Atoi(f.Value)
+		case "uncommittedUnread":
+			r.UncommittedUnread = f.Value
 		case "workingTree":
 			r.WorkingTree = f.Value == "true"
 		}

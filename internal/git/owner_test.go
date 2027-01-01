@@ -99,3 +99,96 @@ func TestOnlyAnOwnershipRefusalReadsAsOne(t *testing.T) {
 		t.Errorf("= %q, %v, want %q", got, ok, want)
 	}
 }
+
+// Git answers no command inside a checkout another user owns, and the count of its uncommitted files
+// is then unknown rather than 0. Trusted, it is counted.
+func TestAnotherUsersCheckoutIsNotCountedAsClean(t *testing.T) {
+	src, _ := initRepo(t)
+	if err := os.WriteFile(filepath.Join(src, "new.txt"), []byte("new"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+	config := filepath.Join(t.TempDir(), "gitconfig")
+	t.Setenv("GIT_CONFIG_GLOBAL", config)
+	if n, unread := UncommittedFiles(t.Context(), src); n != 0 || !strings.Contains(unread, "another user owns") || !strings.Contains(unread, "safe.directory") {
+		t.Errorf("= %d, %q; want the owner and the setting", n, unread)
+	}
+	if err := os.WriteFile(config, []byte("[safe]\n\tdirectory = *\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n, unread := UncommittedFiles(t.Context(), src); n != 1 || unread != "" {
+		t.Errorf("trusted: = %d, %q; want 1 file", n, unread)
+	}
+}
+
+// A repository with no working tree has no uncommitted files, and any other failure keeps git's words.
+func TestWhyUncommittedFilesWereNotCounted(t *testing.T) {
+	src, _ := initRepo(t)
+	bare := filepath.Join(t.TempDir(), "bare.git")
+	runGit(t, src, "clone", "-q", "--bare", src, bare)
+	if n, unread := UncommittedFiles(t.Context(), bare); n != 0 || unread != "" {
+		t.Errorf("bare: = %d, %q; want nothing to count", n, unread)
+	}
+	if err := os.WriteFile(filepath.Join(src, ".git", "index"), []byte("not an index"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if n, unread := UncommittedFiles(t.Context(), src); n != 0 || !strings.HasPrefix(unread, "git status failed: ") || strings.Contains(unread, "\n") {
+		t.Errorf("damaged index: = %d, %q; want git's reason on one line", n, unread)
+	}
+	t.Setenv("PATH", t.TempDir())
+	if n, unread := UncommittedFiles(t.Context(), src); n != 0 || unread != "" {
+		t.Errorf("no git: = %d, %q; the clone says so", n, unread)
+	}
+}
+
+// gitThatClonesAndAnswersNothingInside puts a git on PATH that serves src to a clone and refuses
+// every command run inside it, as Git 2.56 does for another user's repository.
+func gitThatClonesAndAnswersNothingInside(t *testing.T, src, sha string) {
+	t.Helper()
+	dir := t.TempDir()
+	script := "#!/bin/sh\ncase \"$*\" in\n" +
+		"*ls-remote*no-such-branch*) ;;\n" +
+		"*ls-remote*) printf '" + sha + "\\tHEAD\\n' ;;\n" +
+		"*) echo \"fatal: detected dubious ownership in repository at '" + src + "'\" >&2; exit 128 ;;\nesac\n"
+	standin.Write(t, filepath.Join(dir, "git"), []byte(script), 0o700)
+	t.Setenv("PATH", dir+string(os.PathListSeparator)+os.Getenv("PATH"))
+}
+
+// A scan clones, so a repository git serves to a clone resolves, whatever git says inside it.
+func TestARepositoryGitClonesResolvesThoughItAnswersNothingInside(t *testing.T) {
+	src, sha := t.TempDir(), strings.Repeat("a", 40)
+	gitThatClonesAndAnswersNothingInside(t, src, sha)
+	for _, revision := range []string{"", "main", sha} {
+		if got, err := ResolveForClone(t.Context(), src, revision); err != nil || got != sha {
+			t.Errorf("at %q: %q, %v; want the commit", revision, got, err)
+		}
+	}
+	if got, err := ResolveForClone(t.Context(), src, "no-such-branch"); err == nil {
+		t.Errorf("a branch it does not have resolved to %q", got)
+	}
+}
+
+// Paths in another user's checkout are found where this machine's git would clone it, and only there.
+func TestPathsInAnotherUsersCheckoutAgreeWithTheClone(t *testing.T) {
+	src, sha := initRepo(t)
+	t.Setenv("GIT_TEST_ASSUME_DIFFERENT_OWNER", "1")
+	// The switch makes Draugr's own temporary repositories another user's too, so those are trusted.
+	own, config := t.TempDir(), filepath.Join(t.TempDir(), "gitconfig")
+	if err := os.WriteFile(config, []byte("[safe]\n\tdirectory = "+own+"/*\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("TMPDIR", own)
+	t.Setenv("GIT_CONFIG_GLOBAL", config)
+	_, cleanup, cloneErr := Checkout(t.Context(), src, "", Scope{})
+	if cloneErr == nil {
+		cleanup()
+	}
+	for _, paths := range [][]string{nil, {"file.txt"}} {
+		if got, err := PathsAt(t.Context(), src, sha, paths); (err == nil) != (cloneErr == nil) || err == nil && got != sha {
+			t.Errorf("%v: = %q, %v, and the clone said %v", paths, got, err, cloneErr)
+		}
+	}
+	if _, err := PathsAt(t.Context(), src, sha, []string{"missing"}); err == nil {
+		t.Error("a path the repository does not hold was found")
+	}
+}

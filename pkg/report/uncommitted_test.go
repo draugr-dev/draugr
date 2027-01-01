@@ -101,3 +101,26 @@ func TestACleanRunWithUncommittedFilesTicksTheCommit(t *testing.T) {
 		t.Errorf("no caveat: %q, %v", line, tick)
 	}
 }
+
+// A count git refused is not a clean checkout: every view says why there is none, and a gate on
+// uncommitted files fails on it.
+func TestUncommittedFilesGitWouldNotCountAreACaveat(t *testing.T) {
+	why := "another user owns the checkout; if trusted, add it to Git's safe.directory"
+	d := dirtyData(RepositoryProvenance{URL: "https://github.com/acme/api", Revision: "abc123def456", UncommittedUnread: why})
+	if out := renderWith(t, consoleReporter{}, d); !strings.Contains(out, "uncommitted files not counted  "+why) || strings.Contains(out, "--working-tree reads them") {
+		t.Errorf("console:\n%s", out)
+	}
+	if md := renderWith(t, markdownReporter{}, d); !strings.Contains(md, "uncommitted files not counted") {
+		t.Errorf("markdown leaves it out:\n%s", md)
+	}
+	if page := renderWith(t, htmlReporter{}, d); !strings.Contains(page, "<td>not counted</td>") {
+		t.Error("the HTML report's repository table does not say so")
+	}
+	if page := renderWith(t, htmlReporter{}, dirtyData(dirtyAPI)); !strings.Contains(page, "<td>2 uncommitted</td>") {
+		t.Error("the HTML report's repository table lost the count")
+	}
+	d.FailOnCaveats = []saga.CaveatKind{saga.CaveatUncommittedFiles}
+	if c := caveats(d); len(c) != 1 || !c[0].fails(d) {
+		t.Errorf("caveats = %+v, want one that fails the run", c)
+	}
+}

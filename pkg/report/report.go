@@ -2465,7 +2465,7 @@ func withoutRepositoryFields(fields []sarif.Field) []sarif.Field {
 	out := make([]sarif.Field, 0, len(fields))
 	for _, f := range fields {
 		switch f.Key {
-		case "repository", "revision", "uncommitted":
+		case "repository", "revision", "uncommitted", "uncommittedUnread":
 		default:
 			out = append(out, f)
 		}

@@ -33,7 +33,7 @@ func TestUncommittedFiles(t *testing.T) {
 	ctx := context.Background()
 	repo, _ := initRepo(t)
 
-	if n := UncommittedFiles(ctx, repo); n != 0 {
+	if n, _ := UncommittedFiles(ctx, repo); n != 0 {
 		t.Errorf("clean repository: got %d, want 0", n)
 	}
 
@@ -44,16 +44,16 @@ func TestUncommittedFiles(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(repo, "b.txt"), []byte("new\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if n := UncommittedFiles(ctx, repo); n != 2 {
+	if n, _ := UncommittedFiles(ctx, repo); n != 2 {
 		t.Errorf("dirty repository: got %d, want 2", n)
 	}
 
 	// A URL has no working tree, and a directory that is not a repository cannot answer.
 	// Neither is an error, because this only ever decorates a warning.
-	if n := UncommittedFiles(ctx, "https://github.com/acme/web.git"); n != 0 {
+	if n, _ := UncommittedFiles(ctx, "https://github.com/acme/web.git"); n != 0 {
 		t.Errorf("remote url: got %d, want 0", n)
 	}
-	if n := UncommittedFiles(ctx, t.TempDir()); n != 0 {
+	if n, _ := UncommittedFiles(ctx, t.TempDir()); n != 0 {
 		t.Errorf("not a repository: got %d, want 0", n)
 	}
 }
@@ -76,14 +76,14 @@ func TestUncommittedFilesLeavesOutDraugrsOwnReports(t *testing.T) {
 	write(".draugr/out/report.json")
 	write("reports/results.sarif")
 	ctx := WithOwnOutput(context.Background(), filepath.Join(repo, "reports"), t.TempDir(), "")
-	if n := UncommittedFiles(ctx, repo); n != 0 {
+	if n, _ := UncommittedFiles(ctx, repo); n != 0 {
 		t.Errorf("only Draugr's reports: got %d, want 0", n)
 	}
-	if n := UncommittedFiles(context.Background(), repo); n != 1 {
+	if n, _ := UncommittedFiles(context.Background(), repo); n != 1 {
 		t.Errorf("a folder this run does not write to: got %d, want 1", n)
 	}
 	write(".draugr/fragments/web.yaml")
-	if n := UncommittedFiles(ctx, repo); n != 1 {
+	if n, _ := UncommittedFiles(ctx, repo); n != 1 {
 		t.Errorf("a fragment beside the reports: got %d, want 1", n)
 	}
 }
@@ -108,19 +108,19 @@ func TestUncommittedFilesLeavesOutTheRunsOwnDescriptor(t *testing.T) {
 	fragment := write(".draugr/fragments/web.yaml")
 	outside := filepath.Join(t.TempDir(), "draugr.config.yaml")
 	ctx := WithOwnInputs(context.Background(), descriptor, fragment, outside, "")
-	if n := UncommittedFiles(ctx, repo); n != 0 {
+	if n, _ := UncommittedFiles(ctx, repo); n != 0 {
 		t.Errorf("only the run's descriptor and fragment: got %d, want 0", n)
 	}
-	if n := UncommittedFiles(context.Background(), repo); n != 2 {
+	if n, _ := UncommittedFiles(context.Background(), repo); n != 2 {
 		t.Errorf("a run given another descriptor: got %d, want 2", n)
 	}
 	write("file.txt")
-	if n := UncommittedFiles(ctx, repo); n != 1 {
+	if n, _ := UncommittedFiles(ctx, repo); n != 1 {
 		t.Errorf("an edited code file beside the descriptor: got %d, want 1", n)
 	}
 	// Both kinds at once: the run's reports and its descriptor.
 	write(".draugr/out/report.json")
-	if n := UncommittedFiles(WithOwnOutput(ctx, filepath.Join(repo, "reports")), repo); n != 1 {
+	if n, _ := UncommittedFiles(WithOwnOutput(ctx, filepath.Join(repo, "reports")), repo); n != 1 {
 		t.Errorf("reports, descriptor and one code file: got %d, want 1", n)
 	}
 }
@@ -148,12 +148,12 @@ func TestUncommittedFilesLeavesOutAnEarlierRunsReports(t *testing.T) {
 	write("base/sbom-project.cdx.json", "{}")
 	write("base/sbom-web-https-github-com-acme-web.spdx.json", "{}")
 	write("sarif-only/results.sarif", `{"runs": [{"tool": {"driver": {"name": "Draugr"}}}]}`)
-	if n := UncommittedFiles(ctx, repo); n != 0 {
+	if n, _ := UncommittedFiles(ctx, repo); n != 0 {
 		t.Errorf("only an earlier run's reports and inventories: got %d, want 0", n)
 	}
 
 	write("base/notes.txt", "mine")
-	if n := UncommittedFiles(ctx, repo); n != 1 {
+	if n, _ := UncommittedFiles(ctx, repo); n != 1 {
 		t.Errorf("a reader's file beside the reports: got %d, want 1", n)
 	}
 
@@ -163,13 +163,13 @@ func TestUncommittedFilesLeavesOutAnEarlierRunsReports(t *testing.T) {
 	write("other/results.sarif", `{"runs": [{"tool": {"driver": {"name": "Semgrep"}}}]}`)
 	write("broken/report.json", `{`)
 	write("broken/results.sarif", `{`)
-	if n := UncommittedFiles(ctx, repo); n != 6 {
+	if n, _ := UncommittedFiles(ctx, repo); n != 6 {
 		t.Errorf("reports Draugr did not write: got %d, want 6", n)
 	}
 
 	// Scanned from a subdirectory, git still names paths from the repository's root.
 	sub := filepath.Join(repo, "base")
-	if n := UncommittedFiles(ctx, sub); n != 1 {
+	if n, _ := UncommittedFiles(ctx, sub); n != 1 {
 		t.Errorf("scanning base/ itself: got %d, want 1", n)
 	}
 }
@@ -181,7 +181,7 @@ func TestUncommittedFilesCountsEachChangeOnce(t *testing.T) {
 		t.Fatal(err)
 	}
 	runGit(t, repo, "mv", "file.txt", "moved.txt")
-	if n := UncommittedFiles(context.Background(), repo); n != 2 {
+	if n, _ := UncommittedFiles(context.Background(), repo); n != 2 {
 		t.Errorf("a spaced name and a rename: got %d, want 2", n)
 	}
 }

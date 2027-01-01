@@ -2,6 +2,7 @@ package git
 
 import (
 	"context"
+	"errors"
 	"os/exec"
 	"path"
 	"regexp"
@@ -43,10 +44,31 @@ func refusedForOwner(ctx context.Context, url string) error {
 	return nil
 }
 
+// refusedInside reports whether err is git refusing a command run inside another user's checkout.
+func refusedInside(err error) bool {
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	return ok && dubiousOwnership.Match(exit.Stderr)
+}
+
+// refusesInside reports whether git refuses commands run inside the checkout at path because
+// another user owns it.
+func refusesInside(ctx context.Context, path string) bool {
+	_, err := exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "--git-dir").Output() // #nosec G204 -- the descriptor's own repository path
+	return refusedInside(err)
+}
+
 // ResolveForClone is ResolveRevision for a caller that reports whether a scan can read the
 // repository: a local one git would refuse to clone is an error, with git's words.
+//
+// The other way around, a git can refuse commands inside another user's checkout and still clone
+// it. The repository then answers for itself, as it does to a clone.
 func ResolveForClone(ctx context.Context, url, revision string) (string, error) {
 	commit, err := ResolveRevision(ctx, url, revision)
+	if IsLocalPath(url) && refusedInside(err) {
+		if served, servedErr := resolveServed(ctx, url, revision); servedErr == nil {
+			return served, nil
+		}
+	}
 	if err != nil || !IsLocalPath(url) {
 		return commit, err
 	}

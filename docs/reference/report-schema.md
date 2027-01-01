@@ -114,7 +114,7 @@ The file lists at most 200 notifications of a kind. A kind of caveat with more i
 | `unread-files` | `dependencyFiles[].unread[]` |
 | `unread-checks` | `unreadChecks[]` |
 | `unbound-imports` | `unboundImports[]` |
-| `uncommitted-files` | `repositories[].uncommitted` |
+| `uncommitted-files` | `repositories[].uncommitted`, or `repositories[].uncommittedUnread` with the reason where Git would not count them |
 
 ```bash
 jq -r '.runs[].invocations[]?.toolExecutionNotifications[] | "\(.level) \(.descriptor.id) \(.message.text)"' out/results.sarif

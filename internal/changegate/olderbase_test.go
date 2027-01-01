@@ -130,6 +130,8 @@ func TestAnOlderBaseIsReadAtItsCommit(t *testing.T) {
 		"the checkout lacks the commit": {baseReport("0.189.3", identity, []string{strings.Repeat("0123456789", 4)}), diff.CommitMissing},
 		"the base read uncommitted changes": {baseReport("0.189.3", identity, []string{rev},
 			sarif.Field{Key: "uncommitted", Value: "1"}), diff.CommitUnknown},
+		"the base could not count uncommitted changes": {baseReport("0.189.3", identity, []string{rev},
+			sarif.Field{Key: "uncommittedUnread", Value: "another user owns the checkout"}), diff.CommitUnknown},
 		"the base names no commit":            {baseReport("0.189.3", identity, []string{"main"}), diff.CommitUnknown},
 		"the base read another repository":    {baseReport("0.189.3", "https://example.com/other.git", []string{rev}), diff.CommitUnknown},
 		"one of two commits is not available": {baseReport("0.189.3", identity, []string{rev, strings.Repeat("f", 40)}), diff.CommitMissing},

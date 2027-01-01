@@ -196,7 +196,7 @@ func special(r rune) bool {
 
 // baseRevisions are the commits the base report's repository scanners read repository at. ok is
 // false where it names none, names something other than a commit id, or read the repository with
-// uncommitted changes, whose content no commit holds.
+// uncommitted changes, or with a count git refused, whose content no commit is known to hold.
 func baseRevisions(ctx context.Context, dir string, base sarif.Report, repository string) (revisions []string, ok bool) {
 	want := identityOf(ctx, dir, repository)
 	for _, p := range base.Provenance {
@@ -208,7 +208,7 @@ func baseRevisions(ctx context.Context, dir string, base sarif.Report, repositor
 				repo = fl.Value
 			case "revision":
 				rev = fl.Value
-			case "uncommitted":
+			case "uncommitted", "uncommittedUnread":
 				dirty = true
 			}
 		}
