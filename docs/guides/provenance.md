@@ -118,7 +118,7 @@ The identities themselves are in `--format sarif`, under `draugr/provenance`, wh
 copy from when writing a signer:
 
 ```console
-$ draugr scan --format sarif | jq '.runs[].properties["draugr/provenance"][].detail'
+$ draugr scan --format sarif | jq '.runs[].properties["draugr/provenance"][].detail // empty'
 {
   "cgr.dev/chainguard/static:latest identity": "https://github.com/chainguard-images/images/.github/workflows/release.yaml@refs/heads/main",
   "cgr.dev/chainguard/static:latest issuer": "https://token.actions.githubusercontent.com"

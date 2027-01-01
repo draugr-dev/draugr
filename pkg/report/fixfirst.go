@@ -111,7 +111,9 @@ func writeBlockHead(w io.Writer, col tui.Painter, f finding, width int) {
 	room := max(width-blockIndent, minTitleWidth)
 	// A sentence about the resource that is also the message, Prowler's, is printed whole up to the
 	// width, rather than condensed the way a rule's description is.
-	switch {
+	switch who, uncovered := uncoveredSigner(f); {
+	case uncovered:
+		_, _ = fmt.Fprintln(w, "      "+signingIdentity(col, who, room))
 	case f.detail != "" && f.detail == f.message:
 		_, _ = fmt.Fprintln(w, "      "+elide(f.detail, room))
 	case anotherIssuer(f):
@@ -326,6 +328,17 @@ func unexpectedSigner(f finding) (who, expected string, ok bool) {
 		return "", "", false
 	}
 	return rest[:i], strings.TrimSuffix(rest[i+len(", not "):], "."), true
+}
+
+// uncoveredSigner reads the identity that signed an image out of a provenance-not-covered finding's
+// message, as the cosign scanner writes it. The fix is to declare a signer with that identity, so the
+// row gives it under a signer's keys. False for an unsigned image, whose message names none.
+func uncoveredSigner(f finding) (who string, ok bool) {
+	if f.ruleID != "provenance-not-covered" {
+		return "", false
+	}
+	rest, ok := strings.CutPrefix(f.message, "No signer covers this image, which is signed by ")
+	return strings.TrimSuffix(rest, "."), ok
 }
 
 // anotherIssuer reports a provenance-unexpected-identity finding whose signature carries the declared

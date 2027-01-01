@@ -37,6 +37,7 @@ Draugr executes third-party tools rather than bundling them, so each stays under
 license. `draugr tools list` shows which are installed and where.
 
 * opt-in scanner. Enable with config.controls.<control>.<scanner>.enabled: true in the Saga.
+  As a key, a name with a hyphen is camelCase: kubeBench, kubeBenchJob, mendLicenses, grypeFs, mendSca, osvScanner.
 † reachability analyzer. Enable with config.reachability.analyzers: [<scanner>] in the Saga.
 
 EFFECTS  (scanners that do more than read)

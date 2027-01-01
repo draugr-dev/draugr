@@ -1,0 +1,1 @@
+- **`draugr controls` shows the key that turns on a scanner whose name has a hyphen.** It listed `mend-sca` and the descriptor takes `mendSca`. `--options` gives the key beside each name (https://github.com/draugr-dev/draugr/issues/2975).

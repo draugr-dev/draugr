@@ -52,7 +52,8 @@ config:
         enabled: true
 ```
 
-Without that, the run stops before it creates anything and says what it would have done.
+Without that, the Job is never created. The other scanners still run, the run fails, and it says what
+the Job would have done.
 
 ## What the Job looks like
 
