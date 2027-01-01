@@ -12,6 +12,25 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.211.0] - 2027-01-01
+
+### Changed
+
+- **A publisher's `minPriority` no longer narrows the files `-o` writes.** `results.sarif` and `report.json` hold every finding, so a pull-request diff and its gate see a new finding below the band. To narrow the files, pass `--artifact-min-priority`. To narrow the Action's upload, set `code-scanning-min-priority` (https://github.com/draugr-dev/draugr/issues/2954).
+
+### Fixed
+
+- **`minPriority` on a `github` publisher's report now narrows its upload, and `minPriority` or a `template` now changes a comment publisher's comment.** If your descriptor already sets a band for `github`, the next upload from the default branch resolves the alerts below it (https://github.com/draugr-dev/draugr/issues/2954).
+
+- **A run whose findings are all below `--min-priority`, or a publisher's `minPriority`, no longer says `No findings`.** The console, HTML, markdown, JUnit and pull-request comments say how many are hidden and at which band, and `--view actions` says it too (https://github.com/draugr-dev/draugr/issues/2984).
+
+- **`--report vex` names a vulnerability once, by its own id.** A finding from Grype was published as `CVE-2020-14343-pyyaml`, which no consumer matches, beside a statement for the CVE. Both are now one statement, with the least favorable status. Regenerate a VEX document you have shared.
+
+### Security
+
+- **An exclusion with `paths` no longer sets aside the same package flaw in other files, where a gate could pass it.** Affected: 0.103.0 to 0.210.0, with `paths` in `config.exclude` or `.trivyignore.yaml`. Scan `main` again and read the findings in files your `paths` do not name. To exclude one on purpose, add its file.
+- **The gate on new findings no longer passes a flaw that a change adds at a higher rank than the copy in `base`.** Affected: 0.188.0 to 0.210.0, `draugr diff` and `draugr scan --base`. Look in past diffs for findings listed as raised, or run `draugr diff` again on saved results, and fix those still on `main`.
+
 ## [0.210.0] - 2027-01-01
 
 ### Changed
@@ -8177,7 +8196,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.210.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.211.0...HEAD
+[0.211.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.211.0
 [0.210.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.210.0
 [0.209.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.209.1
 [0.209.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.209.0
