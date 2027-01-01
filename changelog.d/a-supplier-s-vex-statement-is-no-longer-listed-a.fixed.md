@@ -1,1 +1,0 @@
-- **A supplier's VEX statement is no longer listed as unmatched when you excluded the finding yourself.** A statement naming the right vulnerability and package was listed under **Unmatched** when `config.exclude` already covered the finding. Your own reason still stands on it.

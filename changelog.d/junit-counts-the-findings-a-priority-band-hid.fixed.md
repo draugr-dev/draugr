@@ -1,1 +1,0 @@
-- **JUnit counts the findings a priority band hid.** It does so beside the findings it lists. `--artifact-min-priority` now says when the run writes no file it can narrow. Its help and the reference name the files it narrows, and say that only the SARIF files record the band.
