@@ -23,7 +23,8 @@
 # ONE THING TO SET UP: add a masked CI/CD variable named GITLAB_TOKEN holding a project or group
 # access token with `api` scope. The CI_JOB_TOKEN GitLab puts in every job is read-only on the
 # notes API — it can list comments and not write one — so the sticky comment cannot be posted with
-# the credential that is already there. Without it Draugr names the fix and the job carries on.
+# the credential that is already there. Without it a merge request's job still scans and prints the
+# gate's verdict, then fails and names the variable, because a comment was asked for and not posted.
 
 variables:
   DRAUGR_SAGA: draugr.saga.yaml
@@ -184,8 +185,8 @@ draugr:
           echo "DRAUGR_DIFF_VIEW needs a Draugr release with 'diff --view'; this one is older, so the comment lists findings."
         fi
       fi
-      # --publish selects gitlab-mr-comment from the runner's own environment, and no-ops with an
-      # explanation rather than an error when GITLAB_TOKEN is not set.
+      # --publish selects gitlab-mr-comment from the runner's own environment. Without GITLAB_TOKEN
+      # the job fails after the verdict is printed, and the error names the variable.
       draugr diff ${base_report} draugr-out/results.sarif --publish ${gate} ${saga} ${trust} ${view}
   artifacts:
     # A blocked merge request is exactly when a reviewer needs to see why, and reports produced
@@ -211,8 +212,9 @@ draugr:
       # its package manager named the way GitLab reads them. Draugr's own SBOM is written beside it
       # and left alone, so other consumers are unaffected.
       #
-      # Without `config.sbom` there is nothing to collect and the runner says so; the rest of the
-      # job is unaffected.
+      # Without `config.sbom`, or in a repository with no packages, there is nothing to collect: the
+      # scan says why it wrote no file, the runner warns that it found none, and the rest of the job
+      # is unaffected.
       cyclonedx: draugr-out/gl-sbom-*.cdx.json
   rules:
     - if: $CI_PIPELINE_SOURCE == "merge_request_event"
