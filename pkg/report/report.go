@@ -1715,6 +1715,46 @@ func analyzerCoverage(d Data, analyzer string) string {
 	return strings.Join(said, " · ")
 }
 
+// maxFailureLength holds an analyzer's failure to a few lines of the block. ERRORS has the whole of it.
+const maxFailureLength = 300
+
+// analyzerFailures says where an analyzer failed and why, one clause per reason, or "" where it
+// failed nowhere. Without it the counts beside it read as an answer about the whole run, and a
+// reader of this block alone isn't told what to fix.
+func analyzerFailures(d Data, analyzer string) string {
+	var reasons []string
+	components := map[string][]string{}
+	for _, f := range d.Run.FailedScans {
+		if f.Scanner != analyzer {
+			continue
+		}
+		reason := strings.TrimPrefix(strings.Join(strings.Fields(f.Detail), " "), "run "+analyzer+": ")
+		reason = truncate(reason, maxFailureLength)
+		if _, ok := components[reason]; !ok {
+			reasons = append(reasons, reason)
+			components[reason] = nil
+		}
+		if f.Component != "" && !slices.Contains(components[reason], f.Component) {
+			components[reason] = append(components[reason], f.Component)
+		}
+	}
+	said := make([]string, 0, len(reasons))
+	for _, reason := range reasons {
+		where := ""
+		// With one component there is nothing to tell apart, as coverageNamed has it.
+		if len(d.Components) > 1 && len(components[reason]) > 0 {
+			where = " in " + english.And(components[reason])
+		}
+		said = append(said, "failed"+where+": "+reason)
+	}
+	return strings.Join(said, " · ")
+}
+
+// joinSaid joins the clauses that say something.
+func joinSaid(clauses ...string) string {
+	return strings.Join(slices.DeleteFunc(clauses, func(s string) bool { return s == "" }), " · ")
+}
+
 // sortedControlNames orders the run's controls, so a report built twice reads the same.
 func sortedControlNames(d Data) []string {
 	names := make([]string, 0, len(d.Run.Controls))
@@ -2199,9 +2239,9 @@ func reachabilityBlock(d Data) (rows []string, notes []string) {
 		// the answer, and printing both put a sentence about finding no module beside a count of
 		// what was decided, which reads as the report contradicting itself.
 		if a.Reachable+a.Unreachable+a.Unknown == 0 {
-			said := analyzerCoverage(d, a.Analyzer)
+			said := joinSaid(analyzerCoverage(d, a.Analyzer), analyzerFailures(d, a.Analyzer))
 			if said == "" {
-				said = "nothing it could analyze"
+				said = "no verdict on any finding"
 			}
 			rows = append(rows, fmt.Sprintf("%-*s  %s", width, a.Analyzer, said))
 			continue
@@ -2213,6 +2253,7 @@ func reachabilityBlock(d Data) (rows []string, notes []string) {
 		if a.Contributed > 0 {
 			row += fmt.Sprintf(" (%s only it reported)", english.Count(a.Contributed, "finding"))
 		}
+		row = joinSaid(row, analyzerFailures(d, a.Analyzer))
 		rows = append(rows, row)
 	}
 	if r.Unknown > 0 {

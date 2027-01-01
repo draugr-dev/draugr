@@ -781,7 +781,7 @@ The flag tables below follow the groups in `draugr scan --help`.
 | `--evidence` | `false` | Console: also print what stands behind the verdict: tool provenance, what each control measured against, the scanned revision, and what the run cost. `--report evidence` writes the same content to a file |
 | `--top` | `10`, or `3` under `--view actions` | Console: how many rows the ranked list shows. Findings of one rule at one priority in one component and repository share a row. Under `--view actions`, actions listed in each list. `0` = every finding, one row each. A shared row reads `G115 · 250 findings in 18 files` |
 | `--min-priority` | - | List findings at or above this priority band (`P1`–`P4`). Narrows what is printed; `results.sarif` and publishers keep the full set. See [below](#what---min-priority-narrows) |
-| `--artifact-min-priority` | - | Also narrow the `-o` artifacts to this band, and record the band inside them. See [below](#what---min-priority-narrows) |
+| `--artifact-min-priority` | - | Narrow `results.sarif`, `code-scanning.sarif` and `report.json` in `-o` to this band, and record the band in the two SARIF files. Without one of those files to write, the run says the flag changed nothing. See [below](#what---min-priority-narrows) |
 | `--compact` | `false` | Deprecated. Use `--view compact` |
 | `--template` | - | Inline Go `text/template` (with `--format template`) |
 | `--template-file` | - | Go `text/template` file (with `--format template`) |
@@ -1262,13 +1262,15 @@ fixed**.
 
 These narrow a file deliberately:
 
-- **`--artifact-min-priority P1`** narrows the SARIF and JSON that `-o` writes.
+- **`--artifact-min-priority P1`** narrows `results.sarif`, `code-scanning.sarif` and `report.json` in
+  `-o`. The other formats `--report` writes ignore it.
 - **`minPriority: P1`** on a report in [`config.publishers`](saga-schema.md#configpublishers) narrows
   what that publisher delivers. The files `-o` writes stay complete.
 - **`draugr diff --format sarif`** emits only the findings a change introduced.
 
-The first two **record what they left out**: a narrowed SARIF carries a `draugr/min-priority` provenance
-entry naming the band, as a scoped run records its scope.
+With the first two, a narrowed SARIF **records its band** in a `draugr/min-priority` provenance entry,
+as a scoped run records its scope. `report.json` names no band: its `priorities` still count the whole
+run, beside a shorter `findings` list.
 
 **A comparison refuses a report narrowed to a band it would misread.** A base narrowed to `P2`
 compared with a whole head would report every P3 or P4 finding as new, and a head narrowed above its
@@ -1670,7 +1672,9 @@ the change to the base's declaration until it merges:
   `trivyFs` to `retirejs`, narrowing `pkgTypes` or pointing `semgrep` at another ruleset fails the
   gate the way a narrowed `paths` does, on one component or on a project-wide control.
 - A new finding set aside by a `config.exclude` rule the base did not have is listed as accepted and
-  gated as new.
+  gated as new. What is new is read as though the change's own rules did not apply, so a flaw the base
+  excuses in one folder is new in another, and one the base counts is new where the change adds it at
+  a higher band.
 - A file the change adds, or reads with other content than the base did, fails the gate until
   the pipeline trusts the change, whichever control it applies to: a `not_affected` statement in a
   VEX document, a line in `.trivyignore` or `.gitleaksignore`, an allowlist in `.gitleaks.toml`, or

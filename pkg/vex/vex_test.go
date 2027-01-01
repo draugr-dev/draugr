@@ -379,3 +379,45 @@ func TestAPURLWithNoTypeSegmentIsLeftAlone(t *testing.T) {
 		t.Errorf("normalizePURL(blank) = %q, want empty", got)
 	}
 }
+
+// A statement covers the package it identifies. One whose product or subcomponent carries no @id
+// covers no finding, a subcomponent's never falls back to its product, and each is unmatched once.
+func TestAStatementCoversOnlyThePackageItIdentifies(t *testing.T) {
+	for name, products := range map[string]string{
+		"a product with a package URL elsewhere": `[{"identifiers":{"purl":"pkg:deb/x@1"}}]`,
+		"a product with a CPE":                   `[{"identifiers":{"cpe23":"cpe:2.3:a:x:x:1:*:*:*:*:*:*:*"}}]`,
+		"a blank @id":                            `[{"@id":" "}]`,
+		"a subcomponent without one":             `[{"@id":"pkg:deb/x@1","subcomponents":[{"identifiers":{"purl":"pkg:deb/y@1"}}]}]`,
+		"two products without one":               `[{"identifiers":{}},{"identifiers":{}}]`,
+	} {
+		doc, err := Read(strings.NewReader(`{"author":"A","timestamp":"2026-08-01T09:00:00Z","statements":[
+		   {"vulnerability":{"name":"CVE-9"},"status":"not_affected","products":` + products + `}]}`))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		ix := NewIndex(doc.Claims("s.json"))
+		for _, purl := range []string{"pkg:deb/x@1", "pkg:deb/z@1", ""} {
+			if c, _, ok := ix.Lookup("CVE-9", purl); ok {
+				t.Errorf("%s: covers %q with %+v", name, purl, c)
+			}
+		}
+		if un := ix.Unmatched(nil); len(un) != 1 || !un[0].Unidentified {
+			t.Errorf("%s: unmatched = %+v, want the statement once", name, un)
+		}
+	}
+}
+
+// A product that is identified keeps its claim beside one that is not.
+func TestAnIdentifiedProductKeepsItsClaimBesideOneThatIsNot(t *testing.T) {
+	d := Document{Author: "A", Statements: []Statement{{
+		Vulnerability: Vulnerability{Name: "CVE-1"}, Status: "not_affected",
+		Products: []Product{{}, {ID: "pkg:npm/a@1"}},
+	}}}
+	ix := NewIndex(d.Claims("s.json"))
+	if _, _, ok := ix.Lookup("CVE-1", "pkg:npm/a@1"); !ok {
+		t.Error("the identified product is not covered")
+	}
+	if _, _, ok := ix.Lookup("CVE-1", "pkg:npm/b@1"); ok {
+		t.Error("another package is covered")
+	}
+}

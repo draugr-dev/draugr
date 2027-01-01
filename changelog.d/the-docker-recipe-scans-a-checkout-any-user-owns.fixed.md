@@ -1,1 +1,0 @@
-- **The Docker recipe scans a checkout any user owns.** Each control that reads the repository ended in ERROR unless user 1000 owned it. Build the image again to pick this up.
