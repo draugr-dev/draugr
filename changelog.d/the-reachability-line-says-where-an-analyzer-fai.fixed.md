@@ -1,0 +1,1 @@
+- **The reachability line says where an analyzer failed, and why.** With Go not installed, it reads `failed: govulncheck needs Go`. `no go.mod found` is printed for a component only when none of its repositories or scopes has one.
