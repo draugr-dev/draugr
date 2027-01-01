@@ -135,7 +135,9 @@ rule as `G115 · 250 findings in 18 files`. The row shows the first finding's lo
 row of mutable GitHub Actions tags shows an action published outside GitHub's `actions` and `github`
 organizations where it holds one, because only GitHub moves the tags on its own actions. A row never
 mixes bands, components, repositories or packages, and findings under docs, examples or tests never
-share a row with those in shipped code. `--top 0` gives every finding its own row.
+share a row with those in shipped code. Images share a row about signing only where the
+finding says the same of each, such as one signing identity or no signature at all, and that row
+counts images. `--top 0` gives every finding its own row.
 
 **This does not change the priority itself.** Priority feeds the gate, so demoting a finding because
 nobody here can fix it would weaken a build gate as a side effect of annotating a descriptor, and

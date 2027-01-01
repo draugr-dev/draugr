@@ -81,7 +81,8 @@ func lineRows(as []action) []int {
 
 // foldFindings puts the findings that share a findingFoldKey on one row, at the place of the first of
 // them in the order the ranking gave, and returns the rows. A row's repeats is how many more findings
-// it stands for, and repeatFiles how many files they are in, its own included.
+// it stands for, and repeatFiles how many files they are in, or images under a provenance rule, its
+// own included.
 //
 // One rule firing across a codebase is one decision for a reader, and a row per firing fills the
 // list with copies of one sentence and pushes every other rule below the cut. The row keeps the
@@ -98,7 +99,11 @@ func foldFindings(fs []finding) []finding {
 		if files[k] == nil {
 			files[k] = map[string]bool{}
 		}
-		files[k][lineSuffix.ReplaceAllString(f.location, "")] = true
+		file := f.location
+		if !isProvenance(f) { // an image's tag can read as a line number
+			file = lineSuffix.ReplaceAllString(file, "")
+		}
+		files[k][file] = true
 		if i, ok := at[k]; ok {
 			if foldLead(f) && !foldLead(out[i]) && rankOrder(out[i], f) == 0 {
 				f.repeats = out[i].repeats
@@ -138,12 +143,21 @@ func foldLead(f finding) bool {
 // the order puts after it. The package and its fix as well, because one advisory in two packages is
 // two upgrades, and a row names one. Whether the image's entrypoint drops root too, which the ranking
 // also orders by inside the band, so a row of Dockerfiles never shows one whose entrypoint drops root
-// in place of one whose image runs as root.
+// in place of one whose image runs as root. Under a provenance rule the message too, which names who
+// signed the image and the signer expected: the row prints them as the signer to declare or to look
+// into, and they are true of another image only where it has the same ones.
 func findingFoldKey(f finding) string {
 	pkg, fixed := packageFix(f, false)
+	signer := ""
+	if isProvenance(f) {
+		signer = f.message
+	}
 	return strings.Join([]string{f.priority, f.ruleID, f.component, f.repository,
-		f.nonShipping, f.aside, pkg, fixed, strconv.Itoa(droppedOrder(f))}, "\x00")
+		f.nonShipping, f.aside, pkg, fixed, strconv.Itoa(droppedOrder(f)), signer}, "\x00")
 }
+
+// isProvenance reports whether a finding is about who signed an image, which is then its location.
+func isProvenance(f finding) bool { return strings.HasPrefix(f.ruleID, "provenance-") }
 
 // foldedPlaces names a folded row's lines, each file once with its line numbers together, within
 // room columns. Lines that do not fit are counted, and the first always appears, with its directories

@@ -74,12 +74,16 @@ func writeBlockHead(w io.Writer, col tui.Painter, f finding, width int) {
 
 	rule := col.Link(f.helpURI, f.ruleID)
 	// A row standing for several findings says how many beside the rule they share, and in how many
-	// files where that is more than one: the location below is the one foldFindings chose to show.
+	// files, or images for a signer, where that is more than one: the location below is the one foldFindings chose to show.
 	count := ""
 	if f.repeats > 0 {
 		count = english.Count(f.repeats+1, "finding")
 		if f.repeatFiles > 1 {
-			count += " in " + english.Count(f.repeatFiles, "file")
+			place := "file"
+			if isProvenance(f) {
+				place = "image"
+			}
+			count += " in " + english.Count(f.repeatFiles, place)
 		}
 	}
 	if who, expected, ok := unexpectedSigner(f); ok {
