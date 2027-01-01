@@ -461,23 +461,13 @@ func (r Result) HoldToBase(base, head engine.Declarations, baseRecorded bool, ra
 		return r
 	}
 	var h Held
+	// Exclusions first, so a finding the change excused for itself is ranked like any other new one.
+	r, h.SelfAccepted = r.ownExclusions(base.Exclusions)
 	// Copied before any rank is raised in place, so the caller's result keeps the head's ranks.
 	r.New = slices.Clone(r.New)
 	from := r.movedFrom()
 	baseOf := byName(base.Components)
 	headOf := byName(head.Components)
-
-	// Exclusions first, so a finding the change excused for itself is ranked like any other new one.
-	accepted := r.Accepted[:0:0]
-	for _, f := range r.Accepted {
-		if r.arrivedHere(f) && excusedBy(f) && !slices.ContainsFunc(base.Exclusions, func(rule saga.ExcludeRule) bool {
-			return rule.MatchesResult(f)
-		}) {
-			h.SelfAccepted = append(h.SelfAccepted, f)
-		}
-		accepted = append(accepted, f)
-	}
-	r.Accepted = accepted
 
 	raise := func(f *sarif.Result) {
 		e, c := stricterOf(f, candidates(f.Component, baseOf, headOf, base.Components, from))
@@ -527,6 +517,9 @@ func (r Result) HoldToBase(base, head engine.Declarations, baseRecorded bool, ra
 // declaration would have decided, so the run states what the trust waived, and a base finding from a
 // dropped control still reads as not scanned rather than fixed, because nobody looked for it.
 func (r Result) TrustChange(base, head engine.Declarations, baseRecorded bool, rank Ranker) Result {
+	if baseRecorded {
+		r, _ = r.ownExclusions(base.Exclusions)
+	}
 	held := r.HoldToBase(base, head, baseRecorded, rank)
 	r.Fixed = held.Fixed
 	r.Held = held.Held

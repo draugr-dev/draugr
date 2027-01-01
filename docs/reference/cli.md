@@ -1672,7 +1672,9 @@ the change to the base's declaration until it merges:
   `trivyFs` to `retirejs`, narrowing `pkgTypes` or pointing `semgrep` at another ruleset fails the
   gate the way a narrowed `paths` does, on one component or on a project-wide control.
 - A new finding set aside by a `config.exclude` rule the base did not have is listed as accepted and
-  gated as new.
+  gated as new. What is new is read as though the change's own rules did not apply, so a flaw the base
+  excuses in one folder is new in another, and one the base counts is new where the change adds it at
+  a higher band.
 - A file the change adds, or reads with other content than the base did, fails the gate until
   the pipeline trusts the change, whichever control it applies to: a `not_affected` statement in a
   VEX document, a line in `.trivyignore` or `.gitleaksignore`, an allowlist in `.gitleaks.toml`, or

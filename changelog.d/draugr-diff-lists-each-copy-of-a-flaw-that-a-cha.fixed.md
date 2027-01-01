@@ -1,0 +1,1 @@
+- **`draugr diff` lists each copy of a flaw that a change adds and excuses itself.** Every copy an exclusion of the change's own covers is listed under **accepted** and counts as new until the exclusion merges, in each file and under each scanner's name for the flaw. `draugr scan --base` does the same.

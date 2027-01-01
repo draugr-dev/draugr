@@ -106,6 +106,9 @@ type Result struct {
 	// arrived are the accepted findings the base had no finding of: excused on arrival, by a rule
 	// that was already there or by one the change adds.
 	arrived []sarif.Result
+	// baseResults and headResults are the findings compared, kept so HoldToBase can compare them
+	// again without the exclusions the change adds.
+	baseResults, headResults []sarif.Result
 }
 
 // CompareWithoutBase is the comparison with no base scan: nothing at the base, so every finding
@@ -159,7 +162,7 @@ func Compare(base, head sarif.Report) Result {
 	baseRes, headRes := distinct(base.Results), distinct(head.Results)
 	pair := match(baseRes, headRes)
 
-	r := Result{baseClassUnknown: !recordsClassification(base)}
+	r := Result{baseClassUnknown: !recordsClassification(base), baseResults: baseRes, headResults: headRes}
 	matched := make([]bool, len(baseRes))
 	var held []int
 	for h, res := range headRes {
@@ -434,7 +437,8 @@ func copyOf(cp, counted sarif.Result) bool {
 		return false
 	}
 	for _, o := range counted.Correlation.AlsoFoundBy {
-		if o.Tool == cp.Reporter() && o.RuleID == cp.RuleID {
+		// The file is known in the run that counted the copies, and not once a report is read back.
+		if o.Tool == cp.Reporter() && o.RuleID == cp.RuleID && (o.Location == "" || o.Location == cp.Location.URI) {
 			return true
 		}
 	}
@@ -451,7 +455,7 @@ func distinct(results []sarif.Result) []sarif.Result {
 	seen := make(map[string]bool, len(results))
 	out := make([]sarif.Result, 0, len(results))
 	for _, res := range results {
-		k := sarif.Identity(res) + "\x00" + strconv.Itoa(res.Location.StartLine) + "\x00" + res.PartialFingerprints[sarif.LineHashKey]
+		k := placeKey(res)
 		if seen[k] {
 			continue
 		}
@@ -459,6 +463,11 @@ func distinct(results []sarif.Result) []sarif.Result {
 		out = append(out, res)
 	}
 	return out
+}
+
+// placeKey is what tells a finding from every other in one report that distinct has read.
+func placeKey(res sarif.Result) string {
+	return sarif.Identity(res) + "\x00" + strconv.Itoa(res.Location.StartLine) + "\x00" + res.PartialFingerprints[sarif.LineHashKey]
 }
 
 // match pairs each head finding with the base finding it is, by index, one to one.
