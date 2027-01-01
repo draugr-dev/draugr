@@ -144,7 +144,7 @@ func ResolveFile(path string, fetcher Fetcher) (*Resolved, error) {
 		r.record(map[string][]string{c.Name: classificationFields(c)}, path)
 	}
 
-	if err := r.apply(model, model.Fragments, filepath.Dir(path), 0); err != nil {
+	if err := r.apply(model, model.Fragments, filepath.Dir(path), checkout{}, 0); err != nil {
 		return nil, err
 	}
 	if err := model.Validate(); err != nil {
@@ -153,8 +153,49 @@ func ResolveFile(path string, fetcher Fetcher) (*Resolved, error) {
 	return &Resolved{Model: model, Sources: r.sources, Origins: r.origins}, nil
 }
 
-// apply merges every fragment the refs name into model.
-func (r *resolver) apply(model *Model, refs []FragmentRef, base string, depth int) error {
+// checkout is the fetched repository a fragment was read from: where it is on disk, and the source
+// that names it. Zero for a file of this repository.
+//
+// Carried into the fragments a fetched one names, because those are files of the same repository at
+// the same commit. Read by their location on disk they would be named by a temporary folder, which
+// differs on every run and is gone when the run ends.
+type checkout struct {
+	dir string
+	src Source
+}
+
+func (c checkout) fetched() bool { return c.dir != "" }
+
+// path is a file's path inside the checkout, slash-separated, and false for one outside it. A symlink
+// a repository holds is followed first, so one leading outside is outside.
+func (c checkout) path(file string) (string, bool) {
+	rel, ok := inside(c.dir, file)
+	if !ok {
+		return "", false
+	}
+	dir, err := filepath.EvalSymlinks(c.dir)
+	if err != nil {
+		return "", false
+	}
+	target, err := filepath.EvalSymlinks(file)
+	if err != nil {
+		return "", false
+	}
+	if _, ok := inside(dir, target); !ok {
+		return "", false
+	}
+	return filepath.ToSlash(rel), true
+}
+
+// inside is file's path from dir, and false where it leads out of dir.
+func inside(dir, file string) (string, bool) {
+	rel, err := filepath.Rel(dir, file)
+	return rel, err == nil && filepath.IsLocal(rel)
+}
+
+// apply merges every fragment the refs name into model. in is the fetched repository the naming file
+// is in.
+func (r *resolver) apply(model *Model, refs []FragmentRef, base string, in checkout, depth int) error {
 	if len(refs) == 0 {
 		return nil
 	}
@@ -163,11 +204,11 @@ func (r *resolver) apply(model *Model, refs []FragmentRef, base string, depth in
 			"includes its own directory", maxFragmentDepth, strings.Join(r.stack, " → "))
 	}
 	for _, ref := range refs {
-		dir, src, cleanup, err := r.locate(ref, base)
+		dir, from, cleanup, err := r.locate(ref, base, in)
 		if err != nil {
 			return err
 		}
-		err = r.mergeFrom(model, ref, dir, src, depth)
+		err = r.mergeFrom(model, ref, dir, from, depth)
 		cleanup()
 		if err != nil {
 			return err
@@ -176,25 +217,26 @@ func (r *resolver) apply(model *Model, refs []FragmentRef, base string, depth in
 	return nil
 }
 
-// locate turns a reference into a directory to expand its pattern against.
-func (r *resolver) locate(ref FragmentRef, base string) (dir string, src Source, cleanup func(), err error) {
+// locate turns a reference into a directory to expand its pattern against, and the fetched
+// repository that directory is in: the one the reference names, or the naming file's own.
+func (r *resolver) locate(ref FragmentRef, base string, in checkout) (dir string, from checkout, cleanup func(), err error) {
 	if !ref.Remote() {
-		return base, Source{Path: ref.Path}, func() {}, nil
+		return base, in, func() {}, nil
 	}
 	if r.fetcher == nil {
-		return "", Source{}, nil, fmt.Errorf(
+		return "", checkout{}, nil, fmt.Errorf(
 			"fragments: %q reads from a repository, which this command cannot do, "+
 				"use `draugr scan` or `draugr validate`, or give the fragment a local `path`", ref)
 	}
 	dir, resolved, cleanup, err := r.fetcher.Fetch(ref.URL, ref.Revision)
 	if err != nil {
-		return "", Source{}, nil, fmt.Errorf("fragments: fetch %s: %w", ref, err)
+		return "", checkout{}, nil, fmt.Errorf("fragments: fetch %s: %w", ref, err)
 	}
-	return dir, Source{Path: ref.Path, URL: ref.URL, Revision: ref.Revision, Resolved: resolved}, cleanup, nil
+	return dir, checkout{dir: dir, src: Source{URL: ref.URL, Revision: ref.Revision, Resolved: resolved}}, cleanup, nil
 }
 
 // mergeFrom expands one reference's pattern under dir and merges every file it matches.
-func (r *resolver) mergeFrom(model *Model, ref FragmentRef, dir string, src Source, depth int) error {
+func (r *resolver) mergeFrom(model *Model, ref FragmentRef, dir string, from checkout, depth int) error {
 	matches, err := globFiles(dir, ref.Path)
 	if err != nil {
 		return fmt.Errorf("fragments: %w", err)
@@ -212,21 +254,27 @@ func (r *resolver) mergeFrom(model *Model, ref FragmentRef, dir string, src Sour
 		if abs, absErr := filepath.Abs(full); absErr == nil {
 			key = abs
 		}
-		if ref.Remote() {
-			// A remote fragment's identity is the repository and revision it came from, not the temporary
+		named := Source{Path: filepath.ToSlash(full)}
+		if from.fetched() {
+			inside, ok := from.path(full)
+			if !ok {
+				by := "the descriptor"
+				if n := len(r.stack); n > 0 {
+					by = r.stack[n-1]
+				}
+				return fmt.Errorf("fragments: %q, named by %s, is outside the repository %s. "+
+					"A path read from a repository has to stay inside it", ref, by, from.src.URL)
+			}
+			named = from.src
+			named.Path = inside
+			// A fetched fragment's identity is the repository and commit it came from, not the temporary
 			// directory it was cloned into. Which differs on every run.
-			key = ref.URL + "@" + src.Resolved + "/" + rel
+			key = named.URL + "@" + named.Resolved + "/" + inside
 		}
 		if r.seen[key] {
 			continue
 		}
 		r.seen[key] = true
-
-		named := src
-		named.Path = rel
-		if !ref.Remote() {
-			named.Path = filepath.ToSlash(full)
-		}
 
 		frag, err := loadFragmentFile(full)
 		if err != nil {
@@ -237,14 +285,14 @@ func (r *resolver) mergeFrom(model *Model, ref FragmentRef, dir string, src Sour
 		stampExclusions(frag.Config.Exclude, named.String(), full)
 		// An image a fragment from another repository declares is written in that repository, whose
 		// checkout is removed once it is merged, so it has no line in this one.
-		if !ref.Remote() {
+		if !from.fetched() {
 			stampImageFiles(frag.Components, full)
 		}
 		frag.Source = named.String()
 		r.record(merge(model, frag), frag.Source)
 
 		r.stack = append(r.stack, named.String())
-		err = r.apply(model, frag.Fragments, filepath.Dir(full), depth+1)
+		err = r.apply(model, frag.Fragments, filepath.Dir(full), from, depth+1)
 		r.stack = r.stack[:len(r.stack)-1]
 		if err != nil {
 			return err

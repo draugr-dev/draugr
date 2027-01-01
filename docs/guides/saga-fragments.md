@@ -207,7 +207,8 @@ change with no commit in your own repository. A tag is fine, the commit it resol
 so a tag that moves is visible afterwards.
 
 Fragments inside a fetched repository resolve **within it**, so a repository that describes itself
-with relative paths keeps working when somebody else pulls it in.
+with relative paths keeps working when somebody else pulls it in. A path that leads outside the
+repository is refused.
 
 The repository is cloned with its full history, so an exclusion in a fetched fragment carries that
 repository's git history in the report, read at the commit the revision resolved to.
