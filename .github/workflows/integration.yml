@@ -20,7 +20,7 @@ name: Integration
 # holds that decision, and it names what cannot reach the suite rather than what can, so anything
 # new runs by default and the list is only ever wrong about how long a pull request waits.
 #
-# The `live`, `airgapped` and `forges` jobs run outside the pull request tier, because what they
+# The `live`, `airgapped`, `forges` and `tutorial` jobs run outside the pull request tier, because what they
 # judge is not a change:
 #
 # - `live` scans the sealed scenarios and draugr-demo nightly against the latest advisory
@@ -31,6 +31,8 @@ name: Integration
 #   waits on this workflow before publishing, so a release that no longer works offline is not
 #   built.
 # - `forges` drives the issue publishers against sandbox repositories on the forges themselves,
+#   nightly and on demand.
+# - `tutorial` reads the dates of the exclusions at the demo commit the tutorial checks out,
 #   nightly and on demand.
 
 on:
@@ -844,6 +846,37 @@ jobs:
       - name: Scan a checkout owned by user 1000, by another user and by root
         run: ./contrib/docker/check-owners.sh draugr-recipe
 
+  # The tutorial quotes a scan of draugr-demo at one commit, whose descriptor accepts some findings
+  # until a date. The day after that date a reader sees findings the page does not show, and nothing
+  # in this tree has changed. This job fails 30 days before, naming the exclusion and its date.
+  #
+  # Nightly and on demand, never on a pull request or a release: a date passing is nothing either
+  # one caused.
+  tutorial:
+    name: Tutorial (exclusions about to expire)
+    if: >-
+      inputs.suite != 'pull-request' && (
+      github.event_name == 'schedule' ||
+      (github.event_name == 'workflow_dispatch' && !inputs.ref && !startsWith(github.ref, 'refs/tags/')))
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+
+      - name: Read the dates at the tutorial's commit
+        env:
+          DRAUGR_TUTORIAL_EXPIRY: "1"
+        run: go test -tags integration -v -count=1 -timeout 5m -run '^TestTutorialExpiry$' ./test/integration/
+
   # A red run on main has to reach a person.
   #
   # Requiring the suite on pull requests narrows how main goes red without closing it: two pull
@@ -860,7 +893,7 @@ jobs:
   # push, say) leaves its issue as it is, because not running says nothing about whether it is fixed.
   notify:
     name: A red suite on main raises an issue
-    needs: [integration, sealed, live, live-propose, airgapped, forges, cloud, docker]
+    needs: [integration, sealed, live, live-propose, airgapped, forges, cloud, docker, tutorial]
     # Not on pull requests: the author is looking at the failing check already, and an issue would
     # be telling them what their own screen says.
     if: >-
@@ -922,6 +955,11 @@ jobs:
                 label: "docker-recipe-red",
                 title: "The Docker recipe is failing on main",
                 why: "**The Docker recipe job builds the image from contrib/docker/Dockerfile and scans a checkout owned by user 1000, by another user and by root.** A red run means the image no longer builds, or that somebody following docs/guides/docker.md gets a scan that cannot read their repository. The recipe is fetched from main, so a fix reaches them on merge.",
+              },
+              tutorial: {
+                label: "tutorial-expiry-red",
+                title: "The tutorial's output is about to go out of date",
+                why: "**docs/getting-started/tutorial.md quotes a scan of draugr-demo at one commit, and an exclusion there is within 30 days of its date or past it.** The day after that date, a reader following the page sees findings it does not show. The run's log names the exclusion and its date. Renew it in draugr-demo, then run the page again on the new commit and pin that commit in tutorial.md and tutorial.tape. A log that names no exclusion means the commit could not be read from the page, fetched or loaded.",
               },
               airgapped: {
                 label: "air-gapped-red",
