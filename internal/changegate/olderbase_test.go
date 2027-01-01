@@ -1,4 +1,4 @@
-package cli
+package changegate
 
 import (
 	"context"
@@ -15,6 +15,25 @@ import (
 	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/skald"
 )
+
+// gitRepo is a repository with one empty commit, by its resolved path.
+func gitRepo(t *testing.T) string {
+	t.Helper()
+	root := t.TempDir()
+	for _, args := range [][]string{
+		{"init", "-q", "-b", "main"},
+		{"-c", "user.email=t@example.com", "-c", "user.name=T", "commit", "-q", "--allow-empty", "-m", "init"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", root}, args...)...).CombinedOutput(); err != nil { // #nosec G204 -- test fixture
+			t.Fatalf("git %v: %v\n%s", args, err, out)
+		}
+	}
+	resolved, err := filepath.EvalSymlinks(root)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return resolved
+}
 
 // commitFile writes content to rel in repo, commits it and returns the commit's id.
 func commitFile(t *testing.T, repo, rel, content string) string {
@@ -237,7 +256,7 @@ func TestCompareWithBaseReadsAnOlderBaseFromTheWorkingDirectory(t *testing.T) {
 	base.ToolVersion = "0.189.3"
 	base.Provenance = append(base.Provenance, baseReport("", identityOf(context.Background(), repo, "."), []string{rev}).Provenance...)
 	head := declared(nested)
-	compared, err := compareWithBase("base", base, "head", head, "")
+	compared, err := Compare(t.Context(), "base", base, "head", head, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -245,7 +264,7 @@ func TestCompareWithBaseReadsAnOlderBaseFromTheWorkingDirectory(t *testing.T) {
 		t.Errorf("held = %+v for a file the base's commit holds unchanged", compared.Held.Files)
 	}
 	base.Provenance[len(base.Provenance)-1].Fields[1].Value = strings.Repeat("a", 40)
-	if compared, err = compareWithBase("base", base, "head", head, ""); err != nil {
+	if compared, err = Compare(t.Context(), "base", base, "head", head, ""); err != nil {
 		t.Fatal(err)
 	}
 	if len(compared.Held.Files) != 1 || compared.Held.Files[0].BaseUnread != diff.CommitMissing || compared.Held.BaseVersion != "0.189.3" {

@@ -19,7 +19,7 @@ func bandedSARIF(t *testing.T, name, band string) string {
 	var results []sarif.Result
 	for _, c := range []struct{ component, repo string }{{"api", "repo-api"}, {"web", "repo-web"}} {
 		for _, p := range []string{"P1", "P2", "P3", "P4"} {
-			if band != "" && rankOf(p) < rankOf(band) {
+			if band != "" && p > band {
 				continue
 			}
 			results = append(results, sarif.Result{
@@ -123,13 +123,5 @@ func TestScanRefusesANarrowedBaseBeforeScanning(t *testing.T) {
 	}
 	if strings.Contains(err.Error(), "--min-priority") {
 		t.Errorf("a scan was offered --min-priority, which does not narrow its comparison: %v", err)
-	}
-}
-
-func TestBandsBelow(t *testing.T) {
-	for band, want := range map[string]string{"P1": "P2, P3 or P4", "P2": "P3 or P4", "P3": "P4"} {
-		if got := bandsBelow(band); got != want {
-			t.Errorf("bandsBelow(%s) = %q, want %q", band, got, want)
-		}
 	}
 }

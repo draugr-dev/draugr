@@ -1,0 +1,1 @@
+- **The MCP tool `diff_reports` gives the verdict `draugr diff` gives.** With `failOnNew`, it now fails a change that turns off a control, adds an ignore file or excludes its own gated finding, and a scan that could not run a scanner. It gives the `reason`, and no longer counts findings nobody looked for as fixed.

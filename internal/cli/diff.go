@@ -9,21 +9,18 @@ import (
 	"io"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
 
+	"github.com/draugr-dev/draugr/internal/changegate"
 	"github.com/draugr-dev/draugr/internal/git"
-	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/config"
 	"github.com/draugr-dev/draugr/pkg/diff"
-	"github.com/draugr-dev/draugr/pkg/prioritization"
 	"github.com/draugr-dev/draugr/pkg/publish"
 	"github.com/draugr-dev/draugr/pkg/report"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
-	"github.com/draugr-dev/draugr/pkg/skald"
 )
 
 type diffOptions struct {
@@ -205,40 +202,20 @@ func runDiff(ctx context.Context, basePath, headPath string, opts diffOptions, w
 	if err != nil {
 		return fmt.Errorf("head report: %w", err)
 	}
-	// With no base there is no scope to compare and nothing for a head finding to match.
-	var compared diff.Result
-	if noBase {
-		compared = diff.CompareWithoutBase(head)
-	} else {
-		headBand, _ := skald.MinPriorityOfReport(head)
-		if err := comparableBands(basePath, base, headPath, headBand, minPriority); err != nil {
-			return err
-		}
-		if compared, err = compareWithBase(basePath, base, headPath, head, opts.trustDescriptorChange); err != nil {
-			return err
-		}
+	judged := changegate.Options{
+		FailOn: failOn, FailOnPriority: failOnNewPriority,
+		Typed: opts.failOnNew != "" || opts.failOnNewPriority != "",
+		Gate:  opts.gate, DescriptorRead: opts.descriptorRead,
+		MinPriority: minPriority, Repository: opts.repository,
+		Trust: opts.trustDescriptorChange, AllowScanErrors: opts.allowScanErrors,
 	}
-
-	// Narrowed after the comparison, never before it: a diff computed from filtered inputs reads
-	// every finding the filter removed as fixed.
-	result := compared.NarrowNew(minPriority).OnlyRepository(opts.repository)
-
-	// The gate travels with the result so every rendering states what the verdict was measured
-	// against, and so the verdict itself is computed once rather than in each format.
-	// Held to at least the gate the base recorded: the head's descriptor is part of the change.
-	typed := opts.failOnNew != "" || opts.failOnNewPriority != ""
-	result.Gate = withBaseGate(failOn, failOnNewPriority, typed, opts.gate, base)
-	result.Gate.HeadUnread = result.Gate.Base != "" && !opts.descriptorRead
-	result.Tripped = result.GateNew(result.Gate.FailOn, result.Gate.FailOnPriority)
-	// What the scan said as an uncommitted-files caveat, said where the reader looks for whether the
-	// change adds anything, and failing the diff where it fails the scan.
-	result.LeftOut = diff.LeftOutOf(head)
-	result.Gate.FailOnUncommitted = opts.gate != nil && slices.Contains(opts.gate.FailOnCaveats, saga.CaveatUncommittedFiles)
-	// What either scan could not run, which the findings alone never say: a control that did not
-	// run has no findings on that side, the same as one that ran and found nothing.
-	result = result.WithUnrun(base, head)
-	result.UnreadBy = head.UnreadBy
-	result.UnrunAccepted = opts.allowScanErrors && len(result.Unrun) > 0 && !slices.ContainsFunc(result.Unrun, notWaivable)
+	// With no base there is no scope to compare and nothing for a head finding to match.
+	var result diff.Result
+	if noBase {
+		result = changegate.JudgeWithoutBase(head, judged)
+	} else if result, err = changegate.Judge(ctx, basePath, base, headPath, head, judged); err != nil {
+		return err
+	}
 
 	view, err := resolveDiffView(opts.view)
 	if err != nil {
@@ -263,7 +240,7 @@ func runDiff(ctx context.Context, basePath, headPath string, opts diffOptions, w
 		publishErr = publishDiff(ctx, result, render)
 	}
 
-	if err := diffFailure(result); err != nil {
+	if err := changegate.Failure(result); err != nil {
 		return alsoPublish(err, publishErr)
 	}
 	// The gate passed and only delivery failed, which is still non-zero. But the message has to
@@ -326,39 +303,6 @@ func loadSARIF(path string) (sarif.Report, error) {
 		return sarif.Report{}, fmt.Errorf("%s: %w", path, err)
 	}
 	return rep, nil
-}
-
-// compareWithBase is the comparison `draugr diff` makes and `draugr scan --base` makes, one
-// function so the two cannot classify one pair of reports differently: refused where the reports
-// did not cover the same ground, and otherwise every finding classified by diff.Compare.
-//
-// trust is --trust-descriptor-change, the digest of a declaration to let decide in the base's place,
-// for a change that edits its descriptor on purpose. It is typed in the pipeline, which a pull
-// request's descriptor cannot reach, and it names one declaration: a switch left in the pipeline
-// once its pull request merges trusts no later edit. The comparison still says what the base's
-// declaration would have decided.
-func compareWithBase(baseName string, base sarif.Report, headName string, head sarif.Report, trust string) (diff.Result, error) {
-	if err := comparableScopes(baseName, base, headName, head); err != nil {
-		return diff.Result{}, err
-	}
-	// Held to what the base declared: the head's descriptor is part of the change, so it cannot
-	// lower the rank of what the change adds, stop a control the base ran, or excuse its own finding.
-	baseDeclared, recorded := skald.DeclaredOfReport(base)
-	headDeclared, _ := skald.DeclaredOfReport(head)
-	digest := skald.DeclaredDigest(headDeclared)
-	// Before the base is read as not having a file its release never recorded: the checkout this
-	// runs in holds the base's commit, and the file as that commit has it is the base's evidence.
-	baseDeclared, older := readOlderBase(context.Background(), workingDir(), base, baseDeclared, headDeclared)
-	compared := diff.Compare(base, head)
-	if trust != "" && trust == digest {
-		compared = compared.TrustChange(baseDeclared, headDeclared, recorded, scanpolicy.RankUnder)
-	} else {
-		compared = compared.HoldToBase(baseDeclared, headDeclared, recorded, scanpolicy.RankUnder)
-		compared.Held.TrustNamedOther = trust
-	}
-	older.markUnread(&compared.Held)
-	compared.Held.Digest = digest
-	return compared, nil
 }
 
 // checkTrust refuses a --trust-descriptor-change value that cannot apply: one typed with no base
@@ -443,106 +387,6 @@ func placingDescriptor(w io.Writer) *saga.Model {
 		return nil
 	}
 	return model
-}
-
-// comparableScopes refuses to compare two reports that did not cover the same ground.
-//
-// Every finding present in the base and absent from the head is reported as fixed. That is
-// correct when both scans looked at the same things, and confidently wrong when one of them was
-// scoped: a diff of a one-component head against a twelve-component base announces that eleven
-// components' worth of findings were resolved, and a gate on new findings passes it.
-//
-// Refusing rather than warning, because the failure is silent and the output is not obviously
-// wrong. It is a list of fixes, which is the thing a reader was hoping to see. A warning above
-// a plausible answer is a warning that gets read after the decision.
-func comparableScopes(basePath string, base sarif.Report, headPath string, head sarif.Report) error {
-	baseScope, baseScoped := skald.ScopeOfReport(base)
-	headScope, headScoped := skald.ScopeOfReport(head)
-	if baseScope == headScope {
-		return nil
-	}
-	describe := func(path, scope string, scoped bool) string {
-		if !scoped {
-			return path + " covered everything the descriptor declares"
-		}
-		return path + " was scoped to " + scope
-	}
-	return fmt.Errorf("these reports do not describe the same scan:\n  %s\n  %s\n"+
-		"a finding the head did not look for would be reported as fixed. Re-run the scoped side "+
-		"unscoped, or scope both the same way",
-		describe(basePath, baseScope, baseScoped), describe(headPath, headScope, headScoped))
-}
-
-// comparableBands refuses to compare two reports narrowed to bands the comparison would misread.
-//
-// A report written with --artifact-min-priority, or delivered by a publisher with minPriority, holds only
-// the findings at or above its band, and says so inside itself. Compared with a report holding more,
-// every finding below that band reads as new, when the base is the narrower one, or as fixed, when
-// the head is. A gate on new findings then fails a change that introduced nothing, or a reader is
-// told that findings were resolved when they were only left out.
-//
-// headBand is the band the head was narrowed to, "" where it holds every finding, as a scan in
-// progress does. minPriority is the band below which the comparison reports nothing new, from
-// `draugr diff --min-priority`; a base narrowed to it or below covers what is judged. Refused rather
-// than judged at the narrower band, so a gate never silently judges a band other than the one
-// configured.
-func comparableBands(basePath string, base sarif.Report, headPath, headBand, minPriority string) error {
-	baseBand, baseNarrowed := skald.MinPriorityOfReport(base)
-	// Narrowed to P4 holds every banded finding, and narrowing keeps the unbanded ones, so it holds
-	// what a whole report holds.
-	if rankOf(baseBand) <= rankOf("P4") {
-		baseBand, baseNarrowed = "", false
-	}
-	if rankOf(headBand) <= rankOf("P4") {
-		headBand = ""
-	}
-	if headBand != "" && (!baseNarrowed || rankOf(headBand) > rankOf(baseBand)) {
-		baseHolds := "holds every band"
-		if baseNarrowed {
-			baseHolds = "was narrowed to " + baseBand
-		}
-		return fmt.Errorf("these reports were not narrowed to the same band:\n  %s %s\n  %s was narrowed to %s\n"+
-			"every %s finding in the base would be reported as fixed. Narrow the base to %s too, or "+
-			"write the head without narrowing it", basePath, baseHolds, headPath, headBand, bandsBelow(headBand), headBand)
-	}
-	if !baseNarrowed {
-		return nil
-	}
-	reach := headBand
-	if minPriority != "" && (reach == "" || rankOf(minPriority) > rankOf(reach)) {
-		reach = minPriority
-	}
-	if reach != "" && rankOf(reach) >= rankOf(baseBand) {
-		return nil
-	}
-	headHolds := "holds every band"
-	if headBand != "" {
-		headHolds = "was narrowed to " + headBand
-	}
-	fix := "Write the base without narrowing it (no --artifact-min-priority or minPriority)"
-	if headPath != thisScan {
-		fix += ", or pass --min-priority " + baseBand
-	}
-	return fmt.Errorf("these reports were not narrowed to the same band:\n  %s was narrowed to %s\n  %s %s\n"+
-		"every %s finding in the head would be reported as new. %s",
-		basePath, baseBand, headPath, headHolds, bandsBelow(baseBand), fix)
-}
-
-// rankOf is a band's urgency, P1 highest, as prioritization ranks it.
-func rankOf(band string) int { return prioritization.Priority(strings.ToUpper(band)).Rank() }
-
-// bandsBelow names the bands less urgent than band, such as "P3 or P4" below P2.
-func bandsBelow(band string) string {
-	var below []string
-	for _, b := range []string{"P1", "P2", "P3", "P4"} {
-		if rankOf(b) < rankOf(band) {
-			below = append(below, b)
-		}
-	}
-	if len(below) == 1 {
-		return below[0]
-	}
-	return strings.Join(below[:len(below)-1], ", ") + " or " + below[len(below)-1]
 }
 
 // resolveDiffView turns the flag into a view, refusing a name that is not one.

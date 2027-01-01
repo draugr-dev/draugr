@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/draugr-dev/draugr/internal/changegate"
 	"github.com/draugr-dev/draugr/internal/detect"
 	"github.com/draugr-dev/draugr/internal/detect/chosen"
 	"github.com/draugr-dev/draugr/internal/english"
@@ -22,7 +24,6 @@ import (
 	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/internal/surfaces"
 	"github.com/draugr-dev/draugr/internal/tools"
-	"github.com/draugr-dev/draugr/pkg/diff"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/prioritization"
@@ -1383,7 +1384,7 @@ type DiffInput struct {
 	HeadPath string `json:"headPath" jsonschema:"path to the results.sarif from the revision being proposed"`
 	// FailOnNew mirrors the flag CI uses, so an assistant can ask the question the pipeline
 	// will ask rather than a different one.
-	FailOnNew string `json:"failOnNew,omitempty" jsonschema:"report whether a new finding at or above this would fail a gate, in either vocabulary: a priority band (P1-P4), which folds in the component's declared exposure and criticality, or a severity (critical, high, medium, low), compared with each new finding's rankedSeverity"`
+	FailOnNew string `json:"failOnNew,omitempty" jsonschema:"the threshold CI passes to draugr diff --fail-on-new: a priority band (P1-P4), which folds in the component's declared exposure and criticality, or a severity (critical, high, medium, low), compared with each new finding's rankedSeverity. Pass it whenever CI has one; without it only the gate the base scan recorded applies"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"maximum new findings to return; defaults to 20"`
 }
 
@@ -1403,10 +1404,18 @@ type DiffOutput struct {
 	// Fixed is named rather than only counted, because it is the half of a change worth saying
 	// out loud and an assistant summarizing a diff has nothing else to praise.
 	Fixed []Finding `json:"fixed,omitempty"`
-	// WouldFail answers the question CI will ask, when failOnNew is given.
-	WouldFail   bool   `json:"wouldFail,omitempty" jsonschema:"true when a new finding meets failOnNew; only meaningful when failOnNew was given"`
-	GateApplied string `json:"gateApplied,omitempty" jsonschema:"the threshold wouldFail was computed against"`
-	Note        string `json:"note,omitempty"`
+	// NotComparedCount and Excused are what a count of new and fixed findings leaves out, and a
+	// change that hides a finding shows up in one of them.
+	NotComparedCount int       `json:"notComparedCount,omitempty" jsonschema:"findings in base that head did not look for, because the change turned off or narrowed their control, or it could not run; they are not fixed"`
+	ExcusedCount     int       `json:"excusedCount,omitempty" jsonschema:"new findings set aside by an exclusion this change adds; not in newCount, and the gate counts them as new until the exclusion merges"`
+	Excused          []Finding `json:"excused,omitempty" jsonschema:"the findings excusedCount counts"`
+	// WouldFail is absent only where no gate was asked for and nothing else fails the comparison, so
+	// an assistant never has to read a missing field as a pass.
+	WouldFail   *bool    `json:"wouldFail,omitempty" jsonschema:"whether draugr diff would fail this change. A control that could not run in head fails it. With a gate, so does a new finding that meets it, a control the change turns off or narrows, or an edited file that can set findings aside. Absent when there is no gate and every control ran"`
+	Reason      string   `json:"reason,omitempty" jsonschema:"why it would fail, in the words draugr diff exits with"`
+	Notes       []string `json:"comparisonNotes,omitempty" jsonschema:"notes on the comparison: where the base's gate or descriptor overrides the change's, controls that could not run or read every file, and uncommitted files that were not compared"`
+	GateApplied string   `json:"gateApplied,omitempty" jsonschema:"the threshold for new findings: failOnNew, or the gate the base scan recorded when failOnNew was not given"`
+	Note        string   `json:"note,omitempty"`
 }
 
 // DiffReportsTool compares two scans and reports what the change introduced.
@@ -1416,7 +1425,7 @@ type DiffOutput struct {
 // first question the same way before and after a change, which tells an assistant nothing about
 // the change. This is the same comparison `draugr diff` makes, so the answer an assistant gives
 // and the answer the pull request gate gives cannot differ.
-func DiffReportsTool(_ context.Context, _ *mcp.CallToolRequest, in DiffInput) (*mcp.CallToolResult, DiffOutput, error) {
+func DiffReportsTool(ctx context.Context, _ *mcp.CallToolRequest, in DiffInput) (*mcp.CallToolResult, DiffOutput, error) {
 	if in.BasePath == "" || in.HeadPath == "" {
 		return nil, DiffOutput{}, fmt.Errorf("basePath and headPath are both required")
 	}
@@ -1433,19 +1442,7 @@ func DiffReportsTool(_ context.Context, _ *mcp.CallToolRequest, in DiffInput) (*
 	if limit <= 0 {
 		limit = defaultLimit
 	}
-	res := diff.Compare(base, head)
-	rules := sarif.Report{Rules: res.Rules}
-
-	out := DiffOutput{NewCount: len(res.New), FixedCount: len(res.Fixed), MovedCount: len(res.Moved),
-		RerankedCount: len(res.Reranked)}
-	for _, r := range res.Reranked {
-		if r.Raised() {
-			out.RaisedCount++
-		}
-	}
-	out.New = findingsFrom(rules, res.New, limit)
-	out.Fixed = findingsFrom(rules, res.Fixed, limit)
-
+	judged := changegate.Options{Typed: in.FailOnNew != ""}
 	if in.FailOnNew != "" {
 		// Either vocabulary, the same as the flag it mirrors. An assistant asking "would CI fail"
 		// has to be able to ask it the way the pipeline asks it, and most pipelines gate on a band.
@@ -1453,12 +1450,52 @@ func DiffReportsTool(_ context.Context, _ *mcp.CallToolRequest, in DiffInput) (*
 		if err != nil {
 			return nil, DiffOutput{}, fmt.Errorf("failOnNew: %w", err)
 		}
-		out.GateApplied = value
 		if kind == saga.GateSeverity {
-			out.WouldFail = len(res.GateNew(sarif.Severity(value), "")) > 0
+			judged.FailOn = sarif.Severity(value)
 		} else {
-			out.WouldFail = len(res.GateNew("", value)) > 0
+			judged.FailOnPriority = value
 		}
+	}
+	// The verdict `draugr diff` gives: held to the base's descriptor and files, and failing where a
+	// control could not run.
+	verdict, err := changegate.Judge(ctx, in.BasePath, base, in.HeadPath, head, judged)
+	if err != nil {
+		return nil, DiffOutput{}, err
+	}
+	// Without its digest the notes leave out how to trust the change over the base. That is for a
+	// person to decide, and the failing pipeline prints it to them.
+	verdict.Held.Digest = ""
+	failure := changegate.Failure(verdict)
+	res := verdict.Counted()
+	rules := sarif.Report{Rules: res.Rules}
+
+	out := DiffOutput{NewCount: len(res.New), FixedCount: len(res.Fixed), MovedCount: len(res.Moved),
+		RerankedCount: len(res.Reranked), NotComparedCount: len(res.Held.Unscanned) + len(res.NotCompared),
+		ExcusedCount: len(res.Held.SelfAccepted)}
+	for _, r := range res.Reranked {
+		if r.Raised() {
+			out.RaisedCount++
+		}
+	}
+	out.New = findingsFrom(rules, res.New, limit)
+	out.Fixed = findingsFrom(rules, res.Fixed, limit)
+	for _, f := range res.Held.SelfAccepted[:min(limit, len(res.Held.SelfAccepted))] {
+		out.Excused = append(out.Excused, findingFrom(rules, f))
+	}
+	if res.Gate.Stated() || failure != nil {
+		fails := failure != nil
+		out.WouldFail = &fails
+		out.GateApplied = cmp.Or(res.Gate.FailOnPriority, string(res.Gate.FailOn))
+	}
+	if failure != nil {
+		out.Reason = failure.Error()
+	}
+	if note := res.Gate.BaseNote(); note != "" {
+		out.Notes = append(out.Notes, note)
+	}
+	out.Notes = append(out.Notes, slices.Concat(res.Held.Notes(), res.UnrunNotes(), res.LeftOutNotes())...)
+	if note := res.UnreadNote(); note != "" {
+		out.Notes = append(out.Notes, note)
 	}
 	if len(res.New) > limit {
 		out.Note = fmt.Sprintf("showing the %d most urgent of %d new findings; raise limit to see more",

@@ -9,11 +9,8 @@ import (
 
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/scanpolicy"
-	"github.com/draugr-dev/draugr/pkg/diff"
-	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
-	"github.com/draugr-dev/draugr/pkg/skald"
 )
 
 // resolveGate settles which of the two questions this run is asking, from the flags and the
@@ -200,60 +197,6 @@ func newGateSetting(failOn sarif.Severity, band string) string {
 	return string(failOn)
 }
 
-// errNewFindings is what `draugr diff` exits with when its gate on new findings trips. `draugr scan
-// --base` names the base as well, which it has to hand; see baseGate.failure.
-func errNewFindings(n int) error {
-	return fmt.Errorf("differential gate: %s at or above the threshold", english.Count(n, "new finding"))
-}
-
-// gateFailure is what `draugr diff` exits with when its gate fails, nil where it passed: the new
-// findings that met the threshold, and any control the base ran that the head does not, which fails
-// the change because nothing it adds there was looked for.
-func gateFailure(r diff.Result) error {
-	if !r.Gate.Stated() {
-		return nil
-	}
-	if r.LeftOutFails() {
-		if err := gateFailure(r.WithoutLeftOut()); err != nil {
-			return fmt.Errorf("%w, and %s", err, r.LeftOutSentence())
-		}
-		return fmt.Errorf("differential gate: %s", r.LeftOutSentence())
-	}
-	switch {
-	case len(r.Tripped) > 0 && r.Held.Fails():
-		return fmt.Errorf("differential gate: %s at or above the threshold, and %s",
-			english.Count(len(r.Tripped), "new finding"), r.Held.DroppedSentence())
-	case len(r.Tripped) > 0:
-		return errNewFindings(len(r.Tripped))
-	case r.Held.Fails():
-		return fmt.Errorf("differential gate: %s", r.Held.DroppedSentence())
-	}
-	return nil
-}
-
-// diffFailure is what a diff exits with: its gate's failure, and a head scan that could not run a
-// control, which fails the diff whatever gate was asked for, as it fails the scan. Comparing the
-// findings of a control that read nothing at the head says nothing about the change.
-func diffFailure(r diff.Result) error {
-	gate := gateFailure(r)
-	if !r.UnrunFails() {
-		return gate
-	}
-	unwaived := slices.DeleteFunc(slices.Clone(r.Unrun), engine.Waivable)
-	why, hint := strings.Join(r.Unrun, ", ")+" could not run", " (use --allow-scan-errors to accept partial results)"
-	if len(unwaived) > 0 {
-		why = strings.Join(unwaived, ", ") + " could not run"
-		hint = ". --allow-scan-errors does not apply: it accepts a failed scanner, and no scanner ran"
-	}
-	if gate != nil {
-		return fmt.Errorf("%w; the head scan is also incomplete: %s", gate, why)
-	}
-	return fmt.Errorf("head scan incomplete: %s%s", why, hint)
-}
-
-// notWaivable is a control whose failure --allow-scan-errors cannot accept.
-func notWaivable(control string) bool { return !engine.Waivable(control) }
-
 var errBothDiffGates = errors.New(
 	"--fail-on-new and --fail-on-new-priority are two spellings of one decision and a run has " +
 		"one gate. --fail-on-new now takes either vocabulary: a band (P1-P4) or a severity " +
@@ -284,53 +227,4 @@ func resolveFailOnCaveats(flag []string, set bool, gate *saga.GateConfig) ([]sag
 		}
 	}
 	return kinds, "--fail-on-caveats", nil
-}
-
-// declaredNew is a descriptor's config.gate.failOnNew as a scan records it in its sarif report,
-// empty where it sets none.
-func declaredNew(gate *saga.GateConfig) string {
-	_, value := gate.ResolvedNew()
-	return value
-}
-
-// withBaseGate holds a comparison to at least the gate its base scan recorded, where no
-// --fail-on-new was typed.
-//
-// The head's descriptor is part of the change being judged. Read alone, a pull request that deletes
-// config.gate.failOnNew, or loosens it, is judged by the weaker gate it introduces, and passes a
-// finding its base would have failed. So the base's recorded gate applies beside the head's, and the
-// stricter of the two decides: in one vocabulary the lower threshold, in two both. A typed
-// --fail-on-new is the pipeline's own decision and replaces both, as it replaces the descriptor's.
-//
-// It returns the gate in force, with Base and Head set where the base's decides more than the head's
-// alone.
-func withBaseGate(failOn sarif.Severity, band string, typed bool, head *saga.GateConfig, base sarif.Report) diff.Gate {
-	g := diff.Gate{FailOn: failOn, FailOnPriority: band}
-	if typed {
-		return g
-	}
-	recorded, ok := skald.GateOfReport(base)
-	if !ok {
-		return g
-	}
-	kind, value, err := saga.ParseGate(recorded)
-	if err != nil {
-		return g
-	}
-	stricter := false
-	switch kind {
-	case saga.GateSeverity:
-		sev := sarif.Severity(value)
-		if failOn == "" || (failOn.AtLeast(sev) && failOn != sev) {
-			g.FailOn, stricter = sev, true
-		}
-	case saga.GatePriority:
-		if band == "" || rankOf(value) < rankOf(band) {
-			g.FailOnPriority, stricter = value, true
-		}
-	}
-	if stricter {
-		g.Base, g.Head = value, declaredNew(head)
-	}
-	return g
 }

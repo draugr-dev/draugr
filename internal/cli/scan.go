@@ -16,6 +16,7 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/draugr-dev/draugr/internal/builtins"
+	"github.com/draugr-dev/draugr/internal/changegate"
 	"github.com/draugr-dev/draugr/internal/detect"
 	"github.com/draugr-dev/draugr/internal/enrich"
 	"github.com/draugr-dev/draugr/internal/exploitdata"
@@ -559,7 +560,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	components, unattributed := componentVerdicts(policy, model, reports, scope, run.Stats.Unscanned)
 	// Compared before the report is built, so every document the run writes or publishes states the
 	// gate on new findings beside the verdict rather than leaving it to a later command.
-	compared, err := againstBase.compare(run)
+	compared, err := againstBase.compare(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -630,7 +631,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 			Disabled:       opts.noGate,
 			FailOnNew:      againstBase.setting(),
 			FailOnNewFrom:  againstBase.from,
-			DeclaredNew:    declaredNew(model.Config.Gate),
+			DeclaredNew:    changegate.DeclaredNew(model.Config.Gate),
 			HeldToBase:     againstBase.gate.Base != "",
 			HeldNotes:      compared.result.Held.Notes(),
 			New:            compared.findings,

@@ -370,8 +370,17 @@ URI, which costs a network round trip, and for a benchmark is a registration for
 
 `diff_reports` answers "did what I just wrote make it worse?", which is almost never the same
 question as "what is wrong with this repository". A project with two hundred inherited findings
-answers the second identically before and after a change. Give it `failOnNew` and it reports whether
-the pull-request gate would fail, using the same comparison `draugr diff` makes. `survey` answers
+answers the second identically before and after a change. Give it `failOnNew` and `wouldFail` is the
+verdict `draugr diff` gives, with its `reason`. A change can fail with no new finding: it turns off a
+control, adds an ignore file, or its scan could not run a scanner. A new finding the change also
+excludes comes back in `excused`, and the gate counts it. Findings the head scan did not look for are
+in `notComparedCount`, not among the fixed.
+
+The tool reads no descriptor, so pass the threshold CI uses. A gate or a
+[`failOnCaveats`](../reference/saga-schema.md#configgate) that only the change's descriptor sets is
+not applied, and `comparisonNotes` lists any uncommitted files.
+
+`survey` answers
 "what is this application made of?" against the real thing. Writing a descriptor from
 `get_saga_schema` alone is guesswork about a live system, which namespaces exist, which images are
 actually running, at which digest. Several surveyors can run in one call and merge into one
