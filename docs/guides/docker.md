@@ -82,11 +82,17 @@ Without the flags, the scan reads a feed only if the descriptor names it, with `
 [`config.exploitability`](../reference/saga-schema.md#configexploitability). If yours does, leave the
 flags out, because a flag overrides the descriptor.
 
-**Before a scan, the container fetches the KEV, EPSS and Go vulnerability feeds**, whether or not the
-scan reads them. An image built from the recipe holds none. A copy fetched in the last 24 hours is
-kept, so with the `draugr-feeds` volume this is a quick check after the first run. A scan run with
-`--offline`, or with `-e DRAUGR_OFFLINE=1` on `docker run`, fetches nothing and uses what the volume
-holds.
+**Before a scan, the container fetches the feeds that scan reads:** the ones the descriptor or a flag
+asks for, and the Go vulnerability database when the scan runs govulncheck or reads KEV or EPSS.
+Without a descriptor it always fetches the Go database. Where it cannot tell which feeds the scan
+reads, it fetches KEV, EPSS and the Go database, and says why. An image holding a Draugr older than
+v0.211.1 does that for every scan of a descriptor. To move to a newer release,
+[build it again](#build-the-image) with `--no-cache`, or with a newer `DRAUGR_VERSION` if you pin one.
+
+A copy fetched in the last 24 hours is kept, so with the `draugr-feeds` volume this is a quick check
+after the first run. If a download fails and the volume holds an older copy, the scan uses that copy.
+With no copy, the container stops before the scan. A scan run with `--offline`, or with
+`-e DRAUGR_OFFLINE=1` on `docker run`, fetches nothing and uses what the volume holds.
 
 **The two volumes keep what goes stale out of the image.** `draugr-feeds` holds the feeds, and
 `draugr-data` holds what the scanners download as they run, such as Trivy's database and the Go
