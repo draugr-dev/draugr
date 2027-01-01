@@ -471,7 +471,7 @@ func (r Result) HoldToBase(base, head engine.Declarations, baseRecorded bool, ra
 	accepted := r.Accepted[:0:0]
 	for _, f := range r.Accepted {
 		if r.arrivedHere(f) && excusedBy(f) && !slices.ContainsFunc(base.Exclusions, func(rule saga.ExcludeRule) bool {
-			return rule.Matches(f.Location.URI, f.RuleID)
+			return rule.MatchesResult(f)
 		}) {
 			h.SelfAccepted = append(h.SelfAccepted, f)
 		}

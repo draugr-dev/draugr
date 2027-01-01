@@ -2406,7 +2406,7 @@ func applyExclusions(controls map[string]plugin.ControlResult, rules []saga.Excl
 				continue // already suppressed upstream; leave the original reason intact
 			}
 			for ri, rule := range rules {
-				if rule.Matches(res.Location.URI, res.RuleID) {
+				if rule.MatchesResult(*res) {
 					matched[ri] = true
 					// Said rather than left to be inferred. A reader of the report asks who decided
 					// this was acceptable, and the answer is different for each of the three

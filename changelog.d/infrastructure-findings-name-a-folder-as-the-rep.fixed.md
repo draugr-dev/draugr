@@ -1,0 +1,1 @@
+- **Infrastructure findings name a folder as the repository does.** A finding in `a b/Dockerfile` printed `a%20b/Dockerfile`, so `config.exclude` with `a b/` missed it. An exclusion written with the encoded path keeps working. A folder whose name is no valid URL, such as `50%`, no longer stops the `iac` control.
