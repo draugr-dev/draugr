@@ -1540,7 +1540,7 @@ config:
 ```
 
 **`minPriority`** narrows one report to findings at or above a priority band (`P1`–`P4`), leaving
-every other report complete. It exists for the SARIF that becomes review comments: a reviewer shown
+every other report complete, the files `-o` writes included. It exists for the SARIF that becomes review comments: a reviewer shown
 every finding in the repository reads none of them, while the JSON beside it is evidence and
 evidence is not something to trim.
 

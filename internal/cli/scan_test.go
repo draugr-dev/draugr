@@ -165,6 +165,44 @@ components:
 	}
 }
 
+// A publisher's band narrows what that publisher delivers and nothing else. The files -o writes are
+// what a diff and a gate on new findings read, where a finding left out reads as one that is not
+// there, so a setting made for an upload would decide what the gate can see.
+func TestRunScanPublisherBandLeavesTheOutputComplete(t *testing.T) {
+	pub, out := t.TempDir(), t.TempDir()
+	path := writeSaga(t, sagaWithImage+`
+  - name: d
+    images:
+      - image: repo/y:1
+`)
+	doc, err := os.ReadFile(path) //#nosec G304 -- written by this test
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Unclassified components make a note-level finding P3, so a P1 band leaves nothing.
+	banded := strings.Replace(string(doc), "config:\n", "config:\n  publishers:\n    - kind: file\n      dir: "+pub+
+		"\n      reports: [{format: sarif, minPriority: P1}]\n", 1)
+	err = runScan(context.Background(), writeSaga(t, banded),
+		scanOptions{failOn: "error", format: "console", outputDir: out}, fakeRegistry(sarif.LevelNote), &bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := func(dir string) int {
+		raw, err := os.ReadFile(filepath.Join(dir, "results.sarif")) //#nosec G304 -- under t.TempDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rep, err := sarif.FromSARIF(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(rep.Results)
+	}
+	if delivered, written := results(pub), results(out); delivered != 0 || written == 0 {
+		t.Errorf("the publisher delivered %d finding(s) and -o wrote %d; want none and all of them", delivered, written)
+	}
+}
+
 func TestRunScanNoPublishSkipsPublishers(t *testing.T) {
 	dir := t.TempDir()
 	saga := `
@@ -1260,27 +1298,6 @@ func TestArtifactsAreCompleteUnlessNarrowingWasDeclared(t *testing.T) {
 	}
 	if n, band := count(t, narrowed); n != 1 || band != "P1" {
 		t.Errorf("a declared band wrote %d result(s) and declared %q; want 1 and P1", n, band)
-	}
-}
-
-// The flag overrides the descriptor, so a workflow can narrow what it uploads without editing a
-// file it may not own.
-func TestDeclaredBandPrefersTheFlag(t *testing.T) {
-	model := &saga.Model{Config: saga.Config{Publishers: []saga.PublisherConfig{
-		{Kind: "file", Dir: "./out", Reports: []saga.ReportConfig{{Format: "sarif", MinPriority: "P3"}}},
-	}}}
-	if got := declaredBand(scanOptions{artifactMinPriority: "P1"}, model); got != "P1" {
-		t.Errorf("flag should win: got %q", got)
-	}
-	if got := declaredBand(scanOptions{}, model); got != "P3" {
-		t.Errorf("descriptor should apply when no flag: got %q", got)
-	}
-	// Only a sarif report's band reaches the written sarif; another format's must not.
-	other := &saga.Model{Config: saga.Config{Publishers: []saga.PublisherConfig{
-		{Kind: "file", Dir: "./out", Reports: []saga.ReportConfig{{Format: "markdown", MinPriority: "P1"}}},
-	}}}
-	if got := declaredBand(scanOptions{}, other); got != "" {
-		t.Errorf("a markdown report's band must not narrow the sarif: got %q", got)
 	}
 }
 
