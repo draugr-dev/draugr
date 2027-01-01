@@ -316,13 +316,12 @@ func (r consoleReporter) Render(w io.Writer, d Data) error {
 		// that created something in a cluster owes a record of it whatever the verdict.
 		// "No findings ✓" after a control that didn't run would be the same false reassurance
 		// the ERROR row exists to prevent.
-		if len(errored) > 0 {
-			_, _ = fmt.Fprintln(w, col.Paint(cDim, noFindingsWithErrors))
-		} else if line, tick := cleanRunLine(d); tick {
-			_, _ = fmt.Fprintln(w, col.Paint(cPass, line))
-		} else {
-			_, _ = fmt.Fprintln(w, col.Paint(cDim, line))
+		line, tick := emptyLine(s, d)
+		style := cDim
+		if tick {
+			style = cPass
 		}
+		_, _ = fmt.Fprintln(w, col.Paint(style, line))
 		_, _ = fmt.Fprintln(w)
 		// A clean run still did whatever it did and still produced whatever it produced, and all of
 		// it is worth saying: an SBOM nobody is told about is one nobody uses, a scan that created
@@ -526,12 +525,9 @@ func gateFailingFirst(fs []finding) ([]finding, bool) {
 // from a table that otherwise looks like any other scanner's dump.
 func fixFirstHeading(col tui.Painter, s summary, shown, total int) string {
 	filter := ""
-	if s.minPriority != "" {
+	if band := narrowedTo(s); band != "" {
 		// Say what was filtered, or a short list reads as a contradiction of the counts above.
-		filter = fmt.Sprintf(", %s and above", strings.ToUpper(s.minPriority))
-		if s.hidden > 0 {
-			filter += "; " + english.Count(s.hidden, "lower-priority finding") + " hidden"
-		}
+		filter = ", " + band
 	}
 	// The order is no longer priority alone where findings under docs, examples or tests are listed
 	// after the rest, and a heading claiming it is would be contradicted by the first P1 below a P3.
@@ -2302,6 +2298,9 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 		// Everything found belongs to somebody else. Saying "no findings" would be false and
 		// saying nothing would be worse, so say exactly that.
 		writeWrapped(w, col, cDim, "", externalLine(external))
+		if band := narrowedTo(s); band != "" {
+			writeWrapped(w, col, cDim, "", band)
+		}
 		_, _ = fmt.Fprintln(w)
 		return 0
 	}
@@ -2326,6 +2325,10 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 		writeHeadline(w, col, heading(col, "What to do"), cDim, total, 2)
 	} else {
 		_, _ = fmt.Fprintf(w, "%s\n", heading(col, "What to do"))
+	}
+	// An upgrade here clears only what is listed, so a reader has to know when more is not.
+	if band := narrowedTo(s); band != "" {
+		writeWrapped(w, col, cDim, "  ", band)
 	}
 	// Said once for the run, under the count that sets checks apart, because it is the same for
 	// every check: a check that finds nothing wrong leaves the code as it is, and the finding returns

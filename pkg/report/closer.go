@@ -58,7 +58,7 @@ func writeCloser(e *endWriter, col tui.Painter, s summary, d Data, first *findin
 	}
 	line := col.Paint(cDim, "DRAUGR") + "  " + col.Chip(vcol, verdict) + "  "
 	switch {
-	case len(s.findings) == 0:
+	case len(s.findings)+s.hidden == 0:
 		line += "no findings"
 	case s.prioritized:
 		line += strings.TrimSpace(bandChips(col, s))
@@ -68,7 +68,11 @@ func writeCloser(e *endWriter, col tui.Painter, s summary, d Data, first *findin
 			line += col.Paint(cDim, " · "+english.Count(n, "distinct finding"))
 		}
 	default:
-		line += english.Count(len(s.findings), "finding")
+		line += english.Count(len(s.findings)+s.hidden, "finding")
+	}
+	// The listing above is empty while the counts here are not, and this line is read on its own.
+	if len(s.findings) == 0 && s.hidden > 0 {
+		line += col.Paint(cDim, " · nothing at "+strings.ToUpper(s.minPriority)+" or above, "+hiddenCount(s.hidden))
 	}
 	// A scoped or partial run says so here too: a PASS read on its own as the last line would
 	// otherwise cover more than the run did.
