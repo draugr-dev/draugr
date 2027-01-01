@@ -333,7 +333,7 @@ func TestAFoldedSignerRowCountsItsFindings(t *testing.T) {
 		repeats: 1, repeatFiles: 2}
 	var b strings.Builder
 	writeBlockHead(&b, tui.Plain(), f, 120)
-	if !strings.Contains(b.String(), "not o/r · 2 findings in 2 files\n") {
+	if !strings.Contains(b.String(), "not o/r · 2 findings in 2 images\n") {
 		t.Errorf("the signer row does not count its findings:\n%s", b.String())
 	}
 }

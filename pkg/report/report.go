@@ -857,7 +857,7 @@ func (f finding) scannerName() string {
 
 type finding struct {
 	// repeats is how many further findings a row of the findings view stands for (foldFindings), and
-	// repeatFiles how many files they and the row's own finding are in. Zero on a finding not folded.
+	// repeatFiles how many files, or images under a provenance rule, they and the row's own finding are in. Zero on a finding not folded.
 	repeats, repeatFiles int
 	// priorityCap is why the band was held below what severity and context gave
 	// (sarif.Result.PriorityCap), empty where nothing held it down.

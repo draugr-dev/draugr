@@ -88,3 +88,42 @@ func TestAnotherIssuersRowNamesTheIssuers(t *testing.T) {
 		t.Errorf("the row reads:\n%s\nwant the message whole", got)
 	}
 }
+
+// A row gives the signer to declare or to look into, so images share one only where the signer is the
+// same, and an image nobody signed never stands behind another's signer.
+func TestImagesShareARowOnlyWhereTheSignerIsTheSame(t *testing.T) {
+	const a, b = "acme/a/.github/workflows/release.yml@refs/heads/main", "acme/b/.github/workflows/release.yml@refs/heads/main"
+	for rule, messages := range map[string][3]string{
+		"provenance-not-covered": {
+			"No signer covers this image, which is signed by " + a + ".",
+			"No signer covers this image, which is signed by " + b + ".",
+			"No signer covers this image and it carries no signature in the registry.",
+		},
+		"provenance-unexpected-identity": {
+			"Signed by " + a + ", not our-ci.",
+			"Signed by " + b + ", not our-ci.",
+			"Signed by " + a + ", not their-ci.",
+		},
+	} {
+		at := func(message, image string) finding {
+			return finding{control: "provenance", ruleID: rule, priority: "P1", component: "api", message: message, location: image}
+		}
+		// One repository and two numeric tags, which are two images.
+		rows := foldFindings([]finding{at(messages[0], "localhost:5000/acme/app:1"), at(messages[1], "localhost:5000/acme/b:1"),
+			at(messages[2], "localhost:5000/acme/c:1"), at(messages[0], "localhost:5000/acme/app:2")})
+		if len(rows) != 3 {
+			t.Errorf("%s: %d rows, want one for each of 3 signers", rule, len(rows))
+			continue
+		}
+		for i, row := range rows {
+			if row.message != messages[i] {
+				t.Errorf("%s: row %d reads %q, want %q", rule, i, row.message, messages[i])
+			}
+		}
+		var out bytes.Buffer
+		writeBlockHead(&out, tui.Plain(), rows[0], 120)
+		if !strings.Contains(out.String(), " · 2 findings in 2 images\n") {
+			t.Errorf("%s: the shared row reads:\n%s\nwant it to count 2 images", rule, out.String())
+		}
+	}
+}
