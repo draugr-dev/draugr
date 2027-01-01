@@ -238,7 +238,7 @@ func newScanCommand() *cobra.Command {
 	cmd.Flags().DurationVar(&opts.policyWait, "policy-wait", publish.DefaultPolicyWait,
 		"total time to wait for the draugr-api servers' policy verdict on the published run; a verdict not decided by then "+
 			"is named on the POLICY line, and is an error under --policy (0 = do not wait)")
-	cmd.Flags().IntVar(&opts.top, "top", 10, "console: max rows in the ranked table; findings of one rule share a row (0 = every finding, one row each)")
+	cmd.Flags().IntVar(&opts.top, "top", 10, "console: max rows in the ranked list; findings of one rule share a row (0 = every finding, one row each)")
 	cmd.Flags().BoolVar(&opts.noTips, "no-tips", false,
 		"suppress the console's contextual tips and progress line (also DRAUGR_NO_TIPS, or output.tips: false in draugr.config.yaml)")
 	cmd.Flags().StringSliceVar(&opts.components, "components", nil,
@@ -795,6 +795,11 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 			return alsoPublish(err, publishErr)
 		}
 	}
+	// A failed delivery and a failed gate look the same in a checks list, so the message says which
+	// this is. Under --no-gate the verdict may still be a fail, and then it claims no pass.
+	if publishErr != nil && verdict.Verdict == norn.Pass {
+		return fmt.Errorf("the gate passed, but publishing failed: %w", publishErr)
+	}
 	return publishErr
 }
 
@@ -802,8 +807,8 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 //
 // Both are worth knowing and only one can be the exit message, so the run's own outcome leads:
 // a gate that failed is what the reader has to act on, and a publisher that could not deliver
-// the evidence is the second sentence rather than the first. When the run itself was fine, the
-// publishing failure is the outcome and stands alone.
+// the evidence is the second sentence rather than the first. When the run itself was fine, runScan
+// reports the publishing failure as the outcome.
 func alsoPublish(outcome, publishErr error) error {
 	if publishErr == nil {
 		return outcome

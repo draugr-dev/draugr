@@ -64,13 +64,13 @@ Draugr's own properties, which the import's `converter.sets` has to list.
 
 | key | required | meaning |
 |---|---|---|
-| `ruleId` | yes | the tool's id for the flaw, such as an advisory id. A GHSA or CVE id merges the finding with another scanner's copy of it |
+| `ruleId` | yes | the tool's id for the flaw, such as an advisory id. A GHSA or CVE id merges the finding with another scanner's copy of it, where `package` has `ecosystem` or `purl` |
 | `message` | yes | what the tool said, in one line |
 | `severity` | yes | `critical`, `high`, `medium` or `low`, the tool's rating in Draugr's words |
 | `score` | no | a CVSS-style score from 0 to 10, which decides the severity where present |
 | `location.path` | no | the file, relative to the repository's root |
 | `location.line` | no | the line, from 1 |
-| `package` | no | the dependency the finding is about: `name` (required), `version`, `fixedVersion`, `purl` and `ecosystem` |
+| `package` | no | the dependency the finding is about: `name` (required), `version`, `fixedVersion`, `purl` and `ecosystem`. Without `purl` or `ecosystem` the finding merges with no other scanner's, and `draugr doctor` does not check for them |
 | `cwe` | no | the CWE ids of the flaw, such as `CWE-79` |
 | `labels` | no | labels on the finding, string keys to string values |
 | `reachable` | no | `true`: the project's code reaches the vulnerable code. Needs `package` |

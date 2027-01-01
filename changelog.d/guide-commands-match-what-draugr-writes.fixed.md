@@ -1,0 +1,1 @@
+- **Guide commands match what Draugr writes.** The command that checks `descriptor.digest` now matches it, and the one naming what failed prints the band under the default gate. The converter guide says a finding needs `ecosystem` or `purl` to merge with another scanner's copy.

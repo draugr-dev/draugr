@@ -1,0 +1,1 @@
+- **`draugr scan` says the gate passed when only publishing failed.** The error starts with `the gate passed, but publishing failed`, as it does for `draugr diff --publish`, so a failed delivery no longer reads like a failed gate.
