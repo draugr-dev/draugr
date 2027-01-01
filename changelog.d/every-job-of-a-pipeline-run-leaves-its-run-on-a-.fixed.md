@@ -1,0 +1,1 @@
+- **Every job of a pipeline run leaves its run on a Draugr server.** On GitHub Actions, Azure Pipelines, CircleCI and Buildkite, a second job that scanned another part of the project was answered with the first job's run, and its findings were lost. A request sent again is still one run.

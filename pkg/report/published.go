@@ -18,7 +18,7 @@ type PublishedRun struct {
 	// URL is the run's page, as the server gave it, and empty where it gave none. Draugr never builds
 	// one: only the server knows where its pages are served.
 	URL string
-	// Duplicate is a run the server had already recorded, from an earlier attempt at the same job.
+	// Duplicate is a run the server had already recorded, from this same report sent before.
 	Duplicate bool
 }
 
@@ -30,7 +30,7 @@ func (r PublishedRun) says() string {
 		parts[1] = r.Run
 	}
 	if r.Duplicate {
-		parts = append(parts, "recorded by an earlier attempt")
+		parts = append(parts, "already recorded")
 	}
 	return strings.Join(parts, " · ")
 }

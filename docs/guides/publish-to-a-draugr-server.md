@@ -92,9 +92,13 @@ PUBLISHED
   https://app.draugr.dev/#/projects/payments/runs/7f3c2a  payments · 7f3c2a
 ```
 
-The HTML report says the same at its foot. A retried job publishes the same run again: the server
-keeps the first copy, and the block says the run was recorded by an earlier attempt. With neither variable set the publisher skips, so the same
-Saga still runs on a laptop that publishes nowhere. With only one of them set, the scan fails.
+The HTML report says the same at its foot. Each scan leaves a run of its own: two jobs of one
+pipeline run leave two, and a job you re-run leaves another, on every CI system. If the
+server answers 429, 502, 503 or 504, Draugr sends the report again. A server that had already
+recorded it keeps one run, and the block says so.
+
+With neither variable set the publisher skips, so the same Saga still runs on a laptop that publishes
+nowhere. With only one of them set, the scan fails.
 
 To check the Saga against [the organization's policy](../reference/cli.md#the-organizations-policy)
 at your own terminal, you need no ingest token. Set `DRAUGR_API_URL`, sign in and ask doctor:

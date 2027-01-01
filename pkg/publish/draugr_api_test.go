@@ -255,8 +255,23 @@ func TestHeldEvidenceIsNotUploadedAgain(t *testing.T) {
 	}
 }
 
-func TestARepeatedRunIsNotUploadedTwice(t *testing.T) {
+// The first answer, which said where to upload, was lost on its way. The server still has no evidence
+// for the run and says so again, and a client that stopped at "duplicate" would leave it with none.
+func TestARepeatedRunWithNoEvidenceYetIsUploaded(t *testing.T) {
 	p := &server{duplicate: true}
+	srv := p.server(t)
+	pub := publisherFor(t, srv.URL)
+
+	if err := pub.Publish(context.Background(), artifacts(`{"verdict":"pass"}`, `{"runs":[]}`)); err != nil {
+		t.Fatal(err)
+	}
+	if len(p.uploads) != 1 || len(p.completed) != 1 {
+		t.Errorf("uploaded %d and completed %d, want the evidence sent once", len(p.uploads), len(p.completed))
+	}
+}
+
+func TestARepeatedRunIsNotUploadedTwice(t *testing.T) {
+	p := &server{duplicate: true, held: true}
 	srv := p.server(t)
 	pub := publisherFor(t, srv.URL)
 
@@ -472,7 +487,7 @@ func TestAHalfConfiguredRefusalNamesBothWaysOn(t *testing.T) {
 	}
 }
 
-func TestTheKeyIsTheJobWhereThereIsOneAndTheReportOtherwise(t *testing.T) {
+func TestTheKeyIsTheJobAndTheReport(t *testing.T) {
 	// A retried job and a deliberate re-run of the same commit are different events, and only the
 	// pipeline can tell them apart: identical inputs produce identical reports.
 	runReport := []byte(`{"verdict":"pass"}`)
@@ -483,10 +498,10 @@ func TestTheKeyIsTheJobWhereThereIsOneAndTheReportOtherwise(t *testing.T) {
 		env  map[string]string
 		want string
 	}{
-		"github":         {map[string]string{"GITHUB_RUN_ID": "77"}, "77"},
-		"github retried": {map[string]string{"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": "2"}, "77-2"},
-		"gitlab":         {map[string]string{"CI_JOB_ID": "88"}, "88"},
-		"azure":          {map[string]string{"BUILD_BUILDID": "99"}, "99"},
+		"github":         {map[string]string{"GITHUB_RUN_ID": "77"}, "77-" + digest[:16]},
+		"github retried": {map[string]string{"GITHUB_RUN_ID": "77", "GITHUB_RUN_ATTEMPT": "2"}, "77-2-" + digest[:16]},
+		"gitlab":         {map[string]string{"CI_JOB_ID": "88"}, "88-" + digest[:16]},
+		"azure":          {map[string]string{"BUILD_BUILDID": "99"}, "99-" + digest[:16]},
 		"local":          {nil, digest},
 	} {
 		t.Run(name, func(t *testing.T) {
@@ -505,6 +520,19 @@ func TestTheKeyIsTheJobWhereThereIsOneAndTheReportOtherwise(t *testing.T) {
 				t.Errorf("key = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+// Two jobs of one pipeline run share its id on GitHub Actions and Azure Pipelines. Each scans its own
+// part of the project and keeps its own run, and a request either sends again is that run.
+func TestTwoJobsOfOnePipelineRunSendKeysOfTheirOwn(t *testing.T) {
+	p := draugrAPIPublisher{jobID: "7-1"}
+	api, web := []byte(`{"verdict":"pass","components":["api"]}`), []byte(`{"verdict":"pass","components":["web"]}`)
+	if p.runKeyFor(api) == p.runKeyFor(web) {
+		t.Errorf("both jobs sent %q", p.runKeyFor(api))
+	}
+	if again := p.runKeyFor(bytes.Clone(api)); again != p.runKeyFor(api) {
+		t.Error("the same report sent again had another key")
 	}
 }
 

@@ -34,7 +34,7 @@ func publishedBlock(out string) []string {
 func TestTheConsoleNamesWhereTheRunWasPublished(t *testing.T) {
 	want := []string{
 		"https://console.draugr.example/#/projects/payments/runs/run-7 payments · run-7",
-		"run-3 payments · https://draugr.internal.example · recorded by an earlier attempt",
+		"run-3 payments · https://draugr.internal.example · already recorded",
 	}
 	for _, view := range []View{ViewFindings, ViewCompact, ViewActions} {
 		d := Data{Published: twoPublished, View: view}
@@ -63,7 +63,7 @@ func TestTheHTMLReportNamesWhereTheRunWasPublished(t *testing.T) {
 	out := renderHTML(t, Data{Published: twoPublished})
 	for _, want := range []string{
 		`Published to https://api.draugr.example as <a href="https://console.draugr.example/#/projects/payments/runs/run-7">run run-7</a> in payments.`,
-		`Published to https://draugr.internal.example as run <code>run-3</code> in payments. The server had already recorded this run from an earlier attempt.`,
+		`Published to https://draugr.internal.example as run <code>run-3</code> in payments. The server had already recorded this run.`,
 	} {
 		if !strings.Contains(out, want) {
 			t.Errorf("the page lacks %q", want)

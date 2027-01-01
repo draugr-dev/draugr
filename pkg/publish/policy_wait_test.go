@@ -177,12 +177,12 @@ func TestAnAnswerWithNothingPendingIsFinal(t *testing.T) {
 	}
 }
 
-// A retried job's run, and evidence the server already holds, are runs that exist, so their
+// A run the server had recorded, and evidence the server already holds, are runs that exist, so their
 // verdict is waited for as well.
 func TestARunAlreadyRecordedIsStillWaitedFor(t *testing.T) {
 	quickPolls(t)
 	for name, p := range map[string]*server{
-		"duplicate": {duplicate: true},
+		"duplicate": {duplicate: true, held: true},
 		"held":      {held: true},
 	} {
 		t.Run(name, func(t *testing.T) {
