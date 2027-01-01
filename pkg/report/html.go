@@ -627,7 +627,7 @@ func (htmlReporter) Render(w io.Writer, d Data) error {
 			}
 		}
 		for _, msg := range dedupeMessages(own) {
-			view.Errors = append(view.Errors, htmlError{Control: name, Message: findingSummary(msg)})
+			view.Errors = append(view.Errors, htmlError{Control: name, Message: wholeError(msg)})
 		}
 	}
 	view.SARIFHref, view.SARIFTooBig = buildSARIFDownload(d)
