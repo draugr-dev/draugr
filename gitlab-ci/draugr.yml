@@ -55,6 +55,12 @@ variables:
   # Provision the scanners the descriptor's controls need. Turn off on a runner whose image
   # already has them.
   DRAUGR_TOOLS: "true"
+  # Keep scan results in this directory and reuse them for a target that has not changed. Relative to
+  # the project, and empty for no cache. It lasts between pipelines only where the job also has a
+  # `cache:` over it: docs/guides/caching-and-performance.md.
+  DRAUGR_CACHE_DIR: ""
+  # "true" reads that cache and writes nothing to it, for a job whose code you do not trust.
+  DRAUGR_CACHE_READ_ONLY: "false"
 
 draugr:
   stage: test
@@ -102,13 +108,26 @@ draugr:
       # on anything that points at the report list.
       reports="json,sarif,gitlab-sast,gitlab-dependency-scanning,gitlab-secret-detection,gitlab-container-scanning,gitlab-codequality,gitlab-cyclonedx"
 
+      # Absolute, because the merge base is scanned from its own worktree and has to reach the same
+      # directory.
+      cache=()
+      if [ -n "${DRAUGR_CACHE_DIR:-}" ]; then
+        case "${DRAUGR_CACHE_DIR}" in
+          /*) cache+=(--cache-dir "${DRAUGR_CACHE_DIR}") ;;
+          *) cache+=(--cache-dir "${CI_PROJECT_DIR}/${DRAUGR_CACHE_DIR}") ;;
+        esac
+      fi
+      if [ "${DRAUGR_CACHE_READ_ONLY:-}" = "true" ]; then
+        cache+=(--cache-read-only)
+      fi
+
       if [ -z "${CI_MERGE_REQUEST_IID:-}" ]; then
         # A branch pipeline: the whole descriptor, gated by its own policy.
         gate=""
         if [ "${DRAUGR_GATE_DEFAULT_BRANCH}" != "true" ]; then
           gate="--no-gate"
         fi
-        draugr scan "${DRAUGR_SAGA}" -o draugr-out --report "${reports}" ${gate}
+        draugr scan "${DRAUGR_SAGA}" -o draugr-out --report "${reports}" ${gate} "${cache[@]}"
         exit $?
       fi
 
@@ -119,7 +138,7 @@ draugr:
 
       # --no-gate on both scans: the descriptor's own verdict is about the branch as a whole, and
       # the question a merge request asks is what *this change* added. `draugr diff` is the gate.
-      draugr scan "${DRAUGR_SAGA}" -o draugr-out --report "${reports}" --no-publish --no-gate
+      draugr scan "${DRAUGR_SAGA}" -o draugr-out --report "${reports}" --no-publish --no-gate "${cache[@]}"
 
       git worktree add --detach "${DRAUGR_BASE_WORKTREE}" "${base}"
       # Scanned from inside the worktree, not by pointing at the descriptor in it. A component's
@@ -153,7 +172,7 @@ draugr:
           cp "${DRAUGR_SAGA}" "${DRAUGR_BASE_WORKTREE}/${DRAUGR_SAGA}"
         fi
         ( cd "${DRAUGR_BASE_WORKTREE}" && draugr scan "${DRAUGR_SAGA}" \
-            -o "${CI_PROJECT_DIR}/draugr-base-out" --no-publish --no-gate )
+            -o "${CI_PROJECT_DIR}/draugr-base-out" --no-publish --no-gate "${cache[@]}" )
       fi
 
       gate=""

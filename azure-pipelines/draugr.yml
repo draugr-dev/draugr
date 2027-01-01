@@ -68,6 +68,18 @@ parameters:
     type: string
     default: ""
 
+  # Keep scan results in this directory and reuse them for a target that has not changed. Empty for no
+  # cache. Give an absolute path, such as $(Pipeline.Workspace)/.draugr/cache, and restore it with a
+  # Cache@2 task before this template: docs/guides/caching-and-performance.md.
+  - name: cacheDir
+    type: string
+    default: ''
+
+  # Read that cache and write nothing to it, for a build whose code you do not trust.
+  - name: cacheReadOnly
+    type: boolean
+    default: false
+
   # Publish the JUnit findings to the Tests tab and the reports as a build artifact.
   - name: publishResults
     type: boolean
@@ -118,8 +130,11 @@ steps:
               gate="--no-gate"
             fi
           fi
+          cache=()
+          [ -n "${CACHE_DIR:-}" ] && cache+=(--cache-dir "$CACHE_DIR")
+          [ "${CACHE_READ_ONLY:-}" = "True" ] && cache+=(--cache-read-only)
           # shellcheck disable=SC2086 # publish and gate are deliberate word-splits, empty on a push build
-          draugr scan "${{ parameters.saga }}" --report junit,sarif,html $publish $gate \
+          draugr scan "${{ parameters.saga }}" --report junit,sarif,html $publish $gate "${cache[@]}" \
             -o "$(Build.ArtifactStagingDirectory)"
         displayName: Scan
         env:
@@ -127,11 +142,16 @@ steps:
           # Needed only by the azure-work-item publisher, which this step runs on a push build, and
           # harmless otherwise.
           SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          CACHE_DIR: ${{ parameters.cacheDir }}
+          CACHE_READ_ONLY: ${{ parameters.cacheReadOnly }}
 
   - ${{ if ne(parameters.mode, 'scan') }}:
       - script: |
           set -euo pipefail
           target="${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}"
+          cache=()
+          [ -n "${CACHE_DIR:-}" ] && cache+=(--cache-dir "$CACHE_DIR")
+          [ "${CACHE_READ_ONLY:-}" = "True" ] && cache+=(--cache-read-only)
 
           # --no-gate on both: these two scans exist to produce reports, and the diff is the
           # gate. Without it the base scan's FAIL — which any repository with a backlog
@@ -175,14 +195,14 @@ steps:
               echo "##vso[task.logissue type=warning]This Draugr release refuses the target branch's ${{ parameters.saga }}, so the target branch is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the target branch's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
               git show "$BUILD_SOURCEVERSION:./${{ parameters.saga }}" > "${{ parameters.saga }}"
             fi
-            draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif -o "$(Pipeline.Workspace)/draugr-base"
+            draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif "${cache[@]}" -o "$(Pipeline.Workspace)/draugr-base"
             git checkout -q -- "${{ parameters.saga }}"
           fi
 
           # A pull-request build checks out refs/pull/N/merge, which is on no branch, so
           # `git checkout -` cannot find its way home.
           git checkout -q --detach "$BUILD_SOURCEVERSION"
-          draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif -o "$(Pipeline.Workspace)/draugr-head"
+          draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif "${cache[@]}" -o "$(Pipeline.Workspace)/draugr-head"
 
           gate=""
           if [ -n "${FAIL_ON_NEW_PRIORITY:-}" ]; then
@@ -224,6 +244,8 @@ steps:
           FAIL_ON_NEW_PRIORITY: ${{ parameters.failOnNewPriority }}
           TRUST_DESCRIPTOR_CHANGE: ${{ parameters.trustDescriptorChange }}
           DIFF_VIEW: ${{ parameters.diffView }}
+          CACHE_DIR: ${{ parameters.cacheDir }}
+          CACHE_READ_ONLY: ${{ parameters.cacheReadOnly }}
 
   - ${{ if eq(parameters.publishResults, true) }}:
       # succeededOrFailed, because the run that failed is the one whose evidence you want.
