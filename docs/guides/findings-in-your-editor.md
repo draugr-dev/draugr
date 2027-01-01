@@ -44,8 +44,8 @@ Draugr emits the metadata the viewer needs to do this well:
 
 - Paths are **repo-relative**, and the run declares `%SRCROOT%` as their base, so the viewer
   resolves them against your open workspace instead of asking you to locate each file.
-- Each rule carries the scanner's own **description, remediation help and documentation link**,
-  so a rule id like `DS-0002` is one click from what it actually means.
+- Each rule carries whichever of a **description, remediation help and a documentation link** its
+  scanner publishes.
 - Each finding keeps its **priority** (P1–P4) and numeric severity in its property bag.
 
 ## JetBrains (IntelliJ, GoLand, PyCharm)
@@ -62,12 +62,22 @@ extensions, so a quickfix-list converter is a short script. The fields you want 
 
 ## From the terminal
 
-The `Location` column in the console's ranked findings table prints `path:line`. VS Code's
-integrated terminal, JetBrains' terminal and most modern terminal emulators detect that pattern and
-make it clickable, opening the file at the line. Provided you run `draugr` from the repository root,
+Each finding under `FIX FIRST` has its location under its description, as `path:line` where the
+scanner gave a line:
+
+```console
+  P1  high      DS-0002
+      Image user should not be 'root'
+      Specify at least 1 USER command in Dockerfile with non-root user as argument
+      scanner trivy · fix change the infrastructure
+      Dockerfile:1
+```
+
+VS Code's integrated terminal, JetBrains' terminal and most modern terminal emulators detect that
+pattern and make it clickable, opening the file at the line. Run `draugr` from the repository root,
 since the paths are relative to it.
 
-The rule id in the same table is a **hyperlink** to the rule's documentation wherever the
+The rule id on a finding's first line is a **hyperlink** to the rule's documentation wherever the
 scanner published one (and to NVD or GitHub Advisories for `CVE-`/`GHSA-` ids). Terminals
 without hyperlink support show the id as ordinary text, so nothing is lost.
 
@@ -91,7 +101,7 @@ paths](../reference/saga-schema.md#where-a-repository-comes-from-urls-and-paths)
 
 - [Publish to GitHub code scanning](code-scanning.md), the same findings, annotated on a PR diff.
 - [Reports & publishers](reports-and-publishers.md), every output format and where it can go.
-- [Editor support for the Saga schema](../reference/saga-schema.md), autocomplete and validation
+- [Write a Saga in your editor](editor-support.md), autocomplete and validation
   while you write the descriptor itself.
 - [Prioritization](../concepts/prioritization.md). What P1–P4 mean on each finding.
 - [Use Draugr from an AI coding assistant](ai-agents-mcp.md). The same answers, via MCP.

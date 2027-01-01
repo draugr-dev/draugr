@@ -792,6 +792,51 @@ components:
 	}
 }
 
+func TestRunScanSaysTheGatePassedWhenOnlyPublishingFailed(t *testing.T) {
+	saga := `
+project: app
+release:
+  version: "1.0"
+config:
+  controllers:
+    images:
+      enabled: true
+  publishers:
+    - kind: github
+      repo: acme/web
+components:
+  - name: c
+    images:
+      - image: repo/x:1
+`
+	for _, k := range []string{"GITHUB_ACTIONS", "GITHUB_TOKEN", "GITHUB_SHA", "GITHUB_REF", "GITHUB_REPOSITORY"} {
+		t.Setenv(k, "")
+	}
+	const passed = "the gate passed, but publishing failed: "
+	for name, tc := range map[string]struct {
+		level  sarif.Level
+		noGate bool
+		want   bool
+	}{
+		"the gate passed":                          {level: sarif.LevelNote, want: true},
+		"the gate failed and --no-gate ignored it": {level: sarif.LevelError, noGate: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := runScan(context.Background(), writeSaga(t, saga),
+				scanOptions{failOn: "error", format: "console", noGate: tc.noGate}, fakeRegistry(tc.level), &bytes.Buffer{})
+			if err == nil {
+				t.Fatal("a publisher that could not deliver must fail the run")
+			}
+			if !strings.Contains(err.Error(), "github publisher missing") {
+				t.Errorf("the message must say what failed, got %v", err)
+			}
+			if got := strings.HasPrefix(err.Error(), passed); got != tc.want {
+				t.Errorf("leads with %q = %v, want %v: %v", passed, got, tc.want, err)
+			}
+		})
+	}
+}
+
 func TestAlsoPublishKeepsTheOutcomeAloneWhenPublishingWorked(t *testing.T) {
 	outcome := errors.New("policy verdict: fail")
 	if got := alsoPublish(outcome, nil); got != outcome {

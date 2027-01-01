@@ -490,7 +490,7 @@ them in place:
 
 | Row | Shown when |
 |---|---|
-| `--top 0` | The ranked table stopped short or put several findings on a row, or a list under `--view actions` stopped short |
+| `--top 0` | The ranked list stopped short or put several findings on a row, or a list under `--view actions` stopped short |
 | `--report json,sarif,html -o .draugr/out` | A block stopped short, at `… and 4 more` or `… and 4 more findings, not listed.`, or `--top 0` listed every finding, and the run writes no HTML report. In every view, `--view compact` included. The run it suggests writes the HTML report beside the files `draugr explain`, `--base` and `draugr diff` read, where `explain` looks for them. With `-o` set, the row is `--report` with the formats the run writes and `html`, because `--report` replaces its default |
 | `--evidence` | A caveat row stands for several files, such as `Cargo.lock ×2`, and `--evidence` is off |
 
@@ -779,7 +779,7 @@ The flag tables below follow the groups in `draugr scan --help`.
 | `--view` | `findings` | What the report shows: `findings`, `actions`, `compact` or `verdict` |
 | `--group` | - | Deprecated. `--group action` is `--view actions`, `--group none` is `--view findings` |
 | `--evidence` | `false` | Console: also print what stands behind the verdict: tool provenance, what each control measured against, the scanned revision, and what the run cost. `--report evidence` writes the same content to a file |
-| `--top` | `10`, or `3` under `--view actions` | Console: how many rows to list in the ranked table. Findings of one rule at one priority in one component and repository share a row. Under `--view actions`, actions listed in each list. `0` = every finding, one row each. A shared row reads `G115 · 250 findings in 18 files` |
+| `--top` | `10`, or `3` under `--view actions` | Console: how many rows the ranked list shows. Findings of one rule at one priority in one component and repository share a row. Under `--view actions`, actions listed in each list. `0` = every finding, one row each. A shared row reads `G115 · 250 findings in 18 files` |
 | `--min-priority` | - | List findings at or above this priority band (`P1`–`P4`). Narrows what is printed; `results.sarif` and publishers keep the full set. See [below](#what---min-priority-narrows) |
 | `--artifact-min-priority` | - | Also narrow the `-o` artifacts to this band, and record the band inside them. See [below](#what---min-priority-narrows) |
 | `--compact` | `false` | Deprecated. Use `--view compact` |
@@ -861,7 +861,7 @@ It leaves out `FIX FIRST`, `WHAT TO DO`, `FOUND`, `COMPONENTS`, `MEASURED AGAINS
 the closing lines' `FIX FIRST`. A run held to its base with `--base` prints its strips by state and
 the change's gate, and no `CHANGED` listing.
 
-The `-o` report files carry every finding whatever the view. The ranked table's heading says
+The `-o` report files carry every finding whatever the view. The ranked list's heading says
 whether it is a shortlist or every finding, and `--top 0` also lists every row under `ERRORS` and
 `CAVEATS`, where the default is ten each. By default the unread files of one component that share a
 reason take one row under `CAVEATS`, which counts them and names the first three. `--top 0` gives
