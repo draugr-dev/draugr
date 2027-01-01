@@ -2388,6 +2388,15 @@ func applyExclusions(controls map[string]plugin.ControlResult, rules []saga.Excl
 	// and a rule that never matched is usually a typo or an id that moved.
 	matched := make([]bool, len(rules))
 
+	// What correlation reads to keep a rule that names paths in the files it names, where the same
+	// flaw is also in another file (correlateGroup).
+	files := make([]*sarif.FileScope, len(rules))
+	for i, rule := range rules {
+		if len(rule.Paths) > 0 {
+			files[i] = &sarif.FileScope{Covers: rule.CoversFile}
+		}
+	}
+
 	total := 0
 	for name, cr := range controls {
 		n := 0
@@ -2408,6 +2417,7 @@ func applyExclusions(controls map[string]plugin.ControlResult, rules []saga.Excl
 						Kind: "external", Justification: rule.Reason, Origin: sarif.OriginSaga,
 						Expires: rule.Expires, Source: rule.Source, Line: rule.Line,
 					}
+					res.Suppression.LimitTo(files[ri])
 					if rule.VEX != nil {
 						res.Suppression.VEXStatus = rule.VEX.Status
 						res.Suppression.VEXJustification = rule.VEX.Justification
@@ -3197,18 +3207,22 @@ func countSilenced(controls map[string]plugin.ControlResult) int {
 // and its consequence is that nothing correlates across them, four CVEs found by two scanners are
 // reported as eight findings, under rule ids that do not match, at severities that disagree.
 //
-// After exclusions and VEX, so matching those is unchanged and a suppression on any member of a
-// group excuses the whole flaw. A reader who excluded a vulnerability excused the vulnerability,
-// not one tool's report of it, and leaving the other copy counted would be an exclusion that
-// silently stopped working the day a second scanner was added.
+// After exclusions and VEX, so matching those is unchanged and a decision about the flaw, on any
+// member of a group, excuses the whole flaw. A reader who excluded a vulnerability excused the
+// vulnerability, not one tool's report of it, and leaving the other copy counted would be an
+// exclusion that silently stopped working the day a second scanner was added.
+//
+// A decision limited to files covers every scanner's copy in those files and no copy elsewhere
+// (limitedToFiles). One package locked in an example and in the application is one flaw with two
+// copies, and setting the example aside says nothing about the application.
 //
 // A setting's suppression is the exception, because it is about one copy rather than the flaw: a
 // development dependency in one lockfile says nothing about the same package shipped from another.
 // So is an alert's dismissal in the service it was imported from, such as a Dependabot alert a
 // person dismissed in GitHub: it was made about that service's alert, in that service, and nothing
 // in this repository records it, so it never sets the control's own scanners' copies aside (see
-// aboutOneCopy). Where a group has no decision about the whole flaw, its copies set aside for
-// themselves are correlated apart from the ones that count. The counted row then lists only copies that count, and the
+// aboutOneCopy). Where a group has no decision about the whole flaw, its copies set aside are
+// correlated apart from the ones that count. The counted row then lists only copies that count, and the
 // set-aside ones stay a finding of their own under ACCEPTED, rather than being counted under a row
 // they do not belong to and leaving ACCEPTED to report locations with no finding.
 //
@@ -3294,16 +3308,25 @@ func correlateGroup(results []sarif.Result, idxs []int, pick func([]sarif.Result
 		return 0, 0
 	}
 	parts := [][]int{idxs}
-	// A decision about the flaw applies to every scanner's copy of it.
-	if reason := suppressionIn(results, idxs); reason != nil {
-		for _, i := range idxs {
-			if !results[i].Suppressed() {
-				copied := *reason
-				results[i].Suppression = &copied
-				extraSuppressed++
-			}
+	reason := suppressionIn(results, idxs)
+	scoped := scopedDecisions(results, idxs)
+	for _, i := range idxs {
+		if results[i].Suppressed() {
+			continue
 		}
-	} else {
+		// A decision about the flaw applies to every scanner's copy of it, and one limited to files to
+		// every scanner's copy in them.
+		decision := reason
+		if decision == nil {
+			decision = decisionOn(scoped, results[i].Location.URI)
+		}
+		if decision != nil {
+			copied := *decision
+			results[i].Suppression = &copied
+			extraSuppressed++
+		}
+	}
+	if reason == nil {
 		parts = apartSetAside(results, idxs)
 	}
 	for _, part := range parts {
@@ -3316,12 +3339,71 @@ func correlateGroup(results []sarif.Result, idxs []int, pick func([]sarif.Result
 	return groups, extraSuppressed
 }
 
-// apartSetAside splits one flaw's copies into those that count and those set aside for themselves
-// alone (aboutOneCopy), leaving out a part with no copies.
+// scopedDecision is a decision limited to files, with the files it covers.
+type scopedDecision struct {
+	suppression *sarif.Suppression
+	covers      func(uri string) bool
+}
+
+// scopedDecisions is the decisions among one flaw's copies that are limited to files, in the copies'
+// order.
+func scopedDecisions(results []sarif.Result, idxs []int) []scopedDecision {
+	var out []scopedDecision
+	for _, i := range idxs {
+		if results[i].Suppression == nil || aboutOneCopy(results[i]) || !limitedToFiles(results, idxs, i) {
+			continue
+		}
+		covers := func(uri string) bool { return uri == results[i].Location.URI }
+		if files := results[i].Suppression.Files(); files != nil {
+			covers = files.Covers
+		}
+		out = append(out, scopedDecision{suppression: results[i].Suppression, covers: covers})
+	}
+	return out
+}
+
+// decisionOn is the first decision that covers a file, or nil when none does.
+func decisionOn(decisions []scopedDecision, uri string) *sarif.Suppression {
+	for _, d := range decisions {
+		if d.covers(uri) {
+			return d.suppression
+		}
+	}
+	return nil
+}
+
+// limitedToFiles reports whether the decision on copy i of a flaw covers only some files.
+//
+// An exclusion that names `paths` does. So does an entry in a scanner's own ignore file that names
+// paths, such as one in .trivyignore.yaml, and the scanner's report does not say whether it did. What
+// shows it is the same scanner still reporting the flaw in another file: an entry about the flaw
+// alone would have set that copy aside too.
+func limitedToFiles(results []sarif.Result, idxs []int, i int) bool {
+	sup := results[i].Suppression
+	if sup.Files() != nil {
+		return true
+	}
+	if sup.Origin != sarif.OriginScanner && sup.Origin != sarif.OriginTool {
+		return false
+	}
+	return slices.ContainsFunc(idxs, func(j int) bool {
+		return results[j].Reporter() == results[i].Reporter() &&
+			results[j].Location.URI != results[i].Location.URI && !setAsideByTool(results[j])
+	})
+}
+
+// setAsideByTool reports whether the scanner that found a copy set it aside itself.
+func setAsideByTool(res sarif.Result) bool {
+	return res.Suppression != nil &&
+		(res.Suppression.Origin == sarif.OriginScanner || res.Suppression.Origin == sarif.OriginTool)
+}
+
+// apartSetAside splits one flaw's copies into those that count and those set aside, leaving out a
+// part with no copies. Asked only where no decision is about the whole flaw.
 func apartSetAside(results []sarif.Result, idxs []int) [][]int {
 	var counted, setAside []int
 	for _, i := range idxs {
-		if aboutOneCopy(results[i]) {
+		if results[i].Suppressed() {
 			setAside = append(setAside, i)
 		} else {
 			counted = append(counted, i)
@@ -4675,10 +4757,10 @@ func strongerFinding(a, b sarif.Result) bool {
 
 // suppressionIn returns the decision already made about this flaw, or nil when none was.
 //
-// A suppression aboutOneCopy names is not one.
+// A suppression aboutOneCopy names is not one, and neither is one limited to files (limitedToFiles).
 func suppressionIn(results []sarif.Result, idxs []int) *sarif.Suppression {
 	for _, i := range idxs {
-		if results[i].Suppression != nil && !aboutOneCopy(results[i]) {
+		if results[i].Suppression != nil && !aboutOneCopy(results[i]) && !limitedToFiles(results, idxs, i) {
 			return results[i].Suppression
 		}
 	}

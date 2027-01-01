@@ -43,9 +43,8 @@ disagreement is information a single scanner cannot produce.
 under each tool's own rule identifier, because two opinions are what a second scanner is for. One of
 the pair is counted and the other is evidence: the priority counts, the gate and `draugr diff`'s
 gate all skip the copy, and `results.sarif` marks it with `properties.correlation.countedUnder` so
-anything reading the file can do the same. See [writing an
-exclusion](grype.md#writing-an-exclusion-that-covers-both), because a suppression written the
-obvious way covers one of them and not the other.
+anything reading the file can do the same. [Writing an
+exclusion](grype.md#writing-an-exclusion-that-covers-both) says which ids match.
 
 ## Choices worth knowing
 

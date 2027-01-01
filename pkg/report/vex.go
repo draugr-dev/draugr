@@ -115,7 +115,11 @@ func buildVEX(d Data) vexDocument {
 	sort.Strings(controls)
 	for _, name := range controls {
 		for _, res := range d.Run.Controls[name].Report.Results {
-			if res.VulnerabilityID() == "" {
+			// The vulnerability rather than the rule id, which Grype writes with the package appended: a
+			// consumer matches on the name, and a statement under each scanner's spelling could claim
+			// not_affected beside another that does not.
+			vuln := res.VulnerabilityID()
+			if vuln == "" {
 				continue
 			}
 			st := statementFor(res)
@@ -123,10 +127,10 @@ func buildVEX(d Data) vexDocument {
 			// or in two lockfiles of the same one. VEX statements are per product, and this document has
 			// one product, so the instances have to resolve to a single answer rather than contradict each
 			// other inside the same file.
-			if prev, seen := byVuln[res.RuleID]; seen && vexStatusRank[prev.Status] >= vexStatusRank[st.Status] {
+			if prev, seen := byVuln[vuln]; seen && vexStatusRank[prev.Status] >= vexStatusRank[st.Status] {
 				continue
 			}
-			byVuln[res.RuleID] = st
+			byVuln[vuln] = st
 		}
 	}
 

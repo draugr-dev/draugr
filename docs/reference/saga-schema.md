@@ -1418,9 +1418,24 @@ must be the same. Where either side names nothing, the line decides alone. A fin
 could match twice is left unmatched and counted.
 [`kics`](../../internal/scanners/kics.md#counted-once) lists the pairs.
 
-**An exclusion covers every scanner's copy.** Excusing `CVE-2020-14343` excuses it whichever tool
-found it: a decision about a vulnerability is a decision about the vulnerability, not about one
-tool's report of it.
+**An exclusion covers every scanner's copy, in the files it names.** What the entry lists decides how
+far it reaches:
+
+| The entry lists | It sets aside |
+|---|---|
+| `rules` only | the flaw in every file, whichever scanner found it. `CVE-2020-14343` covers Trivy's finding and Grype's |
+| `paths`, with or without `rules` | findings in files the paths match, whichever scanner found them. The same flaw in any other file still counts |
+
+So with `paths: [examples/]`, a vulnerable package locked in `examples/package-lock.json` and in the
+root `package-lock.json` is set aside in the first and still fails the gate in the second. To set
+both aside, add the other file to `paths`. The copies that still count are one finding.
+
+A [supplier's VEX statement](../guides/vex.md) names a package rather than a file, so it covers every
+file. An exclusion with `paths` and a `vex:` block still covers only the files its `paths` match.
+
+An entry in a scanner's own ignore file, such as `.trivyignore.yaml`, sets aside the other scanners'
+copies too. Where that scanner still reports the flaw in another file, only the copies in the files it
+set aside are.
 
 ```bash
 draugr controls --options   # the authoritative list, read from the same schemas the gate enforces

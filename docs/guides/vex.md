@@ -61,6 +61,10 @@ expiry is published as `status_notes`.
 Only vulnerabilities appear. A hardcoded secret and an open security group are real findings with
 no CVE to be unaffected by, and listing them here would describe them as something they are not.
 
+The document makes one statement per vulnerability, about the whole product, and publishes the least
+favorable status any of its findings has. So `not_affected` on an exclusion with `paths` is published
+as `under_investigation` while the vulnerability still counts in another file.
+
 ### Why a suppression is not automatically `not_affected`
 
 Because a suppression does not say *why* in a way a machine can read. "Not reachable" and "we are

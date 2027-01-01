@@ -1,0 +1,14 @@
+project: js-npm-example-excluded
+release:
+  version: "1.0"
+config:
+  controls:
+    sca:
+      enabled: true
+  exclude:
+    - paths: [examples/]
+      reason: example app that is not deployed
+components:
+  - name: js-npm-example-excluded
+    repositories:
+      - url: ./js-npm-example-excluded

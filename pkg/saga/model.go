@@ -447,6 +447,12 @@ func (e ExcludeRule) Matches(uri, ruleID string) bool {
 	return true
 }
 
+// CoversFile reports whether the files this exclusion is limited to include uri. One that names no
+// `paths` is limited to none and covers every file.
+func (e ExcludeRule) CoversFile(uri string) bool {
+	return len(e.Paths) == 0 || matchesAnyPath(e.Paths, uri)
+}
+
 // matchesAnyRule reports whether ruleID is covered by any of the patterns, treating `*` as any run
 // of characters. Deliberately not path.Match, which is right for the Paths field. Those really are
 // paths, but wrong here: package names contain slashes, so segment-wise globbing could not express
