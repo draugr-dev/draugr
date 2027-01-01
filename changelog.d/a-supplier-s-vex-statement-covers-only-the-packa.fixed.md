@@ -1,0 +1,1 @@
+- **A supplier's VEX statement covers only the package it identifies.** A subcomponent, or a product without subcomponents, that has no `@id` now covers nothing, and is listed under **Unmatched** as `names a package with no @id`. Ask the supplier to put the package URL in `@id`.

@@ -2984,6 +2984,9 @@ func lapses(expires string) string {
 // a package the scanners never reported is the common case, and the name is what a reader compares
 // against their own inventory.
 func claimSummary(c vex.Claim) string {
+	if c.Unidentified {
+		return c.Vulnerability + " · names a package with no @id"
+	}
 	if c.PURL == "" {
 		return c.Vulnerability
 	}

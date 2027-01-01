@@ -331,3 +331,18 @@ func TestEachSuppressionNamesTheDocumentAndStatementThatExcusedIt(t *testing.T) 
 		}
 	}
 }
+
+// A statement that identifies no package excuses nothing in any component. A project document's is
+// reported once, however many components read it and however many such products it lists.
+func TestAStatementThatIdentifiesNoPackageExcusesNothing(t *testing.T) {
+	doc := resolved("Acme Ltd", "CVE-1", "", "not_affected", "vendor/project.json")
+	doc.Document.Statements[0].Products = []vex.Product{{}, {ID: "pkg:oci/product", Subcomponents: []vex.Subcomponent{{}}}}
+	controls := controlsWith(finding("api", "CVE-1", "pkg:pypi/flask@0.12.2"), finding("web", "CVE-1", "pkg:npm/x@1"))
+	n, _, unmatched := applyVEX(controls, vex.Set{Project: []vex.Resolved{doc}}, all)
+	if n != 0 {
+		t.Errorf("excused %d findings, want none", n)
+	}
+	if len(unmatched) != 1 || !unmatched[0].Unidentified {
+		t.Errorf("unmatched = %+v, want the statement once", unmatched)
+	}
+}
