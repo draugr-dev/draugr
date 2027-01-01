@@ -12,6 +12,22 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.211.0] - 2027-01-01
+
+### Changed
+
+- **A publisher's `minPriority` no longer narrows the files `-o` writes.** `results.sarif` and `report.json` hold every finding, so a pull-request diff and its gate see a new finding below the band. To narrow the files, pass `--artifact-min-priority`. To narrow the Action's upload, set `code-scanning-min-priority` (https://github.com/draugr-dev/draugr/issues/2954).
+
+### Fixed
+
+- **A flaw a change adds where it ranks higher is new.** When `base` has a vulnerable package in one file and a pull request adds it to another in that component at a higher band or severity, `draugr diff` and `draugr scan --base` list it as new, so a gate on new findings can fail on it.
+
+- **An exclusion for one folder no longer hides a flaw elsewhere.** `config.exclude` with `paths`, or a path-scoped `.trivyignore.yaml` entry, also set aside copies in files it did not name, such as your root lockfile. Those now count, so a passing gate can fail after upgrading. Add the file to `paths` to set it aside.
+
+- **`minPriority` on a `github` publisher's report now narrows its upload, and `minPriority` or a `template` now changes a comment publisher's comment.** If your descriptor already sets a band for `github`, the next upload from the default branch resolves the alerts below it (https://github.com/draugr-dev/draugr/issues/2954).
+
+- **`--report vex` names a vulnerability once, by its own id.** A finding from Grype was published as `CVE-2020-14343-pyyaml`, which no consumer matches, beside a statement for the CVE. Both are now one statement, with the least favorable status.
+
 ## [0.210.0] - 2027-01-01
 
 ### Changed
@@ -8177,7 +8193,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.210.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.211.0...HEAD
+[0.211.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.211.0
 [0.210.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.210.0
 [0.209.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.209.1
 [0.209.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.209.0

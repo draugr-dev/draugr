@@ -1,1 +1,0 @@
-- **An exclusion for one folder no longer hides a flaw elsewhere.** `config.exclude` with `paths`, or a path-scoped `.trivyignore.yaml` entry, also set aside copies in files it did not name, such as your root lockfile. Those now count, so a passing gate can fail after upgrading. Add the file to `paths` to set it aside.
