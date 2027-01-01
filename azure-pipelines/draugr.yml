@@ -27,8 +27,8 @@ parameters:
     type: string
     default: draugr.saga.yaml
 
-  # auto  — full scan on a push, and on a pull request also gate on what it introduced
-  # scan  — full scan only
+  # auto  — full scan on a push, gated by the descriptor; on a pull request, gate on what it introduced
+  # scan  — full scan only, gated by the descriptor on every build
   # diff  — the pull-request delta only
   - name: mode
     type: string
@@ -106,12 +106,20 @@ steps:
           # publishers act on push builds, and the pull request's comment comes from the diff step.
           # The reports are still written, for the Tests tab and the artifact. Build.Reason is read
           # from the environment at run time, as the diff step reads the pull request's target branch.
+          #
+          # In auto mode the next step is a pull request's gate, on what it introduced, so this scan
+          # leaves the verdict on the whole repository to push builds. --no-gate drops the verdict's
+          # exit code only: a scan that could not run a control still fails the step.
           publish=""
+          gate=""
           if [ "${BUILD_REASON:-}" = "PullRequest" ]; then
             publish="--no-publish"
+            if [ "${{ parameters.mode }}" = "auto" ]; then
+              gate="--no-gate"
+            fi
           fi
-          # shellcheck disable=SC2086 # publish is a deliberate word-split, empty on a push build
-          draugr scan "${{ parameters.saga }}" --report junit,sarif,html $publish \
+          # shellcheck disable=SC2086 # publish and gate are deliberate word-splits, empty on a push build
+          draugr scan "${{ parameters.saga }}" --report junit,sarif,html $publish $gate \
             -o "$(Build.ArtifactStagingDirectory)"
         displayName: Scan
         env:
@@ -129,7 +137,18 @@ steps:
           # gate. Without it the base scan's FAIL — which any repository with a backlog
           # produces — takes the step down before the comparison runs. --no-publish on both, since
           # the diff posts the one comment and nothing else publishes from a pull request.
-          git checkout -q --detach "origin/$target"
+          #
+          # The build checks out the pull request merged onto one commit of the target branch. That
+          # commit is the base: the branch may have moved on since, and comparing against its tip
+          # credits the pull request with what changed there in between. The merge is recognized by
+          # its second parent, the pull request's own commit. A build of anything else keeps the tip.
+          base="origin/$target"
+          read -r _ first_parent second_parent more_parents <<<"$(git rev-list --parents -n 1 "$BUILD_SOURCEVERSION")"
+          if [ -z "${more_parents:-}" ] && [ -n "${second_parent:-}" ] && [ "$second_parent" = "${SYSTEM_PULLREQUEST_SOURCECOMMITID:-}" ]; then
+            base="$first_parent"
+          fi
+          echo "Comparing against $(git rev-parse "$base")"
+          git checkout -q --detach "$base"
           # A pull request that adds the descriptor has none at the base, and is compared against
           # no findings instead, so the first pull request that turns Draugr on is gated like any
           # other.
