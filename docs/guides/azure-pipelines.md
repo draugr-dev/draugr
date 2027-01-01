@@ -39,7 +39,7 @@ compared against no findings instead: every finding is new and the gate applies 
 | Parameter | Default | |
 |---|---|---|
 | `saga` | `draugr.saga.yaml` | the descriptor to scan |
-| `mode` | `auto` | `auto` (scan on push, diff on a pull request), `scan`, or `diff` |
+| `mode` | `auto` | `auto` gates a push on the descriptor and a pull request on what it introduced. `scan` gates every build on the descriptor, and `diff` runs only the pull request's comparison |
 | `version` | latest | pin a release. **do this for real pipelines** |
 | `tools` | `true` | provision the scanners the controls need |
 | `failOnNewPriority` | `P1` | fail a pull request on a new finding at or above this priority. Set it empty to apply the descriptor's [`config.gate.failOnNew`](../reference/saga-schema.md#configgate) instead, which a release without `draugr diff --saga` ignores |
@@ -107,7 +107,14 @@ thread. It is created active, like any other.
       set -euo pipefail
       target="${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}"
 
-      git checkout -q --detach "origin/$target"
+      # The commit the pull request was merged onto, or the branch's tip where this is not that merge.
+      base="origin/$target"
+      parents=$(git log -1 --format=%P "$BUILD_SOURCEVERSION")
+      if [ "${parents#* }" = "$SYSTEM_PULLREQUEST_SOURCECOMMITID" ]; then
+        base="$BUILD_SOURCEVERSION^1"
+      fi
+
+      git checkout -q --detach "$base"
       draugr scan draugr.saga.yaml --no-gate --no-publish --report sarif -o "$(Pipeline.Workspace)/base"
 
       git checkout -q --detach "$BUILD_SOURCEVERSION"
@@ -127,7 +134,7 @@ do, so six advisories in one library are one upgrade; drop it for a row per find
 template takes it as `diffView`, which also handles an older pinned `version` that does not have
 the flag.
 
-Four details that are easy to get wrong:
+Details that are easy to get wrong:
 
 - **`--no-gate` on both scans.** A scan exits non-zero on `FAIL`, which under `set -e` kills the
   step before the diff runs, and the base scan fails on any repository with a backlog. `--no-gate`
@@ -135,6 +142,9 @@ Four details that are easy to get wrong:
   cannot tell those apart.
 - **`--no-publish` on both scans.** Without it each scan runs the descriptor's publishers on code
   that has not merged, beside the comment the diff posts.
+- **The merge's first parent as the base.** Azure builds the pull request merged onto one commit of the
+  target branch. Compared against the branch's tip instead, a finding fixed there since reads as new in
+  the pull request, and one added there reads as fixed by it.
 - **`$BUILD_SOURCEVERSION` to get back.** A pull-request build checks out `refs/pull/N/merge`,
   which is on no branch, so `git checkout -` cannot find its way home.
 - **Priority, not severity.** `--fail-on-new` takes a band, which folds in the component's exposure and

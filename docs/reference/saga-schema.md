@@ -251,8 +251,8 @@ components:
         url: https://api.example.com            # required
         type: api                               # browser | api (default browser); tunes header checks
         auth:                                   # optional, authenticates the dast scan
-          type: bearer                          #   bearer | header
-          header: X-API-Key                     #   required with type: header
+          type: header                          #   bearer | header
+          header: X-API-Key                     #   required with type: header, refused with bearer
           tokenEnv: STAGING_API_TOKEN           #   the variable holding it, which
                                                 #   $DRAUGR_TOKEN_ENVS must list; there is no
                                                 #   field for the credential itself, because a

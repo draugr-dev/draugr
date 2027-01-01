@@ -1,0 +1,1 @@
+- **The Azure Pipelines template compares against the commit a pull request was merged onto.** It used the tip of the target branch, so a finding fixed there after the merge read as new in the pull request and could fail it. Copy the new template to get it.
