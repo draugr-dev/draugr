@@ -1,1 +1,0 @@
-- **The console shows who signed an image no signer covers.** The identity `provenance-not-covered` found was cut off. It now has a line of its own, under the keys a signer takes (https://github.com/draugr-dev/draugr/issues/2976).

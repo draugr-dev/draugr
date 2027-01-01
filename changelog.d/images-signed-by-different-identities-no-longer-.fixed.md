@@ -1,1 +1,0 @@
-- **Images signed by different identities no longer share a row.** With `unmatched: warn` or `fail`, a console row named the signer of its first image for every image it counted, unsigned ones included, so a reader could declare the wrong signer. Images now share a row only where the signer is the same, and the row counts images.

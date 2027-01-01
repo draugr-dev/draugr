@@ -1,1 +1,0 @@
-- **The VEX document keeps its `@id` while its author and statements are the same.** A later scan of an unchanged commit wrote a new one, so a consumer caching by `@id` read each scan as a new document. `timestamp` is still the time of the scan, and [the VEX guide](https://draugr.dev/docs/latest/guides/vex/) shows how to diff a committed copy.

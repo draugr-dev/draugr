@@ -1,1 +1,0 @@
-- **`draugr doctor` checks the feeds a descriptor reads.** It lists KEV, EPSS, the OSV.dev advisories and the Go vulnerability database with the date each was downloaded. It fails where the scan would fail for a feed that is missing or too old, and names the `draugr feeds update` command to run.

@@ -1,1 +1,0 @@
-- **The TSV agrees with the report it came from.** `Severity` in `findings.tsv` is the severity the HTML report shows, so a flaw raised by KEV or EPSS sorts where it ranks. Two columns at the end hold the scanner's own rating and what moved the finding.

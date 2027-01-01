@@ -1,1 +1,0 @@
-- **A subfolder of a checkout another user owns can be scanned.** `draugr scan services/payments` failed with `repository does not exist` where Git clones another user's checkout. Where Git refuses, the targets table now names the folder to add to `safe.directory` (https://github.com/draugr-dev/draugr/issues/3008).
