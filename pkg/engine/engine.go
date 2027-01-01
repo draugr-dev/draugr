@@ -34,6 +34,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/toolexec"
 	"github.com/draugr-dev/draugr/internal/tools"
+	"github.com/draugr-dev/draugr/internal/upgrade"
 	"github.com/draugr-dev/draugr/internal/version"
 	"github.com/draugr-dev/draugr/internal/versionorder"
 	"github.com/draugr-dev/draugr/pkg/cache"
@@ -3359,10 +3360,39 @@ func correlate(results []sarif.Result, idxs []int, primary int) {
 			results[primary].DistroRating = results[i].DistroRating
 		}
 	}
+	takeFix(results, idxs, primary)
 	for _, i := range idxs {
 		if i != primary {
 			results[i].Correlation = &sarif.Correlation{CountedUnder: results[primary].Reporter()}
 		}
+	}
+}
+
+// takeFix gives the counted copy of a flaw the fixed version another copy names, where it names none
+// of its own. Without it the report says no fix exists for a flaw one of its scanners knows the fix of.
+//
+// A copy matched only through a CPE is passed over: its fix is the upstream product's release, which
+// the package's own ecosystem may not publish. So is a fix read for another version of the package,
+// unless that fix is an upgrade from the counted copy's version too.
+func takeFix(results []sarif.Result, idxs []int, primary int) {
+	pkg := results[primary].Package
+	if pkg == nil || pkg.FixedVersion != "" {
+		return
+	}
+	for _, i := range idxs {
+		other := results[i].Package
+		if other == nil || other.FixedVersion == "" || other.CPEMatch {
+			continue
+		}
+		// A copy, because a scanner may hand several findings the same package value.
+		fixed := *pkg
+		fixed.FixedVersion = other.FixedVersion
+		fixed.FixedRelease = upgrade.Target([]*sarif.Package{&fixed})
+		if pkg.Version != other.Version && fixed.FixedRelease == "" {
+			continue
+		}
+		results[primary].Package = &fixed
+		return
 	}
 }
 
