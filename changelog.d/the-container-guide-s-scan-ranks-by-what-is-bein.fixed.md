@@ -1,0 +1,1 @@
+- **The container guide's scan ranks by what is being exploited.** Its command now passes `--kev cache --epss cache`. The image already fetched both feeds, but a scan reads them only when a flag or the descriptor asks. Add the flags to your own command to get [the same ranking](https://draugr.dev/docs/latest/guides/docker/).

@@ -53,7 +53,7 @@ docker run --rm \
   -v "$PWD":/work \
   -v draugr-feeds:/opt/draugr/feeds \
   -v draugr-data:/opt/draugr/data \
-  draugr scan
+  draugr scan --kev cache --epss cache
 ```
 
 Everything after the image name is a `draugr` command, so `draugr doctor`, `draugr validate` and
@@ -65,11 +65,28 @@ as missing the ones the recipe leaves out:
 docker run --rm -v "$PWD":/work draugr doctor draugr.saga.yaml
 ```
 
-**Before a scan, the container fetches the KEV, EPSS and Go vulnerability feeds.** An image built
-from the recipe holds none, and without them a scan cannot say which findings are being exploited.
-A copy fetched in the last 24 hours is kept, so with the `draugr-feeds` volume this is a quick
-check after the first run. A scan run with `--offline`, or with `-e DRAUGR_OFFLINE=1` on `docker run`,
-fetches nothing and uses what the volume holds.
+**`--kev cache` and `--epss cache` rank findings by what is being exploited**, using the copies the
+container fetched. A CVE on KEV, CISA's list of known exploited vulnerabilities, becomes critical, and
+its fix comes first among findings of the same priority. A CVE's EPSS score is FIRST's estimate, from 0
+to 1, of how likely it is to be exploited, and at 0.5 or more the CVE goes up one severity. On a project
+that pins `log4j-core` 2.14.1, two findings are on KEV, and EPSS raises two others:
+
+```console
+SIGNALS
+  KEV    2 findings listed
+  EPSS   2 findings raised
+  floor  nothing raised
+```
+
+Without the flags, the scan reads a feed only if the descriptor names it, with `kev` or `epss` under
+[`config.exploitability`](../reference/saga-schema.md#configexploitability). If yours does, leave the
+flags out, because a flag overrides the descriptor.
+
+**Before a scan, the container fetches the KEV, EPSS and Go vulnerability feeds**, whether or not the
+scan reads them. An image built from the recipe holds none. A copy fetched in the last 24 hours is
+kept, so with the `draugr-feeds` volume this is a quick check after the first run. A scan run with
+`--offline`, or with `-e DRAUGR_OFFLINE=1` on `docker run`, fetches nothing and uses what the volume
+holds.
 
 **The two volumes keep what goes stale out of the image.** `draugr-feeds` holds the feeds, and
 `draugr-data` holds what the scanners download as they run, such as Trivy's database and the Go
@@ -98,7 +115,7 @@ docker run --rm \
   -v draugr-data:/opt/draugr/data \
   -v /var/run/docker.sock:/var/run/docker.sock \
   --group-add "$(stat -c %g /var/run/docker.sock)" \
-  draugr scan
+  draugr scan --kev cache --epss cache
 ```
 
 Mounting the socket gives the container root on the host. Mount it only into a container you would
