@@ -1508,6 +1508,11 @@ input. A reranked finding
 is not counted as unchanged. A finding that changed component and band is moved, not reranked, and its
 band change is in `PRIORITY CHANGED`.
 
+An unchanged or reranked flaw that `head` has in more files than `base` did is listed again in an
+`IN MORE FILES` table, with the files only `head` has it in, a renamed one included, and the files
+`base` had it in. It is not new and the gate does not read it. The [diff guide](../guides/pr-diff.md#known-flaws-in-more-files)
+has an example.
+
 New, unaccepted, accepted and fixed findings are listed in one `CHANGED` table, ranked by priority,
 with what happened to each finding in its own column. Within a band, what needs somebody comes
 before what does not.
@@ -1546,7 +1551,7 @@ CHANGED  4, by priority
 |------|---------|-------------|
 | `--format` | `console` | Output format: `console`, `json`, `markdown`, `sarif`. `sarif` emits the new findings only, for code scanning on a pull request |
 | `--view` | `findings` | Console: how much of each row to show. `findings` adds the finding's own sentence under the row, `compact` is one line each, `actions` groups by the thing to do. `verdict` lists no finding: the console and the `markdown` comment print the verdict, the gate and the strips, with `new` and `fixed` drawn even at zero and `fixed` counted from `base`. `json` and `sarif` are unchanged. See [below](#the-verdict-view-of-a-diff) |
-| `--top` | `0` | Console: how many changed findings to list (`0` = all), or how many actions under `--view actions`. Also caps the moved findings whose priority changed, and the reranked findings |
+| `--top` | `0` | Console: how many changed findings to list (`0` = all), or how many actions under `--view actions`. Also caps the moved findings whose priority changed, the reranked findings and the flaws in more files |
 | `--min-priority` | - | Report only new findings at or above this priority band (`P1`–`P4`), plus new findings with no priority; fixed, moved, reranked and unchanged are unaffected. Narrows the diff, never the scans it was computed from |
 | `--repository` | - | Keep only new findings from this repository, plus those belonging to none (an image, a host). For a code-scanning upload, whose paths anchor to one checkout |
 | `--fail-on-new` | - | Fail if a new finding is at or above this: a priority band (`P1`–`P4`) or a severity (`critical`, `high`, `medium`, `low`). Overrides [`config.gate.failOnNew`](saga-schema.md#configgate). Without either, the diff exits 0, unless the head scan could not run a control |

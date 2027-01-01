@@ -411,7 +411,8 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 	writeObjects(w, col, r, opts, len(entries) == 0)
 	writeMoved(w, col, r, opts)
 	writeReranked(w, col, r, opts)
-	if len(entries) > 0 || len(r.Moved) > 0 || len(r.Reranked) > 0 {
+	writeMoreFiles(w, col, r, opts, false)
+	if len(entries) > 0 || len(r.Moved) > 0 || len(r.Reranked) > 0 || len(r.InMoreFiles) > 0 {
 		writeTry(w, col, r, opts, entries)
 	}
 	return nil
@@ -882,7 +883,7 @@ func writeTry(w io.Writer, col tui.Painter, r Result, opts Options, entries []En
 	row := func(what, does string) {
 		t.Row(tui.Styled(tui.StyleMuted, what), tui.Styled(tui.StyleMuted, does))
 	}
-	if opts.Top > 0 && (len(entries) > opts.Top || len(r.Reranked) > opts.Top) {
+	if opts.Top > 0 && (len(entries) > opts.Top || len(r.Reranked) > opts.Top || len(r.InMoreFiles) > opts.Top) {
 		row("--top 0", "every one of them, not the first "+fmt.Sprint(opts.Top))
 	}
 	if opts.View != ViewCompact {
@@ -901,7 +902,8 @@ func writeTry(w io.Writer, col tui.Painter, r Result, opts Options, entries []En
 
 // writeVerdictTry is TRY under --view verdict: the view that lists what changed, where something did.
 func writeVerdictTry(w io.Writer, col tui.Painter, r Result) {
-	if len(r.Changed()) == 0 && len(r.Moved) == 0 && len(r.Reranked) == 0 && len(r.Objects) == 0 {
+	if len(r.Changed()) == 0 && len(r.Moved) == 0 && len(r.Reranked) == 0 && len(r.Objects) == 0 &&
+		len(r.InMoreFiles) == 0 {
 		return
 	}
 	t := tui.NewTable(col).Indent("  ")
@@ -929,6 +931,7 @@ func renderMarkdown(w io.Writer, r Result, opts Options) error {
 	writeMarkdownObjects(w, r)
 	writeMarkdownMoved(w, r, opts)
 	writeMarkdownReranked(w, r, opts)
+	writeMarkdownMoreFiles(w, r, opts)
 	return nil
 }
 
@@ -1161,6 +1164,9 @@ type jsonDiff struct {
 	Moved   []jsonMove     `json:"moved"`
 	// Reranked is each finding whose band changed and nothing else did, raised ones first.
 	Reranked []jsonRerank `json:"reranked"`
+	// InMoreFiles are the unchanged and reranked findings the head has in more files than the base
+	// did, absent where there are none.
+	InMoreFiles []jsonMoreFiles `json:"inMoreFiles,omitempty"`
 	// NoBase is present, and true, when there was no base scan to compare against.
 	NoBase bool `json:"noBase,omitempty"`
 	// HeldToBase is what the base's declaration decided beyond the head's, absent where nothing.
@@ -1268,6 +1274,14 @@ type jsonRerank struct {
 	Changed []Cause `json:"changed,omitempty"`
 }
 
+// jsonMoreFiles is a finding as head has it, with the files only head has it in and the files base
+// had it in.
+type jsonMoreFiles struct {
+	Finding    sarif.Result `json:"finding"`
+	AddedFiles []string     `json:"addedFiles"`
+	BaseFiles  []string     `json:"baseFiles"`
+}
+
 type jsonSummary struct {
 	New      int `json:"new"`
 	Fixed    int `json:"fixed"`
@@ -1317,6 +1331,9 @@ func renderJSON(w io.Writer, r Result) error {
 			doc.Summary.Lowered++
 		}
 		doc.Reranked = append(doc.Reranked, jsonRerank{Finding: rr.Result, FromPriority: rr.From, Direction: direction, Changed: rr.Causes()})
+	}
+	for _, m := range r.InMoreFiles {
+		doc.InMoreFiles = append(doc.InMoreFiles, jsonMoreFiles{Finding: m.Result, AddedFiles: m.Added, BaseFiles: m.Base})
 	}
 	if doc.New == nil {
 		doc.New = []sarif.Result{}

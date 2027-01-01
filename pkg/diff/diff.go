@@ -55,6 +55,9 @@ type Result struct {
 	// ones that did not reads as "nothing changed" to anybody who adds the headline up. Every finding
 	// in head stays in exactly one state. The gate does not read Reranked: nobody introduced these.
 	Reranked []Rerank
+	// InMoreFiles are the flaws in Unchanged and Reranked that the head has in more files than the base
+	// did. The gate does not read them.
+	InMoreFiles []InMoreFiles
 	// Objects are the checks listing objects whose list changed between the scans, with what joined
 	// and left each, in the same state in both: counting in both, or excused in both.
 	Objects []ObjectChange
@@ -220,6 +223,7 @@ func Compare(base, head sarif.Report) Result {
 	sortMoves(r.Moved)
 	sortReranks(r.Reranked)
 	sortObjectChanges(r.Objects)
+	r.InMoreFiles = inMoreFiles(baseRes, headRes, slices.Concat(r.Unchanged, rerankedResults(r.Reranked)))
 	// Head first, so a rule the change updated is described as it is now; base fills in whatever
 	// only the old scan saw, which is every fixed finding's rule.
 	r.Rules = map[string]sarif.Rule{}
