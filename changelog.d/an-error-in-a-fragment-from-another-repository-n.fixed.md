@@ -1,0 +1,1 @@
+- **An error in a fragment from another repository names the repository, commit and path.** It named the temporary folder the repository was cloned into, which is gone when the command ends.

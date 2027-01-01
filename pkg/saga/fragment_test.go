@@ -710,6 +710,66 @@ fragments: [{ url: https://github.com/acme/platform.git, revision: v2.4.0, path:
 	}
 }
 
+// An error about a fetched fragment names its repository, commit and path there, whoever names the
+// fragment, and never the folder it was cloned into, which is gone when the command ends.
+func TestAnErrorInAFetchedFragmentNamesItsRepository(t *testing.T) {
+	for name, tc := range map[string]struct{ content, want string }{
+		"invalid":             {"fragments: [{ url: https://github.com/acme/x.git, path: a.yaml }]\n", "revision is required"},
+		"not YAML":            {"components: [\n", "parse fragment"},
+		"an unknown key":      {"componets: []\n", "componets"},
+		"an empty value":      {"components:\n", "components"},
+		"an unset variable":   {"components: [{ name: \"${{ DRAUGR_TEST_UNSET }}\" }]\n", "DRAUGR_TEST_UNSET"},
+		"a file nobody reads": {"", "permission denied"},
+	} {
+		for _, by := range []string{"the descriptor", "a fetched fragment"} {
+			t.Run(name+" named by "+by, func(t *testing.T) {
+				remote := t.TempDir()
+				bad := write(t, remote, "svc/bad.saga-fragment.yaml", tc.content)
+				write(t, remote, "top.saga-fragment.yaml", "fragments: [{ path: svc/bad.saga-fragment.yaml }]\n")
+				if tc.content == "" {
+					if os.Geteuid() == 0 {
+						t.Skip("root reads every file")
+					}
+					if err := os.Chmod(bad, 0); err != nil {
+						t.Fatal(err)
+					}
+				}
+				path := "svc/bad.saga-fragment.yaml"
+				if by != "the descriptor" {
+					path = "top.saga-fragment.yaml"
+				}
+				root := write(t, t.TempDir(), "draugr.saga.yaml", rootHeader+`
+components: [{ name: web, repositories: [{ url: "." }] }]
+fragments: [{ url: https://github.com/acme/platform.git, revision: v2.4.0, path: "`+path+`" }]
+`)
+				_, err := ResolveFile(root, &fakeFetcher{dir: remote, resolved: "a1b3f9c0d2e4f6a8b0c2"})
+				if err == nil {
+					t.Fatal("the fragment was accepted")
+				}
+				named := "https://github.com/acme/platform.git@v2.4.0 (a1b3f9c0d2e4) svc/bad.saga-fragment.yaml"
+				for _, want := range []string{named, tc.want} {
+					if !strings.Contains(err.Error(), want) {
+						t.Errorf("err = %v, want %q in it", err, want)
+					}
+				}
+				if strings.Contains(err.Error(), remote) {
+					t.Errorf("err = %v, which names the temporary folder", err)
+				}
+			})
+		}
+	}
+}
+
+// A fragment of the descriptor's own repository is named by its path on disk.
+func TestAnErrorInALocalFragmentNamesItsPath(t *testing.T) {
+	dir := t.TempDir()
+	bad := write(t, dir, "svc/bad.saga-fragment.yaml", "componets: []\n")
+	root := write(t, dir, "draugr.saga.yaml", rootHeader+"\nfragments: [{ path: svc/bad.saga-fragment.yaml }]\n")
+	if _, err := ResolveFile(root, nil); err == nil || !strings.Contains(err.Error(), fmt.Sprintf("%q", bad)) {
+		t.Errorf("err = %v, want it to name %s", err, bad)
+	}
+}
+
 // A fetch that fails must name the fragment, not just the git error.
 func TestResolveReportsAFetchFailureAgainstTheFragment(t *testing.T) {
 	dir := t.TempDir()

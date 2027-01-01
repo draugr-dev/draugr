@@ -2,7 +2,9 @@ package saga
 
 import (
 	"bytes"
+	"errors"
 	"fmt"
+	"io/fs"
 	"maps"
 	"os"
 	"path/filepath"
@@ -254,7 +256,7 @@ func (r *resolver) mergeFrom(model *Model, ref FragmentRef, dir string, from che
 		if abs, absErr := filepath.Abs(full); absErr == nil {
 			key = abs
 		}
-		named := Source{Path: filepath.ToSlash(full)}
+		named, name := Source{Path: filepath.ToSlash(full)}, full
 		if from.fetched() {
 			inside, ok := from.path(full)
 			if !ok {
@@ -267,6 +269,7 @@ func (r *resolver) mergeFrom(model *Model, ref FragmentRef, dir string, from che
 			}
 			named = from.src
 			named.Path = inside
+			name = named.String()
 			// A fetched fragment's identity is the repository and commit it came from, not the temporary
 			// directory it was cloned into. Which differs on every run.
 			key = named.URL + "@" + named.Resolved + "/" + inside
@@ -276,7 +279,7 @@ func (r *resolver) mergeFrom(model *Model, ref FragmentRef, dir string, from che
 		}
 		r.seen[key] = true
 
-		frag, err := loadFragmentFile(full)
+		frag, err := loadFragmentFile(full, name)
 		if err != nil {
 			return err
 		}
@@ -374,13 +377,20 @@ func mergeClusters(model *Model, frag Fragment) {
 	}
 }
 
-// loadFragmentFile reads and decodes one fragment.
-func loadFragmentFile(path string) (Fragment, error) {
+// loadFragmentFile reads and decodes the fragment at path. An error calls it name, which for a
+// fetched fragment is its repository, commit and path there: the folder it was cloned into is gone
+// by the time anybody reads the error.
+func loadFragmentFile(path, name string) (Fragment, error) {
 	data, err := os.ReadFile(path) // #nosec G304 -- path came from the descriptor, by design
 	if err != nil {
-		return Fragment{}, fmt.Errorf("read fragment %q: %w", path, err)
+		// The system's error repeats the path on disk.
+		var onDisk *fs.PathError
+		if name != path && errors.As(err, &onDisk) {
+			err = onDisk.Err
+		}
+		return Fragment{}, fmt.Errorf("read fragment %q: %w", name, err)
 	}
-	return LoadFragment(data, path)
+	return LoadFragment(data, name)
 }
 
 // LoadFragment parses a Saga fragment, substituting ${{ VAR }} from the environment.
