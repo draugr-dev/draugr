@@ -106,12 +106,8 @@ func (markdownReporter) Render(w io.Writer, d Data) error {
 	writeEvidenceNotes(w, d)
 
 	if len(s.findings) == 0 {
-		if len(s.scanErrors) > 0 {
-			_, _ = fmt.Fprintln(w, noFindingsWithErrors)
-		} else {
-			line, _ := cleanRunLine(d)
-			_, _ = fmt.Fprintln(w, line)
-		}
+		line, _ := emptyLine(s, d)
+		_, _ = fmt.Fprintln(w, line)
 		_, _ = fmt.Fprintln(w)
 	}
 	writeRunEvidence(w, d, s)
@@ -126,14 +122,10 @@ var placesCut = regexp.MustCompile(`and (\d+) more$`)
 
 // markdownFixFirstHeading is the Fix first heading, naming the filter where the run has one.
 func markdownFixFirstHeading(s summary) string {
-	if s.minPriority == "" {
-		return "### Fix first\n\n"
+	if band := narrowedTo(s); band != "" {
+		return "### Fix first (" + band + ")\n\n"
 	}
-	heading := fmt.Sprintf("### Fix first (%s and above", strings.ToUpper(s.minPriority))
-	if s.hidden > 0 {
-		heading += "; " + english.Count(s.hidden, "lower-priority finding") + " hidden"
-	}
-	return heading + ")\n\n"
+	return "### Fix first\n\n"
 }
 
 // writeFixFirstActions lists what to do, one bullet per action, built as the HTML report's What to

@@ -60,8 +60,8 @@ type htmlView struct {
 	// by somebody who never saw the console, and without it a component nothing checked reads as a
 	// clean one.
 	Caveats htmlCaveats
-	// CleanLine is what a run with no findings and no control in error closes on: cleanRunLine.
-	CleanLine string
+	// EmptyLine is what a run that lists no findings closes on: emptyLine.
+	EmptyLine string
 	Findings  []htmlFinding
 	// Provenance is what each scanner said about its own run, the standard applied, how much of it
 	// was decided, what it was scoped to. A shared HTML report is the copy that reaches someone who
@@ -677,7 +677,7 @@ func (htmlReporter) Render(w io.Writer, d Data) error {
 	view.Components = htmlComponents(d, s)
 	view.Found = d.Found
 	view.Caveats = htmlCaveatBlock(d, view.Components)
-	view.CleanLine, _ = cleanRunLine(d)
+	view.EmptyLine, _ = emptyLine(s, d)
 	view.Unattributed = d.UnattributedFindings
 	prio, sev, ctl, comp := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	fixes, tools, moved := map[string]int{}, map[string]int{}, map[string]int{}
@@ -2601,7 +2601,7 @@ prints each scanner's full output.</p>
 
 <section id="all">
 <h3 class="sub js-off">All findings</h3>
-{{if .MinPriority}}<p class="note">{{if .Hidden}}{{plural .Hidden "lower-priority finding"}} are not listed, and the counts still describe the whole run{{else}}The counts describe the whole run{{end}}.</p>{{end}}
+{{if .MinPriority}}<p class="note">{{if .Hidden}}{{plural .Hidden "lower-priority finding"}} {{if eq .Hidden 1}}is{{else}}are{{end}} not listed, and the counts still describe the whole run{{else}}The counts describe the whole run{{end}}.</p>{{end}}
 {{if .NonShipping}}<p class="note">{{.NonShipping}}, counted and listed after the rest.</p>{{end}}
 
 {{if .Findings}}
@@ -2619,10 +2619,8 @@ prints each scanner's full output.</p>
 {{template "paging"}}
 </div>
 {{template "nomatch"}}
-{{else if .Errors}}
-<p>No findings. A control marked ERROR checked less than it was asked to.</p>
 {{else}}
-<p>{{.CleanLine}}</p>
+<p>{{.EmptyLine}}</p>
 {{end}}
 
 <p class="dl">

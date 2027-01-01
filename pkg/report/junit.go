@@ -138,6 +138,12 @@ func (junitReporter) Render(w io.Writer, d Data) error {
 				failing = append(failing, f)
 			}
 		}
+		hidden := 0
+		for _, f := range s.hiddenBy[control] {
+			if fails(f) {
+				hidden++
+			}
+		}
 		suite := junitTestsuite{Name: control}
 		switch {
 		case d.Run.Incomplete(control):
@@ -147,6 +153,15 @@ func (junitReporter) Render(w io.Writer, d Data) error {
 			suite.Tests++
 			suite.Errors++
 		case len(failing) > 0:
+		case hidden > 0:
+			// "no findings" would be false for a control whose findings are all below the band.
+			name := "nothing"
+			if judged {
+				name += " new"
+			}
+			name += " at " + strings.ToUpper(s.minPriority) + " or above, " + hiddenCount(hidden)
+			suite.TestCases = append(suite.TestCases, junitTestCase{Name: name, ClassName: control})
+			suite.Tests = 1
 		case judged:
 			suite.TestCases = append(suite.TestCases, junitTestCase{Name: nothingNew, ClassName: control})
 			suite.Tests = 1
