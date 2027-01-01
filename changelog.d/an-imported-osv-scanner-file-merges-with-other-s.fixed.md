@@ -1,1 +1,0 @@
-- **An imported OSV-Scanner file merges with other scanners on Python packages.** OSV-Scanner writes `jinja2==2.10` as `2.10.0`, so each flaw was counted twice, once per scanner. Versions PyPI treats as equal now count as one. The import guides also add `-r` to its command, without which it skips every subfolder.

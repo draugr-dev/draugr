@@ -1,1 +1,0 @@
-- **GitLab Code Quality no longer shows an old finding as new when a line is added above it.** Each finding keeps its `fingerprint` when it moves or its severity changes. After you upgrade, a merge request can show every finding as fixed and new until the target branch is scanned with this version.

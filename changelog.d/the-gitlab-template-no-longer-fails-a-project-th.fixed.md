@@ -1,1 +1,0 @@
-- **The GitLab template no longer fails a project that has no SBOM.** Its job exited 1 for any descriptor without `config.sbom`, and for a repository with no packages, before a merge request was compared. `gitlab-cyclonedx` with nothing to write is now a warning that says why; the other reports are written and the gate decides the exit code.
