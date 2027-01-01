@@ -1151,10 +1151,14 @@ func TestDiffAnswersWhetherTheChangeMadeItWorse(t *testing.T) {
 	if len(out.Fixed) != 1 || out.Fixed[0].RuleID != "CVE-FIXED" {
 		t.Errorf("what the change resolved did not come back: %+v", out.Fixed)
 	}
-	if !out.WouldFail || out.GateApplied != "high" {
+	if !fails(out) || out.GateApplied != "high" {
 		t.Errorf("a new critical should trip a gate set to high: %+v", out)
 	}
 }
+
+// fails and passes read a stated verdict. A missing one is neither, so a pass has to be said.
+func fails(out DiffOutput) bool  { return out.WouldFail != nil && *out.WouldFail }
+func passes(out DiffOutput) bool { return out.WouldFail != nil && !*out.WouldFail }
 
 // TestDiffCountsAFindingThatChangedComponentAsMoved. Splitting a component reports every finding
 // it held under a new one; an assistant told that is a change with nothing new or fixed, rather
@@ -1173,7 +1177,7 @@ func TestDiffCountsAFindingThatChangedComponentAsMoved(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.NewCount != 0 || out.FixedCount != 0 || out.MovedCount != 1 || out.WouldFail {
+	if out.NewCount != 0 || out.FixedCount != 0 || out.MovedCount != 1 || !passes(out) {
 		t.Errorf("want one moved finding and no gate failure, got %+v", out)
 	}
 }
@@ -1197,7 +1201,7 @@ func TestDiffCountsAFindingThatChangedBandAsReranked(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if out.NewCount != 0 || out.FixedCount != 0 || out.RerankedCount != 2 || out.RaisedCount != 1 || out.WouldFail {
+	if out.NewCount != 0 || out.FixedCount != 0 || out.RerankedCount != 2 || out.RaisedCount != 1 || !passes(out) {
 		t.Errorf("want two reranked findings, one raised, and no gate failure, got %+v", out)
 	}
 }
@@ -1219,7 +1223,7 @@ func TestDiffGateAnswersTheQuestionCIWillAsk(t *testing.T) {
 	if out.NewCount != 1 {
 		t.Fatalf("the new finding should still be reported: %+v", out)
 	}
-	if out.WouldFail {
+	if !passes(out) {
 		t.Error("a low finding tripped a gate set to high")
 	}
 }

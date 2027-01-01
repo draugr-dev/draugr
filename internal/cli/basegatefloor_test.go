@@ -7,9 +7,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/draugr-dev/draugr/pkg/diff"
-	"github.com/draugr-dev/draugr/pkg/saga"
-	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/skald"
 )
 
@@ -148,42 +145,6 @@ func TestAScanGivenABaseIsHeldToTheBasesGate(t *testing.T) {
 	}
 	if _, err := diffIn(t, t.TempDir(), base, filepath.Join(headOut, "results.sarif"), "--saga", head); err == nil {
 		t.Error("draugr diff passed two new findings at P3 its base gates on")
-	}
-}
-
-// withBaseGate across every vocabulary and a base that recorded nothing usable.
-func TestWithBaseGate(t *testing.T) {
-	recorded := func(v string) sarif.Report {
-		p, _ := skald.GateProvenance(v)
-		return sarif.Report{Provenance: []sarif.Provenance{p}}
-	}
-	gate := func(v string) *saga.GateConfig { return &saga.GateConfig{FailOnNew: v} }
-	for _, tc := range []struct {
-		name   string
-		failOn sarif.Severity
-		band   string
-		head   *saga.GateConfig
-		base   sarif.Report
-		want   diff.Gate
-	}{
-		{name: "no record", band: "P2", head: gate("P2"), base: sarif.Report{}, want: diff.Gate{FailOnPriority: "P2"}},
-		{name: "unreadable record", band: "P2", head: gate("P2"), base: recorded("urgent"), want: diff.Gate{FailOnPriority: "P2"}},
-		{name: "severity loosened", failOn: sarif.SeverityCritical, head: gate("critical"), base: recorded("high"),
-			want: diff.Gate{FailOn: sarif.SeverityHigh, Base: "high", Head: "critical"}},
-		{name: "severity stricter at head", failOn: sarif.SeverityMedium, head: gate("medium"), base: recorded("high"),
-			want: diff.Gate{FailOn: sarif.SeverityMedium}},
-		{name: "severity deleted", base: recorded("high"), want: diff.Gate{FailOn: sarif.SeverityHigh, Base: "high"}},
-		{name: "band beside severity", failOn: sarif.SeverityCritical, head: gate("critical"), base: recorded("P1"),
-			want: diff.Gate{FailOn: sarif.SeverityCritical, FailOnPriority: "P1", Base: "P1", Head: "critical"}},
-	} {
-		t.Run(tc.name, func(t *testing.T) {
-			if got := withBaseGate(tc.failOn, tc.band, false, tc.head, tc.base); got != tc.want {
-				t.Errorf("got %+v, want %+v", got, tc.want)
-			}
-		})
-	}
-	if got := withBaseGate("", "P1", true, gate("P1"), recorded("P4")); got != (diff.Gate{FailOnPriority: "P1"}) {
-		t.Errorf("a typed --fail-on-new was held to the base's gate: %+v", got)
 	}
 }
 

@@ -174,7 +174,7 @@ func TestDiffCarriesTheRankedSeverity(t *testing.T) {
 	}
 	assertBothSeverities(t, "diff_reports new", fx, out.New)
 	assertBothSeverities(t, "diff_reports fixed", gone, out.Fixed)
-	if !out.WouldFail {
+	if !fails(out) {
 		t.Errorf("new findings ranked high and critical should fail a gate at high: %+v", out)
 	}
 
@@ -185,13 +185,13 @@ func TestDiffCarriesTheRankedSeverity(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if len(alone.New) != 1 || !alone.WouldFail {
+	if len(alone.New) != 1 || !fails(alone) {
 		t.Fatalf("a floored secret should fail a gate at high: %+v", alone)
 	}
 	gated := sarif.Severity(alone.New[0].RankedSeverity).AtLeast(sarif.SeverityHigh)
-	if gated != alone.WouldFail {
+	if gated != *alone.WouldFail {
 		t.Errorf("wouldFail = %v but the new finding's rankedSeverity %q says %v",
-			alone.WouldFail, alone.New[0].RankedSeverity, gated)
+			*alone.WouldFail, alone.New[0].RankedSeverity, gated)
 	}
 }
 

@@ -257,8 +257,10 @@ func NewServer(opts Options) (*mcp.Server, error) {
 			"resolved. Ask this rather than summarize_report when the question is whether a " +
 			"change made things worse: a project with inherited findings answers 'what is " +
 			"wrong' the same way before and after, which says nothing about the change. Give " +
-			"failOnNew to learn whether a pull request gate would fail. A severity in failOnNew " +
-			"is compared with each new finding's rankedSeverity, not its severity.",
+			"failOnNew to learn whether a pull request gate would fail. wouldFail is draugr diff's " +
+			"verdict. A change can fail with no new finding, for example by turning off a control, " +
+			"so tell the user what reason says. A severity in failOnNew is compared with each " +
+			"new finding's rankedSeverity, not its severity.",
 	}, DiffReportsTool)
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "summarize_report",
