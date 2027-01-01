@@ -182,6 +182,44 @@ func TestALocalDecisionIsNotOverwrittenByASupplier(t *testing.T) {
 	}
 }
 
+// A statement about a finding the project excluded itself names it correctly, so it is not unmatched,
+// whether it came from the component's own source or from one for the whole project. The project's
+// reason stands, and a statement about a package nothing reported is still listed beside it.
+func TestAClaimOnAnExcludedFindingIsNotUnmatched(t *testing.T) {
+	excluded := func(component string) sarif.Result {
+		f := finding(component, "CVE-1", "pkg:pypi/flask@0.12.2")
+		f.Suppression = &sarif.Suppression{Kind: "external", Justification: "accepted until the upgrade"}
+		return f
+	}
+	match := resolved("Acme Ltd", "CVE-1", "pkg:pypi/flask@0.12.2", "not_affected", "vendor/acme.json")
+	miss := resolved("Acme Ltd", "CVE-2", "pkg:pypi/other@1.0.0", "not_affected", "vendor/other.json")
+	for name, set := range map[string]vex.Set{
+		"a component's source":  {ByComponent: map[string][]vex.Resolved{"api": {match, miss}}},
+		"the project's sources": {Project: []vex.Resolved{match, miss}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			controls := controlsWith(excluded("api"), excluded("web"))
+			n, docs, unmatched := applyVEX(controls, set, all)
+			if n != 0 {
+				t.Errorf("imported = %d, want 0: the project excused both findings itself", n)
+			}
+			for _, d := range docs {
+				if d.Provenance.Applied != 0 {
+					t.Errorf("%s is credited with %d findings, want 0", d.Provenance.Location, d.Provenance.Applied)
+				}
+			}
+			for _, res := range controls["sca"].Report.Results {
+				if res.Imported() || res.Suppression.Justification != "accepted until the upgrade" {
+					t.Errorf("suppression = %+v, want the project's own", res.Suppression)
+				}
+			}
+			if len(unmatched) != 1 || unmatched[0].Vulnerability != "CVE-2" {
+				t.Errorf("unmatched = %+v, want only the statement about a package nothing reported", unmatched)
+			}
+		})
+	}
+}
+
 // A statement matching nothing is reported, because it looks exactly like one that worked.
 func TestAClaimThatMatchesNothingIsReported(t *testing.T) {
 	controls := controlsWith(finding("api", "CVE-1", "pkg:pypi/flask@0.12.2"))

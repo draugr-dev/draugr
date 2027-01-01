@@ -2730,9 +2730,6 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 		n := 0
 		for i := range cr.Report.Results {
 			res := &cr.Report.Results[i]
-			if res.Suppressed() {
-				continue // this project already decided; its own reason stands
-			}
 			ix := indexFor(res.Component)
 			purl := ""
 			if res.Package != nil {
@@ -2753,7 +2750,10 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 			// acted on. Reporting `affected` as unmatched would tell a supplier their correct statement was
 			// ignored.
 			used[res.Component][key] = true
-			if !vex.Suppresses(claim.Status) {
+			// This project already decided on the finding, and its own reason stands. Asked after the claim
+			// is recorded: a statement that names an excluded finding correctly is not one that lined up
+			// with nothing, and listing it sends the reader to look for a naming mismatch.
+			if res.Suppressed() || !vex.Suppresses(claim.Status) {
 				continue
 			}
 			res.Suppression = &sarif.Suppression{
