@@ -75,8 +75,13 @@ fetches nothing and uses what the volume holds.
 `draugr-data` holds what the scanners download as they run, such as Trivy's database and the Go
 modules govulncheck and gosec read. Without them each run downloads all of it again.
 
-**The scan runs as user 1000.** A checkout owned by any user can be scanned. To write a report into
-it, make `/work` writable by user 1000; the file belongs to that user.
+**The scan runs as user 1000.** A checkout owned by any user can be scanned, as can a repository
+mounted below `/work`, when user 1000 can read its files. To write a report into it, make `/work`
+writable by user 1000; the file belongs to that user.
+
+**Mount a whole repository.** A Git worktree or a submodule mounted on its own keeps its Git data in
+a folder the container does not see, so the scan reports that it is not a git repository. Do not run
+`git init` there; scan a clone of it instead.
 
 ## Scan an image
 

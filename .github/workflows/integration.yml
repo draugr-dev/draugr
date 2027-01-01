@@ -819,6 +819,31 @@ jobs:
           fi
           go test -tags integration -v -count=1 -timeout 15m -run 'TestLiveAzure' ./pkg/publish/
 
+  # The image contrib/docker/Dockerfile builds, scanning a checkout that each kind of user owns. The
+  # recipe is fetched from main by whoever follows the guide, so no release stands between a change
+  # to it and them. Nightly and on demand, never on a pull request: the build downloads every scanner.
+  docker:
+    name: Docker recipe (a checkout any user owns)
+    if: >-
+      inputs.suite != 'pull-request' && (
+      github.event_name == 'schedule' ||
+      github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.ref }}
+          persist-credentials: false
+
+      - name: Build the image
+        run: docker build -t draugr-recipe contrib/docker
+
+      - name: Scan a checkout owned by user 1000, by another user and by root
+        run: ./contrib/docker/check-owners.sh draugr-recipe
+
   # A red run on main has to reach a person.
   #
   # Requiring the suite on pull requests narrows how main goes red without closing it: two pull
@@ -835,7 +860,7 @@ jobs:
   # push, say) leaves its issue as it is, because not running says nothing about whether it is fixed.
   notify:
     name: A red suite on main raises an issue
-    needs: [integration, sealed, live, live-propose, airgapped, forges, cloud]
+    needs: [integration, sealed, live, live-propose, airgapped, forges, cloud, docker]
     # Not on pull requests: the author is looking at the failing check already, and an issue would
     # be telling them what their own screen says.
     if: >-
@@ -892,6 +917,11 @@ jobs:
                 label: "live-cloud-red",
                 title: "The cloud control is failing against a real Google Cloud project",
                 why: "**The live cloud job applies misconfigured resources to the fixture project, scans it with Prowler as an identity that can read everything and one that can read none of its services, and destroys the resources.** The unit tests drive a fake Prowler, so a red run here means Prowler's output, its log or a permission name moved under the scanner, or that the fixture's identities stopped signing in. The failing step says which.",
+              },
+              docker: {
+                label: "docker-recipe-red",
+                title: "The Docker recipe is failing on main",
+                why: "**The Docker recipe job builds the image from contrib/docker/Dockerfile and scans a checkout owned by user 1000, by another user and by root.** A red run means the image no longer builds, or that somebody following docs/guides/docker.md gets a scan that cannot read their repository. The recipe is fetched from main, so a fix reaches them on merge.",
               },
               airgapped: {
                 label: "air-gapped-red",

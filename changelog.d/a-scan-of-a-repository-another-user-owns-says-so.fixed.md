@@ -1,0 +1,1 @@
+- **A scan of a repository another user owns says so.** The targets table ended on Git's "Could not read from remote repository". It now names the folder to add to Git's `safe.directory`, and `draugr doctor` reports the repository as unreadable instead of resolved.

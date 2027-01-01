@@ -58,6 +58,9 @@ func TestShortReasonKeepsWhatWentWrong(t *testing.T) {
 		{"run grype: exit status 1: invalid VEX status in vex-add setting: vex.json",
 			"invalid VEX status in vex-add setting: vex.json"},
 		{"run x: exit status 1: rules/custom.yaml", "rules/custom.yaml"},
+		// Git's refusal of another user's repository names the setting, not its closing line.
+		{"git clone: exit status 128: fatal: detected dubious ownership in repository at '/work/.git' To add an exception for this directory, call: git config --global --add safe.directory /work/.git fatal: Could not read from remote repository. Please make sure you have the correct access rights and the repository exists.",
+			"another user owns it; if trusted, add to Git's safe.directory: /work/.git"},
 		// A registry's request id is not a reason; the clause before it is.
 		{"run trivy: exit status 1: … UNAUTHORIZED: authentication required, visit https://aka.ms/acr/authorization for more information. CorrelationId: 5bf38f62-783a-4cad-a09e-5262470783fa",
 			"authentication required"},

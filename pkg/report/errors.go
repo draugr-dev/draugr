@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/internal/ignorehint"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -104,6 +105,11 @@ func kubeRefusal(m []string) string {
 // found". The whole message is in --format json.
 func shortReason(detail string, width int) string {
 	line := strings.Join(strings.Fields(detail), " ")
+	// Git's refusal of a repository another user owns names the cause first and ends with a general
+	// line about access.
+	if said, refused := git.OwnershipRefusal(line); refused {
+		return truncate(said, width)
+	}
 	// The API server's refusal opens with the identity the request was made as, which the reader
 	// chose when they ran the scan and which can take most of the width. What they have to grant is
 	// the verb, the resource, its API group and where, so the reason is those.

@@ -38,10 +38,13 @@ RUN set -eu; \
 FROM python:3.12-slim-trixie
 
 # git for repository scans, CA roots for the downloads. /work is where the repository to scan is
-# mounted, and git would refuse a checkout there owned by another user.
+# mounted, and git would refuse a checkout there owned by another user. Git checks the folder for a
+# command run in it and the .git folder for a clone, which is how a scan reads a repository, so the
+# second entry trusts everything below /work, repositories mounted deeper among it.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory /work \
+ && git config --system --add safe.directory '/work/*' \
  && useradd -m -u 1000 draugr \
  && install -d -o 1000 -g 1000 /opt/draugr /opt/draugr/feeds /opt/draugr/data /work
 
