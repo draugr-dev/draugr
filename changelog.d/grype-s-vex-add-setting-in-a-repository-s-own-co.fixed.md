@@ -1,1 +1,0 @@
-- **Grype's `vex-add` setting in a repository's own configuration is used again.** It brings back a finding that an ignore rule set aside, where a VEX statement says the product is affected. Draugr 0.209.0 and 0.209.1 left the setting out with a warning, so such a finding stayed set aside.

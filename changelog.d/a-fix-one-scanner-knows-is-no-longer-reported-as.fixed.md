@@ -1,1 +1,0 @@
-- **A fix one scanner knows is no longer reported as "no fix available".** When two scanners report one dependency flaw, the finding counted now takes the fixed version from the other where it has none. A package imported from `npm audit`, for example, is listed as an upgrade when Trivy names the release.

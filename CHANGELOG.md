@@ -12,6 +12,34 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.210.0] - 2027-01-01
+
+### Changed
+
+- **A URL or a path given to a name like `token` can now rank below a hard-coded password.** gosec reports each as `G101`. Where the whole value is a path, a URL or a SQL statement that holds no credential, the finding is one level lower and its evidence line says which (https://github.com/draugr-dev/draugr/issues/2885).
+
+### Fixed
+
+- **A fix one scanner knows is no longer reported as "no fix available".** When two scanners report one dependency flaw and only one names a fixed version, the finding now shows that version. A package imported from `npm audit` without one, for example, is listed as an upgrade when Trivy names it.
+
+- **A signature check that could not finish says why.** Where notation stops for a reason other than the image's signature, such as a registry that cannot be reached, the run shows the reason it gave instead of only `exit status 1`.
+
+- **A Python flaw in an imported OSV-Scanner file is no longer counted twice when another scanner reports it too.** OSV-Scanner writes `jinja2==2.10` as `2.10.0`, and the two now match. Also add `-r` to your `osv-scanner` command, as the import guides now do. Without it, OSV-Scanner skips every subfolder.
+
+- **GitLab Code Quality no longer shows an old finding as new when a change elsewhere in the file moves it.** Its `fingerprint` ignores the line number and the severity; an edit within two lines of a finding in code still changes it. After you upgrade, every finding can show as fixed and new until this version scans the target branch.
+
+- **Grype's `vex-add` setting in a repository's own configuration is used again.** It brings back findings that an ignore rule set aside, for the VEX statuses you list. Draugr 0.209.0 and 0.209.1 left the setting out with a warning, so such findings stayed set aside.
+
+- **`draugr diff` names a changed settings file once.** Where a scan read the file in two ways, such as an ignore file that a repository scan reads and a setting also names, it said "This change changes my.ignore and my.ignore" and counted two files.
+
+- **The Azure Pipelines template compares a pull request with the commit its build merged it onto.** It used the target branch's latest commit, so a finding fixed there since then read as new and could fail the pull request. Copy the new template to get it.
+
+- **The Azure Pipelines template no longer fails a pull request on findings already in the repository.** In `mode: auto` the scan step applied the whole gate, so one old P1 failed every pull request. A control that cannot run still fails it. Copy the new template to get it; `mode: scan` gates every build as before.
+
+- **The ERRORS table keeps the reason when a scanner's message ends in a file name.** It shows `invalid VEX status in vex-add setting: vex.json` where it showed `vex.json`.
+
+- **The GitLab template no longer fails a project that has no SBOM.** Its job exited 1 without `config.sbom`, or in a repository with no packages, and never compared the merge request. The scan now warns, writes the other reports and lets the gate decide. Updating Draugr is enough; the template needs no change.
+
 ## [0.209.1] - 2026-12-31
 
 ### Changed
@@ -8149,7 +8177,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.209.1...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.210.0...HEAD
+[0.210.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.210.0
 [0.209.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.209.1
 [0.209.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.209.0
 [0.208.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.208.1

@@ -1,1 +1,0 @@
-- **The Azure Pipelines template gates a pull request on what it introduced, and on nothing else.** In `mode: auto` the scan step also applied the whole gate, so a repository with one old P1 failed every pull request. Copy the new template to get it; `mode: scan` gates every build as before.
