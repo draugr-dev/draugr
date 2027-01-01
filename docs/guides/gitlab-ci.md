@@ -156,9 +156,9 @@ The template renders `gitlab-cyclonedx` and collects `draugr-out/gl-sbom-*.cdx.j
 artifact fills both *Secure → Dependency List* and the merge request's *License Compliance* tab,
 each package with its version, license, packager and the file it was declared in.
 
-Without `config.sbom` there is nothing to render: the format says so rather than writing an empty
-document, because an SBOM report with no SBOM behind it is a clean-looking answer to a question
-nobody asked. Requires Syft, which `draugr tools install` provisions.
+Without `config.sbom`, or in a repository with no packages, there is nothing to render. The scan warns
+`report not written` with the reason and carries on, and the gate decides the job. It writes no empty
+document, because GitLab would show one as a project with no dependencies. Requires Syft, which `draugr tools install` provisions.
 
 ## Server
 

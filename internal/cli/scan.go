@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
@@ -648,7 +649,6 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		ReportsDir: opts.outputDir,
 		// Only where a file publisher will write: -o names its own folder, and --no-publish runs none.
 		PublishedSARIF: publishedSARIF(opts.outputDir == "" && !opts.noPublish, model.Config.Publishers),
-		Reports:        reportFormats(&opts),
 		// With nothing declared, every component is read as public and critical. The report says so
 		// beside the counts rather than leaving a reader to take a ranking as a statement about their
 		// application.
@@ -680,6 +680,9 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		// placed only where a file in it declares the image.
 		Declared: report.ImageDeclarations(model, git.RepositoryPaths(ctx, ".")),
 	}
+	// Settled before the console renders, so it lists only files this run writes.
+	var unwritten []error
+	data.Reports, unwritten = writable(reportFormats(&opts), data)
 	// A caveat of a kind the gate lists fails the run as an error does, and is accepted the way an
 	// error is. Decided once the report data exists, because a caveat is read off the same data the
 	// report prints, so the two cannot disagree about which ones there were.
@@ -747,6 +750,11 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		}
 	}
 	if opts.outputDir != "" {
+		// Named rather than failed on: a pipeline template asks for every report its platform reads,
+		// whether or not this descriptor has something to put in each.
+		for _, reason := range unwritten {
+			slog.WarnContext(ctx, "report not written", "because", reason)
+		}
 		if err := writeArtifacts(opts.outputDir, opts.reports, data, model.Release, run, verdict, minPriority, declaredBand(opts, model)); err != nil {
 			return err
 		}
@@ -953,6 +961,19 @@ func declaredBand(opts scanOptions, model *saga.Model) string {
 	return ""
 }
 
+// writable splits the formats a run was asked to write into those with something in them and the
+// reason each of the others has nothing.
+func writable(formats []string, data report.Data) (written []string, unwritten []error) {
+	for _, f := range formats {
+		if err := report.NothingToWrite(f, data); err != nil {
+			unwritten = append(unwritten, err)
+			continue
+		}
+		written = append(written, f)
+	}
+	return written, unwritten
+}
+
 // firstNonEmpty returns the first value that is set.
 func firstNonEmpty(vals ...string) string {
 	for _, v := range vals {
@@ -1022,9 +1043,15 @@ func writeArtifacts(dir string, formats []string, data report.Data, release saga
 			if err != nil {
 				return err
 			}
-			if err := writeTo(filepath.Join(dir, name), func(w io.Writer) error {
-				return r.Render(w, data)
-			}); err != nil {
+			path := filepath.Join(dir, name)
+			err = writeTo(path, func(w io.Writer) error { return r.Render(w, data) })
+			if errors.Is(err, report.ErrNothingToWrite) {
+				// An earlier run's file at this path would be collected as this run's.
+				if err = os.Remove(path); errors.Is(err, fs.ErrNotExist) {
+					err = nil
+				}
+			}
+			if err != nil {
 				return err
 			}
 		}

@@ -2,6 +2,7 @@ package report
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"strings"
@@ -32,6 +33,28 @@ const (
 	gitlabSchemaVersionValue    = "1"
 )
 
+// ErrNothingToWrite marks a report with nothing to put in it, where an empty file would read as a
+// clean result. The run is unaffected: a caller writing several reports names the one it left out and
+// writes the rest.
+var ErrNothingToWrite = errors.New("nothing to write")
+
+// nothingToWrite is why a report has nothing in it. It matches ErrNothingToWrite.
+type nothingToWrite string
+
+func (n nothingToWrite) Error() string        { return string(n) }
+func (n nothingToWrite) Is(target error) bool { return target == ErrNothingToWrite }
+
+// NothingToWrite is why a format has nothing to write for this run, and nil where it has something.
+func NothingToWrite(format string, d Data) error {
+	if format != (gitlabSBOMReporter{}).Format() {
+		return nil
+	}
+	if err := (gitlabSBOMReporter{}).Render(io.Discard, d); errors.Is(err, ErrNothingToWrite) {
+		return err
+	}
+	return nil
+}
+
 // gitlabSBOMReporter renders the SBOM in the dialect GitLab reads.
 //
 // A separate document rather than a change to the SBOM Draugr already writes. That one is correct
@@ -47,6 +70,10 @@ type gitlabSBOMReporter struct{}
 func (gitlabSBOMReporter) Format() string { return "gitlab-cyclonedx" }
 
 func (gitlabSBOMReporter) Render(w io.Writer, d Data) error {
+	if len(d.Run.SBOMs) == 0 && len(d.Run.SBOMFailures) > 0 {
+		return nothingToWrite("gitlab-cyclonedx needs a CycloneDX JSON SBOM and this run could not produce one: " +
+			d.Run.SBOMFailures[0].Reason)
+	}
 	doc, err := gitlabSBOMSource(d.Run.SBOMs)
 	if err != nil {
 		return err
@@ -71,7 +98,7 @@ func (gitlabSBOMReporter) Render(w io.Writer, d Data) error {
 		kept = append(kept, c)
 	}
 	if len(kept) == 0 {
-		return fmt.Errorf("gitlab-cyclonedx: the SBOM contains no packages, so there is nothing " +
+		return nothingToWrite("gitlab-cyclonedx: the SBOM contains no packages, so there is nothing " +
 			"for GitLab's dependency list to show")
 	}
 	doc["components"] = kept
@@ -159,7 +186,7 @@ func gitlabSBOMSource(docs []sbom.Document) (map[string]any, error) {
 		}
 	}
 	if chosen == nil {
-		return nil, fmt.Errorf("gitlab-cyclonedx needs a CycloneDX JSON SBOM and this run produced " +
+		return nil, nothingToWrite("gitlab-cyclonedx needs a CycloneDX JSON SBOM and this run produced " +
 			"none · enable `config.sbom` with `format: cyclonedx-json`")
 	}
 	var out map[string]any

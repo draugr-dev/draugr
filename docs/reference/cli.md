@@ -1180,6 +1180,10 @@ from the paths named in `artifacts: reports:`; see
 [reports & publishers](../guides/reports-and-publishers.md#gitlabs-own-report-formats) for which
 GitLab surface each one feeds, and on which tier.
 
+`gitlab-cyclonedx` is written only when the run has a CycloneDX JSON SBOM with a package in it.
+Otherwise the scan warns `report not written`, says why, and writes the other reports. The exit code
+does not change.
+
 `-o` on its own writes `report.json` and `results.sarif`. `--report` replaces that default rather
 than adding to it.
 
