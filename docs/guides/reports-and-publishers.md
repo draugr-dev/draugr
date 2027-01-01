@@ -891,6 +891,8 @@ finding, offered as ordinary download links:
   comma-separated because finding messages contain commas constantly: CSV would need quoting that
   spreadsheet importers handle inconsistently, and several locales expect `;` as the delimiter.
   Nothing in a finding contains a tab, so TSV needs no escaping and opens on a double-click.
+  `Severity` is the severity the report shows, `Scanner severity` is the scanner's own rating, and
+  `Movement` holds the finding's [marks](../concepts/reducing-the-noise.md#marks), such as `↑ KEV`.
 
 The TSV covers **every** finding including suppressed ones, each marked with the reason it was set
 aside. The download is the record, and you can filter in the spreadsheet.
