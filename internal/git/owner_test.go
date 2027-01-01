@@ -2,6 +2,7 @@ package git
 
 import (
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -196,5 +197,67 @@ func TestPathsInAnotherUsersCheckoutAgreeWithTheClone(t *testing.T) {
 	}
 	if _, err := PathsAt(t.Context(), src, sha, []string{"missing"}); err == nil {
 		t.Error("a path the repository does not hold was found")
+	}
+}
+
+// A folder in another user's checkout is found in it, by the root git names when it refuses, so that a
+// scan clones the checkout rather than a folder that is no repository.
+func TestAFolderInAnotherUsersCheckoutIsFoundInIt(t *testing.T) {
+	repo, sha := initRepo(t)
+	nested := filepath.Join(repo, "services", "payments")
+	if err := os.MkdirAll(nested, 0o750); err != nil {
+		t.Fatal(err)
+	}
+	bare := filepath.Join(t.TempDir(), "bare.git")
+	runGit(t, repo, "clone", "-q", "--bare", repo, bare)
+	link := filepath.Join(t.TempDir(), "link")
+	if err := os.Symlink(nested, link); err != nil {
+		t.Fatal(err)
+	}
+	want, err := filepath.EvalSymlinks(repo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	asAnotherUser(t)
+	t.Setenv("GIT_CONFIG_GLOBAL", filepath.Join(t.TempDir(), "gitconfig"))
+	for _, c := range []struct{ path, rel string }{{nested, "services/payments"}, {link, "services/payments"}, {repo, ""}} {
+		root, rel, ok := Subdirectory(t.Context(), c.path)
+		if !ok || root != want || rel != c.rel {
+			t.Errorf("Subdirectory(%s) = %q, %q, %v; want %q, %q, true", c.path, root, rel, ok, want, c.rel)
+		}
+	}
+	for _, path := range []string{bare, filepath.Join(repo, ".git"), filepath.Join(repo, ".git", "refs"), t.TempDir()} {
+		if root, _, ok := Subdirectory(t.Context(), path); ok {
+			t.Errorf("Subdirectory(%s) = %q for something that is no work tree", path, root)
+		}
+	}
+	// The folder resolves exactly where the root does, whichever this machine's git decides.
+	fromRoot, rootErr := ResolveForClone(t.Context(), repo, "")
+	fromFolder, folderErr := ResolveForClone(t.Context(), nested, "")
+	if fromFolder != fromRoot || (folderErr == nil) != (rootErr == nil) || rootErr == nil && fromRoot != sha {
+		t.Errorf("the folder resolved to %q, %v, and the root to %q, %v", fromFolder, folderErr, fromRoot, rootErr)
+	}
+}
+
+// Only a refusal that names a checkout holding the folder says where the folder is.
+func TestARefusalNamingAnotherFolderPlacesNothing(t *testing.T) {
+	repo, _ := initRepo(t)
+	elsewhere := t.TempDir()
+	refusal := func(path string) error {
+		return &exec.ExitError{Stderr: []byte("fatal: detected dubious ownership in repository at '" + path + "'")}
+	}
+	for name, c := range map[string]struct {
+		dir string
+		err error
+	}{
+		"git did not start":         {repo, exec.ErrNotFound},
+		"another failure":           {repo, &exec.ExitError{Stderr: []byte("fatal: not a git repository")}},
+		"no checkout at the path":   {elsewhere, refusal(elsewhere)},
+		"a checkout not holding it": {elsewhere, refusal(repo)},
+		"a folder that is gone":     {filepath.Join(repo, "gone"), refusal(repo)},
+	} {
+		if root, rel, ok := refusedRoot(c.dir, c.err); ok {
+			t.Errorf("%s: = %q, %q; want no answer", name, root, rel)
+		}
 	}
 }
