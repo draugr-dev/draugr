@@ -235,10 +235,12 @@ Scoping is still done by the document. A statement names the package it is about
 source widens which findings are *considered*. It does not let any statement claim more than it
 says.
 
-A team publishing a [fragment](../reference/saga-schema.md#fragments) can declare the source in it,
-and every project pulling that fragment picks it up without knowing where the document lives. Use
-`url` or `repository` there rather than `path`: a fragment travels between repositories, and a
-relative path resolved against whoever ran the scan is one that works on a laptop and misses in CI.
+A [fragment](../reference/saga-schema.md#fragments) cannot hold `config.vexSources`. A team publishing
+one declares the source under `vex:` on the component it ships, where it applies to that component's
+findings, and every project pulling that fragment picks it up without knowing where the document
+lives. Use `url` or `repository` there rather than `path`: a fragment travels between repositories,
+and a relative path resolved against whoever ran the scan is one that works on a laptop and misses in
+CI.
 
 ### What a claim can and cannot do
 

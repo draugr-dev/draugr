@@ -1,0 +1,1 @@
+- **The guides say what a published fragment can hold.** A fragment takes a VEX source under a component's `vex:`, not under `config.vexSources`. A relative `repositories` url in a fetched fragment is looked for where Draugr runs, and [the fragments guide](https://draugr.dev/docs/latest/guides/saga-fragments/) shows the form that works for every project that pulls it in.
