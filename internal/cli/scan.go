@@ -755,7 +755,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		for _, reason := range unwritten {
 			slog.WarnContext(ctx, "report not written", "because", reason)
 		}
-		if err := writeArtifacts(opts.outputDir, opts.reports, data, model.Release, run, verdict, minPriority, declaredBand(opts, model)); err != nil {
+		if err := writeArtifacts(opts.outputDir, opts.reports, data, model.Release, run, verdict, minPriority, opts.artifactMinPriority); err != nil {
 			return err
 		}
 	}
@@ -940,27 +940,6 @@ func reportFormats(opts *scanOptions) []string {
 	return opts.reports
 }
 
-// declaredBand is the priority band the artifacts were asked to be narrowed to, or "" for the
-// complete set.
-//
-// The flag wins over the descriptor so a workflow can narrow what it uploads without editing a
-// file it may not own, the same precedence every other scan setting uses. Only a sarif report's
-// band is consulted, because -o writes one sarif and asking which of several reports it came from
-// has no answer.
-func declaredBand(opts scanOptions, model *saga.Model) string {
-	if opts.artifactMinPriority != "" {
-		return opts.artifactMinPriority
-	}
-	for _, p := range model.Config.Publishers {
-		for _, r := range p.Reports {
-			if r.Format == "sarif" && r.MinPriority != "" {
-				return r.MinPriority
-			}
-		}
-	}
-	return ""
-}
-
 // writable splits the formats a run was asked to write into those with something in them and the
 // reason each of the others has nothing.
 func writable(formats []string, data report.Data) (written []string, unwritten []error) {
@@ -1006,10 +985,10 @@ func writeArtifacts(dir string, formats []string, data report.Data, release saga
 		// whatever consumes it, most sharply `draugr diff`, which reads a missing finding as a fixed
 		// one.
 		//
-		// `declared` is the exception, and the difference is that it was asked for: a descriptor
-		// that says minPriority on a report, or --artifact-min-priority on the command line. The
-		// artifact then states the band inside itself, so a consumer can tell a narrowed file from
-		// a whole one rather than having to assume.
+		// `declared` is the exception, and the difference is that it was asked for, with
+		// --artifact-min-priority. The artifact then states the band inside itself, so a consumer
+		// can tell a narrowed file from a whole one rather than having to assume. A publisher's
+		// minPriority is not a request for it: it narrows what that publisher delivers.
 		switch format {
 		case "json":
 			if err := writeTo(filepath.Join(dir, name), func(w io.Writer) error {

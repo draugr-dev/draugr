@@ -11,6 +11,7 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"slices"
 	"sort"
 	"strings"
 
@@ -295,20 +296,12 @@ func deliverAll(ctx context.Context, publishers []saga.PublisherConfig, data rep
 			failures = append(failures, err)
 			continue
 		}
-		// What this destination produces for itself, then whatever the descriptor added. A kind
-		// that can only deliver one thing knows what it is, so a descriptor naming it as well
-		// would be saying something the publisher already knows and could only get wrong.
-		want := make([]saga.ReportConfig, 0, len(cfg.Reports)+2)
-		for _, f := range rendered[cfg.Kind] {
-			want = append(want, saga.ReportConfig{Format: f})
-		}
-		want = append(want, cfg.Reports...)
+		want := wanted(cfg)
 
 		deliver := make([]report.Artifact, 0, len(want)+len(sboms))
 		seen := map[string]bool{}
 		for _, r := range want {
-			// A descriptor naming a format the publisher already renders is narrowing it, so the
-			// descriptor's entry wins and the implicit one is dropped rather than delivered twice.
+			// A format named again with nothing to tell the two apart is one report, not two.
 			if r.Format != "" && seen[r.Format] && r.MinPriority == "" && r.Filename == "" {
 				continue
 			}
@@ -331,6 +324,29 @@ func deliverAll(ctx context.Context, publishers []saga.PublisherConfig, data rep
 	// thing it was to deliver could not be built, and naming the delivery ahead of the cause sends
 	// a reader to the wrong half.
 	return errors.Join(append(buildErrs, failures...)...)
+}
+
+// wanted lists the reports a publisher is delivered: what its kind renders for itself, then what the
+// descriptor adds.
+//
+// An entry for a format the kind renders for itself replaces it, because the entry is how a
+// descriptor narrows that report. A destination that delivers one document takes the first it can
+// use, so a complete report listed ahead of the narrowed one would be the one delivered, and the
+// descriptor's band would change nothing and say nothing.
+func wanted(cfg saga.PublisherConfig) []saga.ReportConfig {
+	want := make([]saga.ReportConfig, 0, len(cfg.Reports)+2)
+	for _, format := range rendered[cfg.Kind] {
+		if !slices.ContainsFunc(cfg.Reports, func(r saga.ReportConfig) bool { return replaces(r.Format, format) }) {
+			want = append(want, saga.ReportConfig{Format: format})
+		}
+	}
+	return append(want, cfg.Reports...)
+}
+
+// replaces reports whether a descriptor's report stands in for one a publisher renders for itself. A
+// template does for markdown, because a comment is one body of text and either can be it.
+func replaces(format, own string) bool {
+	return format == own || own == "markdown" && format == "template"
 }
 
 // deliverTo hands a publisher its artifacts, and the run as well when it asks for one.

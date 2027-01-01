@@ -475,7 +475,7 @@ func comparableScopes(basePath string, base sarif.Report, headPath string, head 
 
 // comparableBands refuses to compare two reports narrowed to bands the comparison would misread.
 //
-// A report written with --artifact-min-priority, or from a publisher report with minPriority, holds only
+// A report written with --artifact-min-priority, or delivered by a publisher with minPriority, holds only
 // the findings at or above its band, and says so inside itself. Compared with a report holding more,
 // every finding below that band reads as new, when the base is the narrower one, or as fixed, when
 // the head is. A gate on new findings then fails a change that introduced nothing, or a reader is

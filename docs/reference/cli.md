@@ -1249,7 +1249,7 @@ draugr: --working-tree needs a local checkout, and https://github.com/acme/api.g
 | `--format json` / `--format sarif` on **stdout** | **Yes** |
 | `-o <dir>/report.json` | Its **findings list** only. The priority counts still describe the whole run |
 | `-o <dir>/results.sarif` | **No**, always complete |
-| Configured publishers, including `github` code scanning | **No**. Always complete, and the run logs that it ignored the flag |
+| Configured publishers, including `github` code scanning | **No**. Each delivers what its own `reports` ask for, and the run logs that it ignored the flag |
 
 The files stay complete because **GitHub code scanning and
 [`draugr diff`](#draugr-diff-basesarif-headsarif) both read a finding missing from a file as
@@ -1259,11 +1259,12 @@ fixed**.
 
 These narrow a file deliberately:
 
-- **`--artifact-min-priority P1`**, or **`minPriority: P1`** on a report in
-  [`config.publishers`](saga-schema.md#configpublishers), narrows the written SARIF and JSON.
+- **`--artifact-min-priority P1`** narrows the SARIF and JSON that `-o` writes.
+- **`minPriority: P1`** on a report in [`config.publishers`](saga-schema.md#configpublishers) narrows
+  what that publisher delivers. The files `-o` writes stay complete.
 - **`draugr diff --format sarif`** emits only the findings a change introduced.
 
-Both **record what they left out**: a narrowed SARIF carries a `draugr/min-priority` provenance
+The first two **record what they left out**: a narrowed SARIF carries a `draugr/min-priority` provenance
 entry naming the band, as a scoped run records its scope.
 
 **A comparison refuses a report narrowed to a band it would misread.** A base narrowed to `P2`
