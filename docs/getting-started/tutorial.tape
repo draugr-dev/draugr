@@ -59,7 +59,7 @@ Wait@120s /^\$$/
 Type "cd draugr-demo"
 Enter
 Wait /^\$$/
-Type "git checkout bb729745becb4825ba9d3123c98ebb2ada5ce038"
+Type "git checkout 59216b42d6e831486c5687c21e43a0c2c6763183"
 Enter
 Wait /^\$$/
 Sleep 1s

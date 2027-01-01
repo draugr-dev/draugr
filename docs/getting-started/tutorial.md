@@ -17,9 +17,10 @@ vulnerable shop, in four steps:
 
 Video: [Draugr: from a first scan to a pull-request gate](https://youtu.be/TamJZNOjIag) (3:50).
 
-Every block of output comes from Draugr 0.211.0 on demo commit `bb729745`, run on 2027-01-01. A
+Every block of output comes from Draugr 0.211.0 on demo commit `59216b42`, run on 2027-01-01. A
 newer release or commit prints different counts, and so can a later day, because the scanners read
-advisory databases that change over time. A line reading `…` stands for lines cut from the output.
+advisory databases that change over time, and because the exclusions in the demo's descriptor expire,
+the first on 2027-03-01. A line reading `…` stands for lines cut from the output.
 
 **Contents:** [Scan with nothing declared](#1-scan-with-nothing-declared) ·
 [Declare what each part is](#2-declare-what-each-part-is) · [Read a finding](#3-read-a-finding) ·
@@ -42,7 +43,7 @@ Clone the demo at the commit this page was written against.
 ```bash
 git clone https://github.com/draugr-dev/draugr-demo
 cd draugr-demo
-git checkout bb729745becb4825ba9d3123c98ebb2ada5ce038
+git checkout 59216b42d6e831486c5687c21e43a0c2c6763183
 ```
 
 The demo carries a descriptor, `draugr.saga.yaml`, that says what each part of the shop is. Move it
@@ -71,7 +72,7 @@ The demo is deliberately vulnerable, so this scan fails. That is the expected re
 ```console
 $ draugr scan .
 …
-DRAUGR  FAIL  draugr-demo  19.131s
+DRAUGR  FAIL  draugr-demo  15.34s
 
  38 P1 28 P2 22 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
@@ -177,20 +178,20 @@ still written.
 ```console
 $ draugr scan --no-publish --report sarif -o before
 …
-DRAUGR  FAIL  draugr-demo 1.0  18.029s
+DRAUGR  FAIL  draugr-demo 1.0  11.554s
 
- 342 P1 777 P2 266 P3 0 P4
+ 342 P1 777 P2 264 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
  `draugr classify` asks how exposed and critical each one is.
 …
 CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
 …
     uncommitted-files
-      2 uncommitted files  not in commit bb729745 · --working-tree reads them
+      2 uncommitted files  not in commit 59216b42 · --working-tree reads them
 
 COMPONENTS
-  api         FAIL   326 P1 768 P2 255 P3
-  platform    FAIL   3 P1 7 P2 11 P3
+  api         FAIL   326 P1 768 P2 254 P3
+  platform    FAIL   3 P1 7 P2 10 P3
   storefront  FAIL   8 P1 1 P2
   worker      FAIL   5 P1 1 P2
 …
@@ -219,9 +220,9 @@ Scan again.
 ```console
 $ draugr scan --no-publish --report sarif -o after --top 1
 …
-DRAUGR  FAIL  draugr-demo 1.0  15.623s
+DRAUGR  FAIL  draugr-demo 1.0  11.04s
 
- 334 P1 770 P2 262 P3 19 P4
+ 334 P1 770 P2 261 P3 18 P4
 …
 CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
   ✗ unread-files · licenses · api
@@ -230,9 +231,9 @@ CAVEATS  2 fail the run · config.gate.failOnCaveats: unread-files
       web/package-lock.json  records no license for 1 package
 …
 COMPONENTS
-  api         FAIL   326 P1 768 P2 255 P3
+  api         FAIL   326 P1 768 P2 254 P3
   storefront  FAIL   8 P1 1 P2
-  platform    pass   3 P3 18 P4
+  platform    pass   3 P3 17 P4
   worker      pass   1 P2 4 P3 1 P4
 
 SIGNALS
@@ -243,13 +244,13 @@ SIGNALS
   floor         nothing raised
   reachability  govulncheck · 3 reachable, 8 unreachable (6 findings only it reported)
 …
-FIX FIRST  1 of 1385 findings, gate failures first, then by priority
+FIX FIRST  1 of 1383 findings, gate failures first, then by priority
   P1  critical  CVE-2020-11023
       Untrusted code execution via <option> tag in HTML passed to DOM manipulation methods
       ↑ KEV · scanner trivy · jquery 1.8.3 → 3.5.0
       web/package-lock.json:12 · and 1 more · also found by retirejs
 …
-DRAUGR  FAIL  334 P1 770 P2 262 P3 19 P4 · 1357 distinct findings
+DRAUGR  FAIL  334 P1 770 P2 261 P3 18 P4 · 1356 distinct findings
   iac, images, licenses, sast, sca and secrets fail · unread-files in api and storefront fail the run
   FIX FIRST  CVE-2020-11023 · jquery 1.8.3 → 3.5.0 · web/package-lock.json:12
 ```
@@ -261,8 +262,8 @@ DRAUGR  FAIL  334 P1 770 P2 262 P3 19 P4 · 1357 distinct findings
 - **`↑ KEV`** marks a finding raised to critical because it is on CISA's Known Exploited
   Vulnerabilities catalog, here a jQuery 1.8.3 flaw in the storefront's lockfile.
   [Signals](../concepts/prioritization.md#signals) lists every mark.
-- **`1357 distinct findings`** counts a finding once when several components report it. The bands
-  count it in each of those components, so they add up to the 1385 that `FIX FIRST` counts.
+- **`1356 distinct findings`** counts a finding once when several components report it. The bands
+  count it in each of those components, so they add up to the 1383 that `FIX FIRST` counts.
 
 `--top 1` keeps the list to its first row.
 
@@ -272,11 +273,11 @@ DRAUGR  FAIL  334 P1 770 P2 262 P3 19 P4 · 1357 distinct findings
 
 ```console
 $ draugr diff before/results.sarif after/results.sarif
-DRAUGR DIFF  pass  27 reranked (27 lowered)  1360 unchanged
+DRAUGR DIFF  pass  26 reranked (26 lowered)  1361 unchanged
 
- reranked        0 P1 1 P2 7 P3 19 P4
- unchanged       334 P1 769 P2 255 P3 0 P4
- still accepted  2 P1 0 P2 0 P3 0 P4
+ reranked        0 P1 1 P2 7 P3 18 P4
+ unchanged       334 P1 769 P2 254 P3 0 P4
+ still accepted  2 P1 0 P2 1 P3 1 P4
 
 Gate: fails on any P1 this change introduces.
 
@@ -284,7 +285,7 @@ Partial: licenses did not check every file in full, so a finding there would be 
 
 Nothing is new or fixed. Only priorities changed.
 
-RERANKED  27 · 27 lowered
+RERANKED  26 · 26 lowered
   worker: exposure public (assumed) → internal, criticality critical (assumed) → supporting
   platform: exposure public (assumed) → internal, criticality critical (assumed) → supporting
 
@@ -315,7 +316,7 @@ Every finding is in both runs, so the declarations moved bands and fixed nothing
 critical Draugr assumed to the internal and supporting the descriptor declares. The worker's
 critical lodash flaw went from P1 to P2, its highs to P3 and its mediums to P4. The rows cut here
 are more worker and platform findings that moved the same way. The diff's unchanged count includes
-the two findings the descriptor accepts, which the scan's `1 of 1385` leaves out. Both runs read KEV
+the four findings the descriptor accepts, which the scan's `1 of 1383` leaves out. Both runs read KEV
 and EPSS, so the diff shows only what the declarations did.
 
 The `Partial` line is about the files `CAVEATS` listed in the scans, which record no license for some
@@ -357,11 +358,11 @@ The comment is the diff in Markdown. Render it from the two runs of step 2.
 $ draugr diff before/results.sarif after/results.sarif --format markdown
 ## Draugr diff
 
-✅ **pass** · ↕️ 27 reranked (27 lowered) · 1360 unchanged
+✅ **pass** · ↕️ 26 reranked (26 lowered) · 1361 unchanged
 
-_reranked_ · 0 P1 · **1 P2** · **7 P3** · **19 P4**<br>
-_unchanged_ · **334 P1** · **769 P2** · **255 P3** · 0 P4<br>
-_still accepted_ · **2 P1** · 0 P2 · 0 P3 · 0 P4
+_reranked_ · 0 P1 · **1 P2** · **7 P3** · **18 P4**<br>
+_unchanged_ · **334 P1** · **769 P2** · **254 P3** · 0 P4<br>
+_still accepted_ · **2 P1** · 0 P2 · **1 P3** · **1 P4**
 
 _Gate: fails on any P1 this change introduces._
 
@@ -375,11 +376,11 @@ Run the gate itself, and read its exit code.
 
 ```console
 $ draugr diff before/results.sarif after/results.sarif --fail-on-new P1 --view compact --top 1
-DRAUGR DIFF  pass  27 reranked (27 lowered)  1360 unchanged
+DRAUGR DIFF  pass  26 reranked (26 lowered)  1361 unchanged
 
- reranked        0 P1 1 P2 7 P3 19 P4
- unchanged       334 P1 769 P2 255 P3 0 P4
- still accepted  2 P1 0 P2 0 P3 0 P4
+ reranked        0 P1 1 P2 7 P3 18 P4
+ unchanged       334 P1 769 P2 254 P3 0 P4
+ still accepted  2 P1 0 P2 1 P3 1 P4
 
 Gate: fails on any P1 this change introduces.
 
@@ -387,7 +388,7 @@ Partial: licenses did not check every file in full, so a finding there would be 
 
 Nothing is new or fixed. Only priorities changed.
 
-RERANKED  top 1 of 27 · 27 lowered
+RERANKED  top 1 of 26 · 26 lowered
   worker: exposure public (assumed) → internal, criticality critical (assumed) → supporting
 
   Priority  Severity  Rule           Scanner  Location
