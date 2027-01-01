@@ -184,8 +184,37 @@ var pathWord = regexp.MustCompile(`^[A-Z]?[a-z]{2,}(?:[A-Z][a-z]{2,})*[0-9]{0,2}
 // pathVersion is a version as a segment, `v1` or `v2.0`.
 var pathVersion = regexp.MustCompile(`^v[0-9]{1,2}(?:\.[0-9]{1,2})*$`)
 
-// longestPathWord bounds a word, so a key of lower-case letters alone is not read as one.
-const longestPathWord = 24
+// The bounds that tell a word from a key of lower-case letters. Of the words in 130,000 URLs and paths
+// in Go modules, 96 in 100 are within them, and of random strings none of 17 letters or more, 7 in 100
+// of 16 and 23 in 100 of 10 (2026-12-31). A word outside them keeps its finding's rank.
+const (
+	// longestPathWord bounds a whole word, `resourceGroupName`.
+	longestPathWord = 24
+	// longestLetterRun bounds each part of it that is in one case, `resource`.
+	longestLetterRun = 16
+	// shortLetterRun is the length up to which a part may hold any letters, `https` or `bcrypt`.
+	shortLetterRun = 8
+)
+
+// letterRun is a part of a word in one case, with its capital if it has one.
+var letterRun = regexp.MustCompile(`[A-Z]?[a-z]+`)
+
+// fourConsonants is a run English seldom has and a random string of letters nearly always does. A `y`
+// counts as a vowel.
+var fourConsonants = regexp.MustCompile(`(?i)[bcdfghjklmnpqrstvwxz]{4}`)
+
+// readsAsWord reports whether word is one or more words run together, rather than a key.
+func readsAsWord(word string) bool {
+	if len(word) > longestPathWord || !pathWord.MatchString(word) {
+		return false
+	}
+	for _, run := range letterRun.FindAllString(word, -1) {
+		if len(run) > longestLetterRun || len(run) > shortLetterRun && fourConsonants.MatchString(run) {
+			return false
+		}
+	}
+	return true
+}
 
 // plainSegments reports whether every segment of a path reads as words, joined by `-`, `_` or `.`, or
 // is a parameter such as `:id` or `{id}`.
@@ -207,7 +236,7 @@ func plainSegments(path string) bool {
 			return false
 		}
 		for _, word := range words {
-			if len(word) > longestPathWord || !pathWord.MatchString(word) {
+			if !readsAsWord(word) {
 				return false
 			}
 		}
@@ -231,10 +260,23 @@ func plainPath(v string) bool {
 	return ok && strings.Contains(rest, "/") && plainSegments(rest)
 }
 
-// plainURL is an http or https URL with no user, query or fragment, whose path reads as words.
+// plainHost reports whether every part of a host name reads as words. A service can give each webhook
+// or project a host of its own, and the name is then the secret.
+func plainHost(host string) bool {
+	for label := range strings.SplitSeq(host, ".") {
+		for word := range strings.SplitSeq(label, "-") {
+			if !readsAsWord(word) {
+				return false
+			}
+		}
+	}
+	return true
+}
+
+// plainURL is an http or https URL with no user, query or fragment, whose host and path read as words.
 func plainURL(v string) bool {
 	u, err := url.Parse(v)
-	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || u.Hostname() == "" ||
+	if err != nil || (u.Scheme != "https" && u.Scheme != "http") || !plainHost(u.Hostname()) ||
 		u.User != nil || strings.ContainsAny(v, "?#@") {
 		return false
 	}
@@ -248,16 +290,28 @@ var sqlStatement = regexp.MustCompile(`(?is)^(?:select\s.+\sfrom\s|insert\s+into
 // sqlComment is a comment line above the statement, where sqlc writes the query's name.
 var sqlComment = regexp.MustCompile(`^\s*--[^\n]*\n`)
 
-// plainSQL is a SQL statement that holds no quoted text, since the text could be a password. It also
-// has to hold a character of SQL's own, which a passphrase such as "select one from many" does not.
+// sqlFreeText is where a statement can hold any text at all: a quoted string, PostgreSQL's `$$` or
+// `$tag$` quotes, a hex value, or a comment. MySQL starts a comment with `#` too, so PostgreSQL's
+// operators that hold one, such as `#>`, count as well.
+var sqlFreeText = regexp.MustCompile("(?i)['\"#]|\\$[A-Za-z_]*\\$|--|/\\*|\\b0x[0-9a-f]")
+
+// plainComment is a comment line above a statement that holds letters alone, as the name sqlc
+// writes there is: `-- name: GetUserByID :one`.
+var plainComment = regexp.MustCompile(`^\s*--[A-Za-z\s:.,()_-]*$`)
+
+// plainSQL is a SQL statement that holds no text of its writer's own, since the text could be a
+// password. It also has to hold a character of SQL's own, which a passphrase such as "select one from many" does not.
 func plainSQL(v string) bool {
 	for {
 		at := sqlComment.FindStringIndex(v)
 		if at == nil {
 			break
 		}
+		if !plainComment.MatchString(v[:at[1]]) {
+			return false
+		}
 		v = v[at[1]:]
 	}
 	v = strings.TrimSpace(v)
-	return sqlStatement.MatchString(v) && !strings.ContainsAny(v, `'"`) && strings.ContainsAny(v, "=(,*?;")
+	return sqlStatement.MatchString(v) && !sqlFreeText.MatchString(v) && strings.ContainsAny(v, "=(,*?;")
 }
