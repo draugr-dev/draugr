@@ -2096,6 +2096,8 @@ With a descriptor, it **exits non-zero** when:
 
 - the descriptor cannot be loaded or names a control this build does not provide;
 - a required tool is missing, has no data, or cannot write where it keeps its data;
+- a [feed](#draugr-feeds-status) the scan would fail without is missing from the cache, or is a
+  `govulndb` copy that is too old or fails its checks;
 - a target check fails;
 - under `--policy`, the organization's [policy](#policy) would refuse or fail the scan;
 - a `draugr-api` publisher has an endpoint with neither a token nor a
@@ -2324,6 +2326,11 @@ DATA
 Doctor reads what the tools left on disk and downloads nothing. `--json` carries the entries under
 `data`, in `report.json`'s `scannerData` form. A tool that reports nothing about its data has no
 line, and neither does one that is not installed, which `TOOLS` already reports as missing.
+
+Given a descriptor, the block also lists each feed its scan reads from the cache. `✗` marks one the
+scan would fail without, and any other text after the date says what the scan does about a missing
+or old copy. `--json` carries them under `feeds`, each with `name`, `downloaded` where there is a
+copy, and `problem` or `note` where there is something to say.
 
 ### What nothing is looking at
 
