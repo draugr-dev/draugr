@@ -189,7 +189,7 @@ func TestTheGitLabTemplateScansTheBaseInItsWorktree(t *testing.T) {
 	dir := "${" + worktree[1] + "}"
 
 	// The base scan has to be preceded by a cd into that worktree, in the same subshell.
-	base := regexp.MustCompile(`\(\s*cd "` + regexp.QuoteMeta(dir) + `"\s*&&\s*draugr scan`)
+	base := regexp.MustCompile(`\(\s*cd "` + regexp.QuoteMeta(dir) + `"\s*&&\s*(?:\w+="[^"]*"[\s\\]+)*draugr scan`)
 	if !base.MatchString(script) {
 		t.Errorf("the base scan does not run inside %s, so it scans the head checkout twice", dir)
 	}

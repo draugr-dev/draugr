@@ -195,7 +195,11 @@ steps:
               echo "##vso[task.logissue type=warning]This Draugr release refuses the target branch's ${{ parameters.saga }}, so the target branch is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the target branch's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
               git show "$BUILD_SOURCEVERSION:./${{ parameters.saga }}" > "${{ parameters.saga }}"
             fi
-            draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif "${cache[@]}" -o "$(Pipeline.Workspace)/draugr-base"
+            # A descriptor may name the commit or the branch the job runs for, and each scan is given the
+            # commit it reads.
+            base_commit=$(git rev-parse HEAD)
+            BUILD_SOURCEVERSION="$base_commit" BUILD_SOURCEBRANCHNAME="$base_commit" \
+              draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif "${cache[@]}" -o "$(Pipeline.Workspace)/draugr-base"
             git checkout -q -- "${{ parameters.saga }}"
           fi
 

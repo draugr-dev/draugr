@@ -871,7 +871,7 @@ each file its own row.
 
 | Flag | Default | Description |
 |------|---------|-------------|
-| `--cache-dir` | - | Enable content-hash caching in this directory |
+| `--cache-dir` | - | Enable content-hash caching in this directory. Refused where the repository commits files to it |
 | `--cache-ttl` | `24h` | Cache entry lifetime (`0` = no expiry) |
 | `--cache-read-only` | `false` | Read the cache but never write it, for a run whose results the next run should not reuse |
 | `--cache-require-digest` | `false` | Do not cache an image identified only by a tag. Left off, such a result is still reused and the report names it. See [what a hit does and does not promise](../guides/caching-and-performance.md#what-a-hit-does-and-does-not-promise) |

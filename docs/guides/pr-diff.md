@@ -452,12 +452,24 @@ file is listed.
 | **The GitHub Action** | `mode: auto` scans both sides for you | nothing to wire; two scans per pull request |
 | **The GitLab template** | [`gitlab-ci/draugr.yml`](gitlab-ci.md#gating-a-merge-request-on-new-findings) does it on every merge request | nothing to wire; two scans per merge request |
 | **The Azure template** | [`azure-pipelines/draugr.yml`](azure-pipelines.md#gating-on-new-findings) with `mode: auto` | nothing to wire; two scans per pull request |
-| **Scan both in one job** | check out the base, scan, check out head, scan | two scans, on any CI system |
+| **Scan both in one job** | check out the base, scan, check out head, scan, each with `-o` naming an empty folder outside the checkout | two scans, on any CI system |
 | **A stored artifact** | the last build of `main` published its `results.sarif` | one scan, and a base that is not the merge base |
 
 The three templates gate a merge request on new findings with nothing to set up, GitLab's at `P1`
 by default. Scanning both sides by hand is where to start anywhere else. What to do about the second scan is
 the next section, because the answer is usually not the artifact.
+
+### Variables in the descriptor
+
+A descriptor may refer to the commit or the branch a job runs for, such as `${{ GITHUB_SHA }}`. The
+three templates give each scan the commit it reads in those variables, so the base's scan reads the
+base. The branch variables hold that commit too, so a descriptor that uses a branch's name to tag an
+image or to pick another repository's revision finds no such tag or revision in the base's scan. Name
+those with a variable of your own.
+
+A variable your pipeline sets itself, such as `IMAGE_TAG`, has one value for both scans. An image or a
+repository `revision` named by it is then the same in both, and its findings read as already there. Scan
+it in a job of its own with `config.gate.failOn`, or compare two reports you made with each value.
 
 ### When the base has no descriptor
 

@@ -184,7 +184,7 @@ scanning](code-scanning.md) for each mode in depth.
 | `log` | `auto` | What the run's log shows. `auto` prints the verdict and the count in each band on a public repository, and the findings too on a private one; `verdict` and `findings` choose one for any repository. In diff mode it sets the pull-request comment and the job summary too. See [what a public repository's log shows](#what-a-public-repositorys-log-shows). |
 | `min-priority` |, | List findings at or above this band in the console output. |
 | `cache-dir` |, | Enable content-hash caching in this directory (relative to `working-directory`). |
-| `output` | `draugr-out` | Directory for `report.json`, `results.sarif` and any SBOMs (relative to `working-directory`). Written in both scan and diff mode. |
+| `output` | `draugr-out` | Directory for `report.json`, `results.sarif` and any SBOMs (relative to `working-directory`). Written in both scan and diff mode. On a pull request the two scans are compared in the runner's temporary folder, and the head's reports are then copied here, so a link the repository commits on this path is refused. |
 | `working-directory` | `.` | Directory to run Draugr in. |
 | `args` |, | Extra raw arguments appended to `draugr scan` (escape hatch). |
 | `verify` | `true` | Cosign-verify the release signature (the checksum is always verified). A failed cosign installation is tried once more before the job fails. |

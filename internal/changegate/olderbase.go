@@ -130,7 +130,11 @@ func readAtBase(ctx context.Context, dir string, base sarif.Report, f engine.Dec
 			repo = filepath.Join(dir, repo)
 		}
 	}
-	// A directory git cannot read is no checkout to fetch into.
+	// A directory git cannot read is no checkout to fetch into, nor is one git would answer for from
+	// files the change commits.
+	if git.RefuseCommittedRepository(ctx, repo) != nil {
+		return nil, diff.CommitUnknown, ""
+	}
 	if exec.CommandContext(ctx, "git", "-C", repo, "rev-parse", "--git-dir").Run() != nil { // #nosec G204 -- the descriptor's own repository path or the working directory
 		return nil, diff.CommitUnknown, ""
 	}

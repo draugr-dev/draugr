@@ -171,6 +171,9 @@ attack on the gate itself, and it is worth being plain about what does and does 
   a fork pull request, so the guarantee does not depend on which transport you chose.
 - **A shared volume, a bucket or a self-hosted runner has no such scoping.** If untrusted code can
   write there, pass `--cache-read-only` yourself on those jobs.
+- **A folder the repository commits files to is refused.** A pull request can edit any file in the
+  repository, so a scan whose cache directory holds a committed file stops with an error naming it.
+  Keep the cache directory out of the repository; a `.gitkeep` or a `.gitignore` in it is accepted.
 - **Nothing here is signed.** Draugr does not verify who wrote an entry. If that matters for your
   threat model, do not share a cache across trust boundaries.
 

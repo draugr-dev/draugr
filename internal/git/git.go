@@ -48,6 +48,9 @@ func Checkout(ctx context.Context, url, revision string, scope Scope) (tree Tree
 	if notRepository(ctx, url) {
 		return Tree{}, nil, errNotRepository
 	}
+	if err := refuseLocal(ctx, url); err != nil {
+		return Tree{}, nil, err
+	}
 	dir, err := os.MkdirTemp("", tempPrefix(repoPrefix))
 	if err != nil {
 		return Tree{}, nil, err
@@ -501,7 +504,7 @@ func notRepository(ctx context.Context, path string) bool {
 // It answers for a checkout another user owns too, which git may still clone. Whether it does is for
 // the clone to say, about the root rather than about a folder that is no repository.
 func Subdirectory(ctx context.Context, path string) (root, rel string, ok bool) {
-	if !IsLocalPath(path) {
+	if !IsLocalPath(path) || RefuseCommittedRepository(ctx, path) != nil {
 		return "", "", false
 	}
 	ask := exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "--show-toplevel", "--show-prefix") // #nosec G204 -- the descriptor's own repository path
@@ -524,6 +527,9 @@ func Subdirectory(ctx context.Context, path string) (root, rel string, ok bool) 
 // slashes: tracked files and untracked ones that are not ignored, `git ls-files -co
 // --exclude-standard`. An error where path is in no work tree or git cannot run.
 func WorkingTreeFiles(ctx context.Context, path string) ([]string, error) {
+	if err := RefuseCommittedRepository(ctx, path); err != nil {
+		return nil, err
+	}
 	out, err := exec.CommandContext(ctx, "git", "-C", path, "ls-files", "-co", "--exclude-standard", "-z").Output() // #nosec G204 -- the descriptor's own repository path
 	if err != nil {
 		return nil, err
@@ -672,6 +678,9 @@ func RemoteName(ctx context.Context, path string) string {
 
 // canonicalRemote is the remote RemoteURL describes, by name and fetch URL.
 func canonicalRemote(ctx context.Context, path string) (name, url string) {
+	if RefuseCommittedRepository(ctx, path) != nil {
+		return "", ""
+	}
 	if url := remote(ctx, path, "origin"); url != "" {
 		return "origin", url
 	}
@@ -722,6 +731,9 @@ func IsCommitSHA(revision string) bool { return commitSHA.MatchString(revision) 
 // about that, and the one decision it must not make is to carry on using the name it was given as
 // though it were an answer.
 func ResolveRevision(ctx context.Context, url, revision string) (string, error) {
+	if err := refuseLocal(ctx, url); err != nil {
+		return "", err
+	}
 	if IsCommitSHA(revision) {
 		return revision, nil
 	}
@@ -799,7 +811,7 @@ func resolveServed(ctx context.Context, url, revision string) (string, error) {
 // it: a line added to `.trivyignore` changes what every component's scan reports, and a key blind
 // to it would keep serving the result from before.
 func ResolveTree(ctx context.Context, url, commit string, paths []string) (string, error) {
-	if !IsLocalPath(url) || commit == "" || len(paths) == 0 {
+	if !IsLocalPath(url) || commit == "" || len(paths) == 0 || RefuseCommittedRepository(ctx, url) != nil {
 		return "", nil
 	}
 	// Sorted, so two spellings of one scope produce one key. The caller's slice is left alone.

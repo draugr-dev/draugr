@@ -539,6 +539,28 @@ runs:
         # there read as new here, which can pass or fail the gate for the wrong change. So when the
         # checkout is that merge, its first parent is the base. A checkout of the head itself, or a
         # merge queue entry, keeps the event's base.
+        # Whether git, asked from a folder, answers from the checkout. Git takes any folder holding HEAD,
+        # objects and refs for a repository, and runs the hooks and commands its config names. A pull
+        # request can commit such a folder, so this looks for one before git is run, in each folder up to
+        # the checkout's own .git. commondir names another folder to read objects and refs from.
+        asks_the_checkout() {
+          local dir
+          dir=$(cd -P -- "$1" 2>/dev/null && pwd -P) || return 1
+          while [ ! -e "$dir/.git" ]; do
+            if [ -e "$dir/HEAD" ] || [ -L "$dir/HEAD" ]; then
+              if [ -e "$dir/commondir" ] || { [ -e "$dir/objects" ] && [ -e "$dir/refs" ]; }; then
+                return 1
+              fi
+            fi
+            [ "$dir" != / ] || return 0
+            dir=$(dirname -- "$dir")
+          done
+        }
+        if ! asks_the_checkout .; then
+          echo "::error::$PWD, or a folder above it, holds files that make git read it as a repository of its own, so the checkout cannot be read from here. Rename its HEAD file."
+          exit 1
+        fi
+
         base_sha="$BASE_SHA"
         if [ -n "${PR_HEAD_SHA:-}" ] && parents=$(git rev-list --parents -n 1 HEAD 2>/dev/null); then
           read -r _ first_parent second_parent more_parents <<<"$parents"
@@ -548,13 +570,51 @@ runs:
           fi
         fi
 
-        # The head scan describes the code under review, so it goes where `output` says and
-        # where the `sarif` / `report` step outputs already point. Writing it to a temp
-        # directory instead would leave outputs.sarif naming a file deleted with the runner,
-        # a caller's upload step would succeed and carry nothing. Only the base scan is
-        # genuinely throwaway.
+        # Both scans write outside the checkout, into folders made empty here, and the comparison
+        # reads only those. The checkout holds whatever the pull request commits, a folder named as
+        # `output` included, and a file there says nothing about what this run found. Made empty
+        # because a job may run this action more than once.
         base_out="${RUNNER_TEMP}/draugr-base"
-        head_out="${INPUT_OUTPUT}"
+        head_out="${RUNNER_TEMP}/draugr-head"
+        rm -rf -- "$base_out" "$head_out"
+        # The head's reports are then copied to `output`, where the `sarif` and `report` step outputs
+        # point and a later step uploads from. A link on the way there is refused unless git lists it as
+        # untracked, since the pull request would otherwise choose where the copies land. Proof that it
+        # is untracked, rather than a search for it among the committed files: a macOS or Windows disk
+        # opens one name through a link committed under another spelling, which a search misses. Every
+        # folder of the path is asked about, working-directory's included.
+        out_dir="${INPUT_OUTPUT:-draugr-out}"
+        workspace="${GITHUB_WORKSPACE:-$PWD}"
+        work_path="${INPUT_WORKING_DIRECTORY:-.}"
+        case "$work_path" in /* | [A-Za-z]:*) ;; *) work_path="${workspace}/${work_path}" ;; esac
+        case "$out_dir" in /* | [A-Za-z]:*) out_path="$out_dir" ;; *) out_path="${work_path}/${out_dir}" ;; esac
+        if command -v cygpath >/dev/null 2>&1; then
+          out_path=$(cygpath -u "$out_path")
+          workspace=$(cygpath -u "$workspace")
+        fi
+        at=""
+        IFS=/ read -ra out_parts <<<"$out_path"
+        for part in "${out_parts[@]}"; do
+          [ -n "$part" ] || continue
+          parent="${at:-/}"
+          at="${at}/${part}"
+          [ -L "$at" ] || continue
+          if ! asks_the_checkout "$parent"; then
+            refuse=1
+          elif untracked=$(git -C "$parent" ls-files --others -- ":(literal)${part}" 2>/dev/null); then
+            [ -n "$untracked" ] && continue
+            refuse=1
+          else
+            # Git could not say. Outside the workspace a link is the runner's own.
+            refuse=""
+            case "$at" in "$workspace"/*) refuse=1 ;; esac
+          fi
+          if [ -n "$refuse" ]; then
+            echo "::error::${at} is a link this repository commits, or git could not say that it does not, so reports are not written through it. Name another folder in the output input, or remove the link."
+            exit 1
+          fi
+        done
+        rm -f -- "$out_dir"/{results,code-scanning,results-new}.sarif "$out_dir/report.json"
 
         # The descriptor, as a scan resolves it: a file as given, a directory by the one descriptor
         # in it. A directory with none is scanned zero-config on each side, each from its own tree,
@@ -621,6 +681,16 @@ runs:
           exit 1
         fi
 
+        if [ ! -e "$head_out/results.sarif" ]; then
+          echo "::error::The head scan wrote no report, so there is nothing to compare. Its log above says why."
+          exit 1
+        fi
+        mkdir -p -- "$out_dir"
+        for made in "$head_out"/*; do
+          rm -rf -- "${out_dir:?}/${made##*/}"
+          cp -R -- "$made" "$out_dir/"
+        done
+
         # Base = the PR target commit, scanned in a detached worktree.
         git fetch --no-tags --depth 1 origin "$base_sha" 2>/dev/null || true
         # A runner that keeps its checkout between jobs keeps the worktree registration too, while
@@ -659,7 +729,12 @@ runs:
             echo "::warning::This Draugr release refuses the base commit's ${saga}, so the base is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the base's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
             cp "$saga" "$worktree/$wd/$saga"
           fi
-          ( cd "$worktree/$wd" && draugr scan "$saga" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
+          # A descriptor may name the commit or the branch the job runs for, and each scan is given the
+          # commit it reads, so the base's describes the base. The commit for the branch too: the base's
+          # branch may have no local copy, or have moved on.
+          rm -rf -- "$base_out"
+          ( cd "$worktree/$wd" && GITHUB_SHA="$base_sha" GITHUB_REF="$base_sha" GITHUB_REF_NAME="$base_sha" \
+              draugr scan "$saga" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
         fi
         git worktree remove --force "$worktree" 2>/dev/null || true
 
@@ -782,13 +857,15 @@ runs:
               echo "::error::draugr diff --format sarif wrote no report (exit ${new_status})."
               exit "$((new_status == 0 ? 1 : new_status))"
             fi
-            echo "sarif=${head_out}/results-new.sarif" >>"$GITHUB_OUTPUT"
+            rm -rf -- "${out_dir:?}/results-new.sarif"
+            cp -- "$head_out/results-new.sarif" "$out_dir/"
+            echo "sarif=${out_dir}/results-new.sarif" >>"$GITHUB_OUTPUT"
           else
             # Said out loud: the upload is the whole repository, which is what the setting exists
             # to avoid, and silence would leave a reviewer wondering why the noise came back.
             echo "::warning::code-scanning=new needs a Draugr release with 'diff --format sarif'; this one is older, so code scanning receives the complete scan. Pin a newer version, or set code-scanning: all."
           fi
         elif [ -n "$code_scanning_report" ]; then
-          echo "sarif=${head_out}/code-scanning.sarif" >>"$GITHUB_OUTPUT"
+          echo "sarif=${out_dir}/code-scanning.sarif" >>"$GITHUB_OUTPUT"
         fi
         exit "$gate"
