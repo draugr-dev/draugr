@@ -66,6 +66,8 @@ jobs:
         with:
           go-version: ${{ env.GO_VERSION }}
           check-latest: true
+          # One build for few changes, and the cache space is shared with every pull request's.
+          cache: false
       - name: Render the formula into a tap on this runner
         env:
           GH_TOKEN: ${{ github.token }}
