@@ -374,10 +374,12 @@ the severity gives.
       only people with write access set github.event_name, inputs.version
 ```
 
-`SIGNALS` counts them, as `write access only  1 finding at P4`. `report.json` marks each with
-`aside: write-access`, the `priorityCap` that held it and the values under `writeAccess.values`, and
-records why every other finding of the rule kept its band under `writeAccess.notLowered`. To keep
-these findings at their band, set the scanner's `writeAccessInputs` to `report`:
+`SIGNALS` counts them, as `write access only  1 finding at P4`. `results.sarif` marks each
+with `aside: write-access`, the `priorityCap` that held it and the values under
+`draugr/writeAccess.values`, and records why every other finding of the rule kept its band under
+`draugr/writeAccess.notLowered`. `report.json` lists findings only with `--min-priority`, and names
+the field `writeAccess` there. To keep these findings at their band, set the scanner's
+`writeAccessInputs` to `report`:
 
 ```yaml
 config:
