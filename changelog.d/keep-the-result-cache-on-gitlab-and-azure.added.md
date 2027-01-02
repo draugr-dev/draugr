@@ -1,1 +1,0 @@
-- **Keep the result cache on GitLab and Azure.** The GitLab template takes `DRAUGR_CACHE_DIR` and `DRAUGR_CACHE_READ_ONLY`, and the Azure template `cacheDir` and `cacheReadOnly`. The caching guide's snippets use them, and keep a fresh copy of Trivy's database on Azure.

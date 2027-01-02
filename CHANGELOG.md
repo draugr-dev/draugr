@@ -12,6 +12,34 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.212.0] - 2027-01-02
+
+### Added
+
+- **Draugr names the file when a change adds a known flaw to one more file.** Unless it ranks higher there, it is not new and passes a gate on new findings. `draugr diff` lists it under `IN MORE FILES`, as do pull request comments, JSON, `diff_reports`, and the HTML and markdown reports of a scan gated against a `--base`.
+
+- **Keep the result cache on GitLab and Azure.** Update your copy of the template, or the version your `include:` names, and add a GitLab `cache:` key or an Azure `Cache@2` task. Then set `DRAUGR_CACHE_DIR`, or `cacheDir` on Azure. The [caching guide](https://draugr.dev/docs/latest/guides/caching-and-performance/#on-gitlab-and-azure) shows both, and how to make a build's cache read-only.
+
+### Changed
+
+- **A `fixed` VEX statement that lists no products no longer excuses anything.** It excused that vulnerability in every package, without saying which versions hold the fix, so those findings reopen. It is listed under **Unmatched** as `a fixed statement needs a version`. Ask the supplier to add the package URL with its version.
+
+- **`draugr doctor` fails where the scan would refuse a scanner over what it does.** It lists what the descriptor's scanners do besides reading, and fails on a `mutate` or `privilege` effect you have not accepted. Accept it in `config.allowEffects`, or pass doctor the `--allow-effects` you pass to the scan.
+
+- **More of a supplier's VEX statements apply.** A package URL with no version now covers every version, except with status `fixed`. Vulnerability `aliases` and `identifiers.purl` are read too. Open findings can become excused, and excused ones can reopen under a newly matched `affected` or `under_investigation` statement. The HTML report marks an excuse that covers every version.
+
+### Fixed
+
+- **Each job in a pipeline gets its own run on a Draugr server.** On GitHub Actions, Azure Pipelines, CircleCI and Buildkite, a second job that scanned another part of the project was answered with the first job's run, and its findings were lost. Upgrade, then run the pipeline again to record them.
+
+- **The Docker image fetches only the feeds a scan reads.** A network that cannot reach a feed's host no longer stops a scan that does not read it. Build the image again with `--no-cache` to get this. Where the image cannot tell which feeds are read, it fetches KEV, EPSS and the Go database, and says why.
+
+- **A scan with your own Sigstore trust root no longer fetches the public one.** With `config.controls.provenance.trustRoot` set, a runner with no egress waited on that fetch. `draugr doctor` now fails when the file is missing or is not a trusted root, and it and `draugr scan` name the setting and the file.
+
+### Security
+
+- **A shell injection through a workflow input no longer ranks P4 where someone without write access may be able to set that input.** Affected: 0.206.0 to 0.211.1. Scan `main` again and fix what reopens. `writeAccess.notLowered` in `report.json` names the workflow and why, such as missing `permissions`.
+
 ## [0.211.1] - 2027-01-01
 
 ### Fixed
@@ -8250,7 +8278,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.211.1...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.212.0...HEAD
+[0.212.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.212.0
 [0.211.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.211.1
 [0.211.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.211.0
 [0.210.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.210.0
