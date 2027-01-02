@@ -513,6 +513,9 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		eopts = append(eopts, engine.WithVEX(vexSet))
 	}
 	if opts.cacheDir != "" {
+		if err := git.RefuseCommitted(ctx, opts.cacheDir); err != nil {
+			return fmt.Errorf("cache: %w", err)
+		}
 		var c cache.Cache = cache.NewLocal(opts.cacheDir, opts.cacheTTL)
 		if opts.cacheReadOnly {
 			c = cache.ReadOnly(c)

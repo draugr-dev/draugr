@@ -2,7 +2,9 @@ package git
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -37,6 +39,55 @@ func MakeOutputDir(ctx context.Context, dir string) error {
 		}
 	}
 	return os.MkdirAll(dir, 0o750)
+}
+
+// RefuseCommitted refuses a folder that holds files a repository commits, for a folder whose contents
+// a run trusts, such as a cache. A cached result stands in for a scan, and whoever can commit one
+// decides what that scan is taken to have found. A folder a pipeline restored holds only untracked
+// files, and one that does not exist yet holds none.
+//
+// The folder is judged where its links lead, so a link to a committed folder is that folder.
+func RefuseCommitted(ctx context.Context, dir string) error {
+	at, err := filepath.EvalSymlinks(dir)
+	if errors.Is(err, fs.ErrNotExist) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	cmd := exec.CommandContext(ctx, "git", "-C", at, "ls-files", "-z", "--", ".") // #nosec G204 -- a path the operator named
+	out, err := cmd.Output()
+	if err != nil {
+		if insideRepository(ctx, at) {
+			return fmt.Errorf("whether the repository commits files in %s could not be read: %w", dir, err)
+		}
+		return nil
+	}
+	if first, _, found := strings.Cut(string(out), "\x00"); found {
+		return fmt.Errorf("%s holds files this repository commits, such as %s, so its results are not used: name a folder the repository does not commit", dir, first)
+	}
+	return nil
+}
+
+// insideRepository reports whether git, or a folder named .git above dir, says dir is in a repository.
+func insideRepository(ctx context.Context, dir string) bool {
+	if exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "--git-dir").Run() == nil { // #nosec G204 -- a path the operator named
+		return true
+	}
+	abs, err := filepath.Abs(dir)
+	if err != nil {
+		return true
+	}
+	for {
+		if _, err := os.Lstat(filepath.Join(abs, ".git")); err == nil {
+			return true
+		}
+		up := filepath.Dir(abs)
+		if up == abs {
+			return false
+		}
+		abs = up
+	}
 }
 
 // IgnoreRepositoryCommands has every git this process starts, and every git a tool it starts runs,

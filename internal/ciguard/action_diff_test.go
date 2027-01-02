@@ -154,7 +154,7 @@ func (r *diffRepo) commit(files []string) string {
 		}
 	}
 	r.git("add", "-A")
-	r.git("commit", "-qm", "c")
+	r.git("commit", "--allow-empty", "-qm", "c")
 	return r.git("rev-parse", "HEAD")
 }
 
@@ -211,7 +211,7 @@ func TestTheActionGatesThePullRequestThatAddsTheDescriptor(t *testing.T) {
 		t.Errorf("no notice that the base has no descriptor:\n%s", out)
 	}
 	// Both diffs take the head alone: the comment's and the one code scanning receives.
-	head := filepath.Join("out", "results.sarif")
+	head := filepath.Join("draugr-head", "results.sarif")
 	for _, want := range []string{head + " --publish --fail-on-new P1", head + " --format sarif"} {
 		if !strings.Contains(diffs, want) {
 			t.Errorf("no diff of the head alone with %q in:\n%s", want, diffs)

@@ -136,9 +136,16 @@ draugr:
       echo "diffing against the merge base ${base}"
       git fetch --no-tags --depth 1 origin "${base}"
 
+      # Both scans write outside the checkout, and the comparison reads only those reports. The
+      # checkout holds whatever the merge request commits, folders with these names included. The
+      # head's reports are then copied to draugr-out, which the job's artifacts are taken from.
+      reports_dir=$(mktemp -d)
+      rm -rf draugr-out
+
       # --no-gate on both scans: the descriptor's own verdict is about the branch as a whole, and
       # the question a merge request asks is what *this change* added. `draugr diff` is the gate.
-      draugr scan "${DRAUGR_SAGA}" -o draugr-out --report "${reports}" --no-publish --no-gate "${cache[@]}"
+      draugr scan "${DRAUGR_SAGA}" -o "${reports_dir}/head" --report "${reports}" --no-publish --no-gate "${cache[@]}"
+      cp -R "${reports_dir}/head" draugr-out
 
       git worktree add --detach "${DRAUGR_BASE_WORKTREE}" "${base}"
       # Scanned from inside the worktree, not by pointing at the descriptor in it. A component's
@@ -148,7 +155,7 @@ draugr:
       #
       # A merge request that adds the descriptor has none at the base, and is compared against no
       # findings instead, so the first merge request that turns Draugr on is gated like any other.
-      base_report="${CI_PROJECT_DIR}/draugr-base-out/results.sarif"
+      base_report="${reports_dir}/base/results.sarif"
       no_base=""
       if [ ! -e "${DRAUGR_BASE_WORKTREE}/${DRAUGR_SAGA}" ]; then
         # `grep >/dev/null`, never `grep -q`, after a pipe: -q exits at the first match, the writer
@@ -172,7 +179,7 @@ draugr:
           cp "${DRAUGR_SAGA}" "${DRAUGR_BASE_WORKTREE}/${DRAUGR_SAGA}"
         fi
         ( cd "${DRAUGR_BASE_WORKTREE}" && draugr scan "${DRAUGR_SAGA}" \
-            -o "${CI_PROJECT_DIR}/draugr-base-out" --no-publish --no-gate "${cache[@]}" )
+            -o "${reports_dir}/base" --no-publish --no-gate "${cache[@]}" )
       fi
 
       gate=""
@@ -206,7 +213,7 @@ draugr:
       fi
       # --publish selects gitlab-mr-comment from the runner's own environment. Without GITLAB_TOKEN
       # the job fails after the verdict is printed, and the error names the variable.
-      draugr diff ${base_report} draugr-out/results.sarif --publish ${gate} ${saga} ${trust} ${view}
+      draugr diff ${base_report} "${reports_dir}/head/results.sarif" --publish ${gate} ${saga} ${trust} ${view}
   artifacts:
     # A blocked merge request is exactly when a reviewer needs to see why, and reports produced
     # only on success are reports nobody reads.

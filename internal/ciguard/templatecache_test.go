@@ -24,7 +24,8 @@ func scansUnder(t *testing.T, script string, env ...string) []string {
 		t.Fatal(err)
 	}
 	// #nosec G306 -- the stubs have to be executable to stand in for the binaries
-	standin.Write(t, filepath.Join(bin, "draugr"), []byte("#!/usr/bin/env bash\necho \"$*\" >> \"$STUB_LOG\"\n"), 0o700)
+	standin.Write(t, filepath.Join(bin, "draugr"), []byte("#!/usr/bin/env bash\necho \"$*\" >> \"$STUB_LOG\"\n"+
+		"while [ $# -gt 0 ]; do [ \"$1\" = -o ] && mkdir -p \"$2\"; shift; done\n"), 0o700)
 	// #nosec G306 -- the stub has to be executable to stand in for the binary
 	standin.Write(t, filepath.Join(bin, "git"), []byte("#!/usr/bin/env bash\n"+
 		"case \"$*\" in\n  *'worktree add'*) mkdir -p \"$DRAUGR_BASE_WORKTREE\" && touch \"$DRAUGR_BASE_WORKTREE/draugr.saga.yaml\" ;;\n"+

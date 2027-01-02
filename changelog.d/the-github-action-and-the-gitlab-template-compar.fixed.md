@@ -1,0 +1,1 @@
+- **The GitHub Action and the GitLab template compare only the reports their own scans wrote.** Both scans now write outside the checkout, and a head scan that writes no report fails the step. A scan also refuses a cache directory the repository commits files to. Update to this release wherever the gate decides what merges.

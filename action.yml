@@ -548,13 +548,30 @@ runs:
           fi
         fi
 
-        # The head scan describes the code under review, so it goes where `output` says and
-        # where the `sarif` / `report` step outputs already point. Writing it to a temp
-        # directory instead would leave outputs.sarif naming a file deleted with the runner,
-        # a caller's upload step would succeed and carry nothing. Only the base scan is
-        # genuinely throwaway.
+        # Both scans write outside the checkout, into folders made empty here, and the comparison
+        # reads only those. The checkout holds whatever the pull request commits, a folder named as
+        # `output` included, and a file there says nothing about what this run found. Made empty
+        # because a job may run this action more than once.
         base_out="${RUNNER_TEMP}/draugr-base"
-        head_out="${INPUT_OUTPUT}"
+        head_out="${RUNNER_TEMP}/draugr-head"
+        rm -rf -- "$base_out" "$head_out"
+        # The head's reports are then copied to `output`, where the `sarif` and `report` step outputs
+        # point and a later step uploads from. A link the repository commits on the way there is
+        # refused, since the pull request would choose where the copies land.
+        out_dir="${INPUT_OUTPUT:-draugr-out}"
+        out_rel="${out_dir#"$PWD"/}"
+        if [ "${out_rel#/}" = "$out_rel" ]; then
+          at=""
+          IFS=/ read -ra out_parts <<<"$out_rel"
+          for part in "${out_parts[@]}"; do
+            at="${at:+$at/}${part:-.}"
+            if [ -L "$at" ] && git -C "$(dirname "$at")" ls-files --error-unmatch -- "$(basename "$at")" >/dev/null 2>&1; then
+              echo "::error::${at} is a link this repository commits, so reports are not written through it. Name another folder in the output input, or remove the link."
+              exit 1
+            fi
+          done
+        fi
+        rm -f -- "$out_dir"/{results,code-scanning,results-new}.sarif "$out_dir/report.json"
 
         # The descriptor, as a scan resolves it: a file as given, a directory by the one descriptor
         # in it. A directory with none is scanned zero-config on each side, each from its own tree,
@@ -621,6 +638,16 @@ runs:
           exit 1
         fi
 
+        if [ ! -e "$head_out/results.sarif" ]; then
+          echo "::error::The head scan wrote no report, so there is nothing to compare. Its log above says why."
+          exit 1
+        fi
+        mkdir -p -- "$out_dir"
+        for made in "$head_out"/*; do
+          rm -rf -- "${out_dir:?}/${made##*/}"
+          cp -R -- "$made" "$out_dir/"
+        done
+
         # Base = the PR target commit, scanned in a detached worktree.
         git fetch --no-tags --depth 1 origin "$base_sha" 2>/dev/null || true
         # A runner that keeps its checkout between jobs keeps the worktree registration too, while
@@ -659,7 +686,9 @@ runs:
             echo "::warning::This Draugr release refuses the base commit's ${saga}, so the base is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the base's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
             cp "$saga" "$worktree/$wd/$saga"
           fi
-          ( cd "$worktree/$wd" && draugr scan "$saga" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
+          # GITHUB_SHA names the commit each scan reads, so a descriptor that refers to it describes
+          # the base here and the head above.
+          ( cd "$worktree/$wd" && GITHUB_SHA="$base_sha" draugr scan "$saga" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
         fi
         git worktree remove --force "$worktree" 2>/dev/null || true
 
@@ -782,13 +811,15 @@ runs:
               echo "::error::draugr diff --format sarif wrote no report (exit ${new_status})."
               exit "$((new_status == 0 ? 1 : new_status))"
             fi
-            echo "sarif=${head_out}/results-new.sarif" >>"$GITHUB_OUTPUT"
+            rm -rf -- "${out_dir:?}/results-new.sarif"
+            cp -- "$head_out/results-new.sarif" "$out_dir/"
+            echo "sarif=${out_dir}/results-new.sarif" >>"$GITHUB_OUTPUT"
           else
             # Said out loud: the upload is the whole repository, which is what the setting exists
             # to avoid, and silence would leave a reviewer wondering why the noise came back.
             echo "::warning::code-scanning=new needs a Draugr release with 'diff --format sarif'; this one is older, so code scanning receives the complete scan. Pin a newer version, or set code-scanning: all."
           fi
         elif [ -n "$code_scanning_report" ]; then
-          echo "sarif=${head_out}/code-scanning.sarif" >>"$GITHUB_OUTPUT"
+          echo "sarif=${out_dir}/code-scanning.sarif" >>"$GITHUB_OUTPUT"
         fi
         exit "$gate"

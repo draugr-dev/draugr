@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"strings"
 	"testing"
 )
 
@@ -59,5 +60,51 @@ func TestMakeOutputDirRefusesALinkTheRepositoryCommits(t *testing.T) {
 		} else if info, err := os.Stat(made); err != nil || !info.IsDir() {
 			t.Errorf("%s was not made: %v", made, err)
 		}
+	}
+}
+
+// A folder a pipeline restored is trusted, and one the repository commits files to is not, whichever
+// way it is named.
+func TestRefuseCommitted(t *testing.T) {
+	dir, outside := t.TempDir(), t.TempDir()
+	t.Chdir(dir)
+	for _, f := range []string{"committed/entry", "mixed/entry", "mixed/restored", "restored/entry"} {
+		if err := os.MkdirAll(filepath.Dir(f), 0o750); err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(f, nil, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := os.Symlink("committed", "link"); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "committed", "mixed/entry", "link"}} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil { // #nosec G204 -- the test's own arguments
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	for _, refused := range []string{"committed", "mixed", "link", filepath.Join(dir, "committed")} {
+		if err := RefuseCommitted(t.Context(), refused); err == nil || !strings.Contains(err.Error(), "entry") {
+			t.Errorf("%s: %v, want a refusal naming a committed file", refused, err)
+		}
+	}
+	for _, trusted := range []string{"restored", "not-made-yet", outside} {
+		if err := RefuseCommitted(t.Context(), trusted); err != nil {
+			t.Errorf("%s: %v", trusted, err)
+		}
+	}
+	// A repository git cannot read is not taken as one that commits nothing.
+	if err := os.WriteFile(filepath.Join(".git", "index"), []byte("not an index"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RefuseCommitted(t.Context(), "restored"); err == nil {
+		t.Error("a folder of a repository git could not read was trusted")
+	}
+	if err := os.WriteFile(filepath.Join(".git", "HEAD"), nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := RefuseCommitted(t.Context(), "restored"); err == nil {
+		t.Error("a folder of a repository git does not recognize was trusted")
 	}
 }

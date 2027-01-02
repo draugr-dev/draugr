@@ -452,7 +452,7 @@ file is listed.
 | **The GitHub Action** | `mode: auto` scans both sides for you | nothing to wire; two scans per pull request |
 | **The GitLab template** | [`gitlab-ci/draugr.yml`](gitlab-ci.md#gating-a-merge-request-on-new-findings) does it on every merge request | nothing to wire; two scans per merge request |
 | **The Azure template** | [`azure-pipelines/draugr.yml`](azure-pipelines.md#gating-on-new-findings) with `mode: auto` | nothing to wire; two scans per pull request |
-| **Scan both in one job** | check out the base, scan, check out head, scan | two scans, on any CI system |
+| **Scan both in one job** | check out the base, scan, check out head, scan, each with `-o` naming an empty folder outside the checkout | two scans, on any CI system |
 | **A stored artifact** | the last build of `main` published its `results.sarif` | one scan, and a base that is not the merge base |
 
 The three templates gate a merge request on new findings with nothing to set up, GitLab's at `P1`
