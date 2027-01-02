@@ -76,7 +76,7 @@ func TestAReportNamesTheFilesAKnownFlawWasAddedTo(t *testing.T) {
 
 	md := renderAs(t, "markdown", d)
 	for _, want := range []string{
-		"**Known flaws this change adds to more files**",
+		"**Known flaws in more files**",
 		"| Package | Component | Added in | Already in | Findings | By band |",
 		"| lodash 1.0.0 | web | package-lock.json | docs/package-lock.json | 1 | 1 P1 |\n" +
 			"| jquery 1.0.0 | api | package-lock.json | docs/package-lock.json | 2 | 1 P2 · 1 P3 |",
@@ -89,7 +89,7 @@ func TestAReportNamesTheFilesAKnownFlawWasAddedTo(t *testing.T) {
 	page := renderAs(t, "html", d)
 	key := "jquery 1.0.0|api|package-lock.json|docs/package-lock.json"
 	for _, want := range []string{
-		`<h3 class="sub-h">Known flaws this change adds to more files</h3>`,
+		`<h3 class="sub-h">Known flaws in more files</h3>`,
 		`<td>jquery 1.0.0</td><td>api</td><td>package-lock.json</td><td>docs/package-lock.json</td><td><a class="chg-go" href="#findings-h" data-state="more" data-more="` + key + `"`,
 		"added in package-lock.json, already in docs/package-lock.json",
 		// The finding is listed under the file the change added, so the row does not name it twice.
@@ -119,12 +119,12 @@ func TestTheAddedFilesAreCutToTheMostUrgentPackages(t *testing.T) {
 	}
 	d := moreFilesData(base, head)
 	md, page := renderAs(t, "markdown", d), renderAs(t, "html", d)
-	for _, want := range []string{"| Package | Added in | Already in |", "| CVE-0 | package-lock.json |", "_…and 2 more packages, in the HTML report's Findings_"} {
+	for _, want := range []string{"| Package | Added in | Already in |", "| CVE-0 | package-lock.json |", "_…and 2 more rows, in the HTML report's Findings_"} {
 		if !strings.Contains(md, want) {
 			t.Errorf("the markdown report is missing %q in\n%s", want, md)
 		}
 	}
-	if !strings.Contains(page, "2 more packages. <a") || !strings.Contains(page, ">All 7 findings</a>") {
+	if !strings.Contains(page, "2 more rows. <a") || !strings.Contains(page, ">All 7 findings in more files</a>") {
 		t.Error("the HTML report does not count the packages it left out, or gives no way to them")
 	}
 }
@@ -133,7 +133,7 @@ func TestTheAddedFilesAreCutToTheMostUrgentPackages(t *testing.T) {
 func TestAReportWithNoAddedFilesHasNoSection(t *testing.T) {
 	d := statesData()
 	for _, format := range []string{"markdown", "html"} {
-		if strings.Contains(renderAs(t, format, d), "Known flaws this change adds") {
+		if strings.Contains(renderAs(t, format, d), "Known flaws in more files") {
 			t.Errorf("the %s report has the section with nothing in it", format)
 		}
 	}

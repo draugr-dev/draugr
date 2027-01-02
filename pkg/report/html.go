@@ -2424,12 +2424,12 @@ the component is, so the same issue ranks differently on a public API than on an
 </div>
 <p class="note">{{if .ActionsMore}}{{plural .ActionsMore "more action"}}. {{end}}Every action this change touches, in What to do:{{if .OnNew}} <a class="chg-go" href="#findings-h" data-state="new" data-view="work" data-title="new since {{.Base}}">{{plural .OnNew "action"}} on new findings</a>{{end}}{{if and .OnNew .OnUnaccepted}}<span class="faint"> · </span>{{end}}{{if .OnUnaccepted}} <a class="chg-go" href="#findings-h" data-state="unaccepted" data-view="work" data-title="unaccepted since {{.Base}}">{{plural .OnUnaccepted "action"}} on unaccepted ones</a>{{end}}</p>{{end}}
 {{with .InMoreFiles}}{{if .N}}<h3 class="sub-h">{{$.MoreFilesTitle}}</h3>
-<p class="note">The gate on new findings does not count these: <code>{{$.Change.Base}}</code> already has the same flaws, in the files under Already in.</p>
+<p class="note"><code>{{$.Change.Base}}</code> already has each of these flaws in another file, so the gate on new findings does not count them.</p>
 <table class="provenance more-files">
 <thead><tr><th scope="col">Package</th>{{if .Component}}<th scope="col">Component</th>{{end}}<th scope="col">Added in</th><th scope="col">Already in</th><th scope="col" colspan="2">Findings</th></tr></thead>
 {{$many := .Component}}{{range .Rows}}<tr><td>{{.Name}}</td>{{if $many}}<td>{{.Component}}</td>{{end}}<td>{{.Added}}</td><td>{{.Base}}</td><td><a class="chg-go" href="#findings-h" data-state="more" data-more="{{.Key}}" data-title="{{.Name}} in more files since {{$.Change.Base}}">{{.N}}</a></td><td>{{template "statechips" .Bands}}</td></tr>{{end}}
 </table>
-{{if .More}}<p class="note">{{plural .More "more package"}}. <a class="chg-go" href="#findings-h" data-state="more" data-title="in more files since {{$.Change.Base}}">All {{.N}} findings</a></p>{{end}}{{end}}{{end}}
+{{if .More}}<p class="note">{{plural .More "more row"}}. <a class="chg-go" href="#findings-h" data-state="more" data-title="in more files since {{$.Change.Base}}">All {{.N}} findings in more files</a></p>{{end}}{{end}}{{end}}
 {{if .Controls}}<h3 class="sub-h">Where</h3>
 <table class="provenance change">
 <thead><tr><th scope="col">Control</th><th scope="col">Gate</th>{{range .Cols}}<th scope="col">{{index $.StateMarks .}} {{.}}</th>{{end}}</tr></thead>

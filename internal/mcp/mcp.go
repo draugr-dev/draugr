@@ -259,9 +259,10 @@ func NewServer(opts Options) (*mcp.Server, error) {
 			"wrong' the same way before and after, which says nothing about the change. Give " +
 			"failOnNew to learn whether a pull request gate would fail. wouldFail is draugr diff's " +
 			"verdict. A change can fail with no new finding, for example by turning off a control, " +
-			"so tell the user what reason says. inMoreFiles lists known flaws the change added to " +
-			"another file: they are not new, and the user should hear which file. A severity in failOnNew is compared with each " +
-			"new finding's rankedSeverity, not its severity.",
+			"so tell the user what reason says. A severity in failOnNew is compared with each " +
+			"new finding's rankedSeverity, not its severity. inMoreFiles lists flaws the base " +
+			"already had that the change also put in another file. They are not new, so tell the " +
+			"user which files addedFiles names.",
 	}, DiffReportsTool)
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "summarize_report",

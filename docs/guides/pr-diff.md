@@ -441,7 +441,7 @@ and `--view verdict` leaves the table out. `--format markdown` carries the table
 finding under `inMoreFiles`, with every file in `addedFiles` and `baseFiles`.
 
 The [HTML and markdown reports](reports-and-publishers.md) of a scan judged on its change list these
-flaws by package, under **Known flaws this change adds to more files**.
+flaws by package, under **Known flaws in more files**.
 
 ### Where the base comes from
 

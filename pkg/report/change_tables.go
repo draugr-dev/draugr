@@ -196,7 +196,7 @@ type changedRow struct {
 // moreFilesView is the flaws the base already had that the change put in another file, a row for each
 // package and the files it is in: the package is what the change added, and one can hold dozens of flaws.
 type moreFilesView struct {
-	// N counts the findings, and More the packages past the rows shown.
+	// N counts the findings, and More the rows past the ones shown.
 	N, More int
 	Rows    []moreFilesRow
 	// Component says the rows name more than one component, so the tables need the column.
@@ -215,7 +215,7 @@ type moreFilesRow struct {
 }
 
 // moreFilesTitle heads the flaws the change put in another file.
-const moreFilesTitle = "Known flaws this change adds to more files"
+const moreFilesTitle = "Known flaws in more files"
 
 // moreFilesKey is the same for the findings one row counts: one package, in one component, in the
 // same files. A flaw with no package stands under its rule.
@@ -561,7 +561,7 @@ func writeMarkdownMoreFiles(w io.Writer, v moreFilesView, base string) {
 	if v.N == 0 {
 		return
 	}
-	_, _ = fmt.Fprintf(w, "**%s**\n\nThe gate on new findings does not count these: `%s` already has the same flaws, in the files under Already in.\n\n",
+	_, _ = fmt.Fprintf(w, "**%s**\n\n`%s` already has each of these flaws in another file, so the gate on new findings does not count them.\n\n",
 		moreFilesTitle, base)
 	component, sep := "", ""
 	if v.Component {
@@ -575,7 +575,7 @@ func writeMarkdownMoreFiles(w io.Writer, v moreFilesView, base string) {
 		_, _ = fmt.Fprintf(w, "| %s |%s %s | %s | %d | %s |\n", r.Name, component, r.Added, r.Base, r.N, nonZeroChipText(r.Bands))
 	}
 	if v.More > 0 {
-		_, _ = fmt.Fprintf(w, "\n_…and %s, in the HTML report's Findings_\n", english.Count(v.More, "more package"))
+		_, _ = fmt.Fprintf(w, "\n_…and %s, in the HTML report's Findings_\n", english.Count(v.More, "more row"))
 	}
 	_, _ = fmt.Fprintln(w)
 }
