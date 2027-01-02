@@ -55,6 +55,11 @@ type ghRepo struct {
 	Name          string `json:"name"`
 	CloneURL      string `json:"clone_url"`
 	DefaultBranch string `json:"default_branch"`
+	FullName      string `json:"full_name"`
+	Archived      bool   `json:"archived"`
+	Disabled      bool   `json:"disabled"`
+	// Size is absent from a server that does not report it, which says nothing about the repository.
+	Size *int `json:"size"`
 }
 
 // Survey lists the org's repositories. The org is taken from scope.Ref; an auth token is
@@ -88,6 +93,13 @@ func (g GitHubOrgRepos) Survey(ctx context.Context, scope plugin.SurveyScope) (s
 
 	frag := saga.Fragment{}
 	for _, r := range repos {
+		// Nobody can push a fix to an archived repository, a disabled one cannot be cloned, and one
+		// with no commits has nothing to scan and would fail the scan. Each is logged, because a
+		// component absent for a good reason still looks like one that was missed.
+		if reason := g.skipReason(ctx, r, token); reason != "" {
+			slog.Info("skipping repository", "repository", r.FullName, "reason", reason)
+			continue
+		}
 		frag.Components = append(frag.Components, saga.Component{
 			Name: r.Name,
 			Repositories: []saga.Repository{
@@ -96,6 +108,53 @@ func (g GitHubOrgRepos) Survey(ctx context.Context, scope plugin.SurveyScope) (s
 		})
 	}
 	return frag, nil
+}
+
+// skipReason says why a repository cannot be scanned, or "" when it can.
+func (g GitHubOrgRepos) skipReason(ctx context.Context, r ghRepo, token string) string {
+	switch {
+	case r.Archived:
+		return "archived"
+	case r.Disabled:
+		return "disabled"
+	case r.Size != nil && *r.Size == 0 && g.empty(ctx, r.FullName, token):
+		return "no commits"
+	}
+	return ""
+}
+
+// empty reports whether a repository has no commits, which GitHub answers with a 409 when asked for
+// them.
+//
+// Asked only of a repository whose size is 0, because that alone is no proof: GitHub reports it for
+// repositories holding a commit or two as well. Any other answer, a failed request included, keeps the
+// repository, since a scan that fails on it says so and a repository left out does not.
+func (g GitHubOrgRepos) empty(ctx context.Context, fullName, token string) bool {
+	resp, err := g.get(ctx, fmt.Sprintf("%s/repos/%s/commits?per_page=1", g.baseURL, fullName), token)
+	if err != nil {
+		return false
+	}
+	defer func() { _ = resp.Body.Close() }()
+	return resp.StatusCode == http.StatusConflict
+}
+
+// get asks the API for url. The caller closes the response's body.
+func (g GitHubOrgRepos) get(ctx context.Context, url, token string) (*http.Response, error) {
+	// The address is the API's root and either the organization, a name that API gave, or its own link
+	// to the next page.
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil) // #nosec G704 -- the API the operator set
+	if err != nil {
+		return nil, err
+	}
+	req.Header.Set("Accept", "application/vnd.github+json")
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
+	}
+	resp, err := g.httpClient.Do(req) // #nosec G704 -- the API the operator set
+	if err != nil {
+		return nil, fmt.Errorf("github-org-repos: request: %w", err)
+	}
+	return resp, nil
 }
 
 func (g GitHubOrgRepos) fetch(ctx context.Context, org, token string) ([]ghRepo, error) {
@@ -116,18 +175,9 @@ func (g GitHubOrgRepos) fetch(ctx context.Context, org, token string) ([]ghRepo,
 // getPage fetches one page of repos and returns it plus the next-page URL (empty when
 // none). It closes the response body.
 func (g GitHubOrgRepos) getPage(ctx context.Context, url, token string) ([]ghRepo, string, error) {
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, url, nil)
+	resp, err := g.get(ctx, url, token)
 	if err != nil {
 		return nil, "", err
-	}
-	req.Header.Set("Accept", "application/vnd.github+json")
-	if token != "" {
-		req.Header.Set("Authorization", "Bearer "+token)
-	}
-
-	resp, err := g.httpClient.Do(req)
-	if err != nil {
-		return nil, "", fmt.Errorf("github-org-repos: request: %w", err)
 	}
 	defer func() { _ = resp.Body.Close() }()
 

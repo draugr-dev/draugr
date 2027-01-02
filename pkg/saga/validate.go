@@ -43,15 +43,24 @@ func isLowerHex(r rune) bool   { return r >= 'a' && r <= 'f' || r >= '0' && r <=
 // files runs under and what appears in a URL.
 var projectName = regexp.MustCompile(`^[a-z0-9]([a-z0-9-]*[a-z0-9])?$`)
 
+// CheckProjectName reports the rule a project's name breaks, in the words Validate uses, so a command
+// that takes one can refuse it before writing a descriptor nothing will load.
+func CheckProjectName(name string) error {
+	if projectName.MatchString(name) {
+		return nil
+	}
+	return errors.New("lowercase letters, digits and dashes, starting and ending with a letter or digit")
+}
+
 // Validate checks the descriptor for structural correctness, returning all problems at
 // once (joined) rather than only the first.
 func (m *Model) Validate() error {
 	var errs []error
 
-	if m.Project != "" && !projectName.MatchString(m.Project) {
-		errs = append(errs, fmt.Errorf(
-			"project %q: lowercase letters, digits and dashes, starting and ending with a letter "+
-				"or digit", m.Project))
+	if m.Project != "" {
+		if err := CheckProjectName(m.Project); err != nil {
+			errs = append(errs, fmt.Errorf("project %q: %w", m.Project, err))
+		}
 	}
 	// A reference without its link points a reader at nothing, and one without its type does not
 	// say what the document is.

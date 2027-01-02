@@ -23,6 +23,11 @@ Enterprise Server runner, so a survey there needs nothing configured; set it by 
 Enterprise Server instance from a workstation. One variable configures both halves of the GitHub
 integration, which is the only arrangement that cannot leave them pointing at different servers.
 
+**Archived, disabled and empty repositories are skipped, and reported.** Nobody can push a fix to an
+archived repository, a disabled one cannot be cloned, and an empty one has no commits to scan. Each
+is logged with the reason, because a component absent for a good reason still looks like one that was
+missed.
+
 ## Links
 
 - GitHub REST API (repos): https://docs.github.com/en/rest/repos/repos
