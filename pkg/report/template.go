@@ -59,15 +59,30 @@ func templateViewOf(d Data) TemplateView {
 	return v
 }
 
-// buildTemplate renders Data through the user's Go text/template.
-func buildTemplate(cfg saga.ReportConfig, d Data) (Artifact, error) {
+// CheckTemplate reports whether cfg's template can be read and parsed, so one that cannot is refused
+// before a scan rather than after it.
+func CheckTemplate(cfg saga.ReportConfig) error {
+	_, err := parseTemplate(cfg)
+	return err
+}
+
+func parseTemplate(cfg saga.ReportConfig) (*template.Template, error) {
 	text, err := templateText(cfg)
 	if err != nil {
-		return Artifact{}, err
+		return nil, err
 	}
 	t, err := template.New("report").Parse(text)
 	if err != nil {
-		return Artifact{}, fmt.Errorf("template report: parse: %w", err)
+		return nil, fmt.Errorf("parse: %w", err)
+	}
+	return t, nil
+}
+
+// buildTemplate renders Data through the user's Go text/template.
+func buildTemplate(cfg saga.ReportConfig, d Data) (Artifact, error) {
+	t, err := parseTemplate(cfg)
+	if err != nil {
+		return Artifact{}, fmt.Errorf("template report: %w", err)
 	}
 	var buf bytes.Buffer
 	if err := t.Execute(&buf, templateViewOf(d)); err != nil {
@@ -90,16 +105,16 @@ func buildTemplate(cfg saga.ReportConfig, d Data) (Artifact, error) {
 func templateText(cfg saga.ReportConfig) (string, error) {
 	switch {
 	case cfg.Template != "" && cfg.TemplateFile != "":
-		return "", fmt.Errorf("template report: set only one of 'template' or 'templateFile'")
+		return "", fmt.Errorf("set only one of 'template' or 'templateFile'")
 	case cfg.Template != "":
 		return cfg.Template, nil
 	case cfg.TemplateFile != "":
 		data, err := os.ReadFile(cfg.TemplateFile)
 		if err != nil {
-			return "", fmt.Errorf("template report: %w", err)
+			return "", err
 		}
 		return string(data), nil
 	default:
-		return "", fmt.Errorf("template report requires 'template' or 'templateFile'")
+		return "", fmt.Errorf("one of 'template' or 'templateFile' is required")
 	}
 }

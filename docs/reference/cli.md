@@ -767,7 +767,7 @@ The flag tables below follow the groups in `draugr scan --help`.
 |------|---------|-------------|
 | `--kev` | - | CISA KEV catalog: a file path, or `cache`/`auto` to read `~/.draugr/feeds`. A CVE on it is escalated to critical. Overrides `config.exploitability.kev` |
 | `--epss` | - | FIRST EPSS scores: a file path, or `cache`/`auto` to read `~/.draugr/feeds`. A CVE at/above `--epss-threshold` is bumped one level. Overrides `config.exploitability.epss` |
-| `--epss-threshold` | `0.5` | EPSS probability (0–1) that triggers a severity bump. Overrides `config.exploitability.epssThreshold` |
+| `--epss-threshold` | `0.5` | EPSS probability (0–1) that triggers a severity bump. `0` turns EPSS off. Overrides `config.exploitability.epssThreshold` |
 
 **Output**
 
@@ -1559,7 +1559,7 @@ CHANGED  4, by priority
 | `--allow-scan-errors` | `false` | Pass a diff whose head scan could not run a control. Without it such a diff fails, whatever gate was asked for, and names the control, because the change was never read by it. Accepts what `draugr scan --allow-scan-errors` accepts: a failed scanner, not a run that planned nothing. A control the base scan could not run is named and never fails the diff |
 | `--trust-descriptor-change` | - | The digest a diff printed for the head's descriptor. That descriptor decides in place of the base's, for a change that edits it on purpose. Refused without a base report |
 | `--saga` | - | The descriptor, or a directory holding one, whose `config.gate.failOnNew` applies when `--fail-on-new` is not passed, and on whose `image:` lines `--format sarif` places new findings on an image. Without it, the descriptor in the working directory |
-| `--publish` | `false` | Post the diff as a sticky pull-request comment. Picks `github-pr-comment`, `azure-pr-comment` or `gitlab-mr-comment` from the CI environment; no-ops off a PR |
+| `--publish` | `false` | Post the diff as a sticky pull-request comment. Picks `github-pr-comment`, `azure-pr-comment` or `gitlab-mr-comment` from the CI environment. Outside a pull request or with `--offline` it posts nothing and says so |
 
 `--view` and `--top` have counterparts in [`draugr.config.yaml`](#draugr-config), `output.view` and
 `output.top`, read as `draugr scan` reads them: a flag on the command line wins over the file, and a

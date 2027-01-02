@@ -1740,6 +1740,7 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 					// What the scan read is kept beside its failure, and not cached: the next run
 					// scans the target again rather than reusing a report known to be incomplete.
 					rep = partial.Report
+					rep.SortResults()
 					recordProvenance(&rep, pj.Job.Scanner, version)
 					return scanOutcome{report: rep, version: version, partial: true}, err
 				}
@@ -1748,7 +1749,9 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 					// be able to say which build of it did.
 					return scanOutcome{version: version}, err
 				}
-				// Before caching, so a cache hit carries the same account a fresh scan does.
+				// Before caching, so a cache hit carries the same account, in the same order, as a fresh
+				// scan.
+				rep.SortResults()
 				recordProvenance(&rep, pj.Job.Scanner, version)
 				if caches {
 					// The raw findings; priority is stamped per run. A write that fails costs the

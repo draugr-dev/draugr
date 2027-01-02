@@ -5,6 +5,8 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"io"
+	"math"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -250,8 +252,59 @@ func TestRunScanTemplateFormat(t *testing.T) {
 func TestRunScanTemplateMissingSource(t *testing.T) {
 	err := runScan(context.Background(), writeSaga(t, sagaWithImage),
 		scanOptions{failOn: "error", format: "template"}, fakeRegistry(sarif.LevelNote), &bytes.Buffer{})
-	if err == nil || !strings.Contains(err.Error(), "template report requires") {
+	if err == nil || !strings.Contains(err.Error(), "--format template needs --template or --template-file") {
 		t.Fatalf("expected template-source error, got %v", err)
+	}
+}
+
+// What is wrong with a flag is said in the flag's words and before a scanner runs, so nothing is scanned
+// and no report is written.
+func TestRunScanRefusesAFlagItCannotUseBeforeScanning(t *testing.T) {
+	percent := map[string]bool{"epss-threshold": true}
+	for name, tc := range map[string]struct {
+		opts scanOptions
+		want string
+	}{
+		"both":                {scanOptions{format: "template", template: "x", templateFile: "y"}, "give --template or --template-file, not both"},
+		"missing file":        {scanOptions{format: "template", templateFile: "gone"}, "--template-file: open gone"},
+		"unclosed":            {scanOptions{format: "template", template: "{{.Verdict"}, "--template: parse: "},
+		"template unread":     {scanOptions{format: "console", template: "x"}, "--template does nothing without --format template"},
+		"file unread":         {scanOptions{format: "json", templateFile: "x"}, "--template-file does nothing without --format template"},
+		"threshold percent":   {scanOptions{epssThreshold: 50, setFlags: percent}, "--epss-threshold is 50, but EPSS is a probability (0–1)"},
+		"threshold below":     {scanOptions{epssThreshold: -1, setFlags: percent}, "--epss-threshold is -1"},
+		"threshold no number": {scanOptions{epssThreshold: math.NaN(), setFlags: percent}, "--epss-threshold is NaN"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			tc.opts.outputDir = filepath.Join(t.TempDir(), "out")
+			err := runScan(context.Background(), writeSaga(t, sagaWithImage), tc.opts, fakeRegistry(sarif.LevelNote), io.Discard)
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want %q", err, tc.want)
+			}
+			if _, err := os.Stat(tc.opts.outputDir); !os.IsNotExist(err) {
+				t.Errorf("a report was written: %v", err)
+			}
+		})
+	}
+	for _, edge := range []float64{0, 1} {
+		if err := runScan(context.Background(), writeSaga(t, sagaWithImage),
+			scanOptions{failOn: "error", epssThreshold: edge, setFlags: percent}, fakeRegistry(sarif.LevelNote), io.Discard); err != nil {
+			t.Errorf("--epss-threshold %v: %v", edge, err)
+		}
+	}
+}
+
+// A template that parses and then names what is not there fails the run, and the reports the scan was
+// for are still written.
+func TestRunScanWritesItsReportsWhenTheTemplateFailsToRender(t *testing.T) {
+	out := t.TempDir()
+	var buf bytes.Buffer
+	err := runScan(context.Background(), writeSaga(t, sagaWithImage),
+		scanOptions{failOn: "error", format: "template", template: "a{{.Nope}}", outputDir: out}, fakeRegistry(sarif.LevelNote), &buf)
+	if err == nil || !strings.Contains(err.Error(), "template report: render") {
+		t.Errorf("err = %v", err)
+	}
+	if _, err := os.Stat(filepath.Join(out, "results.sarif")); err != nil || buf.Len() > 0 {
+		t.Errorf("results.sarif: %v; stdout: %q", err, buf.String())
 	}
 }
 
