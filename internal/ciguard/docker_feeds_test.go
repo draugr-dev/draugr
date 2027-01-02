@@ -140,3 +140,27 @@ func TestTheDockerRecipeHoldsTheFeedHelper(t *testing.T) {
 		t.Error("the recipe does not copy feeds-for-scan.py to the name entrypoint.sh runs it by")
 	}
 }
+
+// TestTheDockerRecipeLeavesNpmOut holds npm to the step that installs retire.js. A layer that adds it
+// keeps Debian's several hundred node packages in the image even where a later one removes them, and
+// every one is a package to patch that no scan runs.
+func TestTheDockerRecipeLeavesNpmOut(t *testing.T) {
+	t.Parallel()
+	b, err := os.ReadFile("../../contrib/docker/Dockerfile")
+	if err != nil {
+		t.Fatal(err)
+	}
+	steps := strings.ReplaceAll(string(b), "\\\n", " ")
+	installs := 0
+	for _, step := range strings.Split(steps, "\n") {
+		if strings.HasPrefix(step, "RUN ") && strings.Contains(step, "apt-get install") && strings.Contains(step, " npm ") {
+			installs++
+			if !strings.Contains(step, "apt-get purge -y --auto-remove npm ") {
+				t.Errorf("a step installs npm and leaves it in the image:\n%s", step)
+			}
+		}
+	}
+	if installs != 1 {
+		t.Errorf("%d steps install npm, want the one that installs retire.js", installs)
+	}
+}

@@ -1,0 +1,1 @@
+- **The image you build from the Docker recipe holds 131 Debian packages instead of 490.** npm was there only to install retire.js, and is now removed in the step that does it. Build it again to get the smaller image.
