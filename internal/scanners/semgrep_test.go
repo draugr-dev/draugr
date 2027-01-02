@@ -146,10 +146,33 @@ func TestSemgrepShare(t *testing.T) {
 	}
 }
 
-// A run that shares the machine with other Semgrep runs carries --jobs after `semgrep scan`; a run
-// alone carries none, so it keeps Semgrep's own default, however many jobs of other scanners run
-// beside it.
-func TestSemgrepJobsOnlyWhenShared(t *testing.T) {
+// A run alone gets half the CPUs on the counts that were measured, and Semgrep's own default on
+// every other, however many jobs of other scanners run beside it.
+func TestSemgrepJobsOfARunAlone(t *testing.T) {
+	measured := map[int]int{2: 1, 8: 4, 16: 8}
+	ctx := toolexec.WithJobs(context.Background(), 1000)
+	for cpus := 1; cpus <= 64; cpus++ {
+		want, set := measured[cpus]
+		got, ok := semgrepJobs(ctx, cpus)
+		if ok != set || got != want {
+			t.Errorf("semgrepJobs on %d CPUs = %d, %t, want %d, %t", cpus, got, ok, want, set)
+		}
+		if ok && got > semgrepDefaultJobs(cpus) {
+			t.Errorf("%d CPUs: %d jobs, above Semgrep's default of %d", cpus, got, semgrepDefaultJobs(cpus))
+		}
+	}
+}
+
+// A run that shares the machine with other Semgrep runs divides the CPUs with them, on a measured
+// count too.
+func TestSemgrepJobsOfASharedRunOnAMeasuredCount(t *testing.T) {
+	if got, ok := semgrepJobs(plugin.WithSharers(context.Background(), 4), 16); !ok || got != 4 {
+		t.Errorf("one of four runs on 16 CPUs = %d, %t, want 4, true", got, ok)
+	}
+}
+
+// --jobs goes after `semgrep scan`, and only where semgrepJobs chooses a number.
+func TestSemgrepJobsInTheArguments(t *testing.T) {
 	var got []string
 	run := withSemgrepJobs(func(_ context.Context, _ string, argv []string) ([]byte, error) {
 		got = argv
@@ -159,8 +182,9 @@ func TestSemgrepJobsOnlyWhenShared(t *testing.T) {
 	if _, err := run(toolexec.WithJobs(context.Background(), 1000), "/work/repo", argv); err != nil {
 		t.Fatal(err)
 	}
-	if slices.Contains(got, "--jobs") {
-		t.Errorf("a run alone passed --jobs: %v", got)
+	_, chosen := semgrepJobs(context.Background(), runtime.GOMAXPROCS(0))
+	if slices.Contains(got, "--jobs") != chosen {
+		t.Errorf("a run alone on %d CPUs: argv = %v, want --jobs there: %t", runtime.GOMAXPROCS(0), got, chosen)
 	}
 	if _, err := run(plugin.WithSharers(context.Background(), 4), "/work/repo", argv); err != nil {
 		t.Fatal(err)

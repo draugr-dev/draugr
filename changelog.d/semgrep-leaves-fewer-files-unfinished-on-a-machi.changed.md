@@ -1,0 +1,1 @@
+- **Semgrep leaves fewer files unfinished on 2, 8 or 16 CPUs.** A Semgrep run on its own now uses half of them. On one machine, scans of two services took 21% to 54% less time, and a small project saw no real difference. A scan can list a finding Semgrep missed before, so a gate can see one more.
