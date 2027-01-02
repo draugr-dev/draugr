@@ -12,6 +12,30 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.214.0] - 2027-01-02
+
+### Added
+
+- **Install Draugr with Homebrew.** `brew install draugr-dev/tap/draugr` works on macOS and Linux, and `brew upgrade draugr` updates it.
+
+### Changed
+
+- **Semgrep leaves fewer files unfinished on 2, 8 or 16 CPUs.** When only one Semgrep job is running, it now uses half of them. On one machine, scans of two services took 21% to 54% less time, and a small project saw no real difference. A scan can report findings missed before, so a passing gate can now fail.
+
+- **The image you build from the Docker recipe holds 131 Debian packages instead of 490.** The recipe now removes npm after using it to install retire.js. Build the image again to get it.
+
+- **A scan refuses a cache folder that holds committed files.** Keep the folder out of the repository. A `.gitkeep` or `.gitignore` in it is accepted.
+
+### Fixed
+
+- **A missing or unparsable publisher template is found before the scan.** `draugr doctor` checks each template in `config.publishers`, and `draugr scan` stops before any scanner runs. When the gate fails and a template also fails to render, the error names both.
+
+### Security
+
+- **Draugr now refuses a committed folder that git treats as a repository.** Scanning one could run a pull request's commands, or change the commit scanned. Affected: up to 0.213.0, scanning a subfolder (`working-directory`, repository `url`). Update pinned Actions and `version`. Check all pull requests for an added `HEAD` file below the root; if CI scanned one, rotate that job's secrets.
+
+- **Reports and cached results that a pull request commits are no longer trusted.** Affected: up to 0.213.0, in the Action, the GitLab template and any cache folder inside the repository. Check pull requests for files in `draugr-out`, `draugr-base-out` or the cache. Update pinned Actions, templates and `version`, then rescan `main`. A head scan without a report now fails the Action.
+
 ## [0.213.0] - 2027-01-02
 
 ### Changed
@@ -8306,7 +8330,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.213.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.214.0...HEAD
+[0.214.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.214.0
 [0.213.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.213.0
 [0.212.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.212.0
 [0.211.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.211.1

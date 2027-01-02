@@ -1,1 +1,0 @@
-- **A broken template in the descriptor is found before the scan.** `draugr doctor` checks each template `config.publishers` renders, and `draugr scan` refuses a missing or broken one before any scanner runs. A scan that fails its gate and its template now names both.
