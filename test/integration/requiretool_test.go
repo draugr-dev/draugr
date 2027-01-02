@@ -39,6 +39,16 @@ func requireTool(t *testing.T, binary, why string) string {
 	return ""
 }
 
+// unavailable decides about anything else a test needs as requireTool does about a binary: a skip by
+// default, a failure in a strict job.
+func unavailable(t *testing.T, why string) {
+	t.Helper()
+	if os.Getenv(strictEnv) != "" {
+		t.Fatalf("%s is set, and %s", strictEnv, why)
+	}
+	t.Skip(why)
+}
+
 // registryEnv names an OCI registry these tests may push to, as localhost:<port>.
 const registryEnv = "DRAUGR_INTEGRATION_REGISTRY"
 

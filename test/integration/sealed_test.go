@@ -38,9 +38,7 @@ const ecosystems = "testdata/ecosystems"
 func TestSealedScenarios(t *testing.T) {
 	requireTool(t, "docker", "the sealed tier runs every scan in a container with no network")
 	requireTool(t, "git", "each scenario is committed to a repository before it is scanned")
-	for _, tool := range []string{"trivy", "grype", "semgrep", "gitleaks", "gosec", "govulncheck", "retire", "nuclei", "osv-scanner", "go"} {
-		requireTool(t, tool, "a sealed scenario runs it")
-	}
+	requireSealedTools(t)
 	// A golden rewritten by a draugr found on PATH records whichever release is installed rather
 	// than the tree under test, and the diff then reads as this change's.
 	if *updateSealed && os.Getenv("DRAUGR_BIN") == "" {
@@ -74,6 +72,40 @@ func TestSealedScenarios(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Run(s.Name, func(t *testing.T) { runSealed(t, s, advs, bin, server) })
+	}
+}
+
+// sealedTools are the programs the scenarios run, each with the arguments that make it start and
+// print its version. Semgrep asks for its latest version as it prints its own, and with no network it
+// waits over a minute for the answer.
+var sealedTools = [][]string{
+	{"trivy", "--version"}, {"grype", "version"}, {"semgrep", "--version", "--disable-version-check"}, {"gitleaks", "version"},
+	{"gosec", "-version"}, {"govulncheck", "-version"}, {"retire", "--version"}, {"nuclei", "-version"},
+	{"osv-scanner", "--version"}, {"go", "version"},
+}
+
+// requireSealedTools starts each tool in the container the scenarios scan in, whose PATH and mounts
+// differ from the host's: a tool the host finds may be absent there, or present with an interpreter
+// that is not. Finding it on PATH would pass both.
+func requireSealedTools(t *testing.T) {
+	t.Helper()
+	c, err := sealed.HostContainer(t.TempDir())
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.MkdirAll(c.Home(), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	var broken []string
+	for _, argv := range sealedTools {
+		if out, err := c.Command(c.Work, argv...).CombinedOutput(); err != nil {
+			broken = append(broken, argv[0]+": "+err.Error()+": "+strings.TrimSpace(string(out)))
+		}
+	}
+	if len(broken) > 0 {
+		unavailable(t, "the sealed container cannot start every tool a scenario runs. It looks in "+
+			filepath.Join(c.HostHome, ".draugr", "bin")+" and then on PATH, and sees only that home, /usr, /etc, /opt and Go:\n"+
+			strings.Join(broken, "\n"))
 	}
 }
 
@@ -239,8 +271,14 @@ func runSealed(t *testing.T, s sealed.Scenario, advs sealed.Advisories, bin, ser
 	sarifN, reportN := sealed.SARIFNormalizer(replace), sealed.ReportNormalizer(replace)
 	missing := s.Expected.LeavesFieldsUnwritten()
 	sarifN.AllowMissing, reportN.AllowMissing = missing, missing
-	compareSealedGolden(t, s, "results.sarif", results, sarifN)
-	compareSealedGolden(t, s, "report.json", report, reportN)
+	// A golden written from a scan whose controls did not run as expected.yaml says would record the
+	// findings that scan missed as absent, and every later run would pass against it.
+	if *updateSealed && len(errProblems) > 0 {
+		t.Errorf("%s: golden left as it was, because the scan's errors are not the ones expected.yaml lists", s.Name)
+	} else {
+		compareSealedGolden(t, s, "results.sarif", results, sarifN)
+		compareSealedGolden(t, s, "report.json", report, reportN)
+	}
 
 	checkBase(t, c, draugr, s, work, repo, filepath.Join(out, "results.sarif"))
 	scanWithInit(t, c, draugr, s, repo, anns)
