@@ -1,0 +1,174 @@
+# Builds the image of a published release with every scanner the recipe installs, and the image of the
+# source code it owes, on amd64 and arm64.
+#
+#   gh workflow run "Container image" -f tag=vX.Y.Z                  build and check, push nothing
+#   gh workflow run "Container image" -f tag=vX.Y.Z -f publish=true  push, sign and attest as well
+#
+# It is only ever dispatched, and pushes only when asked, because what it pushes holds other projects'
+# programs. vX.Y.Z is pushed once and never again. `rebuild` pushes vX.Y.Z-<date> instead, for the
+# security fixes of the base images between two releases. `latest` moves to either, when the release is
+# the newest. The source of each tag is at <tag>-source, and is pushed before the image it belongs to.
+name: Container image
+
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: The published release to build (vX.Y.Z).
+        required: true
+        type: string
+      rebuild:
+        description: Publish as vX.Y.Z-<date>, for a release whose image exists.
+        default: false
+        type: boolean
+      publish:
+        description: Push, sign and attest. Left off, the images are built and checked only.
+        default: false
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: container-image
+  cancel-in-progress: false
+
+env:
+  TAG: ${{ inputs.tag }}
+  IMAGE: ghcr.io/draugr-dev/draugr
+
+jobs:
+  name:
+    name: The tag to build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read # asks whether the tag exists, in a package that may not be public
+    outputs:
+      name: ${{ steps.name.outputs.name }}
+      latest: ${{ steps.name.outputs.latest }}
+    steps:
+      - name: Refuse a release that is not published, and a tag that exists
+        id: name
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          REBUILD: ${{ inputs.rebuild }}
+          PUBLISH: ${{ inputs.publish }}
+        run: |
+          set -euo pipefail
+          [[ "$TAG" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]] || { echo "::error::$TAG is not vX.Y.Z"; exit 1; }
+          [ "$(gh release view "$TAG" -R "$GITHUB_REPOSITORY" --json isDraft --jq .isDraft)" = false ] \
+            || { echo "::error::$TAG is not a published release"; exit 1; }
+          newest=$(gh release view -R "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          name="$TAG"
+          if [ "$REBUILD" = true ]; then name="$TAG-$(date -u +%Y%m%d)"; fi
+          if [ "$PUBLISH" = true ]; then
+            docker login ghcr.io -u "$ACTOR" --password-stdin <<<"$GH_TOKEN"
+            # Only the registry's own "not there" lets a push go on. Any other failure would read as a
+            # free tag, and the push would replace an image somebody has pinned.
+            if out=$(docker buildx imagetools inspect "$IMAGE:$name" 2>&1); then
+              echo "::error::$IMAGE:$name is published already; use rebuild for a dated tag"; exit 1
+            elif ! grep -qiE 'not found|manifest unknown|name unknown' <<<"$out"; then
+              echo "::error::could not tell whether $IMAGE:$name exists: $out"; exit 1
+            fi
+          fi
+          {
+            echo "name=$name"
+            if [ "$newest" = "$TAG" ]; then echo "latest=true"; else echo "latest=false"; fi
+          } >> "$GITHUB_OUTPUT"
+
+  build:
+    name: Build (${{ matrix.arch }})
+    needs: name
+    strategy:
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      packages: write # pushes this architecture's images, when publishing
+    env:
+      NAME: ${{ needs.name.outputs.name }}
+      ARCH: ${{ matrix.arch }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ inputs.tag }}
+          persist-credentials: false
+
+      # The second build reuses the first's layers, which is what makes the source that of the image.
+      - name: Build the image and its source
+        run: |
+          set -euo pipefail
+          build() {
+            docker build --target "$1" --build-arg DRAUGR_VERSION="$TAG" \
+              --build-arg SOURCE_IMAGE="$IMAGE:$NAME-source" -t "$2" contrib/docker
+          }
+          build distributed "$IMAGE:$NAME-$ARCH"
+          build sources "$IMAGE:$NAME-source-$ARCH"
+
+      - name: The image holds the release, its texts and the place of its source
+        run: |
+          set -euo pipefail
+          docker run --rm "$IMAGE:$NAME-$ARCH" version | tee /tmp/version
+          grep -qF "draugr ${TAG#v} " /tmp/version
+          docker run --rm --entrypoint cat "$IMAGE:$NAME-$ARCH" /usr/share/doc/draugr-image/SOURCE | tee /tmp/source
+          grep -qF "$IMAGE:$NAME-source" /tmp/source
+          ./contrib/docker/check-owners.sh "$IMAGE:$NAME-$ARCH"
+
+      - name: Push the source, then the image
+        if: inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+        run: |
+          set -euo pipefail
+          docker login ghcr.io -u "$ACTOR" --password-stdin <<<"$GH_TOKEN"
+          docker push "$IMAGE:$NAME-source-$ARCH"
+          docker push "$IMAGE:$NAME-$ARCH"
+
+  publish:
+    name: Publish
+    if: inputs.publish
+    needs: [name, build]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write # the tags that name both architectures, the signatures and the SBOMs
+      id-token: write # keyless cosign signing via GitHub OIDC
+    env:
+      NAME: ${{ needs.name.outputs.name }}
+      LATEST: ${{ needs.name.outputs.latest }}
+    steps:
+      - name: Install syft (SBOM generation)
+        uses: anchore/sbom-action/download-syft@dfcb83b97731532d72be422cbc51ee64adb6fd56 # v0.24.4
+        id: syft
+      - name: Install cosign (signing)
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Join the architectures, sign and attest
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ACTOR: ${{ github.actor }}
+          SYFT: ${{ steps.syft.outputs.cmd }}
+        run: |
+          set -euo pipefail
+          docker login ghcr.io -u "$ACTOR" --password-stdin <<<"$GH_TOKEN"
+          digest() { docker buildx imagetools inspect "$1" --format '{{.Manifest.Digest}}'; }
+          for name in "$NAME-source" "$NAME"; do
+            docker buildx imagetools create -t "$IMAGE:$name" "$IMAGE:$name-amd64" "$IMAGE:$name-arm64"
+            cosign sign --yes --recursive "$IMAGE@$(digest "$IMAGE:$name")"
+          done
+          for arch in amd64 arm64; do
+            one="$IMAGE@$(digest "$IMAGE:$NAME-$arch")"
+            "$SYFT" scan "registry:$one" --platform "linux/$arch" -o spdx-json=/tmp/sbom.json
+            cosign attest --yes --type spdxjson --predicate /tmp/sbom.json "$one"
+          done
+          # Last, so `latest` never names an image that is not signed.
+          if [ "$LATEST" = true ]; then
+            docker buildx imagetools create -t "$IMAGE:latest" "$IMAGE:$NAME"
+          fi
+          echo "Published \`$IMAGE:$NAME\` and its source at \`$IMAGE:$NAME-source\`." >> "$GITHUB_STEP_SUMMARY"

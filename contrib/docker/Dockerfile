@@ -12,6 +12,7 @@
 #
 # Build arguments:
 #   DRAUGR_VERSION  the release to build, such as v0.191.0 (default: the latest)
+#   SOURCE_IMAGE    for --target distributed, the image its source is published as
 #   EXTRA_TOOLS     more tools to install, such as "grype osv-scanner nuclei"
 
 # The Go toolchain: it builds Draugr, and govulncheck loads the scanned module's packages with it.
@@ -126,6 +127,15 @@ COPY --from=collected /licenses /licenses
 
 FROM image AS distributed
 COPY --from=collected /licenses /usr/share/doc/draugr-image
+# Where the source of this image is published, for whoever has only the image.
+ARG SOURCE_IMAGE=""
+USER 0
+RUN if [ -n "$SOURCE_IMAGE" ]; then \
+      echo "The source code of the programs in this image is in $SOURCE_IMAGE, under /source." \
+        > /usr/share/doc/draugr-image/SOURCE; \
+    fi
+USER 1000
+LABEL org.opencontainers.image.source="https://github.com/draugr-dev/draugr"
 
 
 FROM image
