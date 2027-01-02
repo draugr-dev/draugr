@@ -59,14 +59,23 @@ component would surprise anyone reading the command that produced the descriptor
 ## Merging, not overwriting
 
 A survey folds discovered components into the Saga already at `--output` instead of replacing
-it, and that is the default rather than a flag. It is what makes discovery repeatable: the
-classifications, exclusions and
-per-component overrides you added by hand are preserved, and whatever has appeared in the
-environment since the last run is added alongside them. Pass `--replace` when you do want to
-start again.
+it, and that is the default rather than a flag. It is what makes discovery repeatable: whatever has
+appeared in the environment since the last run is added, and the rest of the file stays as you wrote
+it, comments included. Where an addition has no line of its own, such as to a list written `[a, b]`,
+the file is reformatted and keeps its comments. Pass `--replace` when you do want to start again,
+which loses everything you added by hand.
 
-Without it, `survey` writes a fresh descriptor. Right for the first run, and a way to lose
-hand-written context on every one after that.
+**A repository already listed is left alone.** It counts as listed under any component, at any
+`revision`, and with or without `.git` at the end of its `url`, so a repository you renamed the
+component of or pinned to a release branch is not added a second time.
+
+**An included fragment stays in its own file.** When the descriptor has
+[`fragments:`](../reference/saga-schema.md#fragments), a survey reads them to know what is already
+described, and copies nothing from them. If it finds something new for a component a fragment
+declares, such as another image, the descriptor gets an entry with that component's name and the
+image alone. It writes no `exposure` there, because the descriptor's value wins over the fragment's.
+Where neither file sets one, it prints the exposure it would have proposed and the fragment to set it
+in.
 
 ## What `k8s-images` records beyond the image
 
