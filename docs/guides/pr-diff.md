@@ -459,6 +459,14 @@ The three templates gate a merge request on new findings with nothing to set up,
 by default. Scanning both sides by hand is where to start anywhere else. What to do about the second scan is
 the next section, because the answer is usually not the artifact.
 
+### Variables in the descriptor
+
+A descriptor may refer to the commit or the branch a job runs for, such as `${{ GITHUB_SHA }}`. The
+three templates give each scan the commit it reads in those variables, so the base's scan reads the
+base. A variable your pipeline sets itself, such as `IMAGE_TAG`, has one value for both scans. An image
+named by it is then the same image in both, and its findings read as already there. Scan that
+image in a job of its own with `config.gate.failOn`, or compare two reports you made with each tag.
+
 ### When the base has no descriptor
 
 The pull request that adds a repository's first descriptor has nothing at its base to scan. Given

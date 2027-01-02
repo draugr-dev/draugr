@@ -102,6 +102,8 @@ func actionDiffScript(t *testing.T) string {
 type diffRepo struct {
 	t                               *testing.T
 	root, dir, bin, tmp, log, scans string
+	// in is the folder of the repository the step runs in, its root when empty.
+	in string
 }
 
 func newDiffRepo(t *testing.T) *diffRepo {
@@ -167,7 +169,7 @@ func (r *diffRepo) run(base string, env ...string) (out, diffs string, ok bool) 
 	r.t.Helper()
 	// #nosec G204 -- the Action's own checked-in script, run as GitHub runs it
 	cmd := exec.Command("bash", "-c", actionDiffScript(r.t))
-	cmd.Dir = r.dir
+	cmd.Dir = filepath.Join(r.dir, r.in)
 	cmd.Env = append(os.Environ(),
 		"PATH="+r.bin+string(os.PathListSeparator)+os.Getenv("PATH"),
 		"STUB_LOG="+r.log, "STUB_SCANS="+r.scans, "BASE_SHA="+base, "PR_HEAD_SHA=", "RUNNER_TEMP="+r.tmp,

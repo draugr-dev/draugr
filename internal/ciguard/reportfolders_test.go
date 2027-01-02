@@ -79,6 +79,55 @@ func TestTheActionComparesOnlyTheReportsItsScansWrote(t *testing.T) {
 	}
 }
 
+// However the two inputs are written, each folder on the way to the reports is asked about, and a link
+// an earlier step of the job made is followed.
+func TestTheActionAsksAboutEveryFolderOnTheWayToTheReports(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		link, work, output string
+		untracked, ok      bool
+	}{
+		"a relative working directory":                {link: "svc/out", work: "svc", output: "out"},
+		"an absolute working directory":               {link: "svc/out", work: "$REPO/svc", output: "out"},
+		"an absolute output beside the working one":   {link: "reports", work: "svc", output: "$REPO/reports"},
+		"a working directory that is a link":          {link: "other", work: "other", output: "out"},
+		"a link an earlier step made":                 {link: "svc/out", work: "svc", output: "out", untracked: true, ok: true},
+		"no link, from an absolute working directory": {work: "$REPO/svc", output: "out", ok: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newDiffRepo(t)
+			tree := func() {
+				r.commit(nil)
+				r.committed("svc/draugr.saga.yaml", "project: x\n", "")
+			}
+			tree()
+			base := r.git("rev-parse", "HEAD")
+			elsewhere := filepath.Join(r.root, "elsewhere")
+			if err := os.MkdirAll(elsewhere, 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if tc.untracked {
+				if err := os.Symlink(elsewhere, filepath.Join(r.dir, tc.link)); err != nil {
+					t.Fatal(err)
+				}
+			} else if tc.link != "" {
+				target := elsewhere
+				if tc.link == "other" {
+					target = "svc"
+				}
+				r.committed(tc.link, "", target)
+			}
+			expand := func(s string) string { return strings.ReplaceAll(s, "$REPO", r.dir) }
+			r.in = strings.TrimPrefix(expand(tc.work), r.dir+"/")
+			out, _, ok := r.run(base, "INPUT_WORKING_DIRECTORY="+expand(tc.work), "INPUT_OUTPUT="+expand(tc.output))
+			if ok != tc.ok || !tc.ok && !strings.Contains(out, "is a link this repository commits") {
+				t.Errorf("succeeded = %v, want %v:\n%s", ok, tc.ok, out)
+			}
+		})
+	}
+}
+
 // The reports a later step uploads are in the folder the output input names, where a file the
 // checkout holds as a link is replaced rather than written through.
 func TestTheActionCopiesTheHeadsReportsToTheOutputFolder(t *testing.T) {
@@ -146,7 +195,7 @@ func TestTheGitLabJobKeepsTheReportsOfAScanThatStopsIt(t *testing.T) {
 	}
 }
 
-// Each scan is told the commit and the branch it reads, which a descriptor may refer to.
+// Each scan is told the commit it reads, which a descriptor may refer to.
 func TestEachScanIsGivenItsOwnCommit(t *testing.T) {
 	t.Parallel()
 	for name, run := range map[string]func(r *diffRepo, base string, env ...string) bool{
@@ -165,14 +214,14 @@ func TestEachScanIsGivenItsOwnCommit(t *testing.T) {
 			base := r.commit([]string{"draugr.saga.yaml"})
 			head := r.commit([]string{"draugr.saga.yaml", "added"})
 			log := filepath.Join(r.root, "env.log")
-			if !run(r, base, "STUB_SCAN_ENV="+log, "GITHUB_SHA="+head, "GITHUB_REF_NAME=1/merge", "GITHUB_BASE_REF=main",
-				"CI_COMMIT_SHA="+head, "CI_COMMIT_REF_NAME=topic", "CI_MERGE_REQUEST_TARGET_BRANCH_NAME=main") {
+			if !run(r, base, "STUB_SCAN_ENV="+log, "GITHUB_SHA="+head, "GITHUB_REF_NAME=1/merge",
+				"CI_COMMIT_SHA="+head, "CI_COMMIT_REF_NAME=topic") {
 				t.Fatal("the step failed")
 			}
 			b, _ := os.ReadFile(log) // #nosec G304 -- written by the stub under t.TempDir()
-			want := head + " " + head + " 1/merge " + head + " topic\n" + base + " " + base + " main " + head + " topic\n"
+			want := head + " " + head + " 1/merge " + head + " topic\n" + base + " " + base + " " + base + " " + head + " topic\n"
 			if name == "GitLab" {
-				want = head + " " + head + " 1/merge " + head + " topic\n" + base + " " + head + " 1/merge " + base + " main\n"
+				want = head + " " + head + " 1/merge " + head + " topic\n" + base + " " + head + " 1/merge " + base + " " + base + "\n"
 			}
 			if string(b) != want {
 				t.Errorf("the scans were given\n%swant\n%s", b, want)
@@ -186,7 +235,7 @@ func TestTheAzureTemplateGivesTheBaseScanItsOwnCommit(t *testing.T) {
 	t.Parallel()
 	script := azureScript(t, "Gate on new findings", map[string]string{"Pipeline.Workspace": "ws"})
 	base := regexp.MustCompile(`base_commit=\$\(git rev-parse HEAD\)\s+BUILD_SOURCEVERSION="\$base_commit" ` +
-		`BUILD_SOURCEBRANCHNAME="\$\{SYSTEM_PULLREQUEST_TARGETBRANCH##\*/\}"[\s\\]+draugr scan [^\n]*draugr-base"`)
+		`BUILD_SOURCEBRANCHNAME="\$base_commit"[\s\\]+draugr scan [^\n]*draugr-base"`)
 	if !base.MatchString(script) {
 		t.Error("the base scan is not given the base's own commit and branch")
 	}

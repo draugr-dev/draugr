@@ -556,16 +556,16 @@ runs:
         head_out="${RUNNER_TEMP}/draugr-head"
         rm -rf -- "$base_out" "$head_out"
         # The head's reports are then copied to `output`, where the `sarif` and `report` step outputs
-        # point and a later step uploads from. A link on the way there is refused unless git says the
-        # repository does not hold it, since the pull request would otherwise choose where the copies
-        # land. Asked without regard to case, because a macOS or Windows disk opens `reports` through a
-        # committed `Reports`, and every folder of the path is asked about, working-directory's included.
+        # point and a later step uploads from. A link on the way there is refused unless git lists it as
+        # untracked, since the pull request would otherwise choose where the copies land. Proof that it
+        # is untracked, rather than a search for it among the committed files: a macOS or Windows disk
+        # opens one name through a link committed under another spelling, which a search misses. Every
+        # folder of the path is asked about, working-directory's included.
         out_dir="${INPUT_OUTPUT:-draugr-out}"
         workspace="${GITHUB_WORKSPACE:-$PWD}"
-        case "$out_dir" in
-          /* | [A-Za-z]:*) out_path="$out_dir" ;;
-          *) out_path="${workspace}/${INPUT_WORKING_DIRECTORY:-.}/${out_dir}" ;;
-        esac
+        work_path="${INPUT_WORKING_DIRECTORY:-.}"
+        case "$work_path" in /* | [A-Za-z]:*) ;; *) work_path="${workspace}/${work_path}" ;; esac
+        case "$out_dir" in /* | [A-Za-z]:*) out_path="$out_dir" ;; *) out_path="${work_path}/${out_dir}" ;; esac
         if command -v cygpath >/dev/null 2>&1; then
           out_path=$(cygpath -u "$out_path")
           workspace=$(cygpath -u "$workspace")
@@ -577,14 +577,15 @@ runs:
           parent="${at:-/}"
           at="${at}/${part}"
           [ -L "$at" ] || continue
-          held=""
-          if tracked=$(git -C "$parent" ls-files -- ":(icase,literal)${part}" 2>/dev/null); then
-            held="$tracked"
+          if untracked=$(git -C "$parent" ls-files --others -- ":(literal)${part}" 2>/dev/null); then
+            [ -n "$untracked" ] && continue
+            refuse=1
           else
-            # Git could not say. Above the workspace a link is the runner's own.
-            case "$at" in "$workspace"/*) held="$at" ;; esac
+            # Git could not say. Outside the workspace a link is the runner's own.
+            refuse=""
+            case "$at" in "$workspace"/*) refuse=1 ;; esac
           fi
-          if [ -n "$held" ]; then
+          if [ -n "$refuse" ]; then
             echo "::error::${at} is a link this repository commits, or git could not say that it does not, so reports are not written through it. Name another folder in the output input, or remove the link."
             exit 1
           fi
@@ -704,11 +705,12 @@ runs:
             echo "::warning::This Draugr release refuses the base commit's ${saga}, so the base is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the base's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
             cp "$saga" "$worktree/$wd/$saga"
           fi
-          # A descriptor may name the commit or the branch the job runs for, and each scan is given its
-          # own, so the base's describes the base.
+          # A descriptor may name the commit or the branch the job runs for, and each scan is given the
+          # commit it reads, so the base's describes the base. The commit for the branch too: the base's
+          # branch may have no local copy, or have moved on.
           rm -rf -- "$base_out"
-          ( cd "$worktree/$wd" && GITHUB_SHA="$base_sha" GITHUB_REF="refs/heads/${GITHUB_BASE_REF:-$base_sha}" \
-              GITHUB_REF_NAME="${GITHUB_BASE_REF:-$base_sha}" draugr scan "$saga" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
+          ( cd "$worktree/$wd" && GITHUB_SHA="$base_sha" GITHUB_REF="$base_sha" GITHUB_REF_NAME="$base_sha" \
+              draugr scan "$saga" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
         fi
         git worktree remove --force "$worktree" 2>/dev/null || true
 

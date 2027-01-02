@@ -185,9 +185,10 @@ draugr:
           echo "This Draugr release refuses the merge base's ${DRAUGR_SAGA}, so the merge base is scanned with this merge request's copy, whose config.gate.failOnNew then stands for the merge base's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
           cp "${DRAUGR_SAGA}" "${DRAUGR_BASE_WORKTREE}/${DRAUGR_SAGA}"
         fi
-        # A descriptor may name the commit or the branch the job runs for, and each scan is given its own.
+        # A descriptor may name the commit or the branch the job runs for, and each scan is given the
+        # commit it reads.
         ( cd "${DRAUGR_BASE_WORKTREE}" && CI_COMMIT_SHA="${base}" \
-            CI_COMMIT_REF_NAME="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-$base}" draugr scan "${DRAUGR_SAGA}" \
+            CI_COMMIT_REF_NAME="${base}" draugr scan "${DRAUGR_SAGA}" \
             -o "${reports_dir}/base" --no-publish --no-gate "${cache[@]}" )
       fi
 

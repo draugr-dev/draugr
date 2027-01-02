@@ -17,9 +17,10 @@ import (
 // a repository commits, since whoever wrote the repository chose where that leads. A link the operator
 // made is not in a commit, and is followed.
 //
-// Each folder of the whole path is asked about, in the repository that holds it, and without regard to
-// case: a disk that ignores case opens reports through a committed Reports, and git's own lookup does
-// not. Where git cannot answer for a link inside a repository, the link is refused.
+// Each folder of the whole path is asked about, in the repository that holds it, and a link is followed
+// only where git lists it as untracked. Looking for it among the committed files would miss one
+// committed under another spelling, which a disk that ignores case opens. Where git cannot answer for a
+// link inside a repository, the link is refused.
 func MakeOutputDir(ctx context.Context, dir string) error {
 	abs, err := filepath.Abs(dir)
 	if err != nil {
@@ -32,8 +33,8 @@ func MakeOutputDir(ctx context.Context, dir string) error {
 		if info, err := os.Lstat(at); err != nil || info.Mode()&os.ModeSymlink == 0 {
 			continue
 		}
-		out, err := exec.CommandContext(ctx, "git", "-C", parent, "ls-files", "--", ":(icase,literal)"+part).Output() // #nosec G204 -- a path the operator named
-		if len(out) > 0 || (err != nil && insideRepository(ctx, parent)) {
+		out, err := exec.CommandContext(ctx, "git", "-C", parent, "ls-files", "--others", "--", ":(literal)"+part).Output() // #nosec G204 -- a path the operator named
+		if (err == nil && len(out) == 0) || (err != nil && insideRepository(ctx, parent)) {
 			return fmt.Errorf("%s is a link this repository commits, or git could not say that it does not, so reports are not written through it: name another folder", at)
 		}
 	}
@@ -46,7 +47,7 @@ func MakeOutputDir(ctx context.Context, dir string) error {
 // files, and one that does not exist yet holds none.
 //
 // The folder is judged where its links lead, so a link to a committed folder is that folder, and
-// without regard to case, as MakeOutputDir asks. The files that only keep an empty folder in a
+// without regard to case, since a disk may open it under another spelling. The files that only keep an empty folder in a
 // repository are no result, and are let through.
 func RefuseCommitted(ctx context.Context, dir string) error {
 	at, err := filepath.EvalSymlinks(dir)
