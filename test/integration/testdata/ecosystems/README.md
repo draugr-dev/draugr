@@ -11,7 +11,7 @@ exact and change only when Draugr or a pinned tool does.
 | `repo/` | the repository to scan, copied and committed at test time |
 | `draugr.saga.yaml` | the descriptor the scan runs with |
 | `expected.yaml` | what `draugr init` proposes, the secrets to generate, and every finding |
-| `golden/` | `results.sarif` and `report.json`, normalized, written by `-update-sealed` |
+| `golden/` | `results.sarif` and `report.json`, normalized, written by `-update-sealed`, which leaves them alone when the scan's errors are not the ones `expected.yaml` lists |
 | `workdir/` | files copied beside the descriptor, for options that name a path relative to it |
 | `live.yaml` | the packages and files each scanner reports against the real databases, written by `-update-live` |
 | `base/` | `results.sarif` from a scan of the scenario by an earlier release, written by `-write-sealed-base` |
