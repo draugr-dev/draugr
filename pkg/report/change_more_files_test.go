@@ -2,6 +2,7 @@ package report_test
 
 import (
 	"fmt"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -87,7 +88,11 @@ func TestAReportNamesTheFilesAKnownFlawWasAddedTo(t *testing.T) {
 	}
 
 	page := renderAs(t, "html", d)
-	key := "jquery 1.0.0|api|package-lock.json|docs/package-lock.json"
+	m := regexp.MustCompile(`data-more="([0-9a-f]{16})" data-title="jquery 1.0.0 in`).FindStringSubmatch(page)
+	if m == nil {
+		t.Fatal("jquery's count does not lead to its findings")
+	}
+	key := m[1]
 	for _, want := range []string{
 		`<h3 class="sub-h">Known flaws in more files</h3>`,
 		`<td>jquery 1.0.0</td><td>api</td><td>package-lock.json</td><td>docs/package-lock.json</td><td><a class="chg-go" href="#findings-h" data-state="more" data-more="` + key + `"`,
@@ -136,5 +141,51 @@ func TestAReportWithNoAddedFilesHasNoSection(t *testing.T) {
 		if strings.Contains(renderAs(t, format, d), "Known flaws in more files") {
 			t.Errorf("the %s report has the section with nothing in it", format)
 		}
+	}
+}
+
+// A package can be in hundreds of files, and a change can touch hundreds of packages. The listing
+// stays one size either way: rows past the cut are counted, and so are files past the first three.
+func TestTheAddedFilesListingStaysOneSizeOnALargeChange(t *testing.T) {
+	lockfiles := func(n int) []string {
+		out := make([]string, n)
+		for i := range out {
+			out[i] = fmt.Sprintf("services/team-%03d/package-lock.json", i)
+		}
+		return out
+	}
+	render := func(packages, files int) (md, section, page string) {
+		var base, head []sarif.Result
+		fs := lockfiles(files)
+		for p := range packages {
+			rule, name := fmt.Sprintf("CVE-%04d", p), fmt.Sprintf("pkg%04d", p)
+			base = append(base, inFiles(rule, "api", name, "P2", fs[:files/2]...)...)
+			head = append(head, inFiles(rule, "api", name, "P2", fs...)...)
+		}
+		d := moreFilesData(base, head)
+		page = renderAs(t, "html", d)
+		_, section, _ = strings.Cut(page, ">Known flaws in more files</h3>")
+		section, _, _ = strings.Cut(section, "<h3")
+		_, md, _ = strings.Cut(renderAs(t, "markdown", d), "**Known flaws in more files**")
+		md, _, _ = strings.Cut(md, "_Everything below")
+		return md, section, page
+	}
+	smallMD, smallHTML, _ := render(10, 20)
+	largeMD, largeHTML, page := render(300, 120)
+	// The counts gain a digit or two. Nothing else may differ.
+	if len(largeMD) > len(smallMD)+50 || len(largeHTML) > len(smallHTML)+50 {
+		t.Errorf("the listing grew with the change: markdown %d to %d bytes, HTML %d to %d",
+			len(smallMD), len(largeMD), len(smallHTML), len(largeHTML))
+	}
+	files := "services/team-060/package-lock.json, services/team-061/package-lock.json, services/team-062/package-lock.json +57"
+	inHTML := strings.ReplaceAll(files, "+", "&#43;")
+	if !strings.Contains(largeMD, "| "+files+" |") || !strings.Contains(largeHTML, "<td>"+inHTML+"</td>") {
+		t.Errorf("a row does not name three files and count the rest:\n%s", largeMD)
+	}
+	if !strings.Contains(largeMD, "295 more rows") || !strings.Contains(largeHTML, "All 300 findings in more files") {
+		t.Error("the rows past the cut are not counted")
+	}
+	if !strings.Contains(page, "added in "+inHTML+", already in services/team-000/package-lock.json") {
+		t.Error("a finding's own row does not count the files past three")
 	}
 }

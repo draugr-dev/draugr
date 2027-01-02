@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -1242,6 +1243,40 @@ func TestDiffNamesTheFileAKnownFlawWasAddedTo(t *testing.T) {
 			!slices.Equal(m.AddedFiles, []string{app}) || !slices.Equal(m.BaseFiles, []string{docs}) {
 			t.Errorf("limit %d: the finding and its files did not come back: %+v", limit, m)
 		}
+	}
+}
+
+// A package can be in hundreds of lockfiles, and an answer that named them all would fill the
+// assistant's context. Each list stops at the limit, and its count says how many there are.
+func TestDiffCutsTheFilesOfAFlawAtTheLimit(t *testing.T) {
+	in := func(file string) sarif.Result {
+		return sarif.Result{RuleID: "CVE-1", Tool: "trivy", Level: sarif.LevelError, Component: "web", Priority: "P2",
+			Repository: "repo", Location: sarif.Location{URI: file}, Package: &sarif.Package{Name: "jquery", Version: "3.4.1"}}
+	}
+	held := func(n int) []sarif.Result {
+		out := []sarif.Result{in("team-000/package-lock.json")}
+		out[0].Correlation = &sarif.Correlation{}
+		for i := 1; i < n; i++ {
+			c := in(fmt.Sprintf("team-%03d/package-lock.json", i))
+			c.Correlation = &sarif.Correlation{CountedUnder: "trivy"}
+			out[0].Correlation.AlsoFoundBy = append(out[0].Correlation.AlsoFoundBy,
+				sarif.Observation{Tool: "trivy", RuleID: "CVE-1", Location: c.Location.URI})
+			out = append(out, c)
+		}
+		return out
+	}
+	_, out, err := DiffReportsTool(context.Background(), nil, DiffInput{Limit: 5,
+		BasePath: writeSARIF(t, sarif.Report{Results: held(100)}), HeadPath: writeSARIF(t, sarif.Report{Results: held(300)})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.InMoreFiles) != 1 {
+		t.Fatalf("want the one flaw, got %+v", out.InMoreFiles)
+	}
+	m := out.InMoreFiles[0]
+	if len(m.AddedFiles) != 5 || m.AddedFilesCount != 200 || len(m.BaseFiles) != 5 || m.BaseFilesCount != 100 {
+		t.Errorf("want 5 of 200 added files and 5 of 100 base files, got %d of %d and %d of %d",
+			len(m.AddedFiles), m.AddedFilesCount, len(m.BaseFiles), m.BaseFilesCount)
 	}
 }
 

@@ -1426,8 +1426,11 @@ type DiffOutput struct {
 // InMoreFiles is a flaw the base already counted that the change put in another file.
 type InMoreFiles struct {
 	Finding    Finding  `json:"finding"`
-	AddedFiles []string `json:"addedFiles" jsonschema:"the files only the head scan has it in"`
-	BaseFiles  []string `json:"baseFiles" jsonschema:"every file the base scan had it in"`
+	AddedFiles []string `json:"addedFiles" jsonschema:"the files only the head scan has it in, at most limit of them"`
+	BaseFiles  []string `json:"baseFiles" jsonschema:"the files the base scan had it in, at most limit of them"`
+	// The counts are of every file, since a list cut at the limit reads as the whole of it.
+	AddedFilesCount int `json:"addedFilesCount" jsonschema:"how many files only the head scan has it in"`
+	BaseFilesCount  int `json:"baseFilesCount" jsonschema:"how many files the base scan had it in"`
 }
 
 // DiffReportsTool compares two scans and reports what the change introduced.
@@ -1496,7 +1499,9 @@ func DiffReportsTool(ctx context.Context, _ *mcp.CallToolRequest, in DiffInput) 
 	}
 	for _, m := range res.InMoreFiles[:min(limit, len(res.InMoreFiles))] {
 		out.InMoreFiles = append(out.InMoreFiles, InMoreFiles{
-			Finding: findingFrom(rules, m.Result), AddedFiles: m.Added, BaseFiles: m.Base})
+			Finding:    findingFrom(rules, m.Result),
+			AddedFiles: m.Added[:min(limit, len(m.Added))], BaseFiles: m.Base[:min(limit, len(m.Base))],
+			AddedFilesCount: len(m.Added), BaseFilesCount: len(m.Base)})
 	}
 	if res.Gate.Stated() || failure != nil {
 		fails := failure != nil

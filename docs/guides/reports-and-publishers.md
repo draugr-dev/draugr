@@ -927,7 +927,8 @@ change asks for, with a link to all of them in What to do, and the controls and 
 touched, each cell a way to its findings. A [known flaw the change adds to another
 file](pr-diff.md#known-flaws-in-more-files) is not new where it ranks no higher there, so the tab
 lists those apart. Each package has a row with the files it was added in, the files that already had
-it, and its findings. In Findings, each of them names the same files. The tab also says when a caveat fails the run as well.
+it, and its findings. In Findings, each of them names the same files. The tab shows five such rows and
+three files in a cell, and counts the rest. It also says when a caveat fails the run as well.
 
 Every other count in the report, the header's bands, Controls and Components included, is of the
 whole run, as on any report. In Findings, the new findings come first and then the unaccepted ones,

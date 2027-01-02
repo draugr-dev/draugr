@@ -1,6 +1,8 @@
 package report
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"fmt"
 	"io"
 	"slices"
@@ -217,10 +219,25 @@ type moreFilesRow struct {
 // moreFilesTitle heads the flaws the change put in another file.
 const moreFilesTitle = "Known flaws in more files"
 
+// filesNamed is how many files a row names before it counts the rest, so a row stays one size however
+// many files hold the package. `draugr diff --format json` lists every one.
+const filesNamed = 3
+
+// FileList is files as one cell, "a, b, c +2".
+func FileList(files []string) string {
+	if len(files) <= filesNamed {
+		return strings.Join(files, ", ")
+	}
+	return fmt.Sprintf("%s +%d", strings.Join(files[:filesNamed], ", "), len(files)-filesNamed)
+}
+
 // moreFilesKey is the same for the findings one row counts: one package, in one component, in the
-// same files. A flaw with no package stands under its rule.
+// same files. A flaw with no package stands under its rule. It is a digest, because every finding in
+// the page carries it and the files it stands for can be many.
 func moreFilesKey(m MoreFiles) string {
-	return strings.Join([]string{moreFilesName(m), m.Component, strings.Join(m.Added, ","), strings.Join(m.Base, ",")}, "|")
+	sum := sha256.Sum256([]byte(strings.Join([]string{moreFilesName(m), m.Component,
+		strings.Join(m.Added, "\x00"), strings.Join(m.Base, "\x00")}, "\x01")))
+	return hex.EncodeToString(sum[:8])
 }
 
 func moreFilesName(m MoreFiles) string {
@@ -251,7 +268,7 @@ func moreFilesViewOf(ms []MoreFiles, cells func([]sarif.Result) []htmlChip) more
 	for _, m := range order {
 		k := moreFilesKey(m)
 		v.Rows = append(v.Rows, moreFilesRow{Key: k, Name: moreFilesName(m), Component: dash(m.Component),
-			Added: strings.Join(m.Added, ", "), Base: strings.Join(m.Base, ", "), N: len(byKey[k]), Bands: cells(byKey[k])})
+			Added: FileList(m.Added), Base: FileList(m.Base), N: len(byKey[k]), Bands: cells(byKey[k])})
 	}
 	return v
 }
@@ -259,11 +276,11 @@ func moreFilesViewOf(ms []MoreFiles, cells func([]sarif.Result) []htmlChip) more
 // addedIn is the files as a finding's own row says them. The row already names the file the finding is
 // listed under, so where that is the one file the change put it in, the row says "here".
 func addedIn(m MoreFiles) string {
-	where := "in " + strings.Join(m.Added, ", ")
+	where := "in " + FileList(m.Added)
 	if len(m.Added) == 1 && m.Added[0] == m.Location.URI {
 		where = "here"
 	}
-	return "added " + where + ", already in " + strings.Join(m.Base, ", ")
+	return "added " + where + ", already in " + FileList(m.Base)
 }
 
 // changeRow is one control or component the change touched, with a cell for each of Cols.

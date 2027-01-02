@@ -379,8 +379,8 @@ in `notComparedCount`, not among the fixed.
 A change can also add a package with a known flaw to one more file. Where that copy ranks no higher
 than the ones the base had, it is not new and the gate does not read it, so it comes back in
 `inMoreFiles`, with the files the change added it to in `addedFiles` and the ones that already had it
-in `baseFiles`. `inMoreFilesCount` counts every one,
-and `limit` caps how many each list returns.
+in `baseFiles`. `limit` caps how many each list returns, the files of one finding included.
+`inMoreFilesCount` counts every such finding, and `addedFilesCount` and `baseFilesCount` every file.
 
 The tool reads no descriptor, so pass the threshold CI uses. A gate or a
 [`failOnCaveats`](../reference/saga-schema.md#configgate) that only the change's descriptor sets is
