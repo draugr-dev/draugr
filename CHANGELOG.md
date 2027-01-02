@@ -20,19 +20,21 @@ _Nothing yet._
 
 ### Changed
 
-- **Semgrep leaves fewer files unfinished on 2, 8 or 16 CPUs.** A Semgrep run on its own now uses half of them. On one machine, scans of two services took 21% to 54% less time, and a small project saw no real difference. A scan can list a finding Semgrep missed before, so a gate can see one more.
+- **Semgrep leaves fewer files unfinished on 2, 8 or 16 CPUs.** When only one Semgrep job is running, it now uses half of them. On one machine, scans of two services took 21% to 54% less time, and a small project saw no real difference. A scan can report findings missed before, so a passing gate can now fail.
 
-- **The image you build from the Docker recipe holds 131 Debian packages instead of 490.** npm was there only to install retire.js, and is now removed in the step that does it. Build it again to get the smaller image.
+- **The image you build from the Docker recipe holds 131 Debian packages instead of 490.** The recipe now removes npm after using it to install retire.js. Build the image again to get it.
+
+- **A scan refuses a cache folder that holds committed files.** Keep the folder out of the repository. A `.gitkeep` or `.gitignore` in it is accepted.
 
 ### Fixed
 
-- **A broken template in the descriptor is found before the scan.** `draugr doctor` checks each template `config.publishers` renders, and `draugr scan` refuses a missing or broken one before any scanner runs. A scan that fails its gate and its template now names both.
+- **A missing or unparsable publisher template is found before the scan.** `draugr doctor` checks each template in `config.publishers`, and `draugr scan` stops before any scanner runs. When the gate fails and a template also fails to render, the error names both.
 
 ### Security
 
-- **A folder a pull request commits can no longer be read by git as a repository of its own.** There it ran commands on the runner, or chose the commit scanned. Affected: up to 0.213.0, where `working-directory` in the GitHub Action or a repository `url` names a subfolder. Look for pull requests that added a `HEAD` file below the root.
+- **Draugr now refuses a committed folder that git treats as a repository.** Scanning one could run a pull request's commands, or change the commit scanned. Affected: up to 0.213.0, scanning a subfolder (`working-directory`, repository `url`). Update pinned Actions and `version`. Check all pull requests for an added `HEAD` file below the root; if CI scanned one, rotate that job's secrets.
 
-- **The gate on new findings no longer reads reports or cached results a pull request commits.** Affected: up to 0.213.0, in the GitHub Action, the GitLab template, and scans whose cache folder is in the repository. Update pinned Actions and templates, then scan `main` again. A head scan that writes no report now fails the Action.
+- **Reports and cached results that a pull request commits are no longer trusted.** Affected: up to 0.213.0, in the Action, the GitLab template and any cache folder inside the repository. Check pull requests for files in `draugr-out`, `draugr-base-out` or the cache. Update pinned Actions, templates and `version`, then rescan `main`. A head scan without a report now fails the Action.
 
 ## [0.213.0] - 2027-01-02
 
