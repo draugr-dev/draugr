@@ -76,6 +76,9 @@ type Resolved struct {
 	// then by field: exposure, criticality, builtBy, or labels.<key>. A file is named as Source.String
 	// renders it. A field no file set is absent.
 	Origins map[string]map[string]string
+	// Declared names the first fragment that declares each component a fragment does, keyed by
+	// component name, whether or not the descriptor lists it as well.
+	Declared map[string]string
 }
 
 // Fetcher materializes a remote fragment reference as a local directory.
@@ -103,6 +106,8 @@ type resolver struct {
 	sources []Source
 	// origins is Resolved.Origins, filled as each file is merged.
 	origins map[string]map[string]string
+	// declared is Resolved.Declared, filled as each fragment is merged.
+	declared map[string]string
 }
 
 // record attributes the classification fields each component took from one file.
@@ -133,7 +138,7 @@ func ResolveFile(path string, fetcher Fetcher) (*Resolved, error) {
 	if err != nil {
 		return nil, err
 	}
-	r := &resolver{fetcher: fetcher, seen: map[string]bool{}, origins: map[string]map[string]string{}}
+	r := &resolver{fetcher: fetcher, seen: map[string]bool{}, origins: map[string]map[string]string{}, declared: map[string]string{}}
 	abs, err := filepath.Abs(path)
 	if err != nil {
 		abs = path
@@ -152,7 +157,7 @@ func ResolveFile(path string, fetcher Fetcher) (*Resolved, error) {
 	if err := model.Validate(); err != nil {
 		return nil, err
 	}
-	return &Resolved{Model: model, Sources: r.sources, Origins: r.origins}, nil
+	return &Resolved{Model: model, Sources: r.sources, Origins: r.origins, Declared: r.declared}, nil
 }
 
 // checkout is the fetched repository a fragment was read from: where it is on disk, and the source
@@ -293,6 +298,11 @@ func (r *resolver) mergeFrom(model *Model, ref FragmentRef, dir string, from che
 		}
 		frag.Source = named.String()
 		r.record(merge(model, frag), frag.Source)
+		for _, c := range frag.Components {
+			if _, ok := r.declared[c.Name]; !ok {
+				r.declared[c.Name] = frag.Source
+			}
+		}
 
 		r.stack = append(r.stack, named.String())
 		err = r.apply(model, frag.Fragments, filepath.Dir(full), from, depth+1)

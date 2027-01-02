@@ -69,7 +69,7 @@ func declaredImages(opts surveyOptions) ([]string, error) {
 		return nil, fmt.Errorf("--output must name a descriptor that already exists: " +
 			"this reads the images it declares, and there is nothing to read in a new one")
 	}
-	model, err := baseModel(opts)
+	model, _, err := baseModel(opts)
 	if err != nil {
 		return nil, err
 	}

@@ -928,3 +928,158 @@ func TestSurveyFragmentRefusesReleaseFlags(t *testing.T) {
 		}
 	}
 }
+
+// surveyInto runs a survey finding frag into the descriptor at path.
+func surveyInto(t *testing.T, opts surveyOptions, frag saga.Fragment) {
+	t.Helper()
+	reg := surveyor.NewRegistry()
+	reg.Register(foundSurveyor{frag})
+	if err := runSurvey(context.Background(), opts, []surveyor.Request{{Surveyor: "found"}}, reg, io.Discard); err != nil {
+		t.Fatal(err)
+	}
+}
+
+type foundSurveyor struct{ frag saga.Fragment }
+
+func (foundSurveyor) Info() plugin.SurveyorInfo { return plugin.SurveyorInfo{Name: "found"} }
+func (s foundSurveyor) Survey(context.Context, plugin.SurveyScope) (saga.Fragment, error) {
+	return s.frag, nil
+}
+
+func writeIn(t *testing.T, dir, name, body string) string {
+	t.Helper()
+	path := filepath.Join(dir, name)
+	if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+func readBack(t *testing.T, path string) string {
+	t.Helper()
+	data, err := os.ReadFile(path) // #nosec G304 -- test reads a temp file
+	if err != nil {
+		t.Fatal(err)
+	}
+	return string(data)
+}
+
+// A fragment's owner decides how its component is classified, before a survey and after one. The value
+// is read the way somebody checks it, from `validate --resolved`.
+func TestAFragmentChangedAfterASurveyIsWhatTheScanReads(t *testing.T) {
+	for name, tc := range map[string]struct{ before string }{
+		"classified":   {"    exposure: internal\n    criticality: supporting\n"},
+		"unclassified": {""},
+	} {
+		t.Run(name, func(t *testing.T) {
+			dir := t.TempDir()
+			const head, tail = "components:\n  - name: app\n", "    repositories:\n      - url: https://git.example/acme/app.git\n"
+			writeIn(t, dir, "team.saga-fragment.yaml", head+tc.before+tail)
+			out := writeIn(t, dir, "draugr.saga.yaml", "project: inc\nfragments:\n  - path: team.saga-fragment.yaml # theirs\n")
+			for range 2 { // a second survey meets the entry the first one wrote
+				surveyInto(t, surveyOptions{output: out}, saga.Fragment{Components: []saga.Component{
+					{Name: "app", Exposure: "internal", Repositories: []saga.Repository{{URL: "https://git.example/acme/app", Revision: "main"}},
+						Images: []saga.Image{{Image: "reg.example/app:1"}}},
+					{Name: "found", Repositories: []saga.Repository{{URL: "https://git.example/acme/found.git", Revision: "main"}}},
+				}})
+			}
+			got := readBack(t, out)
+			if strings.Contains(got, "exposure") || strings.Contains(got, "acme/app") || !strings.Contains(got, "# theirs") ||
+				!strings.Contains(got, "reg.example/app:1") || !strings.Contains(got, "acme/found.git") {
+				t.Errorf("the descriptor should hold what the survey added and nothing of the fragment's:\n%s", got)
+			}
+
+			writeIn(t, dir, "team.saga-fragment.yaml", head+"    exposure: public\n    criticality: critical\n"+tail)
+			cmd := newValidateCommand()
+			var buf bytes.Buffer
+			cmd.SetOut(&buf)
+			cmd.SetArgs([]string{"--resolved", out})
+			if err := cmd.Execute(); err != nil {
+				t.Fatal(err)
+			}
+			for _, want := range []string{"exposure: public # from ", "criticality: critical # from "} {
+				if !strings.Contains(buf.String(), want) {
+					t.Errorf("missing %q in:\n%s", want, buf.String())
+				}
+			}
+		})
+	}
+}
+
+// What is left out is said, with the file that decides it.
+func TestAnExposureAFragmentDecidesIsReportedNotWritten(t *testing.T) {
+	found := saga.Fragment{Components: []saga.Component{{Name: "app", Exposure: "public"}, {Name: "set", Exposure: "public"}, {Name: "ours", Exposure: "public"}}}
+	kept, notes := withoutProposals(found, []saga.Component{{Name: "app"}, {Name: "set", Exposure: "internal"}},
+		map[string]string{"app": "team.yaml", "set": "team.yaml"})
+	if len(notes) != 1 || !strings.Contains(notes[0], "app") || !strings.Contains(notes[0], "team.yaml") || !strings.Contains(notes[0], "public") {
+		t.Errorf("notes = %q", notes)
+	}
+	if kept.Components[0].Exposure != "" || kept.Components[2].Exposure != "public" || found.Components[0].Exposure != "public" {
+		t.Errorf("kept = %+v, found = %+v", kept.Components, found.Components)
+	}
+}
+
+// A second survey keeps the reason beside an exposure nobody has confirmed, and every other comment,
+// in a descriptor and in a fragment.
+func TestASurveyKeepsComments(t *testing.T) {
+	found := saga.Fragment{
+		Components:      []saga.Component{{Name: "shop", Exposure: "internal", Images: []saga.Image{{Image: "reg.example/shop:1"}}}},
+		ExposureReasons: map[string]string{"shop": "no Ingress found"},
+	}
+	for name, tc := range map[string]struct {
+		opts surveyOptions
+		file string
+	}{
+		"descriptor": {surveyOptions{}, "draugr.saga.yaml"},
+		"fragment":   {surveyOptions{fragment: true}, "team.saga-fragment.yaml"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			body := "# Owned by payments.\n"
+			if !tc.opts.fragment {
+				body += "project: shop\n"
+			}
+			body += "components:\n  - name: hand\n    exposure: public   # decided in review\n"
+			tc.opts.output = writeIn(t, t.TempDir(), tc.file, body)
+			surveyInto(t, tc.opts, found)
+			first := readBack(t, tc.opts.output)
+			if !strings.HasPrefix(first, body) || !strings.Contains(first, "exposure: internal # no Ingress found") {
+				t.Errorf("after one survey:\n%s", first)
+			}
+			surveyInto(t, tc.opts, found)
+			if second := readBack(t, tc.opts.output); second != first {
+				t.Errorf("a second survey finding the same changed the file:\n%s\nfrom:\n%s", second, first)
+			}
+		})
+	}
+}
+
+// A repository is listed once, whichever component holds it, whatever revision it names, and however its
+// url is spelled.
+func TestASurveyLeavesAListedRepositoryAlone(t *testing.T) {
+	const body = "project: a\nconfig:\n  controls:\n    secrets: {enabled: true}\n    sast: {enabled: true}\n    sca: {enabled: true}\ncomponents:\n" +
+		"  - name: plain\n    repositories:\n      - url: https://git.example/acme/plain.git\n" +
+		"  - name: pinned\n    repositories:\n      - url: https://git.example/acme/pinned.git\n        revision: release-1\n" +
+		"  - name: renamed\n    repositories:\n      - url: https://git.example/acme/other\n      - url: git@git.example:acme/second.git\n"
+	out := writeIn(t, t.TempDir(), "draugr.saga.yaml", body)
+	var found saga.Fragment
+	for _, n := range []string{"plain", "pinned", "other", "second", "new"} {
+		found.Components = append(found.Components, saga.Component{Name: n,
+			Repositories: []saga.Repository{{URL: "https://git.example/acme/" + n + ".git", Revision: "main"}}})
+	}
+	surveyInto(t, surveyOptions{output: out}, found)
+	m, err := saga.LoadFile(out)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var urls []string
+	for _, c := range m.Components {
+		for _, r := range c.Repositories {
+			urls = append(urls, r.URL)
+		}
+	}
+	want := []string{"https://git.example/acme/plain.git", "https://git.example/acme/pinned.git", "https://git.example/acme/other",
+		"git@git.example:acme/second.git", "https://git.example/acme/new.git"}
+	if !slices.Equal(urls, want) || len(m.Components) != 4 {
+		t.Errorf("repositories = %q in %d components, want %q", urls, len(m.Components), want)
+	}
+}
