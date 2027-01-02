@@ -1,8 +1,8 @@
 package sarif
 
 import (
-	"math/rand/v2"
 	"reflect"
+	"slices"
 	"testing"
 )
 
@@ -17,9 +17,13 @@ func TestSortResultsIgnoresTheOrderTheyCameIn(t *testing.T) {
 	first, second := at("c.py", 1, "k", "m"), at("c.py", 1, "k", "m")
 	first.PartialFingerprints, second.PartialFingerprints = map[string]string{"commit": "1"}, map[string]string{"commit": "2"}
 	want = append(want, first, second)
-	for range 50 {
-		got := Report{Results: append([]Result(nil), want...)}
-		rand.Shuffle(len(got.Results), func(i, j int) { got.Results[i], got.Results[j] = got.Results[j], got.Results[i] })
+	// Every rotation, each forward and reversed, so every result is met before and after every other.
+	for i := range 2 * len(want) {
+		at := i / 2
+		got := Report{Results: slices.Concat(want[at:], want[:at])}
+		if i%2 == 1 {
+			slices.Reverse(got.Results)
+		}
 		given := append([]Result(nil), got.Results...)
 		held := got.Results
 		got.SortResults()
