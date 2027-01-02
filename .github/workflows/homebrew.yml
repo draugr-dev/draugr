@@ -1,7 +1,8 @@
 # The Homebrew formula, installed by Homebrew on a Mac.
 #
 # The formula is rendered from the newest release's checksums.txt, as a release renders it, and put in
-# a tap on the runner, so nothing here reads or changes the published one. Nothing but Homebrew can say
+# a tap on the runner, so a pull request never reads or changes the published one. Started by hand, the
+# run also installs from the published tap with the command the docs give. Nothing but Homebrew can say
 # whether a formula installs, and the layout `self-update` and `doctor` recognize is Homebrew's own.
 #
 # The Mac starts only for a change to the formula, to how Draugr updates itself, or to this file. The
@@ -114,3 +115,30 @@ jobs:
           [[ "$out" == *"brew upgrade draugr"* ]]
           out=$("$installed" doctor 2>&1 || true)
           [[ "$out" == *"brew upgrade draugr"* ]]
+
+  # What a reader of the install page gets. It adds no tap and grants no trust first, because the full
+  # name is meant to do both.
+  published:
+    name: Published tap (macOS)
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Install from the published tap
+        run: |
+          set -euo pipefail
+          brew update --quiet
+          brew --version
+          brew install draugr-dev/tap/draugr
+      - name: It is the newest release, and brew can test and upgrade it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          out=$(draugr version)
+          echo "$out"
+          grep -qwF "${tag#v}" <<<"$out"
+          brew test draugr-dev/tap/draugr
+          brew upgrade draugr

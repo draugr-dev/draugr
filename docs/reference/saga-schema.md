@@ -990,7 +990,9 @@ matcher of its own, such as Dart's `dart-pub` and CocoaPods' `pod`, Grype builds
 package's name and version and matches it against advisories for the product of that name. A package
 named like a product then takes that product's advisories, whatever it is. A project's own Dart
 package named `ffmpeg` gets every FFmpeg advisory, and the `Flutter` pod a Flutter app holds at
-version `1.0.0` gets the Flutter SDK's.
+version `1.0.0` gets the Flutter SDK's. That pod comes from a local `:path:`, so it is also one of the
+project's [own packages](#own-packages): counting its matches takes `ownPackages: report` as well as
+`cpeMatches: report`.
 
 Video: [Saga CPE matches: a package named like a product gets its advisories](https://youtu.be/v8CRZxMkGRw) (1:57).
 

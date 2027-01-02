@@ -68,7 +68,15 @@ curl -fsSL https://draugr.dev/install.sh | sh
 
 Installs to `~/.local/bin`, no `sudo`, and installs nothing if the archive fails
 [verification](docs/trust-and-operations/verifying-releases.md). The script is [readable in the
-repo](install.sh); a download by hand, the GitHub CLI and `go install` are in the [install
+repo](install.sh).
+
+Or with Homebrew, on macOS or Linux:
+
+```bash
+brew install draugr-dev/tap/draugr
+```
+
+A download by hand, the GitHub CLI and `go install` are in the [install
 guide](docs/getting-started/install.md).
 
 ```bash

@@ -1,0 +1,1 @@
+- **Install Draugr with Homebrew.** `brew install draugr-dev/tap/draugr` works on macOS and Linux, and `brew upgrade draugr` updates it.
