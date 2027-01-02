@@ -354,7 +354,7 @@ jobs:
           # this patch comes from a job that ran a new third-party build. A Go move's proof branch
           # therefore keeps the old GO_VERSION, and `integrate` builds with the new Go through its
           # toolchain input instead. `assemble` moves the workflows, running pinbump itself.
-          git add internal/tools internal/cli/testdata/golden changelog.d internal/scanners/kics.md contrib/docker/Dockerfile
+          git add internal/tools internal/cli/testdata/golden changelog.d internal/scanners/kics.md contrib/docker
           git diff --cached --binary > "$dir/pin.patch"
           jq -n --arg tool "$TOOL" --arg from "$FROM" --arg to "$VERSION" --arg fromGo "$FROM_GO" --arg toGo "$TO_GO" \
             --arg digest "$DIGEST" --arg exercised "$EXERCISED" \
@@ -670,7 +670,7 @@ jobs:
           git config user.email "wilson@draugr.dev"
           git checkout -b "$branch"
           git add internal/tools internal/cli/testdata/golden changelog.d internal/scanners/kics.md \
-            contrib/docker/Dockerfile .github/workflows
+            contrib/docker .github/workflows
           git commit -m "Move scanner pins: $TOOLS" -m "$(cat /tmp/bump.txt)"
           git push -u origin "$branch"
           {

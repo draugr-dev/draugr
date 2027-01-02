@@ -1,0 +1,74 @@
+# The native libraries in Semgrep's wheels and the source each was built from.
+# Written by find-semgrep-libraries.py: run it again when Draugr's Semgrep pin moves.
+semgrep 1.190.0
+source b7cb3ee9d2430ff742cb8ae267030922e64dd28e9e24772d36460e2875d47b56 https://dl.fedoraproject.org/pub/epel/9/Everything/source/tree/Packages/l/libunwind-1.8.0-4.el9.src.rpm
+source 1bab01ed21464f3272665b9c60e39ee79f68da1333e80b23f2c9356569d06971 https://github.com/tree-sitter/tree-sitter/archive/refs/tags/v0.26.11.tar.gz
+source 1c068d5f33fe0578b379ed11e1a6eaf5bbf9c73bd92fa0ef872c212c29525363 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/bzip2-1.0.8-11.el9.src.rpm
+source 37dd14a45b138988714491e04a6cbfc92800bd6c3cbf52dbe96f8a5c0b1f9ae8 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/curl-7.76.1-43.el9.src.rpm
+source 7b6ae451995ab8c9ed45560a24b0e9aaf8f98d5089e7a3e9d01a2e2b29110d79 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/e2fsprogs-1.46.5-8.el9.src.rpm
+source c08baecd9635288b3710e2ba2c233e05fb59b2accfb48ef190190d9f68c76ae9 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/elfutils-0.195-1.el9.alma.1.src.rpm
+source 69a58cbf572de19a279fe3e9e601b8fa1b5d43c2da51aa4f316d72a659b67ac0 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/gcc-11.5.0-17.el9_9.alma.1.src.rpm
+source 5a7307571cb3e3c158aec32675c2c3e4e20a6085075f5a638e6604f8d0f0705e https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/glibc-2.34-290.el9_9.src.rpm
+source be9073c5b35e60747505fbd4b67b725abd4304bceba5cc49bd4797d718a278d7 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/gmp-6.2.0-13.el9.src.rpm
+source a133ed9e7dea39fda653cbee80a35a9cf389eb91c2c95f52c59d1ad6f457010b https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/keyutils-1.6.3-1.el9.src.rpm
+source df9e187fdb9bf3d52f4f8e991aa462a603429734301ac0b22b9e37def9c639aa https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/krb5-1.21.1-10.el9_8.1.src.rpm
+source 29d8cba1cafd32d919c2024acd02294a0355b602afd6e1406d8747b2a5fb9f24 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/libev-4.33-6.el9.src.rpm
+source df6053110ad5e45e9f2329d903e33e123f47ff662c46c4e1d4fcfcbd261acce4 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/libselinux-3.6-4.el9.src.rpm
+source 7c7f8283fa6bcb1565e6d98facfce5d933081d680bded43114af15e2aa45fda0 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/nghttp2-1.43.0-8.el9.src.rpm
+source 442e6b2e12f84ccc59068c98aa3c56c09d22b9a31867e7137f30a0c720dcdb05 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/openssl-3.5.9-1.el9_9.src.rpm
+source 9d98d22ee963c3edc5eb0853519c4deeae690682e5a09feb4533f3aecf428fcc https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/pcre2-10.40-7.el9_8.src.rpm
+source ceb9c011eae0f8bd06eb2825f67d2997126d3b0017210fc1253674f22c53b587 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/xz-5.2.5-8.el9_9.1.src.rpm
+source 126dca3fde91075df4310ea9430cb5c5a0b2ffcd988da335a3865eaa460a1459 https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/zlib-1.2.11-40.el9.src.rpm
+source 61447495882deacdc93b77f581b1c5e3365d8128c4da28f0bf0848630102b21c https://repo.almalinux.org/vault/9/BaseOS/Source/Packages/zstd-1.5.5-1.el9.src.rpm
+library amd64 libbz2.so.1 401a5c99e8b92c2b14e73d99d2866457c924db9b bzip2-1.0.8-11.el9.src.rpm
+library amd64 libcom_err.so.2 acd04fd568b3ad74dbbfa0126b94159822206a21 e2fsprogs-1.46.5-8.el9.src.rpm
+library amd64 libcrypto.so.3 c59dfc4ec28993ecd8ea6ad4967e4295341a8130 openssl-3.5.9-1.el9_9.src.rpm
+library amd64 libcurl.so.4 f4caefe79eb36b956352c5bacdcc9f2aadffb591 curl-7.76.1-43.el9.src.rpm
+library amd64 libdw.so.1 c5fef94fa74a57d52a0b481546e924b5826a6468 elfutils-0.195-1.el9.alma.1.src.rpm
+library amd64 libelf.so.1 4edd90d03ae5c29897f046f40186487f908206e6 elfutils-0.195-1.el9.alma.1.src.rpm
+library amd64 libev.so.4 e7052693cece70b5b645b8647891b7527d485d79 libev-4.33-6.el9.src.rpm
+library amd64 libgcc_s.so.1 de66c231927c675427c41b2aa7fd4176c97630e3 gcc-11.5.0-17.el9_9.alma.1.src.rpm
+library amd64 libgmp.so.10 56710ad4beb4461457be62b64e65f328d46502a0 gmp-6.2.0-13.el9.src.rpm
+library amd64 libgssapi_krb5.so.2 fb4bcf5e8f11765df58700de47c53455bd230fb1 krb5-1.21.1-10.el9_8.1.src.rpm
+library amd64 libk5crypto.so.3 52832c703cbbeb348aba2175799a97fd1deff0b7 krb5-1.21.1-10.el9_8.1.src.rpm
+library amd64 libkeyutils.so.1 670a9cf3891e28048f1d0766c6740b0dd58fc202 keyutils-1.6.3-1.el9.src.rpm
+library amd64 libkrb5.so.3 bc623562319fe5aead03661b1149a2c102b9a622 krb5-1.21.1-10.el9_8.1.src.rpm
+library amd64 libkrb5support.so.0 62dd57f95d17c53287adeb1942d82da46713c72a krb5-1.21.1-10.el9_8.1.src.rpm
+library amd64 liblzma.so.5 4f7abf9a3f14551751e88b4847c0244b0a81e999 xz-5.2.5-8.el9_9.1.src.rpm
+library amd64 libm.so.6 1127be0ada8b38e12bd83d789407157d59877509 glibc-2.34-290.el9_9.src.rpm
+library amd64 libnghttp2.so.14 6717cb9ddccb0b525fddc4ea0ef43c8d66b3f27f nghttp2-1.43.0-8.el9.src.rpm
+library amd64 libpcre2-8.so.0 6acd06611f3c1103d4342ab852f9d08cc7ae23a1 pcre2-10.40-7.el9_8.src.rpm
+library amd64 libresolv.so.2 47d5fb4a51146843aea94e19c598c09534a06c80 glibc-2.34-290.el9_9.src.rpm
+library amd64 libselinux.so.1 959c268bdee1d540a40ef24885dc1be055524579 libselinux-3.6-4.el9.src.rpm
+library amd64 libssl.so.3 2f70c67b7e1b8e473af90f5fdcd8f1f1ae2f61de openssl-3.5.9-1.el9_9.src.rpm
+library amd64 libstdc++.so.6 37d61e38f0dda4dcf39c89f7d7f17d121207c613 gcc-11.5.0-17.el9_9.alma.1.src.rpm
+library amd64 libtree-sitter.so.0.26 3e00dc651e42a2c42af0cf1171ec079ee6360a83 v0.26.11.tar.gz
+library amd64 libunwind.so.8 08f1726ca63b90ee720ae91725fbab47e3b66f7c libunwind-1.8.0-4.el9.src.rpm
+library amd64 libz.so.1 7f1ac10c5f9af6a8503f8edd8fb908de3027f208 zlib-1.2.11-40.el9.src.rpm
+library amd64 libzstd.so.1 b2ada8f5ed5090be91c04407e1efc2f069d2fe80 zstd-1.5.5-1.el9.src.rpm
+library arm64 libbz2.so.1 6e6a9d6acf3e6d822567920b177311927ec9c64d bzip2-1.0.8-11.el9.src.rpm
+library arm64 libcom_err.so.2 7d59ef316edc96e955e3ccf1e39f90a31bd3d845 e2fsprogs-1.46.5-8.el9.src.rpm
+library arm64 libcrypto.so.3 9dafbf4a1092e7a65e109dd8144511b100408027 openssl-3.5.9-1.el9_9.src.rpm
+library arm64 libcurl.so.4 4220bf78573e20483623c3f96407962565db17dc curl-7.76.1-43.el9.src.rpm
+library arm64 libdw.so.1 414fd21aafe98f4fb53591f35669ea2f78d1dce7 elfutils-0.195-1.el9.alma.1.src.rpm
+library arm64 libelf.so.1 d663136d80288b450a50e7e6c34bcdc19b33a247 elfutils-0.195-1.el9.alma.1.src.rpm
+library arm64 libev.so.4 f1b83221ee27f7d53d29bd9561875b77ef2608dd libev-4.33-6.el9.src.rpm
+library arm64 libgcc_s.so.1 ce3301ddf696f961ce9852e2ec6be3b92a427f9b gcc-11.5.0-17.el9_9.alma.1.src.rpm
+library arm64 libgmp.so.10 7af2cb3b7ddc1c6c6f96bfeda8dc6d5cee8f6456 gmp-6.2.0-13.el9.src.rpm
+library arm64 libgssapi_krb5.so.2 d36ca43363e850b5fec63e317693f95a45d7eab0 krb5-1.21.1-10.el9_8.1.src.rpm
+library arm64 libk5crypto.so.3 59e0e92f57db377f80c84ac556b0f7aca1faa5a6 krb5-1.21.1-10.el9_8.1.src.rpm
+library arm64 libkeyutils.so.1 1c4208655a9b2a85e6999e719bff729ea6938d6d keyutils-1.6.3-1.el9.src.rpm
+library arm64 libkrb5.so.3 80ca98f5070c6053b92517da165c030a18df1c09 krb5-1.21.1-10.el9_8.1.src.rpm
+library arm64 libkrb5support.so.0 b56fc4c83803da5a07c22e66c0ed010b6049e35b krb5-1.21.1-10.el9_8.1.src.rpm
+library arm64 liblzma.so.5 359197268bee2897fe4979ef64c364efdfee9b71 xz-5.2.5-8.el9_9.1.src.rpm
+library arm64 libm.so.6 87446dabfc4c03ca32e50bb660552d129a48a61f glibc-2.34-290.el9_9.src.rpm
+library arm64 libnghttp2.so.14 0bb7b06d0fdb4044cb84d81cae3391484387053f nghttp2-1.43.0-8.el9.src.rpm
+library arm64 libpcre2-8.so.0 1144fd53d2e8488e6fb08945c5185ba1ab4b0581 pcre2-10.40-7.el9_8.src.rpm
+library arm64 libresolv.so.2 c03c9f9cf42152bc5e34f6747396876bc29956a0 glibc-2.34-290.el9_9.src.rpm
+library arm64 libselinux.so.1 7fa87f40931f6842694ac7c3b2ac6073d2793009 libselinux-3.6-4.el9.src.rpm
+library arm64 libssl.so.3 d8424e66f67d0bdb3768b44ebfd59fd2b1d43b46 openssl-3.5.9-1.el9_9.src.rpm
+library arm64 libstdc++.so.6 0ed038d5bb09174cb7f62ac29f280bb4c958a8f5 gcc-11.5.0-17.el9_9.alma.1.src.rpm
+library arm64 libtree-sitter.so.0.26 aebf3fc8ebfb6e1a2af1c2607780616ba38cfc70 v0.26.11.tar.gz
+library arm64 libunwind.so.8 f6473cc3a3927d103659767d03c20c9279a4521a libunwind-1.8.0-4.el9.src.rpm
+library arm64 libz.so.1 4da33180546ff7655ad121ba3b764785c40e451f zlib-1.2.11-40.el9.src.rpm
+library arm64 libzstd.so.1 8bf9e31b42eb639af96e3baf2053277cca08d21f zstd-1.5.5-1.el9.src.rpm

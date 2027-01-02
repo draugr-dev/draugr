@@ -93,21 +93,39 @@ ENTRYPOINT ["draugr-entrypoint"]
 CMD ["--help"]
 
 
-# What an image handed to somebody else has to carry as well: the license and notice texts of the Go
-# modules and Python packages inside it. `--target distributed` builds that image. A build of your own
-# skips these two stages, which download every module the Go programs were built from.
+# What an image handed to somebody else has to carry as well: the license and notice texts of
+# everything in it, and the source of the parts whose license asks for it. `--target distributed`
+# builds the image with the texts, and `--target sources` the source to publish beside it. A build of
+# your own skips all of these stages.
 FROM image AS licenses
 USER 0
-COPY collect-licenses.py /usr/local/bin/collect-licenses
-# The modules go to a mount, so no layer keeps them.
-RUN --mount=type=tmpfs,target=/modules \
-    cd /tmp && GOPATH=/modules GOTOOLCHAIN=local python3 /usr/local/bin/collect-licenses /licenses \
+COPY collect-licenses.py /collect/
+# The modules are removed in the step that downloads them, so no layer keeps them.
+RUN cd /tmp && export GOPATH=/tmp/modules GOTOOLCHAIN=local && python3 /collect/collect-licenses.py /licenses \
       /opt/draugr/bin /opt/draugr/venv/semgrep/lib/python3.12/site-packages \
       /usr/local/bin/draugr /opt/draugr/bin/cosign /opt/draugr/bin/gitleaks /opt/draugr/bin/gosec \
-      /opt/draugr/bin/govulncheck /opt/draugr/bin/syft /opt/draugr/bin/trivy
+      /opt/draugr/bin/govulncheck /opt/draugr/bin/syft /opt/draugr/bin/trivy \
+ && go clean -modcache
+
+# The source code that goes with them, for the licenses that ask for it. It is read from the image, so
+# it is the source of the versions this build holds.
+FROM licenses AS collected
+# The image's own packages, listed before the one that unpacks the archives is added.
+RUN dpkg-query -W -f '${source:Package} ${source:Version}\n' | sort -u > /collect/debian.txt \
+ && apt-get update && apt-get install -y --no-install-recommends libarchive-tools
+COPY collect-sources.py semgrep-libraries.txt /collect/
+RUN cd /tmp && export GOPATH=/tmp/modules GOTOOLCHAIN=local \
+ && python3 /collect/collect-sources.py /source /licenses \
+      /collect/debian.txt /opt/draugr/venv/semgrep/lib/python3.12/site-packages \
+ && go clean -modcache
+
+# `--target sources` is the image to publish beside the distributed one: the source and nothing else.
+FROM scratch AS sources
+COPY --from=collected /source /source
+COPY --from=collected /licenses /licenses
 
 FROM image AS distributed
-COPY --from=licenses /licenses /usr/share/doc/draugr-image
+COPY --from=collected /licenses /usr/share/doc/draugr-image
 
 
 FROM image

@@ -33,6 +33,9 @@ func TestHelperProcess(*testing.T) {
 	if mode == "fail" {
 		os.Exit(3)
 	}
+	if mode == "nolibs" && strings.HasSuffix(args[1], "find-semgrep-libraries.py") {
+		os.Exit(3)
+	}
 	switch args[0] {
 	case "git":
 		fmt.Println(os.Getenv("PINBUMP_ROOT"))
@@ -52,8 +55,8 @@ func TestHelperProcess(*testing.T) {
 }
 
 // fakeCommands makes every tool pinbump starts this test binary, answering as TestHelperProcess
-// says: mode "fail" exits non-zero, "nolock" is an npm that writes no lockfile, and anything else
-// succeeds. root is what git names as the checkout.
+// says: mode "fail" exits non-zero, "nolock" is an npm that writes no lockfile, "nolibs" fails only
+// the search for the sources of Semgrep's libraries, and anything else succeeds. root is what git names as the checkout.
 func fakeCommands(t *testing.T, mode, root string) {
 	t.Helper()
 	count := os.Getenv("PINBUMP_COUNT")
@@ -232,6 +235,12 @@ func TestRunMovesThePythonPin(t *testing.T) {
 	fakeCommands(t, "fail", root)
 	if err := bumpPython(root, "semgrep", was, "999.0.0"); err == nil || !strings.Contains(err.Error(), "regenerating the semgrep pins") {
 		t.Errorf("a generator that fails = %v", err)
+	}
+
+	writeUnder(t, root, "internal/tools/install.go", "package tools\n\nconst semgrepVersion = \""+was+"\"\n")
+	fakeCommands(t, "nolibs", root)
+	if err := bumpPython(root, "semgrep", was, "999.0.0"); err == nil || !strings.Contains(err.Error(), "finding the source of the libraries in semgrep 999.0.0") {
+		t.Errorf("a library with no known source = %v", err)
 	}
 }
 

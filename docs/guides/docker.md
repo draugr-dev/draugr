@@ -126,3 +126,25 @@ docker run --rm \
 
 Mounting the socket gives the container root on the host. Mount it only into a container you would
 trust with the host itself.
+
+## Give the image to somebody else
+
+Passing a built image on, or pushing it to a registry other people pull from, hands out every program
+inside it, and their licenses ask you to include their texts and, for some, the source code. Two more
+targets in the recipe collect both from the versions the image holds:
+
+```bash
+git clone https://github.com/draugr-dev/draugr.git
+docker build --target distributed -t draugr-distributed draugr/contrib/docker
+docker build --target sources -t draugr-sources draugr/contrib/docker
+```
+
+`distributed` is the same image with the license and notice texts in `/usr/share/doc/draugr-image`;
+Debian's packages keep theirs in `/usr/share/doc`. `sources` holds no program, only the source of the
+Debian packages, of Semgrep and the libraries it ships, and of each Go module whose license asks for
+it. Publish the two together and keep the source available for as long as you offer the image.
+
+Build both from one checkout, one after the other, so the second reuses the first's layers and the
+source matches the image. The build stops when a program has no license text it can find, or when a
+download differs from the hash recorded for it. It reads the tools the recipe installs by default, so
+review the licenses of anything you add with `EXTRA_TOOLS` yourself.

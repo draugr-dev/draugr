@@ -1,0 +1,1 @@
+- **Build a container image you can pass on.** `docker build --target distributed` adds the license texts of everything inside it, and `--target sources` builds a second image with the source code those licenses ask for, for the same versions. Both are in the guide, *Run Draugr in a container*.

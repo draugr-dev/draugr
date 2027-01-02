@@ -563,6 +563,13 @@ func bumpPython(root, tool, was, version string) error {
 	if err := cmd.Run(); err != nil {
 		return fmt.Errorf("regenerating the %s pins: %w", tool, err)
 	}
+	// The table of what Semgrep's wheels carry, which an image holding Semgrep reads its source from.
+	find := filepath.Join(root, "contrib/docker/find-semgrep-libraries.py")
+	cmd = command("python3", find, version) // #nosec G204 G702 -- the script is this checkout's, and the version is validated above
+	cmd.Stdout, cmd.Stderr = os.Stdout, os.Stderr
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("finding the source of the libraries in %s %s: %w", tool, version, err)
+	}
 	return nil
 }
 

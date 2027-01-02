@@ -825,12 +825,18 @@ jobs:
   # recipe is fetched from main by whoever follows the guide, so no release stands between a change
   # to it and them. Nightly and on demand, never on a pull request: the build downloads every scanner.
   docker:
-    name: Docker recipe (a checkout any user owns)
+    name: Docker recipe (${{ matrix.arch }}, a checkout any user owns)
     if: >-
       inputs.suite != 'pull-request' && (
       github.event_name == 'schedule' ||
       github.event_name == 'workflow_dispatch')
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {arch: amd64, runner: ubuntu-latest}
+          - {arch: arm64, runner: ubuntu-24.04-arm}
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 40
     permissions:
       contents: read
@@ -845,6 +851,16 @@ jobs:
 
       - name: Scan a checkout owned by user 1000, by another user and by root
         run: ./contrib/docker/check-owners.sh draugr-recipe
+
+      # Both download from other projects' servers, and a file moved or changed there stops the build.
+      # A nightly run finds that before somebody builds an image to pass on.
+      - name: Collect the license texts and the source an image passed on has to carry
+        run: |
+          set -euo pipefail
+          docker build --target distributed -t draugr-distributed contrib/docker
+          docker build --target sources -t draugr-sources contrib/docker
+          docker image ls --format '{{.Repository}} {{.Size}}' | grep '^draugr-'
+          df -h /
 
   # The tutorial quotes a scan of draugr-demo at one commit, whose descriptor accepts some findings
   # until a date. The day after that date a reader sees findings the page does not show, and nothing
@@ -954,7 +970,7 @@ jobs:
               docker: {
                 label: "docker-recipe-red",
                 title: "The Docker recipe is failing on main",
-                why: "**The Docker recipe job builds the image from contrib/docker/Dockerfile and scans a checkout owned by user 1000, by another user and by root.** A red run means the image no longer builds, or that somebody following docs/guides/docker.md gets a scan that cannot read their repository. The recipe is fetched from main, so a fix reaches them on merge.",
+                why: "**The Docker recipe job builds the image from contrib/docker/Dockerfile and scans a checkout owned by user 1000, by another user and by root, on amd64 and arm64. It then collects the license texts and source an image passed on has to carry.** A red run means the image no longer builds, that a source it collects has moved, or that somebody following docs/guides/docker.md gets a scan that cannot read their repository. The recipe is fetched from main, so a fix reaches them on merge.",
               },
               tutorial: {
                 label: "tutorial-expiry-red",
