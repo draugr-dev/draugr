@@ -21,6 +21,7 @@ const postPublish = "release-post-publish.yml"
 var afterThePublish = map[string]string{
 	"the MCP Bundle":        "contrib/mcpb/build.sh",
 	"the docs site rebuild": "CLOUDFLARE_PAGES_DEPLOY_HOOK",
+	"the Homebrew formula":  "contrib/homebrew/render-formula.sh",
 	"the sample report":     "scripts/demo-report.sh",
 	"the registry listing":  "mcp-publisher",
 }

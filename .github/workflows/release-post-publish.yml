@@ -1,5 +1,6 @@
 # What a release does once its archives are published and signed: move the major tag, attach the
-# MCP Bundle, rebuild the docs site, render the sample report and publish to the MCP Registry.
+# MCP Bundle, update the Homebrew formula, rebuild the docs site, render the sample report and
+# publish to the MCP Registry.
 #
 # Each of those is a job of its own. One that fails turns the run red and the others still run,
 # because none of them waits on another unless it reads what that one produced. The registry
@@ -206,6 +207,80 @@ jobs:
           else
             echo "CLOUDFLARE_PAGES_DEPLOY_HOOK not set; skipping docs rebuild"
           fi
+
+  # The Homebrew formula in draugr-dev/homebrew-tap, which `brew install draugr-dev/tap/draugr` reads.
+  #
+  # Rendered from this release's checksums.txt once cosign has tied that file to release.yml at this
+  # tag, and before the App's token exists. What the formula names is what Homebrew installs on every
+  # Mac that upgrades, so a checksum from anywhere else is never written there.
+  #
+  # The token reaches the tap's contents and nothing else, this repository included. In the `release`
+  # environment for the reason major-tag is.
+  homebrew:
+    name: Homebrew formula
+    needs: release
+    runs-on: ubuntu-latest
+    environment: release
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.TAG }}
+          persist-credentials: false
+      - name: Install cosign
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab # v4.1.4
+      - name: Render the formula from the signed checksums
+        id: formula
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          # Finishing an older release by hand must not move the tap back to it.
+          newest=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          if [ "$newest" != "$TAG" ]; then
+            echo "::notice::The tap stays where it is: $newest is newer than $TAG."
+            echo "publish=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          gh release download "$TAG" --repo "$GITHUB_REPOSITORY" --dir "$RUNNER_TEMP" \
+            --pattern checksums.txt --pattern checksums.txt.sigstore.json
+          cosign verify-blob \
+            --bundle "$RUNNER_TEMP/checksums.txt.sigstore.json" \
+            --certificate-identity "https://github.com/$GITHUB_REPOSITORY/.github/workflows/release.yml@refs/tags/$TAG" \
+            --certificate-oidc-issuer https://token.actions.githubusercontent.com \
+            "$RUNNER_TEMP/checksums.txt"
+          ./contrib/homebrew/render-formula.sh "$TAG" "$RUNNER_TEMP/checksums.txt" > "$RUNNER_TEMP/draugr.rb"
+          echo "publish=true" >> "$GITHUB_OUTPUT"
+      - name: Mint a token for the tap
+        id: app
+        if: steps.formula.outputs.publish == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          app-id: ${{ secrets.RELEASE_APP_ID }}
+          private-key: ${{ secrets.RELEASE_APP_PRIVATE_KEY }}
+          owner: draugr-dev
+          repositories: homebrew-tap
+          permission-contents: write
+      # Through the API rather than a checkout and a push, so no credential is written to disk.
+      - name: Commit it to the tap
+        if: steps.formula.outputs.publish == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          set -euo pipefail
+          file=repos/draugr-dev/homebrew-tap/contents/Formula/draugr.rb
+          content=$(base64 -w0 "$RUNNER_TEMP/draugr.rb")
+          # A list of one folder, which answers the same way whether or not the formula is there yet.
+          # A failed read stops here rather than passing for a tap with no formula.
+          sha=$(gh api "repos/draugr-dev/homebrew-tap/git/trees/HEAD?recursive=1" \
+            --jq '.tree[] | select(.path == "Formula/draugr.rb") | .sha')
+          if [ -n "$sha" ] && [ "$sha" = "$(git hash-object "$RUNNER_TEMP/draugr.rb")" ]; then
+            echo "The tap already has the formula for $TAG."
+            exit 0
+          fi
+          gh api -X PUT "$file" --silent -f message="draugr ${TAG#v}" -f content="$content" ${sha:+-f sha="$sha"}
+          echo "The tap has the formula for $TAG."
 
   # The sample report at draugr.dev/demo/cli/report/: a real scan of the demo sandbox by the binary
   # this release published, attached to the release as draugr-demo-report.html, with the same
