@@ -78,7 +78,7 @@ The plugin and the binary update separately:
 | `validate_saga` | Whether a descriptor is valid, by path or by content, and why not |
 | `propose_saga` | The descriptor `draugr init` would write for a directory, and the descriptors it already holds; writes nothing |
 | `check_tools` | Which scanners are present, what's missing, and the command that fixes it |
-| `feeds_status` | Whether each feed (KEV, EPSS, the Go vulnerability database) is cached and current, and the command that fetches any missing or stale one |
+| `feeds_status` | Whether each feed (KEV, EPSS, the Go vulnerability database, and an optional one such as Debian's security tracker once it was fetched) is cached and current, and the command that fetches any missing or stale one |
 | `summarize_report` | An existing `results.sarif`, ranked by priority, each finding carrying its remediation and what to upgrade to |
 | `fix_list` | The same report as **things to do**, one list per kind of work, each most urgent first, each action saying how many findings it clears, which release clears them and what it ranks by |
 | `explain_rule` | What a rule means and how to fix it, from the report the scan already wrote |

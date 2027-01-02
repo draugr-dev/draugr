@@ -205,7 +205,8 @@ func NewServer(opts Options) (*mcp.Server, error) {
 	mcp.AddTool(s, &mcp.Tool{
 		Name: "feeds_status",
 		Description: "Report whether each dataset a scan reads from the local feed cache (CISA's " +
-			"KEV catalog, FIRST's EPSS scores, the Go vulnerability database) is cached, when it " +
+			"KEV catalog, FIRST's EPSS scores, the Go vulnerability database, and any optional one " +
+			"that was fetched, such as Debian's security tracker) is cached, when it " +
 			"was fetched, and whether it is stale. Call this when a report marks a feed stale, " +
 			"when govulncheck fails offline, or before relying on exploitability ranking. It " +
 			"only reads, and when a feed is missing or stale it returns the `draugr feeds update` " +

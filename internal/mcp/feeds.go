@@ -1,7 +1,9 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
+	"slices"
 	"strings"
 	"time"
 
@@ -52,7 +54,11 @@ var ifStale = map[feeds.Name]string{
 	feeds.EPSS: "EPSS is republished daily. A scan still reads a stale copy and ranks findings on old data; the report marks the feed stale.",
 	feeds.GoVulnDB: "A scan fetches a stale copy again before it runs, and govulncheck queries vuln.go.dev if that fails; " +
 		"with --offline, the control reports an error.",
+	feeds.DebianTracker: "A scan does not read a stale copy, and lowers no Debian finding on it, until it is fetched again.",
 }
+
+// ifStaleAdvisories is ifStale for each OSV.dev advisory feed.
+const ifStaleAdvisories = "A scan still reads a stale copy to find the CVEs of a finding that names none; the report marks the feed stale."
 
 // FeedsStatusTool reports what the feed cache holds, the same answer as `draugr feeds status`.
 //
@@ -74,9 +80,10 @@ func FeedsStatus(dir string, now time.Time) FeedsStatusOutput {
 	cached := feeds.Load(dir)
 	out := FeedsStatusOutput{Dir: dir, MaxAge: feeds.HumanAge(feeds.DefaultMaxAge)}
 	var refresh []string
-	for _, n := range feeds.Names() {
+	for _, n := range feeds.Listed(cached) {
 		s := FeedStatus{
-			Name: string(n), Description: feeds.Describe(n), Source: feeds.URL(n), IfStale: ifStale[n],
+			Name: string(n), Description: feeds.Describe(n), Source: feeds.URL(n),
+			IfStale: cmp.Or(ifStale[n], ifStaleAdvisories),
 		}
 		rec, ok := cached[n]
 		if !ok {
@@ -105,13 +112,21 @@ func FeedsStatus(dir string, now time.Time) FeedsStatusOutput {
 	case len(refresh) == 0:
 		out.Note = "Every feed is cached and current."
 		return out
-	case len(refresh) == len(feeds.Names()):
-		// With no arguments the command fetches every feed, which is the shorter way to say it.
+	case slices.Equal(refresh, names(feeds.Names())):
+		// With no arguments the command fetches exactly these, which is the shorter way to say it.
 		out.Next = "draugr feeds update"
 	default:
 		out.Next = "draugr feeds update " + strings.Join(refresh, " ")
 	}
 	out.Note = "A scan reads this cache and never refreshes it. The command in next reaches the " +
 		"network and writes to " + dir + "; give it to the user to run."
+	return out
+}
+
+func names(ns []feeds.Name) []string {
+	out := make([]string, len(ns))
+	for i, n := range ns {
+		out[i] = string(n)
+	}
 	return out
 }

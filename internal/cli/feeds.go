@@ -332,20 +332,13 @@ func feedsStatus(out io.Writer, dir string, now time.Time, limit feedLimit) {
 	_, _ = fmt.Fprintf(out, "\n%s\n", limit.line())
 }
 
-// statusFeeds are the feeds a status lists: every feed a scan can read without being asked, and each
-// OSV.dev advisory feed, and the Debian tracker, that is cached or that the descriptor --saga names.
-// A feed nothing asked for is left out, as nothing reads it.
+// statusFeeds are the feeds a status lists, with the ones the descriptor --saga names asks for.
 func statusFeeds(cached map[feeds.Name]feeds.Record, limit feedLimit) []feeds.Name {
-	out := feeds.Names()
-	for _, n := range feeds.AdvisoryNames() {
-		if _, ok := cached[n]; ok || slices.Contains(limit.advisories, n) {
-			out = append(out, n)
-		}
+	asked := slices.Clone(limit.advisories)
+	if limit.debian {
+		asked = append(asked, feeds.DebianTracker)
 	}
-	if _, ok := cached[feeds.DebianTracker]; ok || limit.debian {
-		out = append(out, feeds.DebianTracker)
-	}
-	return out
+	return feeds.Listed(cached, asked...)
 }
 
 // nameWidth is the width of the feed-name column: the longest name listed, and no less than the

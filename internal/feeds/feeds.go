@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -42,6 +43,19 @@ const (
 
 // Names lists every known feed, in the order commands should present them.
 func Names() []Name { return []Name{KEV, EPSS, GoVulnDB} }
+
+// Listed are the feeds a status reports on: every feed a scan can read without being asked, and each
+// one a descriptor has to ask for, the OSV.dev advisories and Debian's tracker, that is cached or that
+// asked names. One nothing asked for is left out, as nothing reads it.
+func Listed(cached map[Name]Record, asked ...Name) []Name {
+	out := Names()
+	for _, n := range append(AdvisoryNames(), DebianTracker) {
+		if _, ok := cached[n]; ok || slices.Contains(asked, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
 
 // maxFeedBytes caps a download, and separately what an archive may expand to. EPSS is the
 // largest download at roughly 250k rows, and the Go vulnerability database unpacks to about
