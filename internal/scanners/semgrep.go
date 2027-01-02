@@ -95,8 +95,8 @@ func withSemgrepJobs(run func(ctx context.Context, dir string, argv []string) ([
 // what else is running, and stops analyzing a function after a fixed wall-clock time. Four runs at
 // once on 16 CPUs then hold 56 processes, finish less of each file, and report fewer findings,
 // different ones from one scan to the next. Each run of several gets `--jobs` at the CPUs divided
-// among them, at least 1 and never more than Semgrep's own default, and a run alone keeps the
-// default.
+// among them, at least 1 and never more than Semgrep's own default. A run alone gets the number
+// semgrepAlone measured for this many CPUs, and keeps the default on any other.
 //
 // A run whose operator asked to share worker pools (toolexec.SharesWorkers) gets its job's share
 // of the bound instead (toolexec.Workers), which the jobs running at once of every scanner divide
@@ -109,8 +109,18 @@ func semgrepJobs(ctx context.Context, cpus int) (int, bool) {
 	if n := plugin.Sharers(ctx); n > 1 {
 		return semgrepShare(cpus, n), true
 	}
-	return 0, false
+	jobs, ok := semgrepAlone[cpus]
+	return jobs, ok
 }
+
+// semgrepAlone is the --jobs of a run alone, by the CPUs Draugr may use. Semgrep's processes slow
+// each other down, and a function it does not finish in time goes partly unchecked, so fewer of
+// them finish more files in no more time.
+//
+// It holds the counts where half the CPUs measured better, in
+// https://github.com/draugr-dev/draugr/issues/2907. On 4 CPUs half was slower for no real gain, and no
+// other count was measured.
+var semgrepAlone = map[int]int{2: 1, 8: 4, 16: 8}
 
 // semgrepShare is the --jobs of one of sharers Semgrep runs on a machine with cpus CPUs: the CPUs
 // divided among them, rounded down, at least 1 and at most Semgrep's own default.

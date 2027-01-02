@@ -941,14 +941,14 @@ absent, not zero, when a run recorded no timings. `dataRefresh` lists each scann
 beside the duration when it is five seconds or more and at least a quarter of the run, and
 `--evidence` names each refresh of a second or more.
 
-**Each tool's own parallelism.** By default each external tool sizes itself to the machine, as it
-does when run on its own: a Go tool runs on every CPU it can see, and a Go build it starts, such
-as govulncheck's package load, runs as many compile processes. That is the fastest a scan runs.
-govulncheck and gosec take turns, so only one of them is loading Go packages at any moment across
-the run, on any number of repositories, and their jobs count as one. Within its turn, gosec loads
-two packages at once, each building with `-p` at half the CPUs, rounded down, so together they run
-as many compile processes as one build would. A run with several such loads takes longer than loads
-in parallel would, and each job's wait is in `stats.orderWaitsMs`.
+**Each tool's own parallelism.** By default each external tool except Semgrep, covered below, sizes
+itself to the machine, as it does when run on its own: a Go tool runs on every CPU it can see, and a
+Go build it starts, such as govulncheck's package load, runs as many compile processes. That is the
+fastest a scan runs. govulncheck and gosec take turns, so only one of them is loading Go packages at
+any moment across the run, on any number of repositories, and their jobs count as one. Within its
+turn, gosec loads two packages at once, each building with `-p` at half the CPUs, rounded down, so
+together they run as many compile processes as one build would. A run with several such loads takes
+longer than loads in parallel would, and each job's wait is in `stats.orderWaitsMs`.
 
 On a machine with many cores and little memory per core, several jobs whose tools each use every
 core can run out of memory, and the kernel then kills the tool using the most. Such a failure says
@@ -963,14 +963,16 @@ job's share. The run then holds less memory and takes longer.
 With the limit or without it, a `GOMAXPROCS`, or `-p=<n>` in `GOFLAGS`, set before running
 `draugr scan` is passed on unchanged.
 
-Some tools size a pool of their own, which `GOMAXPROCS` does not reach. Semgrep starts an analysis
-process for each CPU it can see, up to sixteen, and where several Semgrep jobs run at once each gets
-`--jobs` at the CPUs divided among them. Trivy reads five files at once. With `--share-workers`,
-Semgrep's `--jobs` and Trivy's `--parallel` are instead each job's share of n, never more than the
-tool's own default, and every tool is held to the limit as under `--limit-tool-threads`. The run
-then holds less memory and CPU, and can take longer, because a share is fixed when the tool starts
-and a long Semgrep job that starts beside many short ones keeps its small share after they finish.
-Syft, Grype, Gitleaks, Nuclei, Prowler and Mend's `ua` take no such setting from Draugr.
+Some tools size a pool of their own, which `GOMAXPROCS` does not reach. Semgrep sizes its analysis
+processes to the CPUs it can see: 7 on 8 CPUs, and never more than 14. Where several Semgrep jobs
+run at once, each gets `--jobs` at the CPUs divided among them. One running alone gets `--jobs` at
+half the CPUs where there are 2, 8 or 16, and keeps Semgrep's default at any other count. Trivy
+reads five files at once. With `--share-workers`, Semgrep's `--jobs` and Trivy's `--parallel` are
+instead each job's share of n, never more than the tool's own default, and every tool is held to the
+limit as under `--limit-tool-threads`. The run then holds less memory and CPU, and can take longer,
+because a share is fixed when the tool starts and a long Semgrep job that starts beside many short
+ones keeps its small share after they finish. Syft, Grype, Gitleaks, Nuclei, Prowler and Mend's `ua`
+take no such setting from Draugr.
 
 n is half the CPUs or one per 4 GiB of memory, whichever is fewer, and at least 1. The CPUs are
 the ones Draugr may use after a container's CPU limit. The memory is the lower of the machine's and
