@@ -117,8 +117,9 @@ func semgrepJobs(ctx context.Context, cpus int) (int, bool) {
 // each other down, and a function it does not finish in time goes partly unchecked, so fewer of
 // them finish more files in no more time.
 //
-// It holds only the counts measured in https://github.com/draugr-dev/draugr/issues/2907. Half the
-// CPUs was the better number on each of them, which says nothing about a count that is not here.
+// It holds the counts where half the CPUs measured better, in
+// https://github.com/draugr-dev/draugr/issues/2907. On 4 CPUs half was slower for no real gain, and no
+// other count was measured.
 var semgrepAlone = map[int]int{2: 1, 8: 4, 16: 8}
 
 // semgrepShare is the --jobs of one of sharers Semgrep runs on a machine with cpus CPUs: the CPUs

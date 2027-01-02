@@ -66,11 +66,12 @@ the [SAST glossary entry](../../docs/reference/glossary.md#sast-static-applicati
   fixed wall-clock time, so several runs at once each finish less and report fewer findings,
   different ones from one scan to the next. Where a scan has several Semgrep runs going, each gets
   `--jobs` at the CPUs divided among them, never more than Semgrep's own default.
-- **A Semgrep run on its own gets half the CPUs where that was measured.** On 2, 8 and 16 CPUs
+- **A Semgrep run on its own gets half the CPUs where that measured better.** On 2, 8 and 16 CPUs
   Draugr passes `--jobs` 1, 4 and 8. In whole scans of a Go service, a JavaScript service and a demo
   project, those left fewer files unfinished than Semgrep's default or as few, and never reported
   fewer findings. The two services' scans took between 21% and 54% less time, and the demo's stayed
-  within 6%. On any other number of CPUs, 4 included, the run keeps Semgrep's default. The
+  within 6%. On 4 CPUs, half made the scans of two Go projects 3% and 5% slower for at most one more
+  file finished, so a run there keeps Semgrep's default, as it does on every count not measured. The
   measurements are in [draugr#2907](https://github.com/draugr-dev/draugr/issues/2907).
 - **`draugr scan --share-workers` replaces both numbers.** Each Semgrep run gets `--jobs` at its
   job's share of the [parallelism bound](../../docs/reference/cli.md#draugr-scan-sagayaml--dir),
