@@ -301,8 +301,9 @@ func (p draugrAPIPublisher) deliver(ctx context.Context, artifacts []report.Arti
 	if err != nil {
 		return acceptedRun{}, err
 	}
-	if accepted.Duplicate {
-		// A retried job. The run exists; there is nothing to upload and nothing to complete.
+	if accepted.Duplicate && accepted.Evidence.Upload == "" && accepted.Evidence.Error == "" {
+		// The report was sent again and the server asks for nothing more. Where it names an upload, the
+		// first answer, which held that address, never arrived, and the run still has no findings.
 		slog.Info("run already recorded", "run", accepted.Run, "project", accepted.Project)
 		return accepted, nil
 	}
@@ -553,19 +554,27 @@ func digestOf(b []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// runKeyFor identifies this run to the server.
+// runKeyFor is the run's idempotency key: the CI job and the report it made, or the report alone
+// outside CI.
 //
-// A CI job id where there is one, so a retried job is recognized as the same run and a deliberate
-// re-run of the same commit is recognized as a different one. Those are different events and only
-// the pipeline can tell them apart: identical inputs produce identical reports, so a digest alone
-// would call the second a duplicate of the first.
+// The report is part of it because a job id does not always name one job. Every job of a GitHub
+// Actions run or an Azure build shares the id, so two that scan different parts of a project would
+// send one key, and the server would keep the first. One job can run two scans as well. The server
+// calls the same bytes under the same key one run, which is a request sent again.
 //
-// The digest of the report when nothing names the job, the local case, where the same report
-// posted twice is a retry by any reasonable reading. Never empty: the API refuses a run without a
-// key, correctly, and a publisher that let one through would fail every scan run outside CI.
+// The job is part of it because a deliberate re-run of the same commit is a different event from the
+// run before it, and only the pipeline can tell them apart.
+//
+// Never empty: the API refuses a run without a key, and a publisher that let one through would fail
+// every scan run outside CI.
 func (p draugrAPIPublisher) runKeyFor(runReport []byte) string {
+	digest := digestOf(runReport)
 	if p.jobID != "" {
-		return p.jobID
+		return p.jobID + "-" + digest[:reportKeyChars]
 	}
-	return digestOf(runReport)
+	return digest
 }
+
+// reportKeyChars is how much of the report's digest follows a job id in the key. It tells apart the
+// scans of one pipeline run, of which there are at most hundreds.
+const reportKeyChars = 16

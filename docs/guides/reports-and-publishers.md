@@ -376,13 +376,15 @@ change to the descriptor. The calls carrying the token follow the rule for a
 
 ```
 Authorization: Bearer <token>
-Idempotency-Key: <a CI job id, or the digest of the report>
+Idempotency-Key: <a CI run or job id with a digest of the report, or the digest alone>
 X-Draugr-Evidence-Sha256: <hex>     ← both or neither
 X-Draugr-Evidence-Bytes: <n>
 ```
 
-Answer `201` with a run id, or `200` and `"duplicate": true` if that key already made one, CI
-retries, and a retry must not become a second run.
+Answer `201` with a run id, or `200` and `"duplicate": true` if that key already made one.
+Draugr sends a request again after a `429`, `502`, `503` or `504`, and one you had already recorded
+must not become a second run. For one whose evidence never reached you, answer with an upload URL
+again and Draugr uploads it.
 
 ```json
 {"run": "…", "duplicate": false,
@@ -462,7 +464,7 @@ answer to `POST /v1/runs` with nothing pending is final, and Draugr asks nothing
 Lines worth recognizing in a build log:
 
 - `evidence already held`. A re-run produced the same findings, so there was nothing to upload.
-- `run already recorded`, a retried job, recognized as the same run rather than counted twice.
+- `run already recorded`, a report sent again, recognized as the same run rather than counted twice.
 - `waiting for the policy verdict`, the scan asking for the verdict on the run's findings.
 - `policy decided after publish`, a rule still undecided when the scan stopped asking for it.
 
