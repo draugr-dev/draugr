@@ -1420,8 +1420,7 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// so nothing below can fail over it. Where the control's settings require the check, it is the
 	// control's error, and otherwise a caveat the report draws from the result.
 	unserved := e.Unserved(model)
-	required := unservedErrors(unserved)
-	for control, msgs := range required {
+	for control, msgs := range unservedErrors(unserved) {
 		// Before any worker goroutine starts; see above.
 		for _, msg := range msgs {
 			errs = append(errs, fmt.Errorf("%s: %s", control, msg)) // nosem: trailofbits.go.racy-append-to-slice.racy-append-to-slice
@@ -1442,7 +1441,7 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	//
 	// A descriptor that only asks for an SBOM is exempt: it enables no control and plans no job,
 	// but it does produce the evidence it was asked for, so the run did what the descriptor said.
-	if len(planned) == 0 && planErr == nil && len(required) == 0 && !sbomRequested(model) {
+	if len(planned) == 0 && planErr == nil && !sbomRequested(model) {
 		// Runs before any worker goroutine starts; see above.
 		ctlErrs[planningPseudoControl] = append(ctlErrs[planningPseudoControl], //nolint:gocritic // same pre-goroutine window as the planErr append
 			nothingRan(unserved))

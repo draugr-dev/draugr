@@ -28,7 +28,7 @@ type Unserved struct {
 	Targets []plugin.Target
 	// Whole is true where the control has no scanner on for the component, so it checks nothing there.
 	// False where it checks the component's other targets, or would if it declared any the scanner that
-	// is on can check.
+	// is on can check, or where the targets go unchecked for more than one reason.
 	Whole bool
 	// Required is why the control's own settings do not allow Targets to go unchecked, which fails
 	// the control. Empty where they allow it, which is a not-checked caveat.
@@ -158,6 +158,13 @@ func (e *Engine) unservedIn(ctrl plugin.Controller, model saga.Model, comp *saga
 		out[k].Targets = append(out[k].Targets, j.Target)
 		if !slices.Contains(out[k].Scanners, j.Scanner) {
 			out[k].Scanners = append(out[k].Scanners, j.Scanner)
+		}
+	}
+	// Two reasons in one component: neither alone is why the control checks nothing, so each names
+	// its own targets.
+	if len(out) > 1 {
+		for i := range out {
+			out[i].Whole = false
 		}
 	}
 	return out

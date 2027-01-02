@@ -148,7 +148,20 @@ func TestUnmatchedFailDoesNotPassWithCosignOff(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "r.test/other:1") {
 		t.Errorf("err = %v, want it to name the image", err)
 	}
-	if len(res.ScanErrors["(planning)"]) != 0 {
-		t.Errorf("the run is said to have failed twice: %q", res.ScanErrors)
+	// Accepting a control's error is for a scanner that failed. No scanner ran here, so the run also
+	// carries the error that cannot be accepted.
+	planning := strings.Join(res.ScanErrors["(planning)"], "\n")
+	if want := "every scanner they would use is off: provenance (notation, cosign)"; !strings.Contains(planning, want) {
+		t.Errorf("planning errors = %q, want %q", planning, want)
 	}
+	// Each verifier's images are named with the verifier that is off for them.
+	want := []string{
+		"app: r.test/signed-a:1: provenance skips it · notation off",
+		"app: r.test/signed-b:1: provenance skips it · notation off",
+		"app: r.test/other:1: provenance skips it · cosign off",
+	}
+	if got := engine.UnservedLines(res.Unserved); !reflect.DeepEqual(got, want) {
+		t.Errorf("unserved = %q, want %q", got, want)
+	}
+
 }
