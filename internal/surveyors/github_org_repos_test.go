@@ -168,3 +168,64 @@ func TestSurveyStaysQuietWithAToken(t *testing.T) {
 		t.Errorf("an authenticated survey must not warn: %s", logged.String())
 	}
 }
+
+// A size of 0 is a reason to ask and not an answer: a repository holding one commit reports it too, and
+// one left out for it would go unscanned.
+func TestGitHubOrgReposSkipsWhatCannotBeScanned(t *testing.T) {
+	var asked []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/orgs/acme/repos":
+			_, _ = fmt.Fprint(w, `[
+				{"name":"old","full_name":"acme/old","clone_url":"https://git/old.git","default_branch":"main","archived":true,"size":0},
+				{"name":"off","full_name":"acme/off","clone_url":"https://git/off.git","default_branch":"main","disabled":true,"size":9},
+				{"name":"empty","full_name":"acme/empty","clone_url":"https://git/empty.git","default_branch":"main","size":0},
+				{"name":"small","full_name":"acme/small","clone_url":"https://git/small.git","default_branch":"main","size":0},
+				{"name":"broken","full_name":"acme/broken","clone_url":"https://git/broken.git","default_branch":"main","size":0},
+				{"name":"big","full_name":"acme/big","clone_url":"https://git/big.git","default_branch":"main","size":9}]`)
+		default:
+			asked = append(asked, r.URL.Path)
+			switch r.URL.Path {
+			case "/repos/acme/empty/commits":
+				w.WriteHeader(http.StatusConflict)
+			case "/repos/acme/broken/commits":
+				w.WriteHeader(http.StatusInternalServerError)
+			}
+		}
+	}))
+	defer srv.Close()
+	var logs bytes.Buffer
+	prev := slog.Default()
+	slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+	defer slog.SetDefault(prev)
+
+	frag, err := GitHubOrgRepos{baseURL: srv.URL, httpClient: srv.Client()}.Survey(context.Background(),
+		plugin.SurveyScope{Ref: "acme", Config: plugin.Config{"token": "x"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var names []string
+	for _, c := range frag.Components {
+		names = append(names, c.Name)
+	}
+	if got := strings.Join(names, " "); got != "small broken big" {
+		t.Errorf("components = %q", got)
+	}
+	if got := strings.Join(asked, " "); got != "/repos/acme/empty/commits /repos/acme/small/commits /repos/acme/broken/commits" {
+		t.Errorf("asked %q", got)
+	}
+	for _, want := range []string{"repository=acme/old reason=archived", "repository=acme/off reason=disabled", `repository=acme/empty reason="no commits"`} {
+		if !strings.Contains(logs.String(), want) {
+			t.Errorf("no %q in:\n%s", want, logs.String())
+		}
+	}
+}
+
+// A server that cannot be reached for the commits keeps the repository.
+func TestGitHubOrgReposKeepsARepositoryItCannotAskAbout(t *testing.T) {
+	srv := httptest.NewServer(http.NotFoundHandler())
+	srv.Close()
+	if (GitHubOrgRepos{baseURL: srv.URL, httpClient: http.DefaultClient}).empty(context.Background(), "acme/a", "") {
+		t.Error("called empty without an answer")
+	}
+}

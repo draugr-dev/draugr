@@ -39,6 +39,9 @@ the choice through rather than making it on your behalf.
 report `main`. Written into a descriptor unchanged it reaches `git clone --branch refs/heads/main`,
 which fails, at scan time, in a file a survey generated and that looks correct in review.
 
+**A component is named after its repository.** Where two projects hold a repository of one name, the
+project comes first: `Platform/api` and `Billing/api`.
+
 **Disabled and empty repositories are skipped, and reported.** A disabled repository cannot be
 cloned; one with no commits has nothing to scan and would fail the clone. Each is logged with the
 reason, because a component absent for a good reason still looks like one that was missed.

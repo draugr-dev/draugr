@@ -148,7 +148,7 @@ func TestAnAdditionReadsBackWhateverTheLayout(t *testing.T) {
 		"flow list":         {"project: a\ncomponents:\n  - name: shop # kept\n    images: [{image: \"reg.example/shop:7\"}]\n", "# kept"},
 		"flow component":    {"project: a\ncomponents:\n  - {name: shop} # kept\n", "# kept"},
 		"flow components":   {"project: a # kept\ncomponents: [{name: shop}]\n", "# kept"},
-		"empty list":        {"project: a # kept\ncomponents: []\n", "# kept"},
+		"empty list":        {"project: a # kept\ncomponents: []\n", "# kept\ncomponents:\n  - name: shop\n    exposure: public\n"},
 		"no components":     {"project: a # kept\n", "# kept"},
 		"old digest":        {"project: a\ncomponents:\n  - name: shop\n    images:\n      - image: reg.example/shop:7\n        digest: \"sha256:aa\" # kept\n", "# kept"},
 		"a variable":        {"project: a\ncomponents:\n  - name: shop\n    images:\n      - image: reg.example/shop:${{ IMAGE_TAG }} # kept\n", "shop:${{ IMAGE_TAG }} # kept"},

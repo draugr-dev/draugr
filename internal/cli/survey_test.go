@@ -6,6 +6,8 @@ import (
 	"io"
 	"log/slog"
 	"maps"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"slices"
@@ -1081,5 +1083,54 @@ func TestASurveyLeavesAListedRepositoryAlone(t *testing.T) {
 		"git@git.example:acme/second.git", "https://git.example/acme/new.git"}
 	if !slices.Equal(urls, want) || len(m.Components) != 4 {
 		t.Errorf("repositories = %q in %d components, want %q", urls, len(m.Components), want)
+	}
+}
+
+// A second group with an `api` of its own gets a component of its own, and one that holds no repository
+// yet still takes the repository found for it.
+func TestASurveyKeepsSameNamedRepositoriesApart(t *testing.T) {
+	repo := func(url string) []saga.Repository { return []saga.Repository{{URL: url, Revision: "main"}} }
+	for name, tc := range map[string]struct {
+		have  []saga.Component
+		found []string
+		want  []string
+	}{
+		"another group":     {[]saga.Component{{Name: "api", Repositories: repo("https://g/acme/one/api.git")}}, []string{"https://g/acme/two/api.git"}, []string{"two/api"}},
+		"the same again":    {[]saga.Component{{Name: "api", Repositories: repo("https://g/acme/one/api.git")}}, []string{"https://g/acme/one/api.git"}, nil},
+		"renamed":           {[]saga.Component{{Name: "billing", Repositories: repo("https://g/acme/one/api.git")}}, []string{"https://g/acme/one/api.git"}, nil},
+		"azure":             {[]saga.Component{{Name: "api", Repositories: repo("https://dev.azure.com/acme/A/_git/api")}}, []string{"https://dev.azure.com/acme/B/_git/api"}, []string{"B/api"}},
+		"the next one up":   {[]saga.Component{{Name: "api", Repositories: repo("https://g/x/one/api")}, {Name: "one/api"}}, []string{"https://g/y/one/api"}, []string{"y/one/api"}},
+		"no repository yet": {[]saga.Component{{Name: "api", Images: []saga.Image{{Image: "reg.example/api:1"}}}, {Name: "web", Repositories: repo("https://g/acme/web")}}, []string{"https://g/acme/one/api.git"}, []string{"api"}},
+		"a folder":          {[]saga.Component{{Name: "api", Repositories: repo("../a/api")}}, []string{"../b/api"}, []string{"api"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var frag saga.Fragment
+			for _, u := range tc.found {
+				frag.Components = append(frag.Components, saga.Component{Name: "api", Repositories: repo(u)})
+			}
+			var got []string
+			for _, c := range withoutListed(frag, tc.have).Components {
+				got = append(got, c.Name)
+			}
+			if !slices.Equal(got, tc.want) {
+				t.Errorf("components = %q, want %q", got, tc.want)
+			}
+		})
+	}
+}
+
+// Refused before the survey connects to anything, naming the flag.
+func TestSurveyRefusesANameNoDescriptorMayHave(t *testing.T) {
+	asked := false
+	srv := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { asked = true }))
+	defer srv.Close()
+	t.Setenv("GITHUB_API_URL", srv.URL)
+	cmd := newSurveyCommand()
+	cmd.SetOut(io.Discard)
+	cmd.SetErr(io.Discard)
+	cmd.SetArgs([]string{"github", "repos", "--org", "acme", "--name", "Shop"})
+	err := cmd.Execute()
+	if err == nil || !strings.Contains(err.Error(), `--name "Shop": lowercase letters`) || asked {
+		t.Errorf("err = %v, asked the server = %v", err, asked)
 	}
 }

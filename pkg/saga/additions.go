@@ -353,7 +353,12 @@ func (g *grafter) addKey(m *yaml.Node, key string, value *yaml.Node) {
 func (g *grafter) appendItem(seq, item *yaml.Node) {
 	g.changed = true
 	item = detached(item)
-	if seq.Style&yaml.FlowStyle != 0 || len(seq.Content) == 0 {
+	empty := len(seq.Content) == 0
+	if empty {
+		// `components: []` says there are none yet, not how to lay them out.
+		seq.Style &^= yaml.FlowStyle
+	}
+	if empty || seq.Style&yaml.FlowStyle != 0 {
 		g.asText = false
 	} else if g.asText {
 		// A list's own column is its first dash, which is under its key in some files and indented
