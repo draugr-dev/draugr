@@ -1,0 +1,1 @@
+- **A survey no longer adds a repository twice.** A repository the descriptor already lists is left alone, whichever component holds it, whatever `revision` it names, and with or without `.git` in its `url`.
