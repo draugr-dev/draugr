@@ -355,6 +355,12 @@ same checkout Semgrep scanned and lowers the finding only when all of these hold
   `createWorkflowDispatch` or a `/dispatches` endpoint, and none is triggered by
   `repository_dispatch`. GitHub runs a dispatched workflow even when a run's `GITHUB_TOKEN` sent the
   dispatch, so a workflow a pull request starts could choose the inputs.
+- Where the step inserts an input, no run that people without write access can start is able to
+  dispatch a workflow. A workflow on an event such as `pull_request`, `pull_request_target`,
+  `issue_comment` or `workflow_run` has to give each of its jobs `permissions` without
+  `actions: write` or `id-token: write`, and read no secret but `GITHUB_TOKEN`.
+  [semgrep](../../internal/scanners/semgrep.md#workflow-shell-injection) lists the events and what
+  Draugr cannot see.
 
 Any other expression, such as `github.head_ref`, `env.*` or `steps.*`, a workflow that does not
 parse, a caller Draugr cannot account for, or a flagged line outside a `run:` block keeps the band

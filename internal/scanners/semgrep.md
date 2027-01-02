@@ -214,6 +214,28 @@ The finding is ranked P4 and marked `↓ write access only` where all of these h
   says events triggered by the `GITHUB_TOKEN` "will not create a new workflow run", with exceptions,
   among them "`workflow_dispatch` and `repository_dispatch` events always create workflow runs". A
   workflow a pull request starts could then dispatch another with inputs it chose.
+- Where the step inserts an input, every workflow in the repository parses, and each one that runs on
+  an event outside this list cannot dispatch a workflow: `push`, `create`, `delete`, `release`,
+  `merge_group`, `schedule`, `workflow_dispatch` and `workflow_call`. Somebody without write access
+  can start a run on the others, such as `pull_request_target`, `issue_comment`, `workflow_run` or
+  `pull_request`, which an organization's member may open between two branches of the repository. A
+  dispatch takes a token with `actions: write`, so such a workflow qualifies where:
+  - each job has `permissions`, its own or the workflow's, as `read-all`, as `{}`, or as a list that
+    gives neither `actions` nor `id-token` more than `read`;
+  - it reads no secret but `GITHUB_TOKEN`, since another may be a token that dispatches
+    workflows. The word `secrets` in any other value counts, a step's name included;
+  - it sets no `cache-mode`, which can let its run write a cache that another run restores.
+
+Draugr reads the workflows in the checkout, and some of what decides who can dispatch is elsewhere. Set
+`writeAccessInputs: report` where one of these applies:
+
+- A private repository sends write tokens or secrets to workflows from fork pull requests, which are
+  [settings of the repository](https://docs.github.com/en/repositories/managing-your-repositorys-settings-and-features/enabling-features-for-your-repository/managing-github-actions-settings-for-a-repository#enabling-workflows-for-forks-of-private-repositories).
+- A self-hosted runner that runs other people's pull requests holds a credential, or keeps files from
+  one run to the next.
+- A scheduled workflow, or one started by a push, dispatches another with text other people wrote,
+  such as an issue's title, through a script or an action.
+- A GitHub App or a service outside GitHub dispatches workflows on other people's request.
 
 Everything else keeps its band: another expression, such as `github.head_ref`,
 `github.event.pull_request.title`, `env.*`, `steps.*`, `needs.*`, `matrix.*` or `vars.*`; a
@@ -223,7 +245,9 @@ workflow in the repository that does not parse; a flagged line outside a `run:` 
 a subdirectory of `.github/workflows` or a composite action, whose inputs come from whatever calls
 it. `report.json` records the values under `writeAccess.values` on a lowered finding, and on every
 other finding of the rule the reason under `writeAccess.notLowered`, such as
-`the step inserts github.head_ref`.
+`the step inserts github.head_ref`. Where that reason is a workflow somebody else can start, giving
+its jobs `permissions: { contents: read }`, or what they need, is the change that lets the finding
+rank lower, and limits that workflow's token whatever Draugr reports.
 
 `writeAccessInputs: report` keeps every such finding at the band its severity gives, and records
 that the setting kept it:

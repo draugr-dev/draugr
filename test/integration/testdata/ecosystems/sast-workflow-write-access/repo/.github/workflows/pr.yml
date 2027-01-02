@@ -6,3 +6,5 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - run: echo "checking ${{ github.head_ref }}"
+permissions:
+  contents: read
