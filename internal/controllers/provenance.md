@@ -59,6 +59,10 @@ The signer's trust model decides, per image. `keyless` and `github` are Sigstore
 [`notation`](../scanners/notation.md). An image no signer covers goes to cosign, because reading
 back an unknown signer needs no prior trust and an X.509 check needs a trust store nobody named.
 
+An image whose verifier is turned off is not checked. The scan names it under `CAVEATS`, and the
+coverage counts it: `1 of 2 images checked, 1 with verifier off`. Under `unmatched: fail`, an
+image no signer covers fails the control while `cosign` is off.
+
 Both scanners are defaults, so a descriptor can switch either off and have it stay off. What it
 cannot do is point one at the other's signatures, which would report every image signed the other
 way as unsigned.

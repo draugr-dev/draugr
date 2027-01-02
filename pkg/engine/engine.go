@@ -56,6 +56,8 @@ type Engine struct {
 	build string
 	// cacheable, when set, vetoes caching for targets it rejects.
 	cacheable func(plugin.Target) bool
+	// reportedOff names scanners the caller turned off and reports itself, which Unserved leaves out.
+	reportedOff []string
 	// resolveRevision turns a repository's revision into the commit it names, so a cache entry is
 	// keyed on what was scanned rather than on a name that moves. Nil means nothing can answer,
 	// and an unpinned repository is then not cached at all.
@@ -715,6 +717,9 @@ type Result struct {
 	// the question the target asked. Reported because a scanner that quietly does not run is
 	// indistinguishable, in the output, from one that ran and found nothing.
 	Skipped []SkippedJob
+	// Unserved is what an enabled control did not check because the descriptor turned off the scanner
+	// that would have.
+	Unserved []Unserved
 	// FailedScans are the jobs whose scanner returned an error, one per job, each with the scanner's
 	// version and the target it was reading. A failed job leaves no report and so no provenance, and
 	// without this a scanner that ran and failed reads the same, in an account of what ran, as one
@@ -1411,6 +1416,19 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// one job at a time across every target.
 	exclusive := newExclusiveLocks(e.reg, planned)
 
+	// What an enabled control leaves unchecked because its scanner is off. Nothing is planned for it,
+	// so nothing below can fail over it. Where the control's settings require the check, it is the
+	// control's error, and otherwise a caveat the report draws from the result.
+	unserved := e.Unserved(model)
+	required := unservedErrors(unserved)
+	for control, msgs := range required {
+		// Before any worker goroutine starts; see above.
+		for _, msg := range msgs {
+			errs = append(errs, fmt.Errorf("%s: %s", control, msg)) // nosem: trailofbits.go.racy-append-to-slice.racy-append-to-slice
+		}
+		ctlErrs[control] = append(ctlErrs[control], msgs...) // nosem: trailofbits.go.racy-append-to-slice.racy-append-to-slice
+	}
+
 	// A run with nothing to do is not a clean run.
 	//
 	// With no control enabled, or none whose surface the components carry, the engine has nothing to
@@ -1424,11 +1442,10 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	//
 	// A descriptor that only asks for an SBOM is exempt: it enables no control and plans no job,
 	// but it does produce the evidence it was asked for, so the run did what the descriptor said.
-	if len(planned) == 0 && planErr == nil && !sbomRequested(model) {
+	if len(planned) == 0 && planErr == nil && len(required) == 0 && !sbomRequested(model) {
 		// Runs before any worker goroutine starts; see above.
 		ctlErrs[planningPseudoControl] = append(ctlErrs[planningPseudoControl], //nolint:gocritic // same pre-goroutine window as the planErr append
-			"no controls ran: no enabled control matches a surface these components declare. "+
-				"Enable one under config.controls, or run `draugr scan <dir>` for the defaults")
+			nothingRan(unserved))
 	}
 
 	// Warm shared scanner state (e.g. Trivy's vuln DB) once per distinct scanner, before the
@@ -1917,6 +1934,7 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	sortUnlisted(res.Unlisted)
 	res.SBOMFailures = sbomFailures
 	res.Skipped = skipped
+	res.Unserved = unserved
 	res.FailedScans = sortFailedScans(failedScans)
 	res.Reported = sortedReported(reportedBy)
 	res.Inputs = inputCoverage(byCtl)
@@ -1931,7 +1949,13 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 			continue
 		}
 		slog.Debug("aggregating control", "control", control, "reports", len(byCtl[control]))
-		cr, err := ctrl.Aggregate(byCtl[control])
+		aggregate := ctrl.Aggregate
+		if ua, ok := ctrl.(plugin.UncheckedAggregator); ok {
+			aggregate = func(reports []sarif.Report) (plugin.ControlResult, error) {
+				return ua.AggregateUnchecked(reports, unservedCount(unserved, control))
+			}
+		}
+		cr, err := aggregate(byCtl[control])
 		if err != nil {
 			errs = append(errs, fmt.Errorf("aggregate %s: %w", control, err))
 			ctlErrs[control] = append(ctlErrs[control], "aggregate: "+err.Error())

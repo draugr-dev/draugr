@@ -227,6 +227,17 @@ func caveats(d Data) []caveat {
 			detail: "controls off: " + strings.Join(g.Controls, ", "), key: saga.CaveatNotChecked,
 			controls: g.Controls})
 	}
+	for _, u := range d.Run.Unserved {
+		// The control's settings require the check, so it is that control's error.
+		if u.Required != "" {
+			continue
+		}
+		for _, what := range u.What() {
+			c := caveat{component: u.Component, what: what, detail: u.Reason(), key: saga.CaveatNotChecked,
+				controls: []string{u.Control}}
+			out = append(out, c)
+		}
+	}
 	for _, u := range d.Unexamined {
 		c := caveat{component: u.Component, what: u.Files, detail: u.Why, key: saga.CaveatNotChecked}
 		for _, p := range u.Paths {

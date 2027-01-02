@@ -1610,3 +1610,20 @@ func TestFixListRefusesAKindItHasNoListFor(t *testing.T) {
 		t.Fatalf("want an error naming every kind, got %v", err)
 	}
 }
+
+// A control that is on with its scanner off is in the same list, so an assistant told the verdict is
+// told what it leaves out.
+func TestScanToolNamesAControlWithItsScannerOff(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "off.saga.yaml")
+	if err := os.WriteFile(path, []byte("project: app\nconfig:\n  controls:\n    images: {enabled: true, trivy: {enabled: false}}\n"+
+		"components:\n  - name: api\n    images: [{image: \"registry.example.com/api:1.0\"}]\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	_, out, err := scanTool(builtins.Registry(), ScanAlways, nil)(context.Background(), nil, ScanInput{Path: path})
+	if err != nil {
+		t.Fatalf("scan: %v", err)
+	}
+	if want := []string{"api: images: no scanner on · trivy off"}; !slices.Equal(out.Uncovered, want) {
+		t.Errorf("uncovered = %q, want %q", out.Uncovered, want)
+	}
+}

@@ -396,7 +396,7 @@ func sagaFields() map[string]map[string]any {
 			"items": map[string]any{
 				"anyOf": vocab(saga.CaveatKinds,
 					valueDoc{"not-checked", "A part of the component the run did not examine: a surface it declares that no enabled " +
-						"control looks at, or a file that needs a scanner this machine cannot run, where " +
+						"control looks at, a control or a target whose scanner the descriptor turns off, or a file that needs a scanner this machine cannot run, where " +
 						"config.detect turned the scanner on or the scan has no descriptor."},
 					valueDoc{"not-measured", "A scanner that cannot honor a component's scope, so it did not run for that component."},
 					valueDoc{"unread-files", "A file whose contents no scanner read in full, in a repository that was read: a " +

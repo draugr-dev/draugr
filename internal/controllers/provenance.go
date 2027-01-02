@@ -271,6 +271,29 @@ func (Provenance) Plan(model saga.Model, comp *saga.Component) ([]plugin.ScanJob
 	return jobs, nil
 }
 
+// RequiresCheck says why an image may not go unchecked: `unmatched: fail` asks for a signer on every
+// image, and the one that reports an image without a signer is cosign. An image a signer covers meets
+// that setting whether or not its verifier runs, so it is a caveat.
+func (Provenance) RequiresCheck(model saga.Model, comp *saga.Component, target plugin.Target) string {
+	image, ok := target.(plugin.ImageTarget)
+	if !ok || provenanceSettings(model, comp).unmatched != unmatchedFail {
+		return ""
+	}
+	signers, err := provenanceSigners(model, comp)
+	if err != nil {
+		return ""
+	}
+	for _, img := range comp.Images {
+		if img.Image != image.Ref || img.Digest != image.Digest {
+			continue
+		}
+		if s, err := signerFor(signers, img); err == nil && s == nil {
+			return "no signer covers this image, which provenance.unmatched: fail does not allow. Turn provenance.cosign on, or declare a signer for the image"
+		}
+	}
+	return ""
+}
+
 // Aggregate merges the scan reports and summarizes findings by severity.
 //
 // It also collapses what each job said about itself into one account of the run. How an image was
@@ -278,9 +301,15 @@ func (Provenance) Plan(model saga.Model, comp *saga.Component) ([]plugin.ScanJob
 // with what the control was measured against and not among the findings. Emitting it as a finding
 // would put "pin this digest" directly beneath an unexpected-identity row, where the digest is
 // the artifact somebody else built and following the advice pins it for good.
-func (Provenance) Aggregate(reports []sarif.Report) (plugin.ControlResult, error) {
+func (p Provenance) Aggregate(reports []sarif.Report) (plugin.ControlResult, error) {
+	return p.AggregateUnchecked(reports, 0)
+}
+
+// AggregateUnchecked is Aggregate for a run that left images unchecked because their verifier is
+// off. They count in the coverage, which would otherwise read as whole over the images that are left.
+func (Provenance) AggregateUnchecked(reports []sarif.Report, unchecked int) (plugin.ControlResult, error) {
 	merged := sarif.Merge(reports...)
-	merged.Provenance = provenanceAccount(reports)
+	merged.Provenance = provenanceAccount(reports, unchecked)
 	counts := merged.Counts()
 	return plugin.ControlResult{
 		Control: provenanceControl,
@@ -298,7 +327,7 @@ func (Provenance) Aggregate(reports []sarif.Report) (plugin.ControlResult, error
 //
 // Counted over the reports rather than the merged one, which drops duplicates: four images
 // checked against the same signer are one entry after merging and four facts before it.
-func provenanceAccount(reports []sarif.Report) []sarif.Provenance {
+func provenanceAccount(reports []sarif.Report, unchecked int) []sarif.Provenance {
 	signers := map[string]bool{}
 	verifiers := map[string]bool{}
 	declared := map[string]bool{}
@@ -354,7 +383,7 @@ func provenanceAccount(reports []sarif.Report) []sarif.Provenance {
 	// out, three of them filled the line and the rest were cut, so the account reported less than
 	// it had at exactly the sizes where it mattered. A count says the same thing at any size.
 	fields := []sarif.Field{
-		{Key: "coverage", Value: describeCoverage(images, verified, observedCount, unsigned)},
+		{Key: "coverage", Value: describeCoverage(images+unchecked, verified, observedCount, unsigned, unchecked)},
 		{Key: "scope", Value: describeScope(len(declared), len(signers))},
 	}
 	// Said whether or not anything failed. A green verdict over images named by tag is a weaker
@@ -449,15 +478,19 @@ func signerNames(signers []signer) []string {
 }
 
 // describeCoverage says what happened to the images, in the vocabulary the control uses: an image
-// is checked against a signer, observed because none covers it, or carries nothing at all.
-func describeCoverage(total, verified, observed, unsigned int) string {
+// is checked against a signer, observed because none covers it, carries nothing at all, or was not
+// looked at because its verifier is off.
+func describeCoverage(total, verified, observed, unsigned, unchecked int) string {
 	head := fmt.Sprintf("%d of %s checked", verified, english.Count(total, "image"))
-	rest := make([]string, 0, 2)
+	rest := make([]string, 0, 3)
 	if observed > 0 {
 		rest = append(rest, fmt.Sprintf("%d observed", observed))
 	}
 	if unsigned > 0 {
 		rest = append(rest, fmt.Sprintf("%d unsigned", unsigned))
+	}
+	if unchecked > 0 {
+		rest = append(rest, fmt.Sprintf("%d with verifier off", unchecked))
 	}
 	if len(rest) == 0 {
 		return head

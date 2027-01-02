@@ -462,10 +462,11 @@ type Found struct {
 type NotChecked struct {
 	// Component is the component it is about.
 	Component string `json:"component,omitempty"`
-	// What is the surface, such as hosts or images, or the files, joined into one list.
+	// What is the surface, such as hosts or images, the files, joined into one list, or the control
+	// or target whose scanner the descriptor turns off.
 	What string `json:"what"`
-	// Controls are the controls that would have examined a surface, every one of them off. Absent
-	// for files, which no control was set to examine.
+	// Controls are the controls that would have examined a surface, every one of them off, or the one
+	// control that is on with its scanner off. Absent for files, which no control was set to examine.
 	Controls []string `json:"controls,omitempty"`
 	// Paths are the files What names, every one by its own path. Absent for a surface.
 	Paths []string `json:"paths,omitempty"`

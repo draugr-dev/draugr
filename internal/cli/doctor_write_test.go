@@ -213,7 +213,7 @@ func TestDoctorJSONListsEveryPlaceAToolCannotWrite(t *testing.T) {
 		{Path: "/h/.cache/trivy", Var: "TRIVY_CACHE_DIR"},
 	}}
 	var out bytes.Buffer
-	if err := writeDoctorJSON(&out, draugrReport{}, nil, []tools.Status{gosec, trivy}, nil, 2, nil, nil, nil, nil, nil, nil); err != nil {
+	if err := writeDoctorJSON(&out, draugrReport{}, nil, []tools.Status{gosec, trivy}, nil, 2, nil, nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	var got struct {

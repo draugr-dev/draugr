@@ -123,6 +123,7 @@ A `scan` result names:
 
 - the controls that ran
 - any surface your descriptor declares that no enabled control looked at
+- any control that is on with its scanner turned off, and any image left out for the same reason
 - the files no scanner read: dependency files no scanner took packages from, Terraform files
   calling a module no scanner loaded, and files the secrets scanner skipped
 - under `notChecked`, the files that called for a scanner `config.detect` turned on and this machine

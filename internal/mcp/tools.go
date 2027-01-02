@@ -749,7 +749,7 @@ type ScanOutput struct {
 	// Controls that actually ran, so the caller can see the scope rather than infer it.
 	Controls []string `json:"controls" jsonschema:"the controls this scan ran; nothing outside them was examined"`
 	// Uncovered names surfaces the descriptor declares that no enabled control looked at.
-	Uncovered []string `json:"uncovered,omitempty" jsonschema:"surfaces this descriptor declares that no enabled control examined"`
+	Uncovered []string `json:"uncovered,omitempty" jsonschema:"what this descriptor declares that the scan did not examine: a surface no enabled control looks at, or a control or target whose scanner the descriptor turns off"`
 	// Unread names the dependency files in scope that no scanner took packages from, the
 	// Terraform files calling a module no scanner loaded, the files the secrets scan skipped, and
 	// the source files Semgrep skipped or did not finish.
@@ -858,7 +858,7 @@ func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHan
 		// `draugr scan` orders it, so it judges the scanners that would run, and before the plan, so
 		// the consent does not describe a scanner that will not run. Every control is in scope: MCP
 		// has no --controls.
-		_, notChecked := chosen.TurnOffUnrunnable(reg, detected, model,
+		turnedOff, notChecked := chosen.TurnOffUnrunnable(reg, detected, model,
 			func(string) bool { return true }, lookPath)
 		// The job count and the tool limits as `draugr scan` takes them from the same files. MCP has
 		// no flags, so scan.* decides each one it sets.
@@ -906,6 +906,7 @@ func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHan
 			engine.WithTreeResolver(git.ResolveTree),
 			engine.WithModuleResolver(git.ModuleRoots),
 			engine.WithRegistryCredentials(registry.HasCredential),
+			engine.WithScannersOff(turnedOff),
 		}, limits.Options())...).Run(ctx, *model)
 		if runErr != nil {
 			// Say so rather than swallowing it: a partial scan that reads as complete is worse
@@ -949,7 +950,7 @@ func scanTool(reg *engine.Registry, mode ScanMode, cfg ConfigLoader) mcp.ToolHan
 			Verdict:         string(data.Verdict.Verdict),
 			FailedCaveats:   failedCaveats,
 			Controls:        controls,
-			Uncovered:       surfaces.Uncovered(model),
+			Uncovered:       append(surfaces.Uncovered(model), engine.UnservedLines(run.Unserved)...),
 			Unread:          unreadFiles(run.Inputs),
 			NotChecked:      notCheckedFiles(notChecked),
 			Unexamined:      unexaminedNote,

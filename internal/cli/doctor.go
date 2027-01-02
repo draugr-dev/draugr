@@ -32,6 +32,7 @@ import (
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/saga"
 
+	"github.com/draugr-dev/draugr/internal/controllers"
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/exploitdata"
 	"github.com/draugr-dev/draugr/pkg/report"
@@ -99,8 +100,9 @@ func newDoctorCommand() *cobra.Command {
 			"repositories resolve, paths exist, images are readable and hosts connect. Lists\n" +
 			"what the scanners do besides reading, such as creating something in a cluster.\n" +
 			"Without a Saga, checks every tool. Exits non-zero when the descriptor is invalid,\n" +
-			"a required tool or feed is missing, a target check fails, or the scan would\n" +
-			"refuse a scanner because nobody accepted its effects.",
+			"a required tool or feed is missing, a target check fails, the scan would\n" +
+			"refuse a scanner because nobody accepted its effects, or provenance.unmatched:\n" +
+			"fail applies to an image while cosign is off.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sagaPath := ""
@@ -149,7 +151,7 @@ func newDoctorCommand() *cobra.Command {
 		"also fail when a tool is not the version it is pinned to (tools.<name>.version), or the version "+
 			"Draugr tests where it has no pin, not only when one is missing")
 	cmd.Flags().BoolVar(&opts.failOnUncovered, "fail-on-uncovered", false,
-		"fail if the descriptor declares a surface no enabled control looks at (reported either way)")
+		"fail if anything is listed under NOT CHECKED (listed either way)")
 	// No --offline of its own. The root flag is the one that sets the network policy, and a local
 	// flag of the same name shadows it: doctor would skip its own checks while every fetch it reached
 	// still read the policy as online. DRAUGR_NO_UPDATE_CHECK=1 is the narrower request, skipping
@@ -208,7 +210,7 @@ func runDoctor(
 		}
 		if err != nil {
 			if run.json {
-				_ = writeDoctorJSON(w, dv, &descriptorReport{Path: sagaPath, Valid: false, Error: err.Error()}, nil, nil, 0, nil, nil, nil, nil, nil, nil)
+				_ = writeDoctorJSON(w, dv, &descriptorReport{Path: sagaPath, Valid: false, Error: err.Error()}, nil, nil, 0, nil, nil, nil, nil, nil, nil, nil)
 			} else {
 				col := tui.For(w)
 				// The reason is carried by the error, which the CLI prints. Written here too it
@@ -246,8 +248,10 @@ func runDoctor(
 	// A tool that is present is only half of "will this scan tell me what I think it will": the
 	// other half is whether anything is looking at what the descriptor declares.
 	var uncovered []string
+	var unserved []engine.Unserved
 	if model != nil {
 		uncovered = surfaces.Uncovered(model)
+		unserved = engine.New(reg, engine.WithScope(run.scope.Resolve(*model))).Unserved(*model)
 	}
 
 	var checks []preflight.Check
@@ -324,7 +328,7 @@ func runDoctor(
 		if sagaPath != "" {
 			desc = &descriptorReport{Path: sagaPath, Valid: true}
 		}
-		if err := writeDoctorJSON(w, dv, desc, statuses, run.pins, missing, uncovered, checks, orgPolicy, data, feedStates, effects); err != nil {
+		if err := writeDoctorJSON(w, dv, desc, statuses, run.pins, missing, uncovered, unserved, checks, orgPolicy, data, feedStates, effects); err != nil {
 			return err
 		}
 	} else {
@@ -361,7 +365,7 @@ func runDoctor(
 		}
 		writeNetworkCalls(w, reg, model)
 		if model != nil {
-			printUncoveredSurfaceNote(w, model)
+			printUncoveredSurfaceNote(w, model, unserved)
 			printUntrackedNote(w, model)
 		}
 	}
@@ -442,22 +446,39 @@ func runDoctor(
 			return fmt.Errorf("the organization's policy would fail a scan of this descriptor: %s", failingRules(orgPolicy))
 		}
 	}
+	// The scan would fail on it, as it would on a missing tool, so no flag decides this one.
+	var failing []string
+	for _, u := range unserved {
+		if u.Required != "" {
+			failing = append(failing, controllers.ScannersOffWarning(u.Control, u.Component, u.Scanners, u.Names(), u.Required))
+		}
+	}
+	if len(failing) > 0 {
+		return errors.New(strings.Join(failing, "\n"))
+	}
+
 	// After the missing-tool checks, because a tool that is absent stops the scan outright while
 	// an uncovered surface only narrows it, and the more serious answer should be the one given.
 	//
 	// The descriptor's gate.failOnCaveats is read as well, so the preflight and the scan cannot
 	// disagree: a descriptor whose scan would fail on not-checked fails here, before any scanner
 	// runs, without anybody remembering the flag.
-	if len(uncovered) > 0 && (run.failOnUncovered || failsOnNotChecked(model)) {
+	if gaps := len(uncovered) + len(engine.UnservedLines(unserved)); gaps > 0 && (run.failOnUncovered || failsOnNotChecked(model)) {
+		said := english.Count(len(uncovered), "declared surface") + " no enabled control looks at"
+		failed := english.Count(len(uncovered), "declared surface") + " not covered by an enabled control"
+		if len(unserved) > 0 {
+			said = english.Count(gaps, "gap") + " under NOT CHECKED"
+			failed = said
+		}
 		why := "--fail-on-uncovered was set"
 		if !run.failOnUncovered {
 			why = "config.gate.failOnCaveats lists not-checked"
 		}
 		if !run.json {
 			_, _ = fmt.Fprintf(w, "\n%s\n", tui.For(w).Paint(tui.StyleFail,
-				fmt.Sprintf("%s no enabled control looks at, and %s.", english.Count(len(uncovered), "declared surface"), why)))
+				fmt.Sprintf("%s, and %s.", said, why)))
 		}
-		return fmt.Errorf("%s not covered by an enabled control", english.Count(len(uncovered), "declared surface"))
+		return errors.New(failed)
 	}
 	if !run.json {
 		// "All required tools present" over an empty table is ambiguous: it reads the same
@@ -991,7 +1012,7 @@ type unwritableReport struct {
 // tool with no data is missing, and an optional tool that is absent is not.
 func writeDoctorJSON(
 	w io.Writer, dv draugrReport, desc *descriptorReport, statuses []tools.Status, pins map[string]toolPin,
-	missing int, uncovered []string, checks []preflight.Check, policy *skald.PolicyCheck, data []engine.ScannerData,
+	missing int, uncovered []string, unserved []engine.Unserved, checks []preflight.Check, policy *skald.PolicyCheck, data []engine.ScannerData,
 	feedStates []exploitdata.FeedState, effects []plannedEffect,
 ) error {
 	report := struct {
@@ -1006,6 +1027,8 @@ func writeDoctorJSON(
 		// Present here because the answer a person gets and the answer a pipeline gets diverging
 		// is worse than either being absent.
 		UncoveredSurfaces []string `json:"uncoveredSurfaces,omitempty"`
+		// Unserved are what an enabled control leaves unchecked because its scanner is off.
+		Unserved []string `json:"notChecked,omitempty"`
 		// Targets are the reachability checks, one per distinct target the scan would read.
 		Targets []preflight.Check `json:"targets,omitempty"`
 		// Policy is the organization's policy check, absent where the descriptor publishes to no
@@ -1022,7 +1045,7 @@ func writeDoctorJSON(
 		Effects []plannedEffect `json:"effects,omitempty"`
 	}{
 		Draugr: dv, Descriptor: desc, Tools: make([]toolReport, 0, len(statuses)), Missing: missing,
-		UncoveredSurfaces: uncovered, Targets: checks, Policy: policy, Data: skald.ScannerDataFrom(data),
+		UncoveredSurfaces: uncovered, Unserved: engine.UnservedLines(unserved), Targets: checks, Policy: policy, Data: skald.ScannerDataFrom(data),
 		Feeds: feedReports(feedStates), Effects: effects,
 	}
 	if dir, err := tools.BinDir(); err == nil {
