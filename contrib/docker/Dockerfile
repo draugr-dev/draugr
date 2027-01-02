@@ -35,7 +35,7 @@ RUN set -eu; \
 
 # Python 3.12: Draugr's Semgrep pins are resolved on it. On 3.13 pip fetches a cffi wheel whose
 # hash is not in the pinned set.
-FROM python:3.12-slim-trixie
+FROM python:3.12-slim-trixie AS image
 
 # git for repository scans, CA roots for the downloads. /work is where the repository to scan is
 # mounted, and git would refuse a checkout there owned by another user. Git checks the folder for a
@@ -91,3 +91,23 @@ RUN if [ -n "$EXTRA_TOOLS" ]; then draugr tools install -y $EXTRA_TOOLS; fi
 WORKDIR /work
 ENTRYPOINT ["draugr-entrypoint"]
 CMD ["--help"]
+
+
+# What an image handed to somebody else has to carry as well: the license and notice texts of the Go
+# modules and Python packages inside it. `--target distributed` builds that image. A build of your own
+# skips these two stages, which download every module the Go programs were built from.
+FROM image AS licenses
+USER 0
+COPY collect-licenses.py /usr/local/bin/collect-licenses
+# The modules go to a mount, so no layer keeps them.
+RUN --mount=type=tmpfs,target=/modules \
+    cd /tmp && GOPATH=/modules GOTOOLCHAIN=local python3 /usr/local/bin/collect-licenses /licenses \
+      /opt/draugr/bin /opt/draugr/venv/semgrep/lib/python3.12/site-packages \
+      /usr/local/bin/draugr /opt/draugr/bin/cosign /opt/draugr/bin/gitleaks /opt/draugr/bin/gosec \
+      /opt/draugr/bin/govulncheck /opt/draugr/bin/syft /opt/draugr/bin/trivy
+
+FROM image AS distributed
+COPY --from=licenses /licenses /usr/share/doc/draugr-image
+
+
+FROM image
