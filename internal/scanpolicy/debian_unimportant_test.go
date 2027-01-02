@@ -29,13 +29,13 @@ func opensshFinding(version string) sarif.Result {
 func TestAFlawDebianRatesUnimportantIsHeldAtP4(t *testing.T) {
 	p := DefaultPrioritizer(trixieOpenSSH())
 	held := p("images", saga.ExposurePublic, saga.CriticalityCritical, opensshFinding("1:10.0p1-7+deb13u4"))
-	if held.Band != "P4" || held.Cap != DebianUnimportantCap || held.DistroRating == nil || held.Escalation == nil {
+	if held.Band != "P4" || held.Cap != DebianUnimportantCap || held.DistroStatement == nil || held.Escalation == nil {
 		t.Errorf("band %s, cap %q, rating %+v, escalation %+v; want P4 held with the rating and the KEV raise recorded",
-			held.Band, held.Cap, held.DistroRating, held.Escalation)
+			held.Band, held.Cap, held.DistroStatement, held.Escalation)
 	}
 	other := p("images", saga.ExposurePublic, saga.CriticalityCritical, opensshFinding("1:10.0p1-7+deb13u5"))
-	if other.Band != "P1" || other.Cap != "" || other.DistroRating != nil {
-		t.Errorf("another version: band %s, cap %q, rating %+v; want P1, nothing held", other.Band, other.Cap, other.DistroRating)
+	if other.Band != "P1" || other.Cap != "" || other.DistroStatement != nil {
+		t.Errorf("another version: band %s, cap %q, rating %+v; want P1, nothing held", other.Band, other.Cap, other.DistroStatement)
 	}
 }
 
@@ -46,7 +46,7 @@ func TestARatedFindingAlreadyAtP4RecordsNoCap(t *testing.T) {
 	src := exploit.NewFrom(exploit.Options{Debian: exploit.NewDebianTracker(time.Time{}, map[string]string{"13": "trixie"},
 		map[string]map[string]map[string][]string{"trixie": {"openssh": {"CVE-2026-123158": {"1:10.0p1-7+deb13u4"}}}})})
 	got := DefaultPrioritizer(src)("images", saga.ExposureInternal, saga.CriticalitySupporting, res)
-	if got.Band != string(prioritization.P4) || got.Cap != "" || got.DistroRating == nil {
-		t.Errorf("band %s, cap %q, rating %+v; want P4, no cap, the rating", got.Band, got.Cap, got.DistroRating)
+	if got.Band != string(prioritization.P4) || got.Cap != "" || got.DistroStatement == nil {
+		t.Errorf("band %s, cap %q, rating %+v; want P4, no cap, the rating", got.Band, got.Cap, got.DistroStatement)
 	}
 }

@@ -864,7 +864,7 @@ func heldAsDebianUnimportant(f finding) bool {
 // link to the HTML report and report.json: the line it would go on is cut at the terminal's edge,
 // and the row's rule id already names the CVE the page is for. Both "" where the run read none.
 func distroStatement(f finding) string {
-	r := f.distroRating
+	r := f.distroStatement
 	if r == nil {
 		return ""
 	}
@@ -872,10 +872,10 @@ func distroStatement(f finding) string {
 }
 
 func distroURL(f finding) string {
-	if f.distroRating == nil {
+	if f.distroStatement == nil {
 		return ""
 	}
-	return f.distroRating.URL
+	return f.distroStatement.URL
 }
 
 // distroName is a distribution as a sentence names it.

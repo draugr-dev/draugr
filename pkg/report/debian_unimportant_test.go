@@ -16,7 +16,7 @@ import (
 const debianImage = "registry.example/sshd:1.0"
 
 // openSSHRating is Debian's rating of CVE-2026-123158 in trixie's openssh.
-var openSSHRating = &sarif.DistroRating{Distro: "debian", Release: "trixie", Source: "openssh", CVE: "CVE-2026-123158",
+var openSSHRating = &sarif.DistroStatement{Distro: "debian", Release: "trixie", Source: "openssh", CVE: "CVE-2026-123158",
 	Urgency: "unimportant", URL: "https://security-tracker.debian.org/tracker/CVE-2026-123158", AsOf: "2026-12-24"}
 
 // debianRun is one image scan with openssh-client's CVE-2026-123158, on KEV and held at P4 because
@@ -25,7 +25,7 @@ var openSSHRating = &sarif.DistroRating{Distro: "debian", Release: "trixie", Sou
 func debianRun() Data {
 	ssh := sarif.Result{Tool: "trivy", Scanner: "trivy", RuleID: "CVE-2026-123158", Level: sarif.LevelError,
 		Message: "openssh-client 1:10.0p1-7+deb13u4 → 1:10.0p1-7+deb13u5: openssh: flaw", Control: "images",
-		Priority: "P4", PriorityCap: scanpolicy.DebianUnimportantCap, DistroRating: openSSHRating,
+		Priority: "P4", PriorityCap: scanpolicy.DebianUnimportantCap, DistroStatement: openSSHRating,
 		Score: 9.8, HasScore: true, Image: debianImage, Location: sarif.Location{URI: debianImage},
 		Escalation: &sarif.Escalation{From: sarif.SeverityHigh, To: sarif.SeverityCritical, Signal: "kev", Detail: "on KEV"},
 		Exploited:  &sarif.Match{Signal: "kev", Detail: "on KEV"},
@@ -89,7 +89,7 @@ func TestAFlawDebianRatesUnimportantSaysWhyItIsAtP4(t *testing.T) {
 		Findings []struct {
 			RuleID       string              `json:"ruleId"`
 			PriorityCap  string              `json:"priorityCap"`
-			DistroRating *sarif.DistroRating `json:"distroRating"`
+			DistroStatement *sarif.DistroStatement `json:"distroStatement"`
 		} `json:"findings"`
 	}
 	if err := json.Unmarshal(buf.Bytes(), &doc); err != nil {
@@ -98,7 +98,7 @@ func TestAFlawDebianRatesUnimportantSaysWhyItIsAtP4(t *testing.T) {
 	found := false
 	for _, f := range doc.Findings {
 		if f.RuleID == "CVE-2026-123158" {
-			found = f.PriorityCap == scanpolicy.DebianUnimportantCap && f.DistroRating != nil && *f.DistroRating == *openSSHRating
+			found = f.PriorityCap == scanpolicy.DebianUnimportantCap && f.DistroStatement != nil && *f.DistroStatement == *openSSHRating
 		}
 	}
 	if !found {

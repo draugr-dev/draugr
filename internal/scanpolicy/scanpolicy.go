@@ -150,19 +150,19 @@ func PrioritizerWith(expl *exploit.Source, health *dephealth.Source) engine.Prio
 		// Debian's own statement about the package it built, read last because it decides the band
 		// whatever moved the severity: see bandOf. Recorded on the copy ranked, so bandOf and a report
 		// read back with RankUnder hold the band for the same reason.
-		res.DistroRating = expl.DistroRating(res)
+		res.DistroStatement = expl.DistroStatement(res)
 		band, floorReason, capped := bandOf(matrices, control, exposure, criticality, sev, res)
 		return engine.Priority{
-			DistroRating:  res.DistroRating,
-			Cap:           capped,
-			Band:          string(band),
-			Escalation:    esc,
-			Exploited:     exploited,
-			CVELookup:     lookup,
-			Floor:         floorReason,
-			RankedAs:      rankedAs,
-			ShippedAs:     shippedAs,
-			SeverityFloor: held,
+			DistroStatement: res.DistroStatement,
+			Cap:             capped,
+			Band:            string(band),
+			Escalation:      esc,
+			Exploited:       exploited,
+			CVELookup:       lookup,
+			Floor:           floorReason,
+			RankedAs:        rankedAs,
+			ShippedAs:       shippedAs,
+			SeverityFloor:   held,
 		}
 	}
 }
@@ -199,7 +199,7 @@ func bandOf(matrices prioritization.Matrices, control string, exposure saga.Expo
 	// not affect the package Debian built for that release, which is the package in the image, while
 	// exploitation data describes the builds that hold the flaw. Still counted and listed, with the
 	// tracker's page, so a reader can check the rating.
-	if res.DistroRating != nil && band.Rank() > prioritization.P4.Rank() {
+	if res.DistroStatement != nil && band.Rank() > prioritization.P4.Rank() {
 		band, capped = prioritization.P4, DebianUnimportantCap
 	}
 	// A declared converter's raise, last, so it is a floor under everything above: it moves a band

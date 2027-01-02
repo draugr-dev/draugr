@@ -411,11 +411,11 @@ type Result struct {
 	// rated critical is listed and moves nothing, and the fix list still orders the action that
 	// clears it first in its band.
 	Exploited *Match `json:"exploited,omitempty"`
-	// DistroRating is the distribution's own statement that the flaw does not affect the package it
+	// DistroStatement is the distribution's own statement that the flaw does not affect the package it
 	// built, where the run read one: Debian's security tracker rating the CVE unimportant for the
 	// image's release. It holds the band at P4, and PriorityCap says so where that lowered it. Nil on
 	// every other finding, and wherever the tracker was not read.
-	DistroRating *DistroRating `json:"distroRating,omitempty"`
+	DistroStatement *DistroStatement `json:"distroStatement,omitempty"`
 	// Reachability is set when a reachability analyzer covered this finding's dependency, and
 	// says whether this project's code can actually reach the vulnerable code. Nil when no
 	// analyzer ran; ReachabilityUnknown when one ran but could not tell.
@@ -736,7 +736,7 @@ type Match struct {
 	CVE string `json:"cve,omitempty"`
 }
 
-// DistroRating is a distribution's statement about one flaw in a package it builds, for one of its
+// DistroStatement is a distribution's statement about one flaw in a package it builds, for one of its
 // releases, as its security tracker publishes it.
 //
 // Debian's tracker rates a CVE `unimportant` where, in its words, "the problem does not affect the
@@ -745,7 +745,7 @@ type Match struct {
 // that release, which is the package in the image, so it decides the band where exploitation data
 // about other builds of the same code does not. Recorded whole, so a reader can open the tracker's
 // page and check it.
-type DistroRating struct {
+type DistroStatement struct {
 	// Distro is the distribution that made the statement: "debian".
 	Distro string `json:"distro"`
 	// Release is the release the statement is about, by its codename: "trixie".

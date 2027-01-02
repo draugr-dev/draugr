@@ -357,7 +357,7 @@ that hold the flaw and Debian's statement is about its own. The finding stays li
 marked `↓ unimportant to Debian`, with `Debian rates it unimportant for trixie` under its row. The
 HTML report links that line to the tracker's page for the CVE,
 `https://security-tracker.debian.org/tracker/CVE-…`, where Debian's reasoning is kept, and
-`report.json` and SARIF carry the rating and the page as `distroRating`, beside the `priorityCap`
+`report.json` and SARIF carry the rating and the page as `distroStatement`, beside the `priorityCap`
 that held the band.
 
 Ubuntu and every other distribution keep their bands, as does a Debian finding the tracker does not

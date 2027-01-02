@@ -838,9 +838,9 @@ type finding struct {
 	// priorityCap is why the band was held below what severity and context gave
 	// (sarif.Result.PriorityCap), empty where nothing held it down.
 	priorityCap string
-	// distroRating is the distribution's statement about the flaw in the package it built
-	// (sarif.Result.DistroRating), nil where the run read none.
-	distroRating *sarif.DistroRating
+	// distroStatement is the distribution's statement about the flaw in the package it built
+	// (sarif.Result.DistroStatement), nil where the run read none.
+	distroStatement *sarif.DistroStatement
 	// scanner is the name the HTML report gives the scanner behind the finding (scannerShown), where
 	// tool is the name the tool gives itself and stays the finding's identity.
 	scanner string
@@ -1314,7 +1314,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		priorityFloor:   res.PriorityFloor,
 		converter:       res.Converter,
 		priorityCap:     res.PriorityCap,
-		distroRating:    res.DistroRating,
+		distroStatement: res.DistroStatement,
 		severityFloor:   res.SeverityFloor,
 		historical:      res.Historical,
 		nonShipping:     res.NonShipping,

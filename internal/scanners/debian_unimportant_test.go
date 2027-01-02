@@ -60,8 +60,8 @@ func rankedWithTracker(t *testing.T, name string, src *exploit.Source) map[strin
 	for _, res := range rep.Results {
 		p := prioritize("images", saga.ExposurePublic, saga.CriticalityCritical, res)
 		o := debianOutcome{Band: p.Band, Cap: p.Cap, Listed: p.Exploited != nil, Raised: p.Escalation != nil}
-		if p.DistroRating != nil {
-			o.Release = p.DistroRating.Release
+		if p.DistroStatement != nil {
+			o.Release = p.DistroStatement.Release
 		}
 		out[res.RuleID+" "+res.Package.Name] = o
 	}
