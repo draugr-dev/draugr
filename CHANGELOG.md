@@ -12,6 +12,34 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.213.0] - 2027-01-02
+
+### Changed
+
+- **`draugr self-update` leaves a Homebrew install to Homebrew.** It changes nothing there and names `brew upgrade draugr`, as do `self-update --check` and `draugr doctor`.
+
+### Fixed
+
+- **A GitHub survey skips what cannot be scanned or fixed.** `draugr survey github repos` leaves out archived, disabled and empty repositories and logs each with the reason, as the GitLab and Azure DevOps surveys do. An empty one made the whole scan incomplete.
+
+- **A survey keeps same-named repositories apart.** `draugr survey gitlab projects` and `draugr survey azure repos` no longer put two repositories named `api` in one component, with one exposure for both. Each is its own component, named with its subgroup or project, such as `one/api` and `two/api`.
+
+- **A survey keeps your comments.** `draugr survey … -o <file>` into a file that exists adds what it found and keeps your comments, including the reasons beside proposed exposures.
+
+- **A survey no longer adds a repository twice.** A repository the descriptor already lists is left alone, whichever component holds it, whatever `revision` it names, and with or without `.git` in its `url`.
+
+- **A survey no longer copies an included fragment into the descriptor.** `draugr survey … -o <descriptor>` wrote every fragment's components into the descriptor, whose values win, so a later change to a fragment's `exposure` or `criticality` was ignored. If you surveyed into a descriptor with `fragments:`, delete what it copied from them.
+
+- **An unknown subcommand fails.** `draugr completion tcsh` printed help and exited 0, so an install script saved help text as its completion script. It now exits 1 and lists the shells. `draugr tools`, `feeds` and `config` do the same.
+
+- **`draugr diff --publish` posts nothing under `--offline`.** It sent the pull-request comment anyway, where `draugr scan` holds it back. It now logs `not delivered: offline`, and says so as well where it finds no pull request to post to.
+
+- **`draugr survey --name` refuses a name no descriptor may have.** A name such as `Shop` was written and then refused by every other command. It is now refused before the survey connects to anything.
+
+- **Scan flags that cannot work are refused before the scan.** A `--template` or `--template-file` that is missing, broken or given without `--format template`, and an `--epss-threshold` outside 0 to 1, now stop `draugr scan` before any scanner runs. A template that fails while rendering no longer stops the `-o` reports.
+
+- **Two scans of one commit list findings in the same order.** `results.sarif` followed the order a scanner finished its files in, so two reports of an unchanged commit differed.
+
 ## [0.212.0] - 2027-01-02
 
 ### Added
@@ -8278,7 +8306,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.212.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.213.0...HEAD
+[0.213.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.213.0
 [0.212.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.212.0
 [0.211.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.211.1
 [0.211.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.211.0

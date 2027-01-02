@@ -1,1 +1,0 @@
-- **Scan flags that cannot work are refused before the scan.** A `--template` or `--template-file` that is missing, broken or given without `--format template`, and an `--epss-threshold` outside 0 to 1, now stop `draugr scan` before any scanner runs. A template that fails while rendering no longer stops the `-o` reports.

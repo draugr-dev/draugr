@@ -1,1 +1,0 @@
-- **A GitHub survey skips what cannot be scanned or fixed.** `draugr survey github repos` leaves out archived, disabled and empty repositories and logs each with the reason, as the GitLab and Azure DevOps surveys do. An empty one made the whole scan incomplete.
