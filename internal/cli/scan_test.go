@@ -91,7 +91,7 @@ components:
 func writeSaga(t *testing.T, body string) string {
 	t.Helper()
 	p := filepath.Join(t.TempDir(), "draugr.saga.yaml")
-	if err := os.WriteFile(p, []byte(body), 0o600); err != nil {
+	if err := os.WriteFile(p, []byte(body), 0o600); err != nil { // #nosec G703 -- under t.TempDir()
 		t.Fatal(err)
 	}
 	return p
@@ -162,6 +162,44 @@ components:
 		if _, err := os.Stat(filepath.Join(dir, f)); err != nil {
 			t.Errorf("expected publisher to write %s: %v", f, err)
 		}
+	}
+}
+
+// A publisher's band narrows what that publisher delivers and nothing else. The files -o writes are
+// what a diff and a gate on new findings read, where a finding left out reads as one that is not
+// there, so a setting made for an upload would decide what the gate can see.
+func TestRunScanPublisherBandLeavesTheOutputComplete(t *testing.T) {
+	pub, out := t.TempDir(), t.TempDir()
+	path := writeSaga(t, sagaWithImage+`
+  - name: d
+    images:
+      - image: repo/y:1
+`)
+	doc, err := os.ReadFile(path) //#nosec G304 -- written by this test
+	if err != nil {
+		t.Fatal(err)
+	}
+	// Unclassified components make a note-level finding P3, so a P1 band leaves nothing.
+	banded := strings.Replace(string(doc), "config:\n", "config:\n  publishers:\n    - kind: file\n      dir: "+pub+
+		"\n      reports: [{format: sarif, minPriority: P1}]\n", 1)
+	err = runScan(context.Background(), writeSaga(t, banded),
+		scanOptions{failOn: "error", format: "console", outputDir: out}, fakeRegistry(sarif.LevelNote), &bytes.Buffer{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	results := func(dir string) int {
+		raw, err := os.ReadFile(filepath.Join(dir, "results.sarif")) //#nosec G304 -- under t.TempDir()
+		if err != nil {
+			t.Fatal(err)
+		}
+		rep, err := sarif.FromSARIF(raw)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return len(rep.Results)
+	}
+	if delivered, written := results(pub), results(out); delivered != 0 || written == 0 {
+		t.Errorf("the publisher delivered %d finding(s) and -o wrote %d; want none and all of them", delivered, written)
 	}
 }
 
@@ -354,6 +392,28 @@ func TestRunScanInvalidArtifactMinPriority(t *testing.T) {
 		scanOptions{failOn: "error", artifactMinPriority: "P9"}, fakeRegistry(sarif.LevelNote), &bytes.Buffer{})
 	if want := `--artifact-min-priority: "P9" is not a priority band (P1, P2, P3, P4)`; err == nil || err.Error() != want {
 		t.Fatalf("err = %v, want %q", err, want)
+	}
+}
+
+// A flag that had no file to act on says so, and says nothing where it had one.
+func TestArtifactMinPrioritySaysWhenItHasNothingToNarrow(t *testing.T) {
+	for name, tc := range map[string]struct {
+		opts scanOptions
+		want string
+	}{
+		"no flag":              {scanOptions{}, ""},
+		"no -o":                {scanOptions{artifactMinPriority: "P1"}, "without -o <dir> this run writes none"},
+		"default reports":      {scanOptions{artifactMinPriority: "P1", outputDir: "out"}, ""},
+		"one it narrows":       {scanOptions{artifactMinPriority: "P1", outputDir: "out", reports: []string{"html", "code-scanning"}}, ""},
+		"none that it narrows": {scanOptions{artifactMinPriority: "P1", outputDir: "out", reports: []string{"html", "junit"}}, "--report names none of them"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var out bytes.Buffer
+			noteNothingToNarrow(&out, tc.opts)
+			if tc.want == "" && out.Len() > 0 || !strings.Contains(out.String(), tc.want) {
+				t.Errorf("note = %q, want %q", out.String(), tc.want)
+			}
+		})
 	}
 }
 
@@ -751,6 +811,51 @@ components:
 	}
 	if !strings.Contains(err.Error(), "github publisher missing") {
 		t.Errorf("the publishing failure must survive in the message, got %v", err)
+	}
+}
+
+func TestRunScanSaysTheGatePassedWhenOnlyPublishingFailed(t *testing.T) {
+	saga := `
+project: app
+release:
+  version: "1.0"
+config:
+  controllers:
+    images:
+      enabled: true
+  publishers:
+    - kind: github
+      repo: acme/web
+components:
+  - name: c
+    images:
+      - image: repo/x:1
+`
+	for _, k := range []string{"GITHUB_ACTIONS", "GITHUB_TOKEN", "GITHUB_SHA", "GITHUB_REF", "GITHUB_REPOSITORY"} {
+		t.Setenv(k, "")
+	}
+	const passed = "the gate passed, but publishing failed: "
+	for name, tc := range map[string]struct {
+		level  sarif.Level
+		noGate bool
+		want   bool
+	}{
+		"the gate passed":                          {level: sarif.LevelNote, want: true},
+		"the gate failed and --no-gate ignored it": {level: sarif.LevelError, noGate: true},
+	} {
+		t.Run(name, func(t *testing.T) {
+			err := runScan(context.Background(), writeSaga(t, saga),
+				scanOptions{failOn: "error", format: "console", noGate: tc.noGate}, fakeRegistry(tc.level), &bytes.Buffer{})
+			if err == nil {
+				t.Fatal("a publisher that could not deliver must fail the run")
+			}
+			if !strings.Contains(err.Error(), "github publisher missing") {
+				t.Errorf("the message must say what failed, got %v", err)
+			}
+			if got := strings.HasPrefix(err.Error(), passed); got != tc.want {
+				t.Errorf("leads with %q = %v, want %v: %v", passed, got, tc.want, err)
+			}
+		})
 	}
 }
 
@@ -1260,27 +1365,6 @@ func TestArtifactsAreCompleteUnlessNarrowingWasDeclared(t *testing.T) {
 	}
 	if n, band := count(t, narrowed); n != 1 || band != "P1" {
 		t.Errorf("a declared band wrote %d result(s) and declared %q; want 1 and P1", n, band)
-	}
-}
-
-// The flag overrides the descriptor, so a workflow can narrow what it uploads without editing a
-// file it may not own.
-func TestDeclaredBandPrefersTheFlag(t *testing.T) {
-	model := &saga.Model{Config: saga.Config{Publishers: []saga.PublisherConfig{
-		{Kind: "file", Dir: "./out", Reports: []saga.ReportConfig{{Format: "sarif", MinPriority: "P3"}}},
-	}}}
-	if got := declaredBand(scanOptions{artifactMinPriority: "P1"}, model); got != "P1" {
-		t.Errorf("flag should win: got %q", got)
-	}
-	if got := declaredBand(scanOptions{}, model); got != "P3" {
-		t.Errorf("descriptor should apply when no flag: got %q", got)
-	}
-	// Only a sarif report's band reaches the written sarif; another format's must not.
-	other := &saga.Model{Config: saga.Config{Publishers: []saga.PublisherConfig{
-		{Kind: "file", Dir: "./out", Reports: []saga.ReportConfig{{Format: "markdown", MinPriority: "P1"}}},
-	}}}
-	if got := declaredBand(scanOptions{}, other); got != "" {
-		t.Errorf("a markdown report's band must not narrow the sarif: got %q", got)
 	}
 }
 

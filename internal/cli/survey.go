@@ -378,7 +378,7 @@ func runSurvey(ctx context.Context, opts surveyOptions, requests []surveyor.Requ
 	settled := classifiedComponents(model.Components)
 	surveyor.Apply(&model, frag)
 	reportNarrowed(narrowed)
-	if added := surfaces.EnableControls(&model); len(added) > 0 {
+	if added := surfaces.EnableControls(&model, frag.Components); len(added) > 0 {
 		// To stderr, so a descriptor written to stdout stays a descriptor.
 		slog.Info("enabled controls for the discovered surface", "controls", strings.Join(added, ", "))
 	}

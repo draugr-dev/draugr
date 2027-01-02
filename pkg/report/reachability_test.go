@@ -54,7 +54,7 @@ func TestReachabilityBlockNamesTheUnknownOnlyWhenThereIsAny(t *testing.T) {
 		t.Fatalf("notes = %v, want nothing where everything was decided", notes)
 	}
 	_, notes := blockFor(engine.AnalyzerReachability{Analyzer: "govulncheck", Unreachable: 4, Unknown: 3})
-	if len(notes) != 1 || !strings.Contains(notes[0], "no analyzer covered it") {
+	if len(notes) != 1 || !strings.Contains(notes[0], "no analyzer reached a verdict") {
 		t.Fatalf("notes = %v, want the caveat about what was not analyzed", notes)
 	}
 	// Not "the analyzer". The block prints a row per analyzer because more than one can run, and
@@ -334,5 +334,58 @@ func TestReachabilityPathCarriesTheShortestRoute(t *testing.T) {
 	}
 	if got := reachabilityPath(nil); got != "" {
 		t.Errorf("nil path = %q", got)
+	}
+}
+
+func TestAnUndecidedFindingSaysWhyWhereTheAnalyzerDid(t *testing.T) {
+	r := &sarif.Reachability{State: sarif.ReachabilityUnknown, Analyzer: "govulncheck", AsOf: "2026-12-29", Reason: "module used, the advisory names no function"}
+	if got, want := undecidedReason(r), "module used, the advisory names no function (govulncheck, 2026-12-29)"; got != want {
+		t.Errorf("undecidedReason = %q, want %q", got, want)
+	}
+	if got := reachabilityPath(r); got != "" {
+		t.Errorf("reachabilityPath = %q, want nothing", got)
+	}
+	for _, silent := range []*sarif.Reachability{nil, {State: sarif.ReachabilityUnknown}, {State: sarif.ReachabilityReachable, Reason: "x"}} {
+		if got := undecidedReason(silent); got != "" {
+			t.Errorf("undecidedReason(%+v) = %q, want nothing", silent, got)
+		}
+	}
+}
+
+// A finding on an image names no program, so the verdict read from its programs does.
+func TestAVerdictReadFromProgramsNamesThem(t *testing.T) {
+	r := &sarif.Reachability{State: sarif.ReachabilityUnreachable, Analyzer: "govulncheck", AsOf: "2026-12-29",
+		Method: sarif.MethodProgramSymbols, RankedAs: sarif.SeverityMedium, Programs: []string{"usr/local/bin/gosu"}}
+	if got, want := unreachableCredit(r), "no vulnerable function in usr/local/bin/gosu (govulncheck, 2026-12-29)"; got != want {
+		t.Errorf("credit = %q, want %q", got, want)
+	}
+	r.Programs = []string{"bin/a", "bin/b", "bin/c"}
+	if got, want := unreachableCredit(r), "no vulnerable function in bin/a and 2 other programs (govulncheck, 2026-12-29)"; got != want {
+		t.Errorf("credit = %q, want %q", got, want)
+	}
+}
+
+// An analyzer that failed somewhere says where and why beside whatever else it has to say, so a
+// reader of this block alone knows what to fix.
+func TestAnAnalyzerThatFailedSaysWhereAndWhy(t *testing.T) {
+	fail := func(component, target string) engine.FailedScan {
+		return engine.FailedScan{Scanner: "govulncheck", Control: "sca", Component: component, Target: target,
+			Detail: "run govulncheck: govulncheck needs Go, and no go is on PATH"}
+	}
+	d := Data{Run: engine.Result{
+		Reachability: engine.ReachabilitySummary{Analyzers: []engine.AnalyzerReachability{{Analyzer: "govulncheck"}}},
+		FailedScans:  []engine.FailedScan{fail("api", "go"), fail("api", "go2"), {Scanner: "trivy-fs", Detail: "other"}},
+	}}
+	const reason = "govulncheck needs Go, and no go is on PATH"
+	rows, _ := reachabilityBlock(d)
+	if want := "govulncheck  failed: " + reason; len(rows) != 1 || rows[0] != want {
+		t.Errorf("rows = %q, want %q", rows, want)
+	}
+	d.Components = []ComponentVerdict{{}, {}}
+	d.Run.FailedScans = append(d.Run.FailedScans, fail("web", "go3"))
+	d.Run.Reachability.Analyzers[0].Reachable = 2
+	rows, _ = reachabilityBlock(d)
+	if want := "govulncheck  2 reachable, 0 unreachable · failed in api and web: " + reason; len(rows) != 1 || rows[0] != want {
+		t.Errorf("rows = %q, want %q", rows, want)
 	}
 }

@@ -5,8 +5,10 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"sync"
 	"testing"
@@ -115,6 +117,51 @@ func TestRunSurveyMerge(t *testing.T) {
 	if !strings.Contains(s, "existing") || !strings.Contains(s, "cluster") {
 		t.Errorf("merged Saga should contain both components:\n%s", s)
 	}
+}
+
+// A survey enables controls for the components it found and for no other, so a control the descriptor
+// leaves out for a component the survey did not find stays out. One that finds signers alone enables
+// the control that checks them.
+func TestASurveyEnablesControlsOnlyForWhatItFound(t *testing.T) {
+	const existing = "project: app\nrelease:\n  version: \"1.0\"\nconfig:\n  controls:\n    secrets:\n      enabled: true\n" +
+		"components:\n  - name: api\n    images:\n      - image: ghcr.io/acme/api:1.0\n    repositories:\n      - url: https://git/api.git\n        revision: main\n"
+	reg := surveyor.NewRegistry()
+	reg.Register(stubSurveyor{name: "hosts", comp: saga.Component{Name: "web", Hosts: []saga.Host{{URL: "https://web.example.com"}}}})
+	reg.Register(signersOnly{})
+	for name, want := range map[string][]string{
+		"hosts":              {"headers", "secrets", "tls"},
+		"provenance-signers": {"provenance", "secrets"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			out := filepath.Join(t.TempDir(), "draugr.saga.yaml")
+			if err := os.WriteFile(out, []byte(existing), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if err := runSurvey(context.Background(), surveyOptions{output: out}, []surveyor.Request{{Surveyor: name}}, reg, &bytes.Buffer{}); err != nil {
+				t.Fatal(err)
+			}
+			m, err := saga.LoadFile(out)
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := slices.Sorted(maps.Keys(m.Config.Controls)); !slices.Equal(got, want) {
+				t.Errorf("controls = %v, want %v", got, want)
+			}
+		})
+	}
+}
+
+// signersOnly finds who signs an image and no component, as the provenance surveyor does.
+type signersOnly struct{}
+
+func (signersOnly) Info() plugin.SurveyorInfo { return plugin.SurveyorInfo{Name: "provenance-signers"} }
+func (signersOnly) Survey(context.Context, plugin.SurveyScope) (saga.Fragment, error) {
+	return saga.Fragment{Config: saga.FragmentConfig{Controls: map[string]saga.ControllerSettings{
+		"provenance": {"signers": []any{map[string]any{
+			"name": "our-ci", "images": []any{"ghcr.io/acme/*"},
+			"keyless": map[string]any{"issuer": "https://token.actions.githubusercontent.com", "identity": "ci@acme.dev"},
+		}}},
+	}}}, nil
 }
 
 // A survey that adds to a descriptor setting config.detect writes back `detect: true` and no

@@ -157,7 +157,7 @@ func TestEnableControlsForSurface(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			t.Parallel()
 			m := &saga.Model{Components: []saga.Component{tc.comp}}
-			got := EnableControls(m)
+			got := EnableControls(m, m.Components)
 			if !slices.Equal(got, tc.want) {
 				t.Fatalf("enabled %v, want %v", got, tc.want)
 			}
@@ -185,7 +185,7 @@ func TestEnableControlsLeavesConfiguredControlsAlone(t *testing.T) {
 		}},
 		Components: []saga.Component{{Repositories: []saga.Repository{{URL: "u"}}}},
 	}
-	added := EnableControls(m)
+	added := EnableControls(m, m.Components)
 
 	if slices.Contains(added, "sca") || slices.Contains(added, "secrets") {
 		t.Errorf("a configured control must be left alone, added %v", added)

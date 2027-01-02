@@ -337,4 +337,8 @@ func TestReadFindsWhatSaysTheTreeServes(t *testing.T) {
 	if got := Read(root).Serves; !slices.Equal(got, want) {
 		t.Errorf("Serves = %q, want %q", got, want)
 	}
+	// Every Compose file is listed, whether or not it publishes a port, and nothing else is.
+	if got, want := Read(root).Compose, []string{"compose.yaml", "docker-compose.test.yml"}; !slices.Equal(got, want) {
+		t.Errorf("Compose = %q, want %q", got, want)
+	}
 }

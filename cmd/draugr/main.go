@@ -7,8 +7,10 @@ import (
 	"os"
 
 	"github.com/draugr-dev/draugr/internal/cli"
+	"github.com/draugr-dev/draugr/internal/git"
 )
 
 func main() {
+	git.IgnoreRepositoryCommands()
 	os.Exit(cli.Execute(context.Background()))
 }

@@ -176,7 +176,7 @@ func isWorkflow(doc *yaml.Node) bool {
 	return mappingValue(top, "on") != nil && mappingValue(top, "jobs") != nil
 }
 
-// actionInputs is every input action.yml declares.
+// actionInputs is every input action.yml declares, each with whether it is required.
 func actionInputs(t *testing.T) map[string]bool {
 	t.Helper()
 	raw, err := os.ReadFile("../../action.yml")
@@ -184,7 +184,9 @@ func actionInputs(t *testing.T) map[string]bool {
 		t.Fatal(err)
 	}
 	var action struct {
-		Inputs map[string]any `yaml:"inputs"`
+		Inputs map[string]struct {
+			Required bool `yaml:"required"`
+		} `yaml:"inputs"`
 	}
 	if err := yaml.Unmarshal(raw, &action); err != nil {
 		t.Fatal(err)
@@ -193,23 +195,24 @@ func actionInputs(t *testing.T) map[string]bool {
 		t.Fatal("action.yml declares no inputs, so this guard has been checking nothing")
 	}
 	inputs := map[string]bool{}
-	for k := range action.Inputs {
-		inputs[k] = true
+	for k, in := range action.Inputs {
+		inputs[k] = in.Required
 	}
 	return inputs
 }
 
-// checkActionUse reports a use of the action that leaves out the descriptor, which action.yml
-// requires, or names an input the action does not have. GitHub warns about an unknown input in
-// the run's annotations and carries on, so a misspelled `fail-on-new` gates nothing and the run is
-// green.
+// checkActionUse reports a use of the action that leaves out an input action.yml marks required,
+// or names an input the action does not have. GitHub warns about an unknown input in the run's
+// annotations and carries on, so a misspelled `fail-on-new` gates nothing and the run is green.
 func checkActionUse(t *testing.T, where string, u actionUse, inputs map[string]bool) {
 	t.Helper()
-	if mappingValue(u.with, "saga") == nil {
-		t.Errorf("%s:%d uses the action without `saga:`, which action.yml marks required", where, u.line)
+	for name, required := range inputs {
+		if required && mappingValue(u.with, name) == nil {
+			t.Errorf("%s:%d uses the action without `%s:`, which action.yml marks required", where, u.line, name)
+		}
 	}
 	for _, k := range mappingKeys(u.with) {
-		if !inputs[k] {
+		if _, declared := inputs[k]; !declared {
 			t.Errorf("%s:%d gives the action %q, which action.yml does not declare", where, u.line, k)
 		}
 	}
@@ -291,7 +294,7 @@ func TestEveryUseOfTheActionInTheDocsGivesItsRealInputs(t *testing.T) {
 //   - Each use of the action sets `fail-on-new`. `draugr init` writes no config.gate.failOnNew, and
 //     a diff with no threshold fails on nothing. A threshold in the workflow also stands when a
 //     pull request edits the descriptor it is judged with.
-//   - Each use gives `saga:` and only inputs action.yml declares.
+//   - Each use gives every input action.yml marks required, and only inputs it declares.
 func TestEveryWorkflowExampleGatesAPullRequest(t *testing.T) {
 	t.Parallel()
 

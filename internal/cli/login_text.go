@@ -18,10 +18,18 @@ import (
 // loginClockLayout is how a token's expiry is written.
 const loginClockLayout = "15:04 UTC"
 
-// writeLoginBlock is the request awaiting approval: the code to enter, where to enter it, and how
-// long the code lasts.
-func writeLoginBlock(w io.Writer, col tui.Painter, server string, a login.Authorization) {
+// writeLoginServer names the server about to be asked for a login and, where nobody named it, how to
+// sign in to another.
+func writeLoginServer(w io.Writer, col tui.Painter, server string, byDefault bool) {
 	_, _ = fmt.Fprintln(w, col.Paint(tui.StyleMuted, "LOGIN")+"  "+server)
+	if byDefault {
+		_, _ = fmt.Fprintln(w, "  "+col.Paint(tui.StyleMuted, "default")+"  for your own server, run `draugr login <server>` or set $DRAUGR_API_URL")
+	}
+}
+
+// writeLoginCode is the request awaiting approval: the code to enter, where to enter it, and how
+// long the code lasts.
+func writeLoginCode(w io.Writer, col tui.Painter, a login.Authorization) {
 	_, _ = fmt.Fprintln(w, "  "+col.Paint(tui.StyleMuted, "code   ")+"  "+col.Paint(tui.StyleStrong, a.UserCode))
 	_, _ = fmt.Fprintln(w, "  "+col.Paint(tui.StyleMuted, "open   ")+"  "+a.VerificationURI)
 	_, _ = fmt.Fprintln(w, "  "+col.Paint(tui.StyleMuted, "expires")+"  "+lifetime(a.Lifetime()))

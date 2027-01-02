@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/draugr-dev/draugr/internal/upgrade"
 	"github.com/draugr-dev/draugr/internal/versionorder"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -65,7 +66,7 @@ func referenceUpgradeTarget(findings []finding) string {
 			}
 		}
 		if all {
-			return spelledLike(ecosystem, c, findings)
+			return upgrade.Spelled(ecosystem, c, packagesOf(findings))
 		}
 	}
 	return ""
@@ -94,7 +95,7 @@ func referenceLowestWithin(ecosystem, installed string, findings []finding, poli
 			}
 		}
 		if all {
-			return spelledLike(ecosystem, c, findings)
+			return upgrade.Spelled(ecosystem, c, packagesOf(findings))
 		}
 	}
 	return ""
@@ -131,7 +132,7 @@ func referenceClears(ecosystem, c, installed string, fixes []string) (cleared, k
 		return true, true
 	}
 	for _, fix := range sorted[:len(sorted)-1] {
-		if order, _ := versionorder.Compare(ecosystem, c, fix); order >= 0 && releaseLine(c) == releaseLine(fix) {
+		if order, _ := versionorder.Compare(ecosystem, c, fix); order >= 0 && upgrade.Line(c) == upgrade.Line(fix) {
 			return true, true
 		}
 	}

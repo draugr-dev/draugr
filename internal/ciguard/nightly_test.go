@@ -252,6 +252,29 @@ func TestTheAirGappedRunJudgesEveryRelease(t *testing.T) {
 	}
 }
 
+// TestTheTutorialExpiryCheckRunsOnTheScheduleOnly. The check fails as a date comes near, with no
+// change to the tree, so on a pull request or a release it would block work that caused nothing. And
+// its test skips unless the step asks for it, so a step that stopped asking would be green for
+// reading no dates.
+func TestTheTutorialExpiryCheckRunsOnTheScheduleOnly(t *testing.T) {
+	t.Parallel()
+	job := readWorkflow(t, "integration.yml").job(t, "tutorial")
+
+	for _, want := range []string{"github.event_name == 'schedule'", "!inputs.ref", "!startsWith(github.ref, 'refs/tags/')"} {
+		if !strings.Contains(job.If, want) {
+			t.Errorf("the tutorial job's condition %q does not contain %s", job.If, want)
+		}
+	}
+	for _, event := range []string{"pull_request", "push", "merge_group"} {
+		if strings.Contains(job.If, event) {
+			t.Errorf("the tutorial job's condition mentions %s (%q); it runs on the schedule and on dispatch only", event, job.If)
+		}
+	}
+	if got := job.testStep(t, "TestTutorialExpiry").Env["DRAUGR_TUTORIAL_EXPIRY"]; got != "1" {
+		t.Errorf("the tutorial step sets DRAUGR_TUTORIAL_EXPIRY=%q, want 1; without it the test skips", got)
+	}
+}
+
 // TestEveryJobThatCanGoRedOnMainReachesAPerson. The notifier opens an issue for each job that fails
 // on main. A job it does not wait on is one whose failure on the schedule is a color on a page
 // nobody opens, and a job it waits on without a label of its own shares an issue with another, so

@@ -270,3 +270,26 @@ func TestAFailedLookupIsInTheFeeds(t *testing.T) {
 		t.Errorf("feeds = %+v, want %+v", out.Feeds, want)
 	}
 }
+
+// An unknown verdict carries why, so a client can say more than that nobody knows.
+func TestAnUndecidedReachabilitySaysWhy(t *testing.T) {
+	const why = "module used, the advisory names no function"
+	f := findingFrom(sarif.Report{}, sarif.Result{RuleID: "GO-2026-0001", Reachability: &sarif.Reachability{
+		State: sarif.ReachabilityUnknown, Analyzer: "govulncheck", Method: "symbol", Reason: why,
+	}})
+	if want := (&Reachability{State: "unknown", Analyzer: "govulncheck", Method: "symbol", Reason: why}); !reflect.DeepEqual(f.Reachability, want) {
+		t.Errorf("reachability = %+v, want %+v", f.Reachability, want)
+	}
+}
+
+func TestAVerdictFromAnImageNamesTheProgramsRead(t *testing.T) {
+	f := findingFrom(sarif.Report{}, sarif.Result{RuleID: "CVE-2026-0001", Image: "db:1", Reachability: &sarif.Reachability{
+		State: sarif.ReachabilityUnreachable, Analyzer: "govulncheck", Method: sarif.MethodProgramSymbols,
+		RankedAs: sarif.SeverityMedium, Programs: []string{"usr/local/bin/gosu"},
+	}})
+	if got := f.Reachability; got == nil || !reflect.DeepEqual(got.Programs, []string{"usr/local/bin/gosu"}) {
+		t.Errorf("reachability = %+v, want the program it was read from", got)
+	} else if got.Reason != "no vulnerable function is in usr/local/bin/gosu" {
+		t.Errorf("reason = %q, want what the program lacks", got.Reason)
+	}
+}

@@ -2,8 +2,10 @@ package scanners
 
 import (
 	"bufio"
+	"bytes"
 	"encoding/json"
 	"fmt"
+	"io"
 	"io/fs"
 	"os"
 	"path"
@@ -20,13 +22,16 @@ import (
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
 
-// Semgrep finishes a scan, exits 0 and reports findings only from what it checked. Two gaps leave
-// no mark among those findings: a file over its size limit, which it leaves out of the scan, and a
-// file a rule ran out of time on. The first is listed only under paths.skipped in its JSON, which
-// it writes only with --verbose; the second is an entry in errors at level warn. Read from the
-// findings alone, a file Semgrep never opened looks the same as one with nothing wrong in it.
+// Semgrep finishes a scan, exits 0 and reports findings only from what it checked. Three gaps leave
+// no mark among those findings: a file over its size limit, which it leaves out of the scan, a file
+// a rule ran out of time on, and a function whose dataflow analysis stopped at Semgrep's time limit
+// for one function, a wall-clock limit no flag reaches, so a busier machine finishes fewer. The
+// first is listed only under paths.skipped in its JSON, which it writes only with --verbose; the
+// second is an entry in errors at level warn; the third is listed only under time.fixpoint_timeouts,
+// which it writes only with --time. Read from the findings alone, a file Semgrep never opened, or
+// finished early, looks the same as one with nothing wrong in it.
 //
-// So both are read from the JSON report, and each such file is reported unread, the way a
+// So all three are read from the JSON report, and each such file is reported unread, the way a
 // dependency file no scanner took packages from is, which gate.failOnCaveats can fail the run on.
 
 // semgrepMaxTargetBytes is the size over which Semgrep leaves a file out of the scan. Semgrep's
@@ -81,6 +86,17 @@ type semgrepCoverage struct {
 			Reason string `json:"reason"`
 		} `json:"skipped"`
 	} `json:"paths"`
+	// Time is the profile --time writes. Only where taint analysis stopped at the time limit is read,
+	// and only the file: an entry may sit at a function or at line 1 for the file's top-level code,
+	// and it carries no rule_id, the rules being counted in its message. An entry means findings in
+	// the file may be missing, not that they are.
+	Time struct {
+		FixpointTimeouts []struct {
+			Location struct {
+				Path string `json:"path"`
+			} `json:"location"`
+		} `json:"fixpoint_timeouts"`
+	} `json:"time"`
 }
 
 // semgrepJSON is what a scan reads from the JSON report Semgrep writes beside its SARIF: each
@@ -136,6 +152,7 @@ func semgrepErrorType(raw json.RawMessage) string {
 // skip is: a rule that timed out on such a file still says so.
 func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixes []string) []sarif.Input {
 	reasons := map[string][]string{}
+	noCode := map[string]bool{}
 	own := map[string]bool{}
 	held := map[string]bool{}
 	for _, s := range cov.Paths.Skipped {
@@ -151,6 +168,7 @@ func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixe
 			continue
 		}
 		reasons[p] = append(reasons[p], semgrepSizeReason)
+		noCode[p] = isMedia(filepath.Join(dir, filepath.FromSlash(p)))
 	}
 	// A test file Semgrep's built-in list left out, where Draugr could not pass the list in its place.
 	if dir != "" && semgrepBuiltinInForce(dir) {
@@ -180,6 +198,16 @@ func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixe
 	for p, rules := range timedOut {
 		reasons[p] = append(reasons[p], semgrepTimeoutReason(rules))
 	}
+	// A file with several places the analysis stopped is one file, with one reason.
+	stopped := map[string]bool{}
+	for _, f := range cov.Time.FixpointTimeouts {
+		if f.Location.Path != "" {
+			stopped[repoRelPath(dir, f.Location.Path)] = true
+		}
+	}
+	for p := range stopped {
+		reasons[p] = append(reasons[p], semgrepFixpointReason)
+	}
 	paths := make([]string, 0, len(reasons)+len(own))
 	for p := range reasons {
 		paths = append(paths, p)
@@ -193,12 +221,47 @@ func semgrepUnread(cov semgrepJSON, dir string, covers semgrepLanguages, prefixe
 	out := make([]sarif.Input, 0, len(paths))
 	for _, p := range paths {
 		if r, ok := reasons[p]; ok {
-			out = append(out, sarif.Input{Path: p, Unread: strings.Join(r, ", ")})
+			in := sarif.Input{Path: p, Unread: strings.Join(r, ", ")}
+			switch {
+			case len(r) > 1:
+				// Several gaps, of which one may be code nobody read.
+			case r[0] == semgrepFixpointReason:
+				in.Extent = sarif.ExtentNotTraced
+			case noCode[p]:
+				in.Extent = sarif.ExtentNoCode
+			}
+			out = append(out, in)
 			continue
 		}
 		out = append(out, sarif.Input{Path: p, Unread: semgrepOwnReportReason, DraugrOutput: true})
 	}
 	return out
+}
+
+// mediaExtensions are the names of image, audio, video and font files. An SVG is not one: it is text,
+// and can hold a script.
+var mediaExtensions = map[string]bool{
+	".png": true, ".jpg": true, ".jpeg": true, ".gif": true, ".webp": true, ".avif": true, ".bmp": true,
+	".ico": true, ".icns": true, ".tif": true, ".tiff": true, ".heic": true, ".psd": true,
+	".mp3": true, ".wav": true, ".ogg": true, ".oga": true, ".flac": true, ".m4a": true, ".aac": true, ".opus": true,
+	".mp4": true, ".m4v": true, ".mov": true, ".webm": true, ".mkv": true, ".avi": true, ".ogv": true, ".mpg": true, ".mpeg": true,
+	".woff": true, ".woff2": true, ".ttf": true, ".otf": true, ".ttc": true, ".eot": true,
+}
+
+// isMedia reports whether the file at name is an image, audio, video or font: named as one, and
+// binary, by a zero byte near its start as git tells binary from text. The name alone would let
+// source be passed over by renaming it. A file that cannot be read is not reported as one.
+func isMedia(name string) bool {
+	if !mediaExtensions[strings.ToLower(filepath.Ext(name))] {
+		return false
+	}
+	f, err := os.Open(name) // #nosec G304 -- a file in the checkout being scanned
+	if err != nil {
+		return false
+	}
+	defer func() { _ = f.Close() }()
+	head, err := io.ReadAll(io.LimitReader(f, 8000))
+	return err == nil && bytes.IndexByte(head, 0) >= 0
 }
 
 // semgrepTimeoutReason says which rules timed out on a file: the count first, so a reason cut to
@@ -219,6 +282,11 @@ func semgrepTimeoutReason(rules []string) string {
 	}
 	return reason + ": " + strings.Join(quoted, ", ")
 }
+
+// semgrepFixpointReason is the reason a file whose taint analysis stopped at Semgrep's time limit is
+// unread in part. Semgrep keeps the findings it made before stopping, so the reason says they may
+// be incomplete rather than that the file was not checked.
+const semgrepFixpointReason = "Semgrep ran out of time tracing data through the code, so findings may be missing"
 
 // shortSemgrepRule is a rule id with the first of prefixes it carries removed, the id the
 // findings report the rule under (see renameSemgrepRules).

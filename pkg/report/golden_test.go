@@ -58,6 +58,9 @@ func TestConsoleGolden(t *testing.T) {
 		{"evidence", goldenEvidenceData(), ""},
 		// --view compact. Nothing pinned it, so it was rewritten and no test noticed.
 		{"compact", goldenCompactData(), ""},
+		// --view verdict, what a public repository's Actions log prints: the answer and where the
+		// findings went, and no finding.
+		{"verdict", goldenVerdictData(), ""},
 		// A run with no descriptor: what it read from the tree, and the scanners the tree called for
 		// that could not run here.
 		{"zero-config", goldenZeroConfigData(), ""},

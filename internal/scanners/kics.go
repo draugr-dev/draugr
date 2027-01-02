@@ -56,6 +56,7 @@ func NewKICS() plugin.Scanner {
 		parseKICSReport,
 	)
 	s.run = kicsRun(execArgvInDir)
+	s.unlisted = kicsUnlisted
 	s.preflight = func(ctx context.Context, _ plugin.Config) error { return kicsImagePresent(ctx) }
 	// The digest names one build of KICS and of its queries, so a cached result stands for exactly
 	// that build, and a new pin is a new key.
@@ -69,7 +70,7 @@ func NewKICS() plugin.Scanner {
 //     stop it; cut off, it scans the same and the question goes nowhere. With the network cut the
 //     container can send nothing it read anywhere.
 //   - No pull. The image is the one the catalog pins and the machine already holds, which `doctor`
-//     checks; a scan never downloads anything.
+//     checks; a scan never pulls it.
 //   - The checkout mounted read-only, and the report on a mount of its own, written as the user Draugr
 //     runs as so Draugr can read and remove it.
 //   - --disable-secrets, because KICS's secret search is a regex pass over every file it reads, which

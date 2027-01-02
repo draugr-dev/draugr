@@ -3,10 +3,16 @@ package scanners
 import (
 	"context"
 	"errors"
+	"os"
+	"path/filepath"
 	"reflect"
 	"slices"
+	"sync"
+	"sync/atomic"
 	"testing"
+	"time"
 
+	"github.com/draugr-dev/draugr/internal/standin"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 )
 
@@ -190,5 +196,117 @@ func TestTrivyReprobeKeepsAReadableVersion(t *testing.T) {
 	p.reprobe(context.Background())
 	if got := p.cacheVersion(context.Background()); got != "trivy@0.76.1;db@2026-11-08T18:58:44Z" {
 		t.Errorf("version = %q, want the readable one kept", got)
+	}
+}
+
+// Two Draugr processes warming one cache download in turn, for the database and the checks bundle
+// alike: each warmer here stands for a process, since a process has one of each.
+func TestTrivyWarmsShareTheCacheOneAtATime(t *testing.T) {
+	dir := t.TempDir()
+	lock := func(ctx context.Context) func() { return lockCache(ctx, dir, time.Minute) }
+	var inside, ran atomic.Int32
+	var overlapped atomic.Bool
+	run := func(context.Context, []string) ([]byte, error) {
+		if inside.Add(1) > 1 {
+			overlapped.Store(true)
+		}
+		time.Sleep(20 * time.Millisecond)
+		inside.Add(-1)
+		ran.Add(1)
+		return nil, nil
+	}
+	var wg sync.WaitGroup
+	for range 2 {
+		db := &trivyDBWarmer{run: run, lock: lock}
+		checks := &trivyChecksWarmer{run: run, dir: emptyDir, lock: lock}
+		wg.Go(func() { _ = db.warm(context.Background()) })
+		wg.Go(func() { _ = checks.warm(context.Background()) })
+	}
+	wg.Wait()
+	if ran.Load() != 4 || overlapped.Load() {
+		t.Errorf("%d warms ran, overlapping %t; want 4, one at a time", ran.Load(), overlapped.Load())
+	}
+}
+
+// A lock that cannot be had, held past the wait or in a place that takes none, leaves the warm to
+// run without it.
+func TestTrivyWarmsWithoutALockItCannotTake(t *testing.T) {
+	held := t.TempDir()
+	defer lockCache(context.Background(), held, time.Minute)()
+	file := filepath.Join(t.TempDir(), "file")
+	if err := os.WriteFile(file, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	for _, dir := range []string{held, file} {
+		ran := false
+		w := &trivyDBWarmer{
+			run:  func(context.Context, []string) ([]byte, error) { ran = true; return nil, nil },
+			lock: func(ctx context.Context) func() { return lockCache(ctx, dir, time.Millisecond) },
+		}
+		if err := w.warm(context.Background()); err != nil || !ran {
+			t.Errorf("%s: warm ran %t, error %v", dir, ran, err)
+		}
+	}
+}
+
+// The shared warms lock the cache Trivy uses, and only where there is a Trivy to use it.
+func TestTheTrivyCacheLockIsInTrivysCache(t *testing.T) {
+	was := sharedTrivyVersion
+	defer func() { sharedTrivyVersion = was }()
+	dir := filepath.Join(t.TempDir(), "trivy")
+	t.Setenv("TRIVY_CACHE_DIR", dir)
+
+	sharedTrivyVersion = newTrivyVersionProbe()
+	lockTrivyCache(context.Background())()
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("a machine without Trivy got its cache directory: %v", err)
+	}
+	sharedTrivyVersion.set("trivy@0.77.0;db@")
+	lockTrivyCache(context.Background())()
+	if _, err := os.Stat(filepath.Join(dir, "draugr.lock")); err != nil {
+		t.Error(err)
+	}
+	if sharedTrivyDB.lock == nil || sharedTrivyChecks.lock == nil {
+		t.Error("a shared warm takes no lock")
+	}
+}
+
+// Grype's update and its first read take turns across processes too, and a machine without Grype
+// gets no cache directory for it.
+func TestGrypeWarmsShareTheCacheOneAtATime(t *testing.T) {
+	dir := filepath.Join(t.TempDir(), "grype")
+	t.Setenv("GRYPE_DB_CACHE_DIR", dir)
+	bin := t.TempDir()
+	t.Setenv("PATH", bin)
+	lockGrypeCache(context.Background())()
+	if _, err := os.Stat(dir); !os.IsNotExist(err) {
+		t.Errorf("a machine without Grype got its cache directory: %v", err)
+	}
+	standin.Write(t, filepath.Join(bin, "grype"), []byte("#!/bin/sh\n"), 0o700)
+	if sharedGrypeDB.lock == nil {
+		t.Error("the shared warm takes no lock")
+	}
+	var inside, ran atomic.Int32
+	var overlapped atomic.Bool
+	run := func(context.Context, []string) ([]byte, error) {
+		if inside.Add(1) > 1 {
+			overlapped.Store(true)
+		}
+		time.Sleep(20 * time.Millisecond)
+		inside.Add(-1)
+		ran.Add(1)
+		return nil, nil
+	}
+	var wg sync.WaitGroup
+	for range 3 {
+		w := &grypeDBWarmer{run: run, lock: lockGrypeCache}
+		wg.Go(func() { _ = w.warm(context.Background()) })
+	}
+	wg.Wait()
+	if ran.Load() != 6 || overlapped.Load() {
+		t.Errorf("%d commands ran, overlapping %t; want 6, one at a time", ran.Load(), overlapped.Load())
+	}
+	if _, err := os.Stat(filepath.Join(dir, "draugr.lock")); err != nil {
+		t.Error(err)
 	}
 }

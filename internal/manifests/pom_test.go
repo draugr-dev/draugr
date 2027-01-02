@@ -2,6 +2,7 @@ package manifests
 
 import (
 	"maps"
+	"strings"
 	"testing"
 )
 
@@ -94,5 +95,30 @@ func TestPomScopes(t *testing.T) {
 func TestPomScopesRefusesWhatIsNotXML(t *testing.T) {
 	if _, err := PomScopes([]byte("<project><dependencies>")); err == nil {
 		t.Error("a truncated pom parsed")
+	}
+}
+
+// A property resolves in a value of ordinary length, and one that would make a value long is left as
+// written, so a pom.xml cannot expand to many times its own size.
+func TestAPomPropertyExpandsOnlyToAnOrdinaryLength(t *testing.T) {
+	limit := strings.Repeat("a", maxPomValue)
+	props := map[string]string{"v": "1.2.3", "limit": limit, "long": limit + "a", "half": limit[:maxPomValue/2]}
+	for name, tc := range map[string]struct{ in, want string }{
+		"ordinary":                   {" ${v}-jre ", "1.2.3-jre"},
+		"at the limit":               {"${limit}", limit},
+		"a property over it":         {"${long}", "${long}"},
+		"two that are over together": {"${half}.${half}", "${half}.${half}"},
+		"a value over it as written": {limit + "${v}", limit + "${v}"},
+	} {
+		if got := expandPom(tc.in, props); got != tc.want {
+			t.Errorf("%s: %d bytes, want %d", name, len(got), len(tc.want))
+		}
+	}
+
+	pom := "<project><properties><p>" + strings.Repeat("x", 1<<20) + "</p></properties><dependencies><dependency><groupId>g</groupId><artifactId>a</artifactId><version>" +
+		strings.Repeat("${p}", 1<<18) + "</version></dependency></dependencies></project>"
+	versions, err := PomVersions([]byte(pom))
+	if err != nil || len(versions) != 0 {
+		t.Errorf("got %d versions, %v; want the version left out", len(versions), err)
 	}
 }

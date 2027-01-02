@@ -2,12 +2,14 @@ package cli
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
 	"strings"
 
+	"github.com/draugr-dev/draugr/internal/changegate"
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/pkg/diff"
 	"github.com/draugr-dev/draugr/pkg/engine"
@@ -17,10 +19,6 @@ import (
 	"github.com/draugr-dev/draugr/pkg/skald"
 	"github.com/draugr-dev/draugr/pkg/tui"
 )
-
-// thisScan names the run in progress where a message compares it with its base, in the place
-// `draugr diff` names the head report's path.
-const thisScan = "this scan"
 
 // baseGate is a scan's gate on new findings: the threshold, the setting that named it, and the
 // base scan it compares against.
@@ -64,17 +62,17 @@ func newBaseGate(opts scanOptions, gate *saga.GateConfig, scope engine.Scope) (b
 	if g.base, err = loadSARIF(opts.base); err != nil {
 		return baseGate{}, fmt.Errorf("--base: %w", err)
 	}
-	g.gate = withBaseGate(failOn, band, opts.failOnNew != "", gate, g.base)
+	g.gate = changegate.WithBaseGate(failOn, band, opts.failOnNew != "", gate, g.base)
 	if g.gate.Base != "" {
 		g.failOn, g.band = g.gate.FailOn, g.gate.FailOnPriority
 		g.from = "config.gate.failOnNew at the base"
 	}
-	if err := comparableScopes(opts.base, g.base, thisScan, scopeReport(scope)); err != nil {
+	if err := changegate.ComparableScopes(opts.base, g.base, changegate.ThisScan, scopeReport(scope)); err != nil {
 		return baseGate{}, err
 	}
 	// Checked before the scan, like the scope: a base that would read as new every finding it
 	// left out is known to be unusable before anything is scanned.
-	if err := comparableBands(opts.base, g.base, thisScan, "", ""); err != nil {
+	if err := changegate.ComparableBands(opts.base, g.base, changegate.ThisScan, "", ""); err != nil {
 		return baseGate{}, err
 	}
 	return g, nil
@@ -124,7 +122,7 @@ type comparison struct {
 // The head is this run as results.sarif carries it, written and read back, so the comparison is
 // the one `draugr diff` would make between the base and that file. Comparing the run as it is held
 // in memory would match findings on fields the file spells differently.
-func (g baseGate) compare(run engine.Result) (comparison, error) {
+func (g baseGate) compare(ctx context.Context, run engine.Result) (comparison, error) {
 	if g.basePath == "" {
 		return comparison{}, nil
 	}
@@ -132,7 +130,7 @@ func (g baseGate) compare(run engine.Result) (comparison, error) {
 	if err != nil {
 		return comparison{}, err
 	}
-	compared, err := compareWithBase(g.basePath, g.base, thisScan, head, g.trust)
+	compared, err := changegate.Compare(ctx, g.basePath, g.base, changegate.ThisScan, head, g.trust)
 	if err != nil {
 		return comparison{}, err
 	}

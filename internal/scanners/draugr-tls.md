@@ -10,7 +10,7 @@ order: 30
 - **Control:** [`tls`](../controllers/tls.md)
 - **Tool:** none, implemented natively in Go (`crypto/tls`, `crypto/x509`)
 - **Target:** host (`hosts:` entries with an `https://` URL)
-- **Effects:** `network` (opens TLS connections to the endpoint, one handshake per protocol version tested, one per weak cipher-suite family (RC4, 3DES, RSA key exchange, CBC), plus one offering insecure cipher suites if the endpoint refuses the current ones)
+- **Effects:** `network` (opens TLS connections to the endpoint, one handshake per protocol version tested, retries without a post-quantum key exchange when one offering TLS 1.3 fails, one per weak cipher-suite family (RC4, 3DES, RSA key exchange, CBC), plus one offering insecure cipher suites if the endpoint refuses the current ones)
 - **Status:** ✅ implemented
 - **Video:** [Saga: TLS and certificates, what your server really offers](https://youtu.be/eghj5cwXg9Q) (1:38)
 
@@ -32,6 +32,17 @@ the fix is a new signature rather than a CA. A server with an MD5 or SHA-1 leaf 
 current client's TLS 1.2 handshake while speaking TLS 1.2 to others, because the client offers no
 signature scheme for that certificate; the signature finding then says so, in place of
 `tls-modern-unsupported`.
+
+A connection reset or a timeout says nothing about which protocols the server speaks, so one failed
+handshake is not reported as a refusal. With TLS 1.3, Go's client also offers a post-quantum key
+exchange, a way of agreeing on the encryption key that is designed to hold against quantum computers.
+Some servers, or firewalls and load balancers in front of them, fail on it. When a handshake offering
+TLS 1.3 fails, Draugr tries again without that key exchange:
+
+- `tls-modern-unsupported` is reported only when the retries at TLS 1.2 and at TLS 1.3 fail too, and
+  the server then accepts TLS 1.0 or 1.1.
+- `tls-no-tls13` is reported only when TLS 1.3 fails both with the post-quantum key exchange and
+  without it.
 
 Each weak cipher-suite family is asked about on every endpoint, with a handshake offering only that
 family's suites, so a server that accepts RC4 beside current suites is reported though no current

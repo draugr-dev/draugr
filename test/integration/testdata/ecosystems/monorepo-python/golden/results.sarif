@@ -140,6 +140,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "poetry",
+              "fixedRelease": "0.12.3",
               "fixedVersion": "0.12.3",
               "name": "flask",
               "purl": "pkg:pypi/flask@0.12.2",
@@ -211,6 +212,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "pip",
+              "fixedRelease": "0.12.3",
               "fixedVersion": "0.12.3",
               "name": "Flask",
               "purl": "pkg:pypi/flask@0.12.2",

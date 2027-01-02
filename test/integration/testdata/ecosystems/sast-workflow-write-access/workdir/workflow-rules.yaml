@@ -1,0 +1,9 @@
+# The rule this scenario's descriptor runs, named like Semgrep's run-shell-injection so the
+# write-access reading applies to its findings. A file of its own, because the shared semgrep.yaml
+# is recorded by digest in every scenario that reads it.
+rules:
+  - id: draugr-fixture-run-shell-injection
+    languages: [regex]
+    severity: ERROR
+    message: a run step inserts a ${{ }} expression into the shell script it runs
+    pattern-regex: 'run:.*\$\{\{'

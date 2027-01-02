@@ -168,6 +168,13 @@ type Prewarmer interface {
 	Prewarm(ctx context.Context) error
 }
 
+// LocalDataReader is an optional interface a Scanner may implement to say that a job with cfg reads a
+// copy of its data the descriptor names, and so needs nothing fetched. The engine does not call
+// Prewarm for such a job, which on a runner with no egress would wait for a host it cannot reach.
+type LocalDataReader interface {
+	ReadsLocalData(cfg Config) bool
+}
+
 // DataState is what a scanner can say about one data source as it stands on this machine.
 type DataState struct {
 	// Name is the data source's name, as ScannerInfo.Data gives it.

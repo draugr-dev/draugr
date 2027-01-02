@@ -96,6 +96,19 @@ The HTML report says the same at its foot. A retried job publishes the same run 
 keeps the first copy, and the block says the run was recorded by an earlier attempt. With neither variable set the publisher skips, so the same
 Saga still runs on a laptop that publishes nowhere. With only one of them set, the scan fails.
 
+To check the Saga against [the organization's policy](../reference/cli.md#the-organizations-policy)
+at your own terminal, you need no ingest token. Set `DRAUGR_API_URL`, sign in and ask doctor:
+
+```bash
+unset DRAUGR_API_TOKEN   # where it is set, it is sent in place of your login
+export DRAUGR_API_URL=https://app.draugr.dev
+draugr login
+draugr doctor --policy draugr.saga.yaml
+```
+
+[`draugr login`](../reference/cli.md#draugr-login-server) signs in to app.draugr.dev where nothing
+names another server. The policy check has no such default, which is why the variable is set.
+
 In a pipeline, keep the token as the CI system's secret. The [GitHub Actions](github-action.md#server),
 [GitLab](gitlab-ci.md#server) and [Azure Pipelines](azure-pipelines.md#server) guides show where each
 one keeps it.

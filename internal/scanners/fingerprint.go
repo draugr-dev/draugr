@@ -61,7 +61,7 @@ func readSourceLines(dir, rel string) []string {
 	path := filepath.Join(dir, filepath.FromSlash(rel))
 
 	info, err := os.Stat(path)
-	if err != nil || info.IsDir() || info.Size() > maxFingerprintFile {
+	if err != nil || !info.Mode().IsRegular() || info.Size() > maxFingerprintFile {
 		return nil
 	}
 	// #nosec G304 -- path is joined onto the checkout directory this scanner just created, from a

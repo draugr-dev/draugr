@@ -6,7 +6,7 @@
 # people who make it, through `draugr tools install`, which checks each download against the
 # SHA-256 Draugr records for it. A built image would hand all of them out inside one artifact.
 #
-# Nothing that goes stale is baked in: the KEV, EPSS and Go vulnerability feeds and Trivy's
+# Nothing that goes stale is baked in: the feeds a scan reads, such as KEV and EPSS, and Trivy's
 # database are fetched when the container runs, into the two volumes the guide shows
 # (docs/guides/docker.md).
 #
@@ -38,15 +38,19 @@ RUN set -eu; \
 FROM python:3.12-slim-trixie
 
 # git for repository scans, CA roots for the downloads. /work is where the repository to scan is
-# mounted, and git would refuse a checkout there owned by another user.
+# mounted, and git would refuse a checkout there owned by another user. Git checks the folder for a
+# command run in it and the .git folder for a clone, which is how a scan reads a repository, so the
+# second entry trusts everything below /work, repositories mounted deeper among it.
 RUN apt-get update && apt-get install -y --no-install-recommends ca-certificates git \
  && rm -rf /var/lib/apt/lists/* \
  && git config --system --add safe.directory /work \
+ && git config --system --add safe.directory '/work/*' \
  && useradd -m -u 1000 draugr \
  && install -d -o 1000 -g 1000 /opt/draugr /opt/draugr/feeds /opt/draugr/data /work
 
 COPY --from=go /out/draugr /usr/local/bin/draugr
 COPY entrypoint.sh /usr/local/bin/draugr-entrypoint
+COPY feeds-for-scan.py /usr/local/bin/draugr-feeds-for-scan
 
 # Tools go in /opt/draugr/bin, feeds in /opt/draugr/feeds, and what the tools write as they run,
 # Trivy's database among it, in /opt/draugr/data. Go's caches go under data/ too, so one volume

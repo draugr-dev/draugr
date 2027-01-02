@@ -223,25 +223,29 @@ func TestOnlyAnExcusingStatusSuppresses(t *testing.T) {
 	}
 }
 
-// The key a lookup used comes back with it, because the two maps are keyed differently, and a
-// caller recording the wrong key would tell a supplier their applied statement was ignored.
+// The claims that cover a finding come back with the lookup, so a caller records what matched and a
+// supplier is never told that a statement the run applied was ignored.
 func TestUnmatchedReportsOnlyWhatWasNeverUsed(t *testing.T) {
 	ix := NewIndex([]Claim{
 		{Vulnerability: "CVE-1", PURL: "pkg:deb/x@1", Status: "not_affected"},
 		{Vulnerability: "CVE-2", Status: "not_affected"},
 		{Vulnerability: "CVE-3", PURL: "pkg:deb/z@9", Status: "not_affected"},
 	})
-	used := map[string]bool{}
+	used := map[Claim]bool{}
 
 	// A finding for a package with no specific claim falls through to the blanket CVE-2 claim.
-	_, key, ok := ix.Lookup("CVE-2", "pkg:deb/anything@1")
+	_, covering, ok := ix.Lookup("CVE-2", "pkg:deb/anything@1")
 	if !ok {
 		t.Fatal("expected the blanket claim to apply")
 	}
-	used[key] = true
+	for _, c := range covering {
+		used[c] = true
+	}
 
-	_, key, _ = ix.Lookup("CVE-1", "pkg:deb/x@1")
-	used[key] = true
+	_, covering, _ = ix.Lookup("CVE-1", "pkg:deb/x@1")
+	for _, c := range covering {
+		used[c] = true
+	}
 
 	un := ix.Unmatched(used)
 	if len(un) != 1 {
@@ -364,7 +368,7 @@ func TestIndexCountAndTheEmptyLookup(t *testing.T) {
 	if got := nilIndex.Unmatched(nil); got != nil {
 		t.Errorf("nil index Unmatched = %+v, want nil", got)
 	}
-	if ix.Count() > 0 && len(ix.Unmatched(map[string]bool{})) != 1 {
+	if ix.Count() > 0 && len(ix.Unmatched(map[Claim]bool{})) != 1 {
 		t.Error("a claim nothing used is unmatched")
 	}
 }
@@ -377,5 +381,198 @@ func TestAPURLWithNoTypeSegmentIsLeftAlone(t *testing.T) {
 	}
 	if got := normalizePURL("   "); got != "" {
 		t.Errorf("normalizePURL(blank) = %q, want empty", got)
+	}
+}
+
+// A statement covers the package it identifies. One whose product or subcomponent has no package URL
+// covers no finding, a subcomponent's never falls back to its product, and each is unmatched once.
+func TestAStatementCoversOnlyThePackageItIdentifies(t *testing.T) {
+	for name, products := range map[string]string{
+		"a product with a CPE":       `[{"identifiers":{"cpe23":"cpe:2.3:a:x:x:1:*:*:*:*:*:*:*"}}]`,
+		"a blank @id":                `[{"@id":" "}]`,
+		"a subcomponent without one": `[{"@id":"pkg:deb/x@1","subcomponents":[{"identifiers":{"cpe23":"cpe:2.3:a:x:y:1:*:*:*:*:*:*:*"}}]}]`,
+		"two products without one":   `[{"identifiers":{}},{"identifiers":{}}]`,
+	} {
+		doc, err := Read(strings.NewReader(`{"author":"A","timestamp":"2026-08-01T09:00:00Z","statements":[
+		   {"vulnerability":{"name":"CVE-9"},"status":"not_affected","products":` + products + `}]}`))
+		if err != nil {
+			t.Fatalf("%s: %v", name, err)
+		}
+		ix := NewIndex(doc.Claims("s.json"))
+		for _, purl := range []string{"pkg:deb/x@1", "pkg:deb/z@1", ""} {
+			if c, _, ok := ix.Lookup("CVE-9", purl); ok {
+				t.Errorf("%s: covers %q with %+v", name, purl, c)
+			}
+		}
+		if un := ix.Unmatched(nil); len(un) != 1 || !un[0].Unidentified {
+			t.Errorf("%s: unmatched = %+v, want the statement once", name, un)
+		}
+	}
+}
+
+// A product that is identified keeps its claim beside one that is not.
+func TestAnIdentifiedProductKeepsItsClaimBesideOneThatIsNot(t *testing.T) {
+	d := Document{Author: "A", Statements: []Statement{{
+		Vulnerability: Vulnerability{Name: "CVE-1"}, Status: "not_affected",
+		Products: []Product{{}, {ID: "pkg:npm/a@1"}},
+	}}}
+	ix := NewIndex(d.Claims("s.json"))
+	if _, _, ok := ix.Lookup("CVE-1", "pkg:npm/a@1"); !ok {
+		t.Error("the identified product is not covered")
+	}
+	if _, _, ok := ix.Lookup("CVE-1", "pkg:npm/b@1"); ok {
+		t.Error("another package is covered")
+	}
+}
+
+// indexOf reads a document's statements, given as JSON, into an index.
+func indexOf(t *testing.T, statements string) *Index {
+	t.Helper()
+	doc, err := Read(strings.NewReader(`{"author":"A","timestamp":"2026-08-01T09:00:00Z","statements":[` + statements + `]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return NewIndex(doc.Claims("s.json"))
+}
+
+// A package URL without a version covers every version of that package and no other package, and one
+// with a version covers only that version. An npm scope's @ is not a version, written either way.
+func TestAPackageURLWithNoVersionCoversEveryVersion(t *testing.T) {
+	for _, c := range []struct {
+		claim, finding string
+		covers, every  bool
+	}{
+		{"pkg:pypi/urllib3", "pkg:pypi/urllib3@1.24.1", true, true},
+		{"pkg:pypi/urllib3?extra=x", "pkg:pypi/urllib3@2.0.0", true, true},
+		{"pkg:pypi/urllib3@1.24.1", "pkg:pypi/urllib3@1.24.1", true, false},
+		{"pkg:pypi/urllib3@1.25.0", "pkg:pypi/urllib3@1.24.1", false, false},
+		{"pkg:pypi/urllib3@1.24.1", "pkg:pypi/urllib3", false, false},
+		{"pkg:pypi/urllib", "pkg:pypi/urllib3@1.24.1", false, true},
+		{"pkg:npm/@babel/core", "pkg:npm/%40babel/core@7.0.0", true, true},
+		{"pkg:npm/%40babel/core", "pkg:npm/%40babel/core@7.0.0", true, true},
+		{"pkg:npm/@babel/core@7.0.0", "pkg:npm/%40babel/core@7.0.0", true, false},
+		{"pkg:npm/@babel/core@7.0.0", "pkg:npm/%40babel/core@7.0.1", false, false},
+		{"pkg:npm/@babel/core", "pkg:npm/%40babel/traverse@7.0.0", false, true},
+		{"pkg:oci/acme/api@sha256:abc", "pkg:oci/acme/api@sha256:abd", false, false},
+		{"https://acme.example/api", "pkg:pypi/urllib3@1.24.1", false, false},
+		{"pkg:pypi/urllib3", "", false, true},
+	} {
+		ix := indexOf(t, `{"vulnerability":{"name":"CVE-1"},"status":"not_affected","products":[{"@id":"`+c.claim+`"}]}`)
+		if _, _, ok := ix.Lookup("CVE-1", c.finding); ok != c.covers {
+			t.Errorf("%s covers %s = %v, want %v", c.claim, c.finding, ok, c.covers)
+		}
+		if got := ix.Unmatched(nil)[0].EveryVersion(); got != c.every {
+			t.Errorf("%s: every version = %v, want %v", c.claim, got, c.every)
+		}
+	}
+}
+
+// Only `fixed` needs a version: it says which versions hold the fix, so without one it covers none.
+func TestAFixedStatementNeedsAVersion(t *testing.T) {
+	for _, status := range Statuses {
+		ix := indexOf(t, `{"vulnerability":{"name":"CVE-1"},"status":"`+status+`","products":[{"@id":"pkg:npm/a"}]}`)
+		_, _, ok := ix.Lookup("CVE-1", "pkg:npm/a@1")
+		if ok != (status != "fixed") {
+			t.Errorf("%s with no version covers a finding = %v", status, ok)
+		}
+		// A finding whose own version is unknown is no better match for a fix in an unknown version.
+		if _, _, ok := ix.Lookup("CVE-1", "pkg:npm/a"); ok != (status != "fixed") {
+			t.Errorf("%s with no version covers a finding with none = %v", status, ok)
+		}
+		if got := ix.Unmatched(nil)[0].NeedsVersion(); got != (status == "fixed") {
+			t.Errorf("%s: needs a version = %v", status, got)
+		}
+	}
+	// One that lists no products names no version either.
+	for _, status := range Statuses {
+		ix := indexOf(t, `{"vulnerability":{"name":"CVE-1"},"status":"`+status+`"}`)
+		if _, _, ok := ix.Lookup("CVE-1", "pkg:npm/a@1"); ok != (status != "fixed") {
+			t.Errorf("%s with no products covers a finding = %v", status, ok)
+		}
+		if got := ix.Unmatched(nil)[0].NeedsVersion(); got != (status == "fixed") {
+			t.Errorf("%s with no products: needs a version = %v", status, got)
+		}
+	}
+	ix := indexOf(t, `{"vulnerability":{"name":"CVE-1"},"status":"fixed","products":[{"@id":"pkg:npm/a@2"}]}`)
+	if _, _, ok := ix.Lookup("CVE-1", "pkg:npm/a@2"); !ok {
+		t.Error("a fixed statement about one version does not cover it")
+	}
+	if _, _, ok := ix.Lookup("CVE-1", "pkg:npm/a@1"); ok {
+		t.Error("a fixed statement about one version covers another")
+	}
+}
+
+// The package URL beside an id is read where the id is absent or is not one, on a product and on a
+// subcomponent, and a subcomponent's own id is never replaced by its product's.
+func TestAPackageURLIsReadFromTheIdentifiers(t *testing.T) {
+	for name, products := range map[string]string{
+		"a product with no @id":              `[{"identifiers":{"purl":"pkg:deb/x@1"}}]`,
+		"a product with another @id":         `[{"@id":"https://acme.example/x","identifiers":{"purl":"pkg:deb/x@1"}}]`,
+		"a subcomponent with no @id":         `[{"@id":"pkg:deb/y@1","subcomponents":[{"identifiers":{"purl":"pkg:deb/x@1"}}]}]`,
+		"an @id that is one, beside another": `[{"@id":"pkg:deb/x@1","identifiers":{"purl":"pkg:deb/y@1"}}]`,
+	} {
+		ix := indexOf(t, `{"vulnerability":{"name":"CVE-1"},"status":"not_affected","products":`+products+`}`)
+		if _, _, ok := ix.Lookup("CVE-1", "pkg:deb/x@1"); !ok {
+			t.Errorf("%s: the package is not covered", name)
+		}
+		if _, _, ok := ix.Lookup("CVE-1", "pkg:deb/y@1"); ok {
+			t.Errorf("%s: another package is covered", name)
+		}
+	}
+}
+
+// A statement matches under each of its vulnerability's names and stays one statement: counted once,
+// and matched under all of them once it matches under one.
+func TestAStatementMatchesByAliasAndStaysOne(t *testing.T) {
+	ix := indexOf(t, `{"vulnerability":{"name":"GHSA-1","aliases":["CVE-1","CVE-2","GHSA-1"]},"status":"not_affected","products":[{"@id":"pkg:npm/a@1"}]}`)
+	if ix.Count() != 1 {
+		t.Errorf("count = %d, want 1", ix.Count())
+	}
+	if un := ix.Unmatched(nil); len(un) != 1 || un[0].Vulnerability != "GHSA-1" {
+		t.Errorf("unmatched = %+v, want the statement once, by its name", un)
+	}
+	for _, name := range []string{"GHSA-1", "CVE-1", "CVE-2"} {
+		_, covering, ok := ix.Lookup(name, "pkg:npm/a@1")
+		if !ok || len(covering) != 1 {
+			t.Errorf("%s: covered = %v by %d claims, want 1", name, ok, len(covering))
+			continue
+		}
+		if un := ix.Unmatched(map[Claim]bool{covering[0]: true}); len(un) != 0 {
+			t.Errorf("%s: matched, and still unmatched: %+v", name, un)
+		}
+	}
+	if _, _, ok := ix.Lookup("CVE-3", "pkg:npm/a@1"); ok {
+		t.Error("covers a vulnerability it does not name")
+	}
+}
+
+// The statement conceding the most exposure decides, whichever form each takes and in either order,
+// and the ones it beats are still matched.
+func TestTheMostExposureDecidesAcrossEveryForm(t *testing.T) {
+	const products = `"products":[{"@id":"pkg:npm/a`
+	forms := map[string]func(status string) string{
+		"the exact version": func(s string) string {
+			return `{"vulnerability":{"name":"CVE-1"},"status":"` + s + `",` + products + `@1"}]}`
+		},
+		"every version": func(s string) string {
+			return `{"vulnerability":{"name":"CVE-1"},"status":"` + s + `",` + products + `"}]}`
+		},
+		"an alias": func(s string) string {
+			return `{"vulnerability":{"name":"GHSA-1","aliases":["CVE-1"]},"status":"` + s + `",` + products + `@1"}]}`
+		},
+		"the identifiers": func(s string) string {
+			return `{"vulnerability":{"name":"CVE-1"},"status":"` + s + `","products":[{"identifiers":{"purl":"pkg:npm/a@1"}}]}`
+		},
+	}
+	for strong, a := range forms {
+		for weak, b := range forms {
+			for _, statements := range []string{a("affected") + "," + b("not_affected"), b("not_affected") + "," + a("affected")} {
+				ix := indexOf(t, statements)
+				c, covering, _ := ix.Lookup("CVE-1", "pkg:npm/a@1")
+				if c.Status != "affected" || len(covering) != 2 {
+					t.Errorf("affected by %s, not_affected by %s: %q decides over %d claims, want affected over 2", strong, weak, c.Status, len(covering))
+				}
+			}
+		}
 	}
 }

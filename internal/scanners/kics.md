@@ -216,6 +216,10 @@ and `KSV-0017` are one id.
 
 ## Left out
 
+- **What a `kics.config` leaves out is not listed.** KICS loads that file from the root of the checkout, and
+  it can exclude paths, queries and severities. The run names the file, `report.json` lists it under
+  `unlistedSetAsides`, and a pull request that adds or edits it is
+  [held to its base](../../docs/reference/cli.md#files-recorded-for-each-scanner) until it merges.
 - **Secrets.** KICS's secret search is off (`--disable-secrets`).
 - **`.git`.** Excluded (`--exclude-paths`).
 - **Experimental queries.** KICS leaves them out by default and Draugr does not turn them on.

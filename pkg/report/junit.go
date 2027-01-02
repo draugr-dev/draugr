@@ -138,15 +138,38 @@ func (junitReporter) Render(w io.Writer, d Data) error {
 				failing = append(failing, f)
 			}
 		}
+		hidden := 0
+		for _, f := range s.hiddenBy[control] {
+			if fails(f) {
+				hidden++
+			}
+		}
 		suite := junitTestsuite{Name: control}
 		switch {
 		case d.Run.Incomplete(control):
 			// No passing testcase beside it: a passing test for a control that did not run in full
 			// is the green tick the error exists to withhold.
-			suite.TestCases = append(suite.TestCases, junitScanError(control, d.Run.ScanErrors[control]))
+			failed := junitScanError(control, d.Run.ScanErrors[control])
+			if hidden > 0 {
+				failed.Error.Body += "\n\n" + listedBand(s.minPriority, hidden)
+			}
+			suite.TestCases = append(suite.TestCases, failed)
 			suite.Tests++
 			suite.Errors++
+		case len(failing) > 0 && hidden > 0:
+			// A panel showing some of a control's findings reads as showing all of them.
+			suite.TestCases = append(suite.TestCases, junitTestCase{Name: listedBand(s.minPriority, hidden), ClassName: control})
+			suite.Tests++
 		case len(failing) > 0:
+		case hidden > 0:
+			// "no findings" would be false for a control whose findings are all below the band.
+			name := "nothing"
+			if judged {
+				name += " new"
+			}
+			name += " at " + strings.ToUpper(s.minPriority) + " or above, " + hiddenCount(hidden)
+			suite.TestCases = append(suite.TestCases, junitTestCase{Name: name, ClassName: control})
+			suite.Tests = 1
 		case judged:
 			suite.TestCases = append(suite.TestCases, junitTestCase{Name: nothingNew, ClassName: control})
 			suite.Tests = 1
@@ -191,6 +214,11 @@ func (junitReporter) Render(w io.Writer, d Data) error {
 	}
 	_, err := io.WriteString(w, "\n")
 	return err
+}
+
+// listedBand says which band a listing was narrowed to and how many findings that left out.
+func listedBand(minPriority string, hidden int) string {
+	return "only " + strings.ToUpper(minPriority) + " and above listed, " + hiddenCount(hidden)
 }
 
 // junitFailureBody is what a test panel shows when someone opens a finding, so it carries the

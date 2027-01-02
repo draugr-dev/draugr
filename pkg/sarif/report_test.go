@@ -283,6 +283,15 @@ func TestProvenanceRepository(t *testing.T) {
 	if s := (RepositoryRef{}).Short(); s != "" {
 		t.Errorf("Short() = %q", s)
 	}
+	// A count git refused is carried with its reason, and is left out as a count is, except by a scan
+	// that read the files from disk.
+	unread := Provenance{Fields: []Field{{Key: "repository", Value: "."}, {Key: "uncommittedUnread", Value: "refused"}}}
+	if r, _ := unread.Repository(); r.UncommittedUnread != "refused" || !r.LeftOut() {
+		t.Errorf("Repository() = %+v, left out %v", r, r.LeftOut())
+	}
+	if (RepositoryRef{UncommittedUnread: "refused", WorkingTree: true}).LeftOut() || (RepositoryRef{}).LeftOut() {
+		t.Error("a working-tree scan or a clean checkout left files out")
+	}
 	// An unparseable count is not worth failing over; it just means no count.
 	bad := Provenance{Fields: []Field{{Key: "repository", Value: "."}, {Key: "uncommitted", Value: "many"}}}
 	if r, _ := bad.Repository(); r.Uncommitted != 0 {

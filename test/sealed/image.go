@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"io/fs"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"time"
@@ -19,14 +20,91 @@ import (
 // ServedImage is the reference a scenario's image/ tree is served under, for a descriptor to name.
 func ServedImage(scenario string) string { return ServedAddr + "/" + scenario + ":1.0" }
 
-// ServeImage writes the scenario's image/ tree into served as ServedImage(s.Name), and does
-// nothing for a scenario without one.
+// ServeImage writes the scenario's image/ tree, with its programs built into it, into served as
+// ServedImage(s.Name). It does nothing for a scenario with neither.
 func (s Scenario) ServeImage(served string) error {
 	src := filepath.Join(s.Dir, "image")
-	if _, err := os.Stat(src); errors.Is(err, fs.ErrNotExist) {
-		return nil
+	_, err := os.Stat(src)
+	missing := errors.Is(err, fs.ErrNotExist)
+	if len(s.Expected.Programs) == 0 {
+		if missing {
+			return nil
+		}
+		return WriteServedImage(served, s.Name, "1.0", src)
 	}
-	return WriteServedImage(served, s.Name, "1.0", src)
+	work, err := os.MkdirTemp("", "sealed-image-*")
+	if err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(work) }()
+	tree := filepath.Join(work, "image")
+	if err := s.CopyIfPresent("image", tree); err != nil {
+		return err
+	}
+	for i, p := range s.Expected.Programs {
+		repo := filepath.Join(work, fmt.Sprint("repo", i))
+		if err := CopyTree(filepath.Join(filepath.Dir(s.Dir), p.Scenario, "repo"), repo); err != nil {
+			return err
+		}
+		if err := buildProgram(repo, filepath.Join(tree, filepath.FromSlash(p.Path)), p.Stripped); err != nil {
+			return fmt.Errorf("%s: build %s: %w", s.Name, p.Path, err)
+		}
+	}
+	return WriteServedImage(served, s.Name, "1.0", tree)
+}
+
+// buildProgram builds the main package at the root of repo for the served image's platform, from
+// its vendored modules, so nothing is fetched. -trimpath keeps the build's own directory, which is
+// new on every run, out of the program and so out of the layer's digest.
+func buildProgram(repo, out string, stripped bool) error {
+	args := []string{"build", "-mod=vendor", "-trimpath", "-buildvcs=false"}
+	if stripped {
+		args = append(args, "-ldflags=-s -w")
+	}
+	cmd := exec.Command("go", append(args, "-o", out, ".")...) // #nosec G204 -- literal flags and the harness's own paths
+	cmd.Dir = repo
+	cmd.Env = append(os.Environ(), "GOOS=linux", "GOARCH=amd64", "CGO_ENABLED=0", "GOFLAGS=", "GOWORK=off")
+	if msg, err := cmd.CombinedOutput(); err != nil {
+		return fmt.Errorf("%w\n%s", err, msg)
+	}
+	return nil
+}
+
+// ServedLayer is the digest, before compression, of the layer of the image served as
+// ServedImage(s.Name), or "" where none was. For a golden, which cannot hold the digest of a layer
+// with a built program in it: the program differs with the Go that built it.
+func (s Scenario) ServedLayer(served string) (string, error) {
+	dir := filepath.Join(served, "v2", filepath.FromSlash(s.Name))
+	var manifest struct {
+		Config struct {
+			Digest string `json:"digest"`
+		} `json:"config"`
+	}
+	var config struct {
+		RootFS struct {
+			DiffIDs []string `json:"diff_ids"`
+		} `json:"rootfs"`
+	}
+	raw, err := os.ReadFile(filepath.Join(dir, "manifests", "1.0")) // #nosec G304 -- under the test's work directory
+	if errors.Is(err, fs.ErrNotExist) {
+		return "", nil
+	}
+	if err == nil {
+		err = json.Unmarshal(raw, &manifest)
+	}
+	if err == nil {
+		raw, err = os.ReadFile(filepath.Join(dir, "blobs", manifest.Config.Digest)) // #nosec G304 -- as above
+	}
+	if err == nil {
+		err = json.Unmarshal(raw, &config)
+	}
+	if err != nil {
+		return "", err
+	}
+	if len(config.RootFS.DiffIDs) != 1 {
+		return "", fmt.Errorf("%s: the served image has %d layers, want one", s.Name, len(config.RootFS.DiffIDs))
+	}
+	return config.RootFS.DiffIDs[0], nil
 }
 
 // WriteServedImage writes the tree under src as a single-layer linux/amd64 OCI image into served,
@@ -102,7 +180,16 @@ func layerOf(src string) ([]byte, string, error) {
 		if err != nil {
 			return err
 		}
-		if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: name, Mode: 0o644, Size: int64(len(body)), ModTime: epoch}); err != nil {
+		info, err := d.Info()
+		if err != nil {
+			return err
+		}
+		// A built program keeps its execute bit, without which Trivy does not read it as one.
+		mode := int64(0o644)
+		if info.Mode()&0o100 != 0 {
+			mode = 0o755
+		}
+		if err := tw.WriteHeader(&tar.Header{Typeflag: tar.TypeReg, Name: name, Mode: mode, Size: int64(len(body)), ModTime: epoch}); err != nil {
 			return err
 		}
 		_, err = tw.Write(body)

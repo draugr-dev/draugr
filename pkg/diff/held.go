@@ -144,6 +144,9 @@ const (
 //
 // A report from a release that recorded no files reads as reading none, so a head with any is held
 // as though it added them.
+//
+// A file read in two ways, such as an ignore file a repository scan reads and an image scan reads
+// too, is recorded once for each and listed here once, since a reader has one file to look at.
 func changedFiles(base, head engine.Declarations) []FileChange {
 	type key struct {
 		kind             engine.FileKind
@@ -154,16 +157,37 @@ func changedFiles(base, head engine.Declarations) []FileChange {
 		baseOf[key{f.Kind, f.Repository, f.Path}] = f
 	}
 	var out []FileChange
+	var read []engine.DeclaredFile // read[i] is the file out[i] was made from
 	for _, f := range head.Files {
 		b, ok := baseOf[key{f.Kind, f.Repository, f.Path}]
+		if ok && !slices.ContainsFunc(f.Digests, func(d string) bool { return !slices.Contains(b.Digests, d) }) {
+			continue
+		}
+		c := FileChange{Repository: f.Repository, Path: f.Path, Added: !ok}
+		same := -1
+		for i := range out {
+			if out[i].Added == c.Added && sameFile(read[i], f) {
+				same = i
+				break
+			}
+		}
 		switch {
-		case !ok:
-			out = append(out, FileChange{Repository: f.Repository, Path: f.Path, Added: true})
-		case slices.ContainsFunc(f.Digests, func(d string) bool { return !slices.Contains(b.Digests, d) }):
-			out = append(out, FileChange{Repository: f.Repository, Path: f.Path})
+		case same < 0:
+			out, read = append(out, c), append(read, f)
+		case out[same].Repository == "":
+			// The read that names the repository says more about where the file is.
+			out[same], read[same] = c, f
 		}
 	}
 	return out
+}
+
+// sameFile reports whether two reads found one file: the same path and content, in one repository
+// or with a read that names none, as a setting's file and a file an image scan read do not. Files
+// of two repositories stay two however alike they are.
+func sameFile(a, b engine.DeclaredFile) bool {
+	return a.Path == b.Path && slices.Equal(a.Digests, b.Digests) &&
+		(a.Repository == b.Repository || a.Repository == "" || b.Repository == "")
 }
 
 // manyRepositories reports whether the two declarations name more than one repository between
@@ -437,23 +461,13 @@ func (r Result) HoldToBase(base, head engine.Declarations, baseRecorded bool, ra
 		return r
 	}
 	var h Held
+	// Exclusions first, so a finding the change excused for itself is ranked like any other new one.
+	r, h.SelfAccepted = r.ownExclusions(base.Exclusions)
 	// Copied before any rank is raised in place, so the caller's result keeps the head's ranks.
 	r.New = slices.Clone(r.New)
 	from := r.movedFrom()
 	baseOf := byName(base.Components)
 	headOf := byName(head.Components)
-
-	// Exclusions first, so a finding the change excused for itself is ranked like any other new one.
-	accepted := r.Accepted[:0:0]
-	for _, f := range r.Accepted {
-		if r.arrivedHere(f) && excusedBy(f) && !slices.ContainsFunc(base.Exclusions, func(rule saga.ExcludeRule) bool {
-			return rule.Matches(f.Location.URI, f.RuleID)
-		}) {
-			h.SelfAccepted = append(h.SelfAccepted, f)
-		}
-		accepted = append(accepted, f)
-	}
-	r.Accepted = accepted
 
 	raise := func(f *sarif.Result) {
 		e, c := stricterOf(f, candidates(f.Component, baseOf, headOf, base.Components, from))
@@ -503,6 +517,9 @@ func (r Result) HoldToBase(base, head engine.Declarations, baseRecorded bool, ra
 // declaration would have decided, so the run states what the trust waived, and a base finding from a
 // dropped control still reads as not scanned rather than fixed, because nobody looked for it.
 func (r Result) TrustChange(base, head engine.Declarations, baseRecorded bool, rank Ranker) Result {
+	if baseRecorded {
+		r, _ = r.ownExclusions(base.Exclusions)
+	}
 	held := r.HoldToBase(base, head, baseRecorded, rank)
 	r.Fixed = held.Fixed
 	r.Held = held.Held
@@ -512,7 +529,7 @@ func (r Result) TrustChange(base, head engine.Declarations, baseRecorded bool, r
 
 // arrivedHere reports whether f is one of the accepted findings the base had no finding of.
 func (r Result) arrivedHere(f sarif.Result) bool {
-	return slices.ContainsFunc(r.arrived, func(a sarif.Result) bool { return identity(a) == identity(f) })
+	return slices.ContainsFunc(r.arrived, func(a sarif.Result) bool { return sarif.Identity(a) == sarif.Identity(f) })
 }
 
 // excusedBy reports whether a descriptor rule set f aside, the one kind of acceptance a change's
@@ -875,8 +892,9 @@ func (h Held) Notes() []string {
 	if h.Digest != "" && h.onlyUnread() {
 		// The change did not touch the file, so there is no intent to ask about: the switch is a way
 		// past the base, and says what it gives up.
+		names := h.unreadNames("")
 		notes = append(notes, "To pass anyway, add --trust-descriptor-change "+h.Digest+" to the pipeline file; it accepts "+
-			english.And(h.unreadNames(""))+" as it is now, unchecked against the base")
+			english.And(names)+" as "+english.Choose(len(names), "it is", "they are")+" now, unchecked against the base")
 	} else if h.Digest != "" && len(h.Raised)+len(h.Dropped)+len(h.SelfAccepted)+len(h.Files) > 0 {
 		// "This change" rather than "this change to the descriptor": the digest covers the files the
 		// descriptor's run read as well, and a change that edits only an ignore file is trusted the

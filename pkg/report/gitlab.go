@@ -1,11 +1,14 @@
 package report
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
 	"regexp"
 	"sort"
+	"strconv"
 	"strings"
 	"time"
 
@@ -242,6 +245,8 @@ func gitlabFindings(d Data, controls []string) []glFinding {
 			if res.Suppressed() || res.Correlated() {
 				continue
 			}
+			// A control's own report leaves the name off its findings, and what identifies one depends on it.
+			res.Control = name
 			out = append(out, glFinding{res: res, helpURI: rep.HelpURI(res.RuleID)})
 		}
 	}
@@ -374,11 +379,13 @@ type glCQLine struct {
 
 func (gitlabCodeQualityReporter) Render(w io.Writer, d Data) error {
 	out := []glCodeQuality{}
-	for _, f := range gitlabFindings(d, nil) {
+	findings := gitlabFindings(d, nil)
+	ids := gitlabCodeQualityFingerprints(findings)
+	for i, f := range findings {
 		out = append(out, glCodeQuality{
 			Description: gitlabCodeQualityDescription(f.res),
 			CheckName:   f.res.RuleID,
-			Fingerprint: f.res.Fingerprint(),
+			Fingerprint: ids[i],
 			Severity:    gitlabCodeQualitySeverity(f.res.Priority),
 			Location: glCQPlace{
 				Path:  f.res.Location.URI,
@@ -387,6 +394,37 @@ func (gitlabCodeQualityReporter) Render(w io.Writer, d Data) error {
 		})
 	}
 	return writeJSON(w, out)
+}
+
+// gitlabCodeQualityFingerprints is each finding's fingerprint, in the order of findings.
+//
+// GitLab pairs the merge request's findings with the target branch's by this value alone, and
+// lists one that differs as fixed on one side and new on the other. So it follows the finding as
+// `draugr diff` does, and leaves out what moves without the finding changing: its line, its
+// severity and, where anything else identifies it, its message.
+//
+// GitLab also shows equal fingerprints as one entry, so findings alike in all of that are numbered
+// in the order of their lines.
+func gitlabCodeQualityFingerprints(findings []glFinding) []string {
+	order := make([]int, len(findings))
+	for i := range order {
+		order[i] = i
+	}
+	sort.SliceStable(order, func(a, b int) bool {
+		return findings[order[a]].res.Location.StartLine < findings[order[b]].res.Location.StartLine
+	})
+	out := make([]string, len(findings))
+	seen := map[string]int{}
+	for _, i := range order {
+		key := sarif.StableKey(findings[i].res)
+		seen[key]++
+		if n := seen[key]; n > 1 {
+			key += "\x00" + strconv.Itoa(n)
+		}
+		sum := sha256.Sum256([]byte(key))
+		out[i] = hex.EncodeToString(sum[:])
+	}
+	return out
 }
 
 // gitlabCodeQualitySeverity maps Draugr's priority onto Code Quality's ladder.

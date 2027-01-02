@@ -133,8 +133,8 @@ func TestAGoModuleWithNoPackagesIsUnreadAndTheOtherModulesKeepTheirFindings(t *t
 	want := []engine.InputCoverage{{
 		Component: "app", Control: "sast", Scanners: []string{"gosec"},
 		Unread: []engine.UnreadInput{
-			{Repository: "one", Path: "docs/go.mod", Reason: string(manifests.NoGoPackages)},
-			{Repository: "two", Path: "docs/go.mod", Reason: string(manifests.NoGoPackages)},
+			{Repository: "one", Path: "docs/go.mod", Reason: string(manifests.NoGoPackages), Extent: sarif.ExtentNoCode},
+			{Repository: "two", Path: "docs/go.mod", Reason: string(manifests.NoGoPackages), Extent: sarif.ExtentNoCode},
 		},
 	}}
 	if !reflect.DeepEqual(res.Inputs, want) {
@@ -214,7 +214,7 @@ func TestAPartialGosecScanReturnsWhatItRead(t *testing.T) {
 	if len(rep.Results) != 2 || rep.Results[0].Repository != "one" || rep.Results[0].Tool != "gosec" {
 		t.Errorf("results %+v, want the root module's two, stamped", rep.Results)
 	}
-	want := []sarif.Input{{Scanner: "gosec", Repository: "one", Path: "docs/go.mod", Unread: "no Go packages", Analysis: true}}
+	want := []sarif.Input{{Scanner: "gosec", Repository: "one", Path: "docs/go.mod", Unread: "no Go packages", Analysis: true, Extent: sarif.ExtentNoCode}}
 	if !slices.Equal(rep.Inputs, want) {
 		t.Errorf("inputs %+v, want %+v", rep.Inputs, want)
 	}
@@ -256,5 +256,35 @@ func TestAGosecFailureNamesItsCauseAfterTheBanner(t *testing.T) {
 		if want := "run gosec over tools/go.mod: exit status 1: No rules/analyzers are configured"; e != want {
 			t.Errorf("error %q, want %q", e, want)
 		}
+	}
+}
+
+// The go command lists no package for a module whose every file a build tag leaves out, and that
+// module does hold code.
+func TestHoldsGoFile(t *testing.T) {
+	for name, c := range map[string]struct {
+		files []string
+		want  bool
+	}{
+		"no Go file":                   {[]string{"go.mod", "content/index.md"}, false},
+		"a file under a build tag":     {[]string{"go.mod", "tools/tools.go"}, true},
+		"only a nested module has one": {[]string{"go.mod", "sub/go.mod", "sub/main.go"}, false},
+	} {
+		dir := t.TempDir()
+		for _, f := range c.files {
+			p := filepath.Join(dir, filepath.FromSlash(f))
+			if err := os.MkdirAll(filepath.Dir(p), 0o750); err != nil {
+				t.Fatal(err)
+			}
+			if err := os.WriteFile(p, []byte("//go:build tools\n"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		if got := holdsGoFile(dir); got != c.want {
+			t.Errorf("%s: %v, want %v", name, got, c.want)
+		}
+	}
+	if !holdsGoFile(filepath.Join(t.TempDir(), "gone")) {
+		t.Error("a folder that cannot be read says it holds no Go file")
 	}
 }

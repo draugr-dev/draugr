@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 
 	"github.com/draugr-dev/draugr/internal/toolexec"
@@ -186,7 +187,39 @@ func (s *notationVerifier) Scan(ctx context.Context, target plugin.Target, cfg p
 		return sarif.Report{}, fmt.Errorf(
 			"notation: the trust policy Draugr wrote does not cover %s, so nothing was checked", ref)
 	}
+	if reason := notationReason(string(out)); reason != "" {
+		return sarif.Report{}, fmt.Errorf("notation: verifying %s: %w: %s", ref, runErr, reason)
+	}
 	return sarif.Report{}, fmt.Errorf("notation: verifying %s: %w", ref, runErr)
+}
+
+// notationRefused opens the log line that says why one signature was refused. The error notation
+// ends on then says only that every signature failed.
+const notationRefused = "failed verification with error: "
+
+// urlSecrets matches the parts of a URL that can carry a credential: the user information, and the
+// query, where a registry's storage puts a signed download's signature.
+var urlSecrets = regexp.MustCompile(`(://)[^/@\s]+@|(://[^?\s"]+)\?[^\s"]+`)
+
+// notationReason is why notation stopped, in its own words on one line, or "" where it gave none.
+//
+// Its exit status is 1 for every outcome, so without this a registry that refused the request and
+// one that could not be reached read the same.
+func notationReason(out string) string {
+	var reason, refused string
+	for line := range strings.Lines(out) {
+		line = strings.TrimSpace(line)
+		if said, ok := strings.CutPrefix(line, "Error: "); ok {
+			reason = said
+		}
+		if _, why, ok := strings.Cut(line, notationRefused); ok {
+			refused = why
+		}
+	}
+	if refused != "" {
+		reason = refused
+	}
+	return toolexec.Shorten(urlSecrets.ReplaceAllString(reason, "$1$2"))
 }
 
 // writeNotationConfig builds the configuration directory notation reads: a trust policy scoped to

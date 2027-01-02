@@ -3,9 +3,10 @@ package publish
 import (
 	"context"
 	"fmt"
-	"os"
 	"path/filepath"
 
+	"github.com/draugr-dev/draugr/internal/git"
+	"github.com/draugr-dev/draugr/internal/outfile"
 	"github.com/draugr-dev/draugr/pkg/report"
 	"github.com/draugr-dev/draugr/pkg/saga"
 )
@@ -25,13 +26,13 @@ func newFilePublisher(cfg saga.PublisherConfig) (Publisher, error) {
 
 func (filePublisher) Kind() string { return "file" }
 
-func (p filePublisher) Publish(_ context.Context, artifacts []report.Artifact) error {
-	if err := os.MkdirAll(p.dir, 0o750); err != nil {
+func (p filePublisher) Publish(ctx context.Context, artifacts []report.Artifact) error {
+	if err := git.MakeOutputDir(ctx, p.dir); err != nil {
 		return err
 	}
 	for _, a := range artifacts {
 		path := filepath.Join(p.dir, a.Filename)
-		if err := os.WriteFile(path, a.Bytes, 0o600); err != nil {
+		if err := outfile.Write(path, 0o600, a.Bytes); err != nil {
 			return fmt.Errorf("write %s: %w", path, err)
 		}
 	}

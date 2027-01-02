@@ -122,10 +122,7 @@ type grypeMatch struct {
 		PURL    string `json:"purl"`
 		// Upstreams are the source packages the package is built from, as Grype read them.
 		Upstreams []grypeUpstream `json:"upstreams"`
-		Locations []struct {
-			Path       string `json:"path"`
-			AccessPath string `json:"accessPath"`
-		} `json:"locations"`
+		Locations []grypeLocation `json:"locations"`
 	} `json:"artifact"`
 	AppliedIgnoreRules []grypeIgnoreRule `json:"appliedIgnoreRules"`
 }
@@ -136,6 +133,14 @@ type grypeUpstream struct {
 	// Version is the source package's version, where it differs from the package's own and the
 	// package database records it.
 	Version string `json:"version"`
+}
+
+// grypeLocation is a file Grype read a package from.
+type grypeLocation struct {
+	Path       string `json:"path"`
+	AccessPath string `json:"accessPath"`
+	// LayerID is the digest, before compression, of the image layer that holds the file.
+	LayerID string `json:"layerID"`
 }
 
 // grypeMatchDetail is one way Grype matched a package to an advisory.
@@ -195,7 +200,10 @@ type grypeIgnorePackage struct {
 
 // grypeConfigFiles are the files Grype reads its configuration from in the directory it runs in,
 // in the order it looks for them.
-var grypeConfigFiles = []string{".grype.yaml", filepath.Join(".grype", "config.yaml")}
+var grypeConfigFiles = []string{
+	".grype.yaml", ".grype.yml", ".grype.json",
+	filepath.Join(".grype", "config.yaml"), filepath.Join(".grype", "config.yml"), filepath.Join(".grype", "config.json"),
+}
 
 // grypeRuleFile is one configuration file in the directory Grype ran in, and the rules it holds.
 type grypeRuleFile struct {

@@ -34,6 +34,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/toolexec"
 	"github.com/draugr-dev/draugr/internal/tools"
+	"github.com/draugr-dev/draugr/internal/upgrade"
 	"github.com/draugr-dev/draugr/internal/version"
 	"github.com/draugr-dev/draugr/internal/versionorder"
 	"github.com/draugr-dev/draugr/pkg/cache"
@@ -79,6 +80,8 @@ type Engine struct {
 	// asked for the signal.
 	resolveHealth DependencyHealthResolver
 	health        *dephealth.Source
+	// imagePrograms reads the Go programs in images, nil where nothing was supplied.
+	imagePrograms ImagePrograms
 	// skipPrewarm suppresses the pre-run warm-up of shared scanner state (Trivy's database,
 	// Nuclei's templates), which is the only part of a scan that reaches the network on its own.
 	skipPrewarm bool
@@ -559,8 +562,8 @@ func (e *Engine) validateConfigs(label string, jobs []plugin.ScanJob, permitted 
 
 // consentFor refuses a scanner whose declared effects have not been accepted.
 //
-// Checked while planning, so a run that is not permitted to do what it would do stops before it
-// checks out a repository or reaches a cluster. And the message says what the scanner would have
+// Checked while planning, so a job that is not permitted to do what it would do never starts:
+// it checks out no repository and reaches no cluster. And the message says what the scanner would have
 // done rather than only that it was blocked, because a refusal nobody can act on is its own kind
 // of dead end.
 func consentFor(info plugin.ScannerInfo, allowed map[plugin.EffectKind]bool) error {
@@ -805,6 +808,15 @@ type ReachabilitySummary struct {
 
 // Ran reports whether any reachability analyzer contributed to this run.
 func (r ReachabilitySummary) Ran() bool { return len(r.Analyzers) > 0 }
+
+// with is the summary with the analyzer named among those that ran. Its verdicts are counted by
+// recountReachability, once correlation has decided which copies count.
+func (r ReachabilitySummary) with(analyzer string) ReachabilitySummary {
+	if !slices.ContainsFunc(r.Analyzers, func(a AnalyzerReachability) bool { return a.Analyzer == analyzer }) {
+		r.Analyzers = append(slices.Clone(r.Analyzers), AnalyzerReachability{Analyzer: analyzer})
+	}
+	return r
+}
 
 // AnalyzerReachability is one analyzer's contribution.
 type AnalyzerReachability struct {
@@ -1445,8 +1457,12 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 		if warmed[name] {
 			continue
 		}
-		warmed[name] = true
 		if sc, ok := e.reg.Scanner(name); ok {
+			// Before the scanner is marked as warmed, because another of its jobs may need the fetch.
+			if local, ok := sc.(plugin.LocalDataReader); ok && local.ReadsLocalData(pj.Job.Config) {
+				continue
+			}
+			warmed[name] = true
 			if pw, ok := sc.(plugin.Prewarmer); ok {
 				began := time.Now()
 				// Named on the progress display only once it has taken a second. Most refreshes find
@@ -1705,6 +1721,9 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 					if at := e.revisionKey(jobCtx, scanner, pj.Job, commit); at != "" {
 						key += "@" + at
 					}
+					if at := workingFilesKey(scanner, pj.Job.Target); at != "" {
+						key += "@" + at
+					}
 					rep, storedAt, hit := cacheGet(e.cache, key)
 					if hit {
 						slog.DebugContext(jobCtx, "cache hit",
@@ -1833,6 +1852,7 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// repository as the descriptor writes it, and taken out of them before the controls aggregate:
 	// the declaration records each file once, where every scanner that read the checkout repeats it.
 	scannerFiles, unlisted := takeConfigFiles(planned, reports)
+	e.settleCoverageNotes(planned, reports)
 	byCtl := make(map[string][]sarif.Report)
 	for i, pj := range planned {
 		if reports[i] != nil {
@@ -1890,9 +1910,11 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	res.ContextFloors = e.contextFloors
 	res.Consent = effectConsent(model.Config.AllowEffects, e.allowEffects)
 	res.Declared = e.declarations(model, time.Now())
-	res.Declared.Files = slices.Concat(scannerFiles, e.vexFiles(&model), e.settingFiles(planned, &model))
+	workingFiles, workingUnlisted := e.workingFiles(planned)
+	res.Declared.Files = slices.Concat(scannerFiles, workingFiles, e.vexFiles(&model), e.settingFiles(planned, &model))
 	sortDeclaredFiles(res.Declared.Files)
-	res.Unlisted = unlisted
+	res.Unlisted = slices.Concat(unlisted, workingUnlisted)
+	sortUnlisted(res.Unlisted)
 	res.SBOMFailures = sbomFailures
 	res.Skipped = skipped
 	res.FailedScans = sortFailedScans(failedScans)
@@ -1940,6 +1962,13 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	// Reachability first, so a suppression decision is made against a fully enriched finding and
 	// an excused finding still carries the evidence about whether anything could reach it.
 	res.Reachability = e.applyReachability(res.Controls, model)
+	if ran, unread := e.applyImagePrograms(ctx, res.Controls, model); ran {
+		res.Reachability = res.Reachability.with(e.imagePrograms.Analyzer())
+		if len(unread) > 0 {
+			byCtl["images"] = append(byCtl["images"], sarif.Report{Inputs: unread})
+			res.Inputs = inputCoverage(byCtl)
+		}
+	}
 	// After reachability, so a finding an analyzer already lowered is not lowered a second time, and
 	// one it found reachable is not lowered at all (see scanpolicy).
 	e.applyShipped(res.Controls, model)
@@ -1952,6 +1981,8 @@ func (e *Engine) Run(ctx context.Context, model saga.Model) (Result, error) {
 	e.markNonShipping(res.Controls, model)
 	// And each dependency of a developer tool rather than of the application.
 	markToolDependencies(res.Controls, model)
+	// And each finding with a fix takes the one release to move to.
+	nameFixedReleases(res.Controls)
 
 	// Exclusions apply after aggregation, to what every consumer will see. Doing it here rather than
 	// per scanner means one syntax covers every tool, including ones added later. And it is what
@@ -2142,6 +2173,40 @@ func appendJobs(dst []PlannedJob, control string, comp *saga.Component, cfg saga
 // statesCoverage reports whether a provenance entry says how much of its target a scanner covered.
 func statesCoverage(p sarif.Provenance) bool {
 	return slices.ContainsFunc(p.Fields, func(f sarif.Field) bool { return f.Key == "coverage" })
+}
+
+// settleCoverageNotes takes a reachability analyzer's note that it found nothing to analyze out of a
+// job's report where another job of the same analyzer and component had something: it analyzed it, or
+// failed on it. The note is about one tree, and is printed about the component, where "no go.mod
+// found" beside a go.mod nothing could read sends a reader looking for a file that is there.
+//
+// reports is indexed as planned is, nil for a job that returned none.
+func (e *Engine) settleCoverageNotes(planned []PlannedJob, reports []*sarif.Report) {
+	type key struct{ control, scanner, component string }
+	analyzes := func(pj PlannedJob) bool {
+		sc, ok := e.reg.Scanner(pj.Job.Scanner)
+		return ok && sc.Info().Reachability
+	}
+	had := map[key]bool{}
+	for i, pj := range planned {
+		if analyzes(pj) && (reports[i] == nil || !slices.ContainsFunc(reports[i].Provenance, statesCoverage)) {
+			had[key{pj.Control, pj.Job.Scanner, pj.Component}] = true
+		}
+	}
+	for i, pj := range planned {
+		if reports[i] == nil || !had[key{pj.Control, pj.Job.Scanner, pj.Component}] {
+			continue
+		}
+		// Copied, because a cached or deduplicated report is shared with other components' jobs.
+		provenance := slices.Clone(reports[i].Provenance)
+		for j, p := range provenance {
+			if statesCoverage(p) {
+				provenance[j].Component = ""
+				provenance[j].Fields = slices.DeleteFunc(slices.Clone(p.Fields), func(f sarif.Field) bool { return f.Key == "coverage" })
+			}
+		}
+		reports[i].Provenance = provenance
+	}
 }
 
 // stampJobFields returns a copy of report with the per-run facts about the job that produced it:
@@ -2366,6 +2431,15 @@ func applyExclusions(controls map[string]plugin.ControlResult, rules []saga.Excl
 	// and a rule that never matched is usually a typo or an id that moved.
 	matched := make([]bool, len(rules))
 
+	// What correlation reads to keep a rule that names paths in the files it names, where the same
+	// flaw is also in another file (correlateGroup).
+	files := make([]*sarif.FileScope, len(rules))
+	for i, rule := range rules {
+		if len(rule.Paths) > 0 {
+			files[i] = &sarif.FileScope{Covers: rule.CoversFile}
+		}
+	}
+
 	total := 0
 	for name, cr := range controls {
 		n := 0
@@ -2375,7 +2449,7 @@ func applyExclusions(controls map[string]plugin.ControlResult, rules []saga.Excl
 				continue // already suppressed upstream; leave the original reason intact
 			}
 			for ri, rule := range rules {
-				if rule.Matches(res.Location.URI, res.RuleID) {
+				if rule.MatchesResult(*res) {
 					matched[ri] = true
 					// Said rather than left to be inferred. A reader of the report asks who decided
 					// this was acceptable, and the answer is different for each of the three
@@ -2386,6 +2460,7 @@ func applyExclusions(controls map[string]plugin.ControlResult, rules []saga.Excl
 						Kind: "external", Justification: rule.Reason, Origin: sarif.OriginSaga,
 						Expires: rule.Expires, Source: rule.Source, Line: rule.Line,
 					}
+					res.Suppression.LimitTo(files[ri])
 					if rule.VEX != nil {
 						res.Suppression.VEXStatus = rule.VEX.Status
 						res.Suppression.VEXJustification = rule.VEX.Justification
@@ -2639,7 +2714,7 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 	// was looking, so the index a finding is asked about is built from what its own component
 	// declared, plus whatever the project declared for everything.
 	indexes := map[string]*vex.Index{}
-	used := map[string]map[string]bool{}
+	used := map[string]map[vex.Claim]bool{}
 	applied := map[string]int{} // by document location, for provenance
 
 	indexFor := func(component string) *vex.Index {
@@ -2655,7 +2730,7 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 		}
 		ix := vex.NewIndex(claims)
 		indexes[component] = ix
-		used[component] = map[string]bool{}
+		used[component] = map[vex.Claim]bool{}
 		return ix
 	}
 
@@ -2663,9 +2738,6 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 		n := 0
 		for i := range cr.Report.Results {
 			res := &cr.Report.Results[i]
-			if res.Suppressed() {
-				continue // this project already decided; its own reason stands
-			}
 			ix := indexFor(res.Component)
 			purl := ""
 			if res.Package != nil {
@@ -2678,15 +2750,20 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 			if vuln == "" {
 				vuln = res.RuleID
 			}
-			claim, key, ok := ix.Lookup(vuln, purl)
+			claim, covering, ok := ix.Lookup(vuln, purl)
 			if !ok {
 				continue
 			}
 			// Recorded as used whatever the status, because a claim that matched a finding was read and
 			// acted on. Reporting `affected` as unmatched would tell a supplier their correct statement was
 			// ignored.
-			used[res.Component][key] = true
-			if !vex.Suppresses(claim.Status) {
+			for _, c := range covering {
+				used[res.Component][c] = true
+			}
+			// This project already decided on the finding, and its own reason stands. Asked after the claim
+			// is recorded: a statement that names an excluded finding correctly is not one that lined up
+			// with nothing, and listing it sends the reader to look for a naming mismatch.
+			if res.Suppressed() || !vex.Suppresses(claim.Status) {
 				continue
 			}
 			res.Suppression = &sarif.Suppression{
@@ -2697,6 +2774,7 @@ func applyVEX(controls map[string]plugin.ControlResult, set vex.Set, covered fun
 				Asserted:         claim.Timestamp,
 				Source:           claim.Source,
 				StatementID:      claim.StatementID,
+				EveryVersion:     claim.EveryVersion(),
 				Digest:           claim.Digest,
 				VEXStatus:        claim.Status,
 				VEXJustification: claim.Justification,
@@ -3037,26 +3115,10 @@ func recountReachability(controls map[string]plugin.ControlResult, s Reachabilit
 // about whether a path exists means one of them found a path the other could not follow, and an
 // analysis that failed to find something is much weaker evidence than one that found it.
 func strongerReachability(existing, candidate *sarif.Reachability) *sarif.Reachability {
-	if existing == nil {
-		return candidate
-	}
-	if reachabilityRank(candidate.State) > reachabilityRank(existing.State) {
+	if candidate.StrongerThan(existing) {
 		return candidate
 	}
 	return existing
-}
-
-// reachabilityRank orders verdicts by how much exposure they claim. Not built claims nothing about a
-// build nobody analyzed, so it ranks with unknown, below a call graph's unreachable.
-func reachabilityRank(s sarif.ReachabilityState) int {
-	switch s {
-	case sarif.ReachabilityReachable:
-		return 2
-	case sarif.ReachabilityUnreachable:
-		return 1
-	default:
-		return 0
-	}
 }
 
 // reachKey identifies one vulnerability in one package, as one component's scan of one
@@ -3192,18 +3254,22 @@ func countSilenced(controls map[string]plugin.ControlResult) int {
 // and its consequence is that nothing correlates across them, four CVEs found by two scanners are
 // reported as eight findings, under rule ids that do not match, at severities that disagree.
 //
-// After exclusions and VEX, so matching those is unchanged and a suppression on any member of a
-// group excuses the whole flaw. A reader who excluded a vulnerability excused the vulnerability,
-// not one tool's report of it, and leaving the other copy counted would be an exclusion that
-// silently stopped working the day a second scanner was added.
+// After exclusions and VEX, so matching those is unchanged and a decision about the flaw, on any
+// member of a group, excuses the whole flaw. A reader who excluded a vulnerability excused the
+// vulnerability, not one tool's report of it, and leaving the other copy counted would be an
+// exclusion that silently stopped working the day a second scanner was added.
+//
+// A decision limited to files covers every scanner's copy in those files and no copy elsewhere
+// (limitedToFiles). One package locked in an example and in the application is one flaw with two
+// copies, and setting the example aside says nothing about the application.
 //
 // A setting's suppression is the exception, because it is about one copy rather than the flaw: a
 // development dependency in one lockfile says nothing about the same package shipped from another.
 // So is an alert's dismissal in the service it was imported from, such as a Dependabot alert a
 // person dismissed in GitHub: it was made about that service's alert, in that service, and nothing
 // in this repository records it, so it never sets the control's own scanners' copies aside (see
-// aboutOneCopy). Where a group has no decision about the whole flaw, its copies set aside for
-// themselves are correlated apart from the ones that count. The counted row then lists only copies that count, and the
+// aboutOneCopy). Where a group has no decision about the whole flaw, its copies set aside are
+// correlated apart from the ones that count. The counted row then lists only copies that count, and the
 // set-aside ones stay a finding of their own under ACCEPTED, rather than being counted under a row
 // they do not belong to and leaving ACCEPTED to report locations with no finding.
 //
@@ -3289,16 +3355,25 @@ func correlateGroup(results []sarif.Result, idxs []int, pick func([]sarif.Result
 		return 0, 0
 	}
 	parts := [][]int{idxs}
-	// A decision about the flaw applies to every scanner's copy of it.
-	if reason := suppressionIn(results, idxs); reason != nil {
-		for _, i := range idxs {
-			if !results[i].Suppressed() {
-				copied := *reason
-				results[i].Suppression = &copied
-				extraSuppressed++
-			}
+	reason := suppressionIn(results, idxs)
+	scoped := scopedDecisions(results, idxs)
+	for _, i := range idxs {
+		if results[i].Suppressed() {
+			continue
 		}
-	} else {
+		// A decision about the flaw applies to every scanner's copy of it, and one limited to files to
+		// every scanner's copy in them.
+		decision := reason
+		if decision == nil {
+			decision = decisionOn(scoped, results[i].Location.URI)
+		}
+		if decision != nil {
+			copied := *decision
+			results[i].Suppression = &copied
+			extraSuppressed++
+		}
+	}
+	if reason == nil {
 		parts = apartSetAside(results, idxs)
 	}
 	for _, part := range parts {
@@ -3311,12 +3386,71 @@ func correlateGroup(results []sarif.Result, idxs []int, pick func([]sarif.Result
 	return groups, extraSuppressed
 }
 
-// apartSetAside splits one flaw's copies into those that count and those set aside for themselves
-// alone (aboutOneCopy), leaving out a part with no copies.
+// scopedDecision is a decision limited to files, with the files it covers.
+type scopedDecision struct {
+	suppression *sarif.Suppression
+	covers      func(uri string) bool
+}
+
+// scopedDecisions is the decisions among one flaw's copies that are limited to files, in the copies'
+// order.
+func scopedDecisions(results []sarif.Result, idxs []int) []scopedDecision {
+	var out []scopedDecision
+	for _, i := range idxs {
+		if results[i].Suppression == nil || aboutOneCopy(results[i]) || !limitedToFiles(results, idxs, i) {
+			continue
+		}
+		covers := func(uri string) bool { return uri == results[i].Location.URI }
+		if files := results[i].Suppression.Files(); files != nil {
+			covers = files.Covers
+		}
+		out = append(out, scopedDecision{suppression: results[i].Suppression, covers: covers})
+	}
+	return out
+}
+
+// decisionOn is the first decision that covers a file, or nil when none does.
+func decisionOn(decisions []scopedDecision, uri string) *sarif.Suppression {
+	for _, d := range decisions {
+		if d.covers(uri) {
+			return d.suppression
+		}
+	}
+	return nil
+}
+
+// limitedToFiles reports whether the decision on copy i of a flaw covers only some files.
+//
+// An exclusion that names `paths` does. So does an entry in a scanner's own ignore file that names
+// paths, such as one in .trivyignore.yaml, and the scanner's report does not say whether it did. What
+// shows it is the same scanner still reporting the flaw in another file: an entry about the flaw
+// alone would have set that copy aside too.
+func limitedToFiles(results []sarif.Result, idxs []int, i int) bool {
+	sup := results[i].Suppression
+	if sup.Files() != nil {
+		return true
+	}
+	if sup.Origin != sarif.OriginScanner && sup.Origin != sarif.OriginTool {
+		return false
+	}
+	return slices.ContainsFunc(idxs, func(j int) bool {
+		return results[j].Reporter() == results[i].Reporter() &&
+			results[j].Location.URI != results[i].Location.URI && !setAsideByTool(results[j])
+	})
+}
+
+// setAsideByTool reports whether the scanner that found a copy set it aside itself.
+func setAsideByTool(res sarif.Result) bool {
+	return res.Suppression != nil &&
+		(res.Suppression.Origin == sarif.OriginScanner || res.Suppression.Origin == sarif.OriginTool)
+}
+
+// apartSetAside splits one flaw's copies into those that count and those set aside, leaving out a
+// part with no copies. Asked only where no decision is about the whole flaw.
 func apartSetAside(results []sarif.Result, idxs []int) [][]int {
 	var counted, setAside []int
 	for _, i := range idxs {
-		if aboutOneCopy(results[i]) {
+		if results[i].Suppressed() {
 			setAside = append(setAside, i)
 		} else {
 			counted = append(counted, i)
@@ -3348,10 +3482,46 @@ func correlate(results []sarif.Result, idxs []int, primary int) {
 	}
 	sort.Slice(others, func(a, b int) bool { return others[a].Tool < others[b].Tool })
 	results[primary].Correlation = &sarif.Correlation{AlsoFoundBy: others}
+	// The distribution's rating is about the flaw, whichever scanner read it, and the copy counted is
+	// the one a reader sees.
+	for _, i := range idxs {
+		if results[primary].DistroRating == nil {
+			results[primary].DistroRating = results[i].DistroRating
+		}
+	}
+	takeFix(results, idxs, primary)
 	for _, i := range idxs {
 		if i != primary {
 			results[i].Correlation = &sarif.Correlation{CountedUnder: results[primary].Reporter()}
 		}
+	}
+}
+
+// takeFix gives the counted copy of a flaw the fixed version another copy names, where it names none
+// of its own. Without it the report says no fix exists for a flaw one of its scanners knows the fix of.
+//
+// A copy matched only through a CPE is passed over: its fix is the upstream product's release, which
+// the package's own ecosystem may not publish. So is a fix read for another version of the package,
+// unless that fix is an upgrade from the counted copy's version too.
+func takeFix(results []sarif.Result, idxs []int, primary int) {
+	pkg := results[primary].Package
+	if pkg == nil || pkg.FixedVersion != "" {
+		return
+	}
+	for _, i := range idxs {
+		other := results[i].Package
+		if other == nil || other.FixedVersion == "" || other.CPEMatch {
+			continue
+		}
+		// A copy, because a scanner may hand several findings the same package value.
+		fixed := *pkg
+		fixed.FixedVersion = other.FixedVersion
+		fixed.FixedRelease = upgrade.Target([]*sarif.Package{&fixed})
+		if pkg.Version != other.Version && fixed.FixedRelease == "" {
+			continue
+		}
+		results[primary].Package = &fixed
+		return
 	}
 }
 
@@ -3954,6 +4124,42 @@ func correlationKeyOf(res sarif.Result) (correlationKey, bool) {
 	}, true
 }
 
+// spellPythonVersions is results with each Python package's version in its one PEP 440 spelling, so
+// `jinja2==2.10` from a tool that copies requirements.txt and `2.10.0` from one that resolves it are
+// the same dependency to everything that compares them. The results passed in keep what their
+// scanners wrote.
+//
+// A version some copy read from a range is left as every copy wrote it. A range's minimum is not what
+// installs, and the same number elsewhere pins it: joinRangeMinimums alone decides which pinned copy
+// such a copy belongs with.
+func spellPythonVersions(results []sarif.Result) []sarif.Result {
+	type subject struct{ component, repository, image, pkg, version string }
+	subjectOf := func(res sarif.Result) (subject, bool) {
+		if res.Package == nil || packageKind(res.Package) != "pypi" {
+			return subject{}, false
+		}
+		id, ok := packageIdentity(res.Package)
+		return subject{res.Component, placedRepository(res), res.Image, id, versionorder.PyPIVersion(res.Package.Version)}, ok
+	}
+	ranged := map[subject]bool{}
+	for _, res := range results {
+		if s, ok := subjectOf(res); ok && readFromRange(res) {
+			ranged[s] = true
+		}
+	}
+	spelled := slices.Clone(results)
+	for i, res := range results {
+		s, ok := subjectOf(res)
+		if !ok || ranged[s] {
+			continue
+		}
+		pkg := *res.Package
+		pkg.Version, pkg.PURL = s.version, versionorder.PyPIPURL(pkg.PURL)
+		spelled[i].Package = &pkg
+	}
+	return spelled
+}
+
 // packageNameKey keys a package on its package URL type, name and version, and false for a package
 // short of any of them.
 //
@@ -4054,6 +4260,7 @@ func purlType(purl string) string {
 // whose installed version is inside that range (alertCopies). Without a version it has no key of its
 // own, so an alert that matches nothing is in no group, as before.
 func correlationGroups(results []sarif.Result) [][]int {
+	results = spellPythonVersions(results)
 	parent := make([]int, len(results))
 	keys := make([]correlationKey, len(results))
 	keyed := make([]bool, len(results))
@@ -4423,8 +4630,9 @@ func sharesTool(a, b map[string]bool) bool {
 // reported twice, so the comparison ignores case. A Go module's version is compared with its leading
 // "v" too, as go.mod writes it, so `golang.org/x/text@0.3.0` from a tool that leaves the "v" off is
 // the same dependency as `golang.org/x/text@v0.3.0`. A pseudo-version and a +incompatible suffix are
-// kept as written. Every other ecosystem is compared as written. The finding keeps the URL its
-// scanner wrote; only the key is folded.
+// kept as written. Every other ecosystem is compared as written, a Python package's version in the
+// spelling spellPythonVersions gives it. The finding keeps the URL its scanner wrote; only the key is
+// folded.
 //
 // An operating system's package (deb, rpm, apk) is written differently by the two image scanners,
 // and every difference is one of notation. Grype adds `upstream=` naming the source package where
@@ -4596,10 +4804,10 @@ func strongerFinding(a, b sarif.Result) bool {
 
 // suppressionIn returns the decision already made about this flaw, or nil when none was.
 //
-// A suppression aboutOneCopy names is not one.
+// A suppression aboutOneCopy names is not one, and neither is one limited to files (limitedToFiles).
 func suppressionIn(results []sarif.Result, idxs []int) *sarif.Suppression {
 	for _, i := range idxs {
-		if results[i].Suppression != nil && !aboutOneCopy(results[i]) {
+		if results[i].Suppression != nil && !aboutOneCopy(results[i]) && !limitedToFiles(results, idxs, i) {
 			return results[i].Suppression
 		}
 	}

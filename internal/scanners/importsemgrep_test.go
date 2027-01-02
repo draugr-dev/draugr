@@ -57,8 +57,7 @@ func TestSemgrepsCodeResultsReadIntoSAST(t *testing.T) {
 	if !strings.HasPrefix(shell.Message, "subprocess runs its command through a shell") {
 		t.Errorf("message = %q", shell.Message)
 	}
-	// Impact medium and likelihood low, from a rule of low confidence in the audit subcategory,
-	// lowered once.
+	// Impact medium and likelihood low, from a rule in the audit subcategory.
 	eval := semgrepFindingOf(t, rep.Results, "eval-call", "web/app.js")
 	if eval.Location.StartLine != 9 || !slices.Equal(eval.CWE, []string{"CWE-95"}) || eval.Severity("") != sarif.SeverityLow ||
 		!strings.Contains(eval.Rating.Detail, "subcategory audit") {

@@ -1,0 +1,1 @@
+- **Your own Sigstore trust root is used alone.** A scan with `config.controls.provenance.trustRoot` set no longer tries to fetch the public one, which made a runner with no egress wait. `draugr doctor` and `draugr scan` name the setting and the file when it is missing or is not a trusted root.

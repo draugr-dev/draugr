@@ -21,6 +21,11 @@ func scannerFile(repo, path string, digests ...string) engine.DeclaredFile {
 	return engine.DeclaredFile{Kind: engine.FileScanner, Repository: repo, Path: path, Digests: digests}
 }
 
+// settingFile is a file a control's setting names, which records no repository.
+func settingFile(path string, digests ...string) engine.DeclaredFile {
+	return engine.DeclaredFile{Kind: engine.FileSetting, Path: path, Digests: digests}
+}
+
 // withFiles is two components on two repositories, both running secrets, and files.
 func withFiles(files ...engine.DeclaredFile) engine.Declarations {
 	return engine.Declarations{
@@ -87,6 +92,20 @@ func TestFilesThatSetFindingsAsideAreHeld(t *testing.T) {
 			head: withFiles(scannerFile(apiURL, ".gitleaksignore", "1"), scannerFile(webURL, ".gitleaksignore", "1"),
 				edited(vexLocal, "dddddddddddddddd")),
 			want: "this change adds .gitleaksignore in api.git and .gitleaksignore in web.git, and changes vex/pyyaml.openvex.json"},
+		// One file read in two ways is recorded for each, and the reader has one file to look at.
+		{name: "changed, read by a scanner and named by a setting",
+			base: withFiles(scannerFile(apiURL, "my.ignore", "1"), settingFile("my.ignore", "1")),
+			head: withFiles(scannerFile(apiURL, "my.ignore", "2"), settingFile("my.ignore", "2")),
+			want: "this change changes my.ignore in api.git"},
+		{name: "added, the read naming no repository first", base: withFiles(),
+			head: withFiles(settingFile("my.ignore", "2"), scannerFile(apiURL, "my.ignore", "2")),
+			want: "this change adds my.ignore in api.git"},
+		{name: "one path with two contents", base: withFiles(),
+			head: withFiles(scannerFile(apiURL, "my.ignore", "2"), settingFile("my.ignore", "3")),
+			want: "this change adds my.ignore in api.git and my.ignore"},
+		{name: "one path and content in two repositories", base: withFiles(),
+			head: withFiles(scannerFile(apiURL, "my.ignore", "2"), scannerFile(webURL, "my.ignore", "2")),
+			want: "this change adds my.ignore in api.git and my.ignore in web.git"},
 		// A base from a release that recorded no files reads as reading none.
 		{name: "a base that recorded no files",
 			base: engine.Declarations{Components: withFiles().Components},
@@ -382,5 +401,17 @@ func TestTheHeadlineCountsWhatHeldTheRun(t *testing.T) {
 				t.Errorf("headline = %q, want %q", got, tc.want)
 			}
 		})
+	}
+}
+
+func TestTheWayPastFilesTheBaseCouldNotRecordAgreesInNumber(t *testing.T) {
+	for want, files := range map[string][]FileChange{
+		"it accepts a.ignore as it is now, unchecked":                   {{Path: "a.ignore", BaseUnread: CommitMissing}},
+		"it accepts a.ignore and trivy.yaml as they are now, unchecked": {{Path: "a.ignore", BaseUnread: CommitMissing}, {Path: "trivy.yaml", BaseUnread: CommitMissing}},
+	} {
+		notes := strings.Join(Held{Digest: "d", Files: files}.Notes(), "\n")
+		if !strings.Contains(notes, want) {
+			t.Errorf("notes do not say %q:\n%s", want, notes)
+		}
 	}
 }

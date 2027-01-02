@@ -43,9 +43,8 @@ disagreement is information a single scanner cannot produce.
 under each tool's own rule identifier, because two opinions are what a second scanner is for. One of
 the pair is counted and the other is evidence: the priority counts, the gate and `draugr diff`'s
 gate all skip the copy, and `results.sarif` marks it with `properties.correlation.countedUnder` so
-anything reading the file can do the same. See [writing an
-exclusion](grype.md#writing-an-exclusion-that-covers-both), because a suppression written the
-obvious way covers one of them and not the other.
+anything reading the file can do the same. [Writing an
+exclusion](grype.md#writing-an-exclusion-that-covers-both) says which ids match.
 
 ## Choices worth knowing
 
@@ -139,11 +138,13 @@ separately, findings from two repositories that share a path stay two findings.
 ## Exclusions
 
 A match that an `ignore:` rule in the repository's `.grype.yaml` set aside is reported suppressed
-with `origin: scanner`, `.grype.yaml` as its source, and the rule's `reason`. Grype runs at the root
+with `origin: scanner`, `.grype.yaml` as its source, and the rule's `reason`. What `exclude:` skips is in
+no report, so the run names the file instead: `.grype.yaml can set aside grype-fs
+findings without listing them`. Grype runs at the root
 of the checkout, and a checkout scoped by `paths:` keeps that file and `.grype/config.yaml`, so a
 rule in either applies to every component the repository holds. A pull request that adds or edits
-either file is held to its base until it merges, as [`draugr
-diff`](../../docs/reference/cli.md#draugr-diff-basesarif-headsarif) describes.
+either file, or one of [the other names Grype
+reads](../../docs/reference/cli.md#files-recorded-for-each-scanner), is held to its base until it merges.
 [`grype`](grype.md#exclusions) has how the excluded matches are read, and what is not reported.
 
 ## The database

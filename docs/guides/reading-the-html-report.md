@@ -102,7 +102,8 @@ config:
 ```
 
 The finding stays in the report, under **Accepted**, with the reason. It counts again after
-`expires`. Without `paths`, the entry sets aside every finding of the rule in every file.
+`expires`. The same flaw in a file `paths` doesn't name still counts. Without `paths`, the entry
+sets aside every finding of the rule in every file.
 [Reduce the noise](../concepts/reducing-the-noise.md) covers the other ways a finding is set aside.
 
 ## See also

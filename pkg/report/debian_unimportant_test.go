@@ -75,7 +75,7 @@ func TestAFlawDebianRatesUnimportantSaysWhyItIsAtP4(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{"held at P4, rated unimportant by Debian",
-		`<a href="https://security-tracker.debian.org/tracker/CVE-2026-123158" rel="noopener">Debian rates it unimportant for trixie</a>`} {
+		`<a href="https://security-tracker.debian.org/tracker/CVE-2026-123158" target="_blank" rel="noopener noreferrer">Debian rates it unimportant for trixie</a>`} {
 		if !strings.Contains(buf.String(), want) {
 			t.Errorf("the HTML report does not say %q", want)
 		}
@@ -87,8 +87,8 @@ func TestAFlawDebianRatesUnimportantSaysWhyItIsAtP4(t *testing.T) {
 	}
 	var doc struct {
 		Findings []struct {
-			RuleID       string              `json:"ruleId"`
-			PriorityCap  string              `json:"priorityCap"`
+			RuleID          string                 `json:"ruleId"`
+			PriorityCap     string                 `json:"priorityCap"`
 			DistroStatement *sarif.DistroStatement `json:"distroStatement"`
 		} `json:"findings"`
 	}

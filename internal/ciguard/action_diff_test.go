@@ -30,6 +30,7 @@ case "$1" in
       echo "  --trust-descriptor-change digest   the descriptor to trust"
       [ -z "$STUB_DIFF_ALLOWS" ] || echo "  --allow-scan-errors   pass a diff whose head scan could not run a control"; fi
     echo "  --format string   console, markdown, json, sarif"
+    [ -z "$STUB_VERDICT" ] || echo "  --view findings   what the listing shows: findings, actions, compact or verdict"
     echo "  --repository string"
     # As long as the real help, and longer: a reader that stops at the first match closes the pipe
     # while this is still writing, which is what a check under pipefail has to survive.
@@ -41,9 +42,11 @@ case "$1" in
   scan)
     if [ "$2" = "--help" ]; then
       [ -n "$STUB_NO_CODE_SCANNING" ] || echo "  --report strings   formats to write into -o (code-scanning, console, json, sarif); default json,sarif"
+      [ -z "$STUB_VERDICT" ] || echo "      --view findings   what the report shows: findings, actions, compact or verdict"
       exit 0
     fi
     [ -z "$STUB_SCAN_ARGS" ] || echo "${*:2}" >> "$STUB_SCAN_ARGS"
+    case " ${*:2} " in *" --view verdict "*) ;; *) echo "  P1  high  draugr-fixture-eval  app/server.js:3" ;; esac
     saga="$2"; shift 2; out=""
     while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
     [ -e "$saga" ] || { echo "no descriptor at $saga" >&2; exit 1; }
@@ -55,6 +58,7 @@ case "$1" in
     if [ "$2" = "--help" ]; then exec "$0" help; fi
     echo "diff ${*:2}" >> "$STUB_LOG"
     case " ${*:2} " in *" --format markdown "*) echo "## stub markdown diff" ;; esac
+    case " ${*:2} " in *" --format "*|*" --view verdict "*) ;; *) echo "  new  P1  draugr-fixture-eval  app/server.js:3" ;; esac
     case " ${*:2} " in *" --format sarif "*) [ -n "$STUB_SARIF_EMPTY" ] || echo '{"version":"2.1.0","runs":[]}' ;; esac
     # As the real one: a tripped gate exits non-zero after writing the report, and so does a
     # comment that cannot be posted.
@@ -259,6 +263,61 @@ func TestTheActionDiffsTwoScansWhenBothSidesHaveTheDescriptor(t *testing.T) {
 	}
 	if strings.Count(diffs, "draugr-base/results.sarif") != 2 {
 		t.Errorf("not a diff of two scans:\n%s", diffs)
+	}
+}
+
+// With no saga input and no descriptor on either side, the base and the head are each scanned
+// zero-config from their own tree, as `draugr scan .` scans them, and compared. Nothing is
+// validated, since a synthesized descriptor has nothing to refuse, and the diff is named no
+// descriptor, so its gate is the zero-config one: fail-on-new alone.
+func TestTheActionDiffsTwoZeroConfigScansWhenNeitherSideHasADescriptor(t *testing.T) {
+	t.Parallel()
+	r := newDiffRepo(t)
+	base := r.commit([]string{"app.js"})
+	r.commit([]string{"app.js", "lib.js"})
+	args := filepath.Join(r.root, "scan-args.log")
+	out, diffs, ok := r.run(base, "INPUT_SAGA=", "STUB_SCAN_ARGS="+args)
+	if !ok {
+		t.Fatalf("the step failed:\n%s", out)
+	}
+	if strings.Count(diffs, "draugr-base/results.sarif") != 2 {
+		t.Errorf("not a diff of two scans:\n%s", diffs)
+	}
+	if strings.Contains(diffs, "--saga") {
+		t.Errorf("a zero-config diff was named a descriptor:\n%s", diffs)
+	}
+	if strings.Contains(out, "refuses the base") || strings.Contains(out, "has no ") {
+		t.Errorf("a zero-config base was read as a missing or refused descriptor:\n%s", out)
+	}
+	scans, _ := os.ReadFile(args) // #nosec G304 -- written by the stub under t.TempDir()
+	lines := strings.Split(strings.TrimSpace(string(scans)), "\n")
+	if len(lines) != 2 {
+		t.Fatalf("scans = %q, want the head and the base", scans)
+	}
+	for _, l := range lines {
+		if !strings.HasPrefix(l, ". ") {
+			t.Errorf("a scan was not of the working directory: %q", l)
+		}
+	}
+	if got := r.scanned(); len(got) != 2 || got[0] == got[1] || got[1] != base {
+		t.Errorf("scanned commits = %v, want the head and then the base %s", got, base)
+	}
+}
+
+// A directory given as saga that holds one descriptor is that descriptor, as it is to a scan: it is
+// validated on the base and named to the diff, whose gate is then the descriptor's.
+func TestTheActionReadsADirectoryAsTheDescriptorInIt(t *testing.T) {
+	t.Parallel()
+	out, diffs, ok := runActionDiff(t, []string{"draugr.saga.yaml"}, []string{"draugr.saga.yaml", "app.js"}, "INPUT_SAGA=.")
+	if !ok {
+		t.Fatalf("the step failed:\n%s", out)
+	}
+	if !strings.Contains(diffs, "--saga draugr.saga.yaml") {
+		t.Errorf("the diff was not given the descriptor in the directory:\n%s", diffs)
+	}
+	out, _, ok = runActionDiff(t, []string{"draugr.saga.yaml=acceptedBy: someone"}, []string{"draugr.saga.yaml", "app.js"}, "INPUT_SAGA=.")
+	if !ok || !strings.Contains(out, "refuses the base commit's draugr.saga.yaml") {
+		t.Errorf("the base's descriptor in the directory was not validated:\n%s", out)
 	}
 }
 

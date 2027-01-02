@@ -200,6 +200,15 @@ var signalKinds = []signalKind{
 		},
 		did: debianDid,
 	},
+	{
+		// Named as the mark names it, and listed for the reason kernel headers is.
+		name: "write access only",
+		moves: func(Data) signalMove {
+			return signalMove{Change: "priority to P4",
+				Condition: "for a workflow shell injection whose step inserts only values people with write access set"}
+		},
+		did: writeAccessDid,
+	},
 }
 
 // debianDid is how many findings Debian's security tracker held at P4, listed whenever the run read
@@ -225,6 +234,16 @@ func consultedEntry(d Data, signal string) (sarif.Consulted, bool) {
 		}
 	}
 	return sarif.Consulted{}, false
+}
+
+// writeAccessDid is how many findings are workflow shell injections whose step inserts only values
+// people with write access set, all of them at P4. No row where there are none.
+func writeAccessDid(_ Data, s summary) ([]didLine, []string) {
+	if s.writeAccess == 0 {
+		return nil, nil
+	}
+	count := english.Count(s.writeAccess, "finding") + " at P4"
+	return []didLine{{text: count, links: []signalLink{{Text: count, Key: signalKeyWriteAccess, Title: "write access only at P4"}}}}, nil
 }
 
 // kernelHeadersDid is how many findings are kernel advisories on a kernel headers package, all of
@@ -704,6 +723,8 @@ const (
 	signalKeyKernelHeaders = "kernel-headers"
 	// signalKeyDebian is a finding Debian's security tracker held at P4.
 	signalKeyDebian = "debian-unimportant"
+	// signalKeyWriteAccess is a workflow shell injection only people with write access reach, at P4.
+	signalKeyWriteAccess = "write-access"
 )
 
 // raisedKey is the key of a finding a signal raised.
@@ -743,6 +764,9 @@ func signalKeys(f finding) []string {
 	}
 	if heldAsDebianUnimportant(f) {
 		keys = append(keys, signalKeyDebian)
+	}
+	if f.aside == sarif.AsideWriteAccess {
+		keys = append(keys, signalKeyWriteAccess)
 	}
 	if f.shipsWouldLower {
 		keys = append(keys, shipsUnsetKey(f.component))

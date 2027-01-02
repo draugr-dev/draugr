@@ -88,7 +88,8 @@ advisory id. The others stay in the report as evidence, each keeping its own rul
 account, the disagreement between two scanners is the reason to run two.
 
 Runs after exclusions and VEX, so their matching is unchanged and a decision about a flaw reaches
-every scanner's copy of it.
+every scanner's copy of it. An exclusion that names `paths` reaches every scanner's copy in the files
+those match; the flaw's copies elsewhere are grouped among themselves and still count.
 
 ## 5. Judge, *the Norn*
 

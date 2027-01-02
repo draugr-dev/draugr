@@ -115,3 +115,31 @@ func TestLeftOutFilesFailOnlyWhereTheGateAsks(t *testing.T) {
 		}
 	}
 }
+
+// A head whose uncommitted files git would not count may hold a change nobody compared, so the diff
+// says so, with the reason, and fails where the gate asks.
+func TestADiffSaysWhenTheHeadCouldNotCountUncommittedFiles(t *testing.T) {
+	why := "another user owns the checkout"
+	got := LeftOutOf(sarif.Report{Provenance: []sarif.Provenance{
+		repositoryProvenance("https://example.com/api", "aaaaaaaa11", sarif.Field{Key: "uncommittedUnread", Value: why}),
+	}})
+	r := Result{LeftOut: got, Unchanged: []sarif.Result{{RuleID: "CVE-1"}}, Gate: Gate{FailOnPriority: "P1", FailOnUncommitted: true}}
+	if !r.LeftOutFails() || !strings.Contains(r.LeftOutSentence(), "could not count uncommitted files") || !strings.HasSuffix(r.LeftOutSentence(), why) {
+		t.Errorf("fails = %v, sentence = %q", r.LeftOutFails(), r.LeftOutSentence())
+	}
+	if notes := r.LeftOutNotes(); len(notes) != 1 || notes[0] != "Uncommitted files in https://example.com/api were not counted: "+why {
+		t.Errorf("notes: %q", notes)
+	}
+	var b strings.Builder
+	if err := Render(&b, "markdown", r, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if out := b.String(); !strings.Contains(out, "uncommitted files not counted") || !strings.Contains(out, "any uncommitted changes were not compared") {
+		t.Errorf("the comment vouches for a change nobody compared:\n%s", out)
+	}
+	// Beside a repository whose files were counted, the count leads and each has its own note.
+	r.LeftOut = append(r.LeftOut, sarif.RepositoryRef{URL: "https://example.com/web", Revision: "bbbbbbbb22", Uncommitted: 2})
+	if notes := r.LeftOutNotes(); len(notes) != 3 || r.leftOutCount() != "2 uncommitted files not compared" {
+		t.Errorf("notes: %q, count %q", notes, r.leftOutCount())
+	}
+}

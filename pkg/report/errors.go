@@ -11,6 +11,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/internal/ignorehint"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/plugin"
@@ -35,8 +36,8 @@ import (
 // errorRowsShown caps both blocks, as the findings are capped: --top 0 shows every row.
 const errorRowsShown = 10
 
-// whyWidth keeps a row's reason to one line beside its other columns. The whole of it is in
-// --format json.
+// whyWidth is the longest reason a row holds beside its other columns. A longer one goes under its
+// target, wrapped.
 const whyWidth = 80
 
 // notReached is the run's targets every scanner tried and failed to read, by kind in the order a
@@ -71,6 +72,9 @@ var kindOrder = []string{"repository", "image", "host", "cluster", "account", "f
 // bareFailure matches a clause that says something failed and not what.
 var bareFailure = regexp.MustCompile(`^(?i:fatal|error|exit status \d+)$`)
 
+// fileNameOnly matches a clause that is only a file's name or path.
+var fileNameOnly = regexp.MustCompile(`^[\w./-]*\w\.\w+$`)
+
 // identifierOnly matches a clause that is only an identifier: a UUID, a request id, a digest.
 var identifierOnly = regexp.MustCompile(`^(?:sha256:)?[0-9a-fA-F]{8,}(?:-[0-9a-fA-F]{4,})*$`)
 
@@ -99,13 +103,22 @@ func kubeRefusal(m []string) string {
 // clause, or the one before when the last only repeats the address. "git clone: exit status 128:
 // remote: Repository not found. fatal: repository 'https://…' not found" says "Repository not
 // found". The whole message is in --format json.
-func shortReason(detail string, width int) string {
+func shortReason(detail string) string {
 	line := strings.Join(strings.Fields(detail), " ")
+	// Git's refusal of a repository another user owns names the cause first and ends with a general
+	// line about access.
+	if said, refused := git.OwnershipRefusal(line); refused {
+		return said
+	}
 	// The API server's refusal opens with the identity the request was made as, which the reader
 	// chose when they ran the scan and which can take most of the width. What they have to grant is
 	// the verb, the resource, its API group and where, so the reason is those.
 	if m := kubeForbidden.FindStringSubmatch(line); m != nil {
-		return truncate(kubeRefusal(m), width)
+		return kubeRefusal(m)
+	}
+	// A tool that crashed: the word is the reason, and what follows it has colons of its own.
+	if _, crash, ok := strings.Cut(line, ": crashed: "); ok {
+		return "crashed: " + crash
 	}
 	parts := strings.Split(line, ": ")
 	reason := strings.TrimSpace(parts[len(parts)-1])
@@ -128,7 +141,7 @@ func shortReason(detail string, width int) string {
 		if len(kept) > 0 {
 			prev = strings.Join(kept, ", ")
 		}
-		return truncate(strings.TrimSuffix(prev, "."), width)
+		return strings.TrimSuffix(prev, ".")
 	}
 	if (strings.Contains(reason, "://") || quotedSpan.MatchString(reason)) && len(parts) > 1 {
 		prev := strings.TrimSpace(parts[len(parts)-2])
@@ -143,7 +156,14 @@ func shortReason(detail string, width int) string {
 			reason = prev
 		}
 	}
-	return truncate(strings.TrimSuffix(reason, "."), width)
+	// "invalid VEX status in vex-add setting: vex.json" ends in the value it is about, and the clause
+	// before says what is wrong with it.
+	if prev := len(parts) - 2; prev >= 0 && fileNameOnly.MatchString(reason) {
+		if before := strings.TrimSpace(parts[prev]); !bareFailure.MatchString(before) {
+			reason = before + ": " + reason
+		}
+	}
+	return strings.TrimSuffix(reason, ".")
 }
 
 // targetError reports whether a control's error is a failure to reach a target, which the errors
@@ -178,6 +198,8 @@ type caveat struct {
 	// image it names, by their own paths: what is a label, shortened or folded for a reader.
 	controls  []string
 	locations []sarif.NotificationLocation
+	// noCode says every file it names holds no code, so no finding can be missing from one.
+	noCode bool
 	// repository says the caveat is about a repository rather than a component, so its heading
 	// names no component.
 	repository bool
@@ -245,7 +267,8 @@ func caveats(d Data) []caveat {
 			}
 			c := caveat{component: g.component, what: r.what,
 				detail: fmt.Sprintf("%s (%s)", reason, by), key: saga.CaveatUnreadFiles, by: by,
-				folded: len(r.files) > 0, controls: r.controls}
+				folded: len(r.files) > 0, controls: r.controls,
+				noCode: !slices.ContainsFunc(r.places, func(f unreadFile) bool { return !f.noCode })}
 			for _, f := range r.places {
 				c.locations = append(c.locations, sarif.NotificationLocation{URI: f.path, Repository: f.repository})
 			}
@@ -265,13 +288,16 @@ func caveats(d Data) []caveat {
 func uncommittedCaveats(repos []RepositoryProvenance) []caveat {
 	var dirty []RepositoryProvenance
 	for _, r := range repos {
-		if !r.WorkingTree && r.Uncommitted > 0 {
+		if r.LeftOut() {
 			dirty = append(dirty, r)
 		}
 	}
 	out := make([]caveat, 0, len(dirty))
 	for _, r := range dirty {
 		what := english.Count(r.Uncommitted, "uncommitted file")
+		if r.UncommittedUnread != "" {
+			what = "uncommitted files not counted"
+		}
 		if len(dirty) > 1 {
 			what = repositoryName(r.URL) + ": " + what
 		}
@@ -279,7 +305,12 @@ func uncommittedCaveats(repos []RepositoryProvenance) []caveat {
 		if rev := r.Short(); rev != "" {
 			detail = "not in commit " + rev
 		}
-		out = append(out, caveat{what: what, detail: detail + " · --working-tree reads them",
+		detail += " · --working-tree reads them"
+		// --working-tree asks git the question it just refused.
+		if r.UncommittedUnread != "" {
+			detail = r.UncommittedUnread
+		}
+		out = append(out, caveat{what: what, detail: detail,
 			key: saga.CaveatUncommittedFiles, repository: true})
 	}
 	return out
@@ -306,7 +337,7 @@ func cleanRunLine(d Data) (line string, tick bool) {
 		}
 	}
 	for _, r := range d.Repositories {
-		if !r.WorkingTree && r.Uncommitted > 0 {
+		if r.LeftOut() {
 			dirty = append(dirty, r)
 		}
 	}
@@ -314,6 +345,42 @@ func cleanRunLine(d Data) (line string, tick bool) {
 		return "No findings in commit " + dirty[0].Short() + ". ✓", true
 	}
 	return "No findings in what is committed. ✓", true
+}
+
+// emptyLine is what a run that lists no findings closes on, in every human format, and whether it
+// closes on a tick.
+//
+// A band that hid every finding leaves the same empty list as a clean run, and "No findings" there
+// would contradict the counts above it, so the line says what was hidden and gets no tick.
+func emptyLine(s summary, d Data) (line string, tick bool) {
+	line, tick = cleanRunLine(d)
+	if len(d.Run.ScanErrors) > 0 {
+		line, tick = noFindingsWithErrors, false
+	}
+	if s.hidden == 0 {
+		return line, tick
+	}
+	hidden := "Nothing at " + strings.ToUpper(s.minPriority) + " or above. " + hiddenCount(s.hidden) + "."
+	if tick {
+		return hidden, false
+	}
+	return hidden + strings.TrimPrefix(line, "No findings."), false
+}
+
+// hiddenCount says how many findings a band left out of the listing.
+func hiddenCount(n int) string { return english.Count(n, "lower-priority finding") + " hidden" }
+
+// narrowedTo names the band the listing was narrowed to and how many findings that hid, or "" for a
+// run that lists everything.
+func narrowedTo(s summary) string {
+	if s.minPriority == "" {
+		return ""
+	}
+	band := strings.ToUpper(s.minPriority) + " and above"
+	if s.hidden > 0 {
+		band += "; " + hiddenCount(s.hidden)
+	}
+	return band
 }
 
 // reason is detail without the controls it closes with, which the console's group heading names.
@@ -734,7 +801,7 @@ func writeErrors(w io.Writer, col tui.Painter, d Data) {
 		rows := make([]unreachedRow, len(rest))
 		for i, m := range rest {
 			rows[i] = unreachedRow{name: m.Kind + " " + shownTarget(m.Kind, m.Target), components: m.Components,
-				why: shortReason(m.Detail, whyWidth)}
+				why: shortReason(m.Detail)}
 		}
 		writeUnreached(w, col, cols, "  ", "Target", rows)
 	}
@@ -765,10 +832,11 @@ type unreachedRow struct {
 	why        string
 }
 
-// writeUnreached draws rows as a table when the table fits a terminal cols wide, and otherwise each
-// target on a line of its own with its components and reason on the line under it. A table cut to
-// fit would cut the reason, which is the one column a reader needs whole, and the target's name is
-// an address, useless shortened. A cols of zero is a file or a pipe, with no width to respect.
+// writeUnreached draws rows as a table when the table fits a terminal cols wide and no reason is
+// longer than whyWidth, and otherwise each target on a line of its own with its components and
+// reason wrapped under it. A table cut to fit would cut the reason, whose end is often what to do
+// about it, and the target's name is an address, useless shortened. A cols of zero is a file or a
+// pipe, with no width to respect.
 func writeUnreached(w io.Writer, col tui.Painter, cols int, indent, first string, rows []unreachedRow) {
 	headers := []string{first, "Components"}
 	withWhy := slices.ContainsFunc(rows, func(r unreachedRow) bool { return r.why != "" })
@@ -791,14 +859,20 @@ func writeUnreached(w io.Writer, col tui.Painter, cols int, indent, first string
 		natural += n
 	}
 
-	if cols > 0 && natural > cols {
+	if (cols > 0 && natural > cols) || (withWhy && widths[2] > whyWidth) {
+		width := messageWidth
+		if cols > 0 {
+			width = min(width, max(cols-len(indent)-2, minBelow))
+		}
 		for _, r := range rows {
 			below := componentsLabel(r.components)
 			if r.why != "" {
 				below += " · " + r.why
 			}
 			_, _ = fmt.Fprintf(w, "%s%s\n", indent, col.Paint(tui.StyleStrong, r.name))
-			_, _ = fmt.Fprintf(w, "%s  %s\n", indent, col.Paint(cDim, truncate(below, max(cols-len(indent)-2, minBelow))))
+			for _, line := range wrapLines(below, width, maxReasonLines) {
+				_, _ = fmt.Fprintf(w, "%s  %s\n", indent, col.Paint(cDim, line))
+			}
 		}
 		return
 	}
@@ -813,9 +887,13 @@ func writeUnreached(w io.Writer, col tui.Painter, cols int, indent, first string
 	t.Render(w)
 }
 
-// minBelow is the narrowest the line under a target is cut to, on a terminal too narrow for its
-// indent: below that, a cut says less than a wrap does.
+// minBelow is the narrowest the lines under a target are wrapped to, on a terminal too narrow for
+// its indent.
 const minBelow = 40
+
+// maxReasonLines holds a reason under its target to a few lines, so a tool that fails by printing
+// its usage doesn't bury the report. A reason Draugr wrote fits.
+const maxReasonLines = 6
 
 // componentsLabel names a target's components with the word for them, for a line that has no
 // column heading to say what they are.
@@ -842,24 +920,7 @@ func writeCaveats(w io.Writer, col tui.Painter, d Data) {
 		return
 	}
 	failing, _ := splitCaveats(d)
-	note, style := "do not fail the run · config.gate.failOnCaveats lists the kinds that do", cDim
-	// A run with no descriptor has no config to set the key in.
-	if d.NoDescriptor {
-		note = "do not fail the run"
-	}
-	if len(failing) > 0 {
-		setting := caveatSetting(d)
-		verb := "fail"
-		if len(failing) == 1 {
-			verb = "fails"
-		}
-		note, style = fmt.Sprintf("%d %s the run · %s", len(failing), verb, setting), cFail
-		// Accepted, they are reported as an error accepted, which is what the verdict's own note
-		// says beside PASS.
-		if d.AcceptedErrors {
-			note, style = fmt.Sprintf("%d accepted by --allow-scan-errors · %s", len(failing), setting), cAccent
-		}
-	}
+	note, style := caveatsNote(d, len(failing))
 	// On a narrow terminal the setting goes under the count, whole, so the key a reader changes
 	// keeps its value.
 	writeHeadline(w, col, heading(col, "Caveats"), style, note, 2)
@@ -920,6 +981,31 @@ func writeCaveats(w io.Writer, col tui.Painter, d Data) {
 	_, _ = fmt.Fprintln(w)
 }
 
+// caveatsNote is what the CAVEATS heading says beside it: that the caveats do not fail the run and
+// which setting would make them, or how many of them fail it and the setting that does, in the
+// style it is painted in.
+func caveatsNote(d Data, failing int) (string, tui.Style) {
+	note, style := "do not fail the run · config.gate.failOnCaveats lists the kinds that do", cDim
+	// A run with no descriptor has no config to set the key in.
+	if d.NoDescriptor {
+		note = "do not fail the run"
+	}
+	if failing > 0 {
+		setting := caveatSetting(d)
+		verb := "fail"
+		if failing == 1 {
+			verb = "fails"
+		}
+		note, style = fmt.Sprintf("%d %s the run · %s", failing, verb, setting), cFail
+		// Accepted, they are reported as an error accepted, which is what the verdict's own note
+		// says beside PASS.
+		if d.AcceptedErrors {
+			note, style = fmt.Sprintf("%d accepted by --allow-scan-errors · %s", failing, setting), cAccent
+		}
+	}
+	return note, style
+}
+
 // writeCaveatGroupRows draws a group's rows as a table of what and why where the table fits a
 // terminal cols wide. Where it does not, each reason is said once and the rows it covers are listed
 // under it, so a long path and a long reason never share a line: a table cut to fit would cut the
@@ -929,7 +1015,7 @@ func writeCaveatGroupRows(w io.Writer, col tui.Painter, cols int, indent string,
 	widest, whatWidth := 0, 0
 	for _, r := range rows {
 		whatWidth = max(whatWidth, utf8.RuneCountInString(r.what))
-		widest = max(widest, utf8.RuneCountInString(r.what)+2+utf8.RuneCountInString(truncate(r.reason(), whyWidth)))
+		widest = max(widest, utf8.RuneCountInString(r.what)+2+utf8.RuneCountInString(r.reason()))
 	}
 	// A row folded by reason names its files under its reason, so they count toward the width too.
 	for _, r := range rows {
@@ -940,7 +1026,7 @@ func writeCaveatGroupRows(w io.Writer, col tui.Painter, cols int, indent string,
 	if cols <= 0 || len(indent)+widest <= cols {
 		t := tui.NewTable(col).Indent(indent).StyledNotes()
 		for _, r := range rows {
-			t.RowWithNotes(namedUnder(col, r), tui.Styled(tui.StyleStrong, r.what), tui.Styled(cDim, truncate(r.reason(), whyWidth)))
+			t.RowWithNotes(namedUnder(col, r), tui.Styled(tui.StyleStrong, r.what), tui.Styled(cDim, r.reason()))
 		}
 		t.Render(w)
 		return

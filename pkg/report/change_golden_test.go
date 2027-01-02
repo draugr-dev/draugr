@@ -35,6 +35,8 @@ func TestChangeConsoleGolden(t *testing.T) {
 		{"change", changeData(report.ViewFindings, true)},
 		{"change-actions", changeData(report.ViewActions, true)},
 		{"change-compact", changeData(report.ViewCompact, true)},
+		// The change counted by band and state, with no finding listed.
+		{"change-verdict", changeData(report.View("verdict"), true)},
 		// The base compared with itself, under a whole run that fails its own gate: nothing is new,
 		// so nothing is listed, and the verdict is the change's pass.
 		{"change-nothing-new", changeData(report.ViewFindings, false)},

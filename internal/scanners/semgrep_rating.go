@@ -36,11 +36,12 @@ var semgrepRatingFields = []string{"impact", "likelihood", "confidence", "subcat
 // semgrepRating is the rating a rule's metadata gives, or nil for a rule that does not state both
 // its impact and its likelihood, which keeps the level Semgrep wrote.
 //
-// A rule that expects false positives, by confidence LOW, or that flags a pattern for review, by
-// subcategory audit, is one level lower than its impact and likelihood give. Once, where it is both:
-// Semgrep defines the two in the same words, a result to look at rather than a flaw it confirmed,
-// and lowering twice would count one fact two bands. A secure-default rule is not lowered. It names
-// a safer default, and its impact and likelihood say how much the current choice matters.
+// A rule that flags a pattern for review, by subcategory audit, is one level lower than its impact
+// and likelihood give: its author says it points at code to read rather than at a flaw. A rule of
+// confidence LOW is not lowered. It says Semgrep could not tell, which is no evidence that the
+// finding is safe, so the detail states it and the severity stands. A secure-default rule is not
+// lowered either. It names a safer default, and its impact and likelihood say how much the current
+// choice matters.
 func semgrepRating(meta map[string]any) *sarif.Rating {
 	impact, ok := ratingWord(meta["impact"])
 	if !ok {
@@ -52,16 +53,11 @@ func semgrepRating(meta map[string]any) *sarif.Rating {
 	}
 	severity := semgrepMatrix[semgrepCell{impact, likelihood}]
 	detail := []string{"impact " + strings.ToLower(impact), "likelihood " + strings.ToLower(likelihood)}
-	lowered := false
 	if confidence, _ := ratingWord(meta["confidence"]); confidence == "LOW" {
 		detail = append(detail, "confidence low")
-		lowered = true
 	}
 	if semgrepAudit(meta["subcategory"]) {
 		detail = append(detail, "subcategory audit")
-		lowered = true
-	}
-	if lowered {
 		severity = severity.Deescalate()
 	}
 	return newRating(severity, ratingFields(meta, semgrepRatingFields...), detail...)
@@ -87,9 +83,8 @@ func semgrepAudit(v any) bool {
 // rateSemgrep rates each result from its rule's metadata in doc, the JSON report Semgrep writes
 // beside its SARIF.
 //
-// Keyed by rule rather than by result, because the metadata belongs to the rule, and because the
-// JSON leaves out a result a nosemgrep comment suppressed while the SARIF keeps it marked: such a
-// result takes its rule's rating wherever another result of that rule was reported. A result
+// Keyed by rule rather than by result, because the metadata belongs to the rule. A result a nosemgrep
+// comment suppressed is rated like any other, since --disable-nosem has the JSON list it too. A result
 // carrying a numeric score keeps it, Semgrep's SARIF writes none.
 func rateSemgrep(report *sarif.Report, doc semgrepJSON) {
 	ratings := map[string]*sarif.Rating{}

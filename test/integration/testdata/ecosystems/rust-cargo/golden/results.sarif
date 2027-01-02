@@ -82,6 +82,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "cargo",
+              "fixedRelease": "1.6.1",
               "fixedVersion": "1.6.1",
               "name": "smallvec",
               "purl": "pkg:cargo/smallvec@1.6.0",
@@ -137,6 +138,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "crates.io",
+              "fixedRelease": "1.6.1",
               "fixedVersion": "1.6.1",
               "name": "smallvec",
               "purl": "pkg:cargo/smallvec@1.6.0",

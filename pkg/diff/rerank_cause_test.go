@@ -236,6 +236,7 @@ func TestEachMarkIsNamedWhereOneScanHasIt(t *testing.T) {
 		{"pinned", plain, with(func(r *sarif.Result) { r.PriorityCap = "pinned by actions.lock" }), "↓ pinned"},
 		{"cap reworded", with(func(r *sarif.Result) { r.PriorityCap = "a" }), with(func(r *sarif.Result) { r.PriorityCap = "b" }), ""},
 		{"kernel headers", plain, with(func(r *sarif.Result) { r.PriorityCap = scanpolicy.KernelHeadersCap }), "↓ kernel headers"},
+		{"write access only", plain, with(func(r *sarif.Result) { r.PriorityCap = scanpolicy.WriteAccessCap }), "↓ write access only"},
 		{"kernel headers over a raise", with(epss), with(func(r *sarif.Result) {
 			epss(r)
 			r.PriorityCap = scanpolicy.KernelHeadersCap

@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"os/exec"
 	"regexp"
 	"slices"
 	"strings"
@@ -13,6 +14,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/manifests"
 	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/toolexec"
+	"github.com/draugr-dev/draugr/internal/tools"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/tooladapter"
@@ -89,6 +91,7 @@ func NewGrypeFS() plugin.Scanner {
 	}
 	s.inventory = &inventoryOutput{args: grypeInventoryArgs, parse: parseGrypeInventory}
 	s.spreadPoms = true
+	s.unlisted = toolUnlisted("grype")
 	return s
 }
 
@@ -303,7 +306,37 @@ func grypeRepoPaths(results []sarif.Result, dir string) {
 // wrote it, because imageRefLocations replaces it with the image reference afterwards. Grype ran in
 // the working directory, so that is where its configuration was read from.
 func parseGrypeImageSARIF(out []byte, _ plugin.Target, _ plugin.Config) (sarif.Report, error) {
-	return parseGrypeSARIF(out, "")
+	report, doc, err := parseGrypeReports(out, "")
+	if err != nil {
+		return sarif.Report{}, err
+	}
+	if programs := grypeImagePrograms(doc); len(programs) > 0 {
+		report.Images = []sarif.ImageContents{{Scanner: "grype", Binaries: programs, Matched: true}}
+	}
+	return report, nil
+}
+
+// grypeImagePrograms are the programs Grype's Go matches are about, each with the modules matched in
+// it. Trivy's list leaves out a program an operating system package installed, and Grype's findings
+// include those.
+func grypeImagePrograms(doc grypeDoc) []sarif.Binary {
+	var out []sarif.Binary
+	for _, m := range slices.Concat(doc.Matches, doc.IgnoredMatches) {
+		if !strings.HasPrefix(m.Artifact.PURL, "pkg:golang/") {
+			continue
+		}
+		for _, l := range m.Artifact.Locations {
+			p := strings.TrimPrefix(l.Path, "/")
+			i := slices.IndexFunc(out, func(b sarif.Binary) bool { return b.Path == p && b.Layer == l.LayerID })
+			if i < 0 {
+				i, out = len(out), append(out, sarif.Binary{Path: p, Layer: l.LayerID})
+			}
+			if !slices.Contains(out[i].Packages, m.Artifact.PURL) {
+				out[i].Packages = append(out[i].Packages, m.Artifact.PURL)
+			}
+		}
+	}
+	return out
 }
 
 // parseGrypeSARIF reads the two reports one Grype run wrote, from the output
@@ -324,22 +357,28 @@ func parseGrypeImageSARIF(out []byte, _ plugin.Target, _ plugin.Config) (sarif.R
 // correlated with another scanner's copy nor matched by a VEX statement, which is the honest outcome
 // for a finding whose package Draugr cannot name, and better than naming the wrong one.
 func parseGrypeSARIF(out []byte, dir string) (sarif.Report, error) {
+	report, _, err := parseGrypeReports(out, dir)
+	return report, err
+}
+
+// parseGrypeReports is parseGrypeSARIF, with the JSON report it read.
+func parseGrypeReports(out []byte, dir string) (sarif.Report, grypeDoc, error) {
 	reports, err := readGrypeReports(out)
 	if err != nil {
-		return sarif.Report{}, err
+		return sarif.Report{}, grypeDoc{}, err
 	}
 	report, err := sarif.FromSARIF(reports.SARIF)
 	if err != nil {
-		return sarif.Report{}, err
+		return sarif.Report{}, grypeDoc{}, err
 	}
 	var doc grypeDoc
 	if err := json.Unmarshal(reports.JSON, &doc); err != nil {
-		return sarif.Report{}, fmt.Errorf("read its JSON report: %w", err)
+		return sarif.Report{}, grypeDoc{}, fmt.Errorf("read its JSON report: %w", err)
 	}
 	if err := withGrypeJSON(&report, reports.SARIF, doc, func() []grypeRuleFile { return grypeConfigRules(dir) }); err != nil {
-		return sarif.Report{}, err
+		return sarif.Report{}, grypeDoc{}, err
 	}
-	return report, nil
+	return report, doc, nil
 }
 
 // withGrypeJSON adds to report, read from sarifOut, what one Grype run's JSON report, doc, says and
@@ -770,6 +809,8 @@ type grypeDBWarmer struct {
 	openOnce   sync.Once
 	err        error
 	run        func(ctx context.Context, argv []string) ([]byte, error)
+	// lock keeps other Draugr processes out of Grype's cache while this one changes it. Nil takes none.
+	lock func(ctx context.Context) (release func())
 }
 
 // warm runs `grype db update -q` at most once and returns any error (best-effort: callers treat
@@ -784,6 +825,7 @@ func (w *grypeDBWarmer) warm(ctx context.Context) error {
 		if netpolicy.Offline() {
 			return
 		}
+		defer holdCache(ctx, w.lock)()
 		_, w.err = w.run(ctx, []string{"grype", "db", "update", "-q"})
 	})
 	w.open(ctx)
@@ -799,16 +841,27 @@ func (w *grypeDBWarmer) warm(ctx context.Context) error {
 // and reports fewer vulnerabilities than the database holds. `grype db update` leaves such a
 // database in place whenever nothing newer has been published, and offline it is the only
 // database available, so the migration happens here, once, while nothing else has the file open.
+// The lock holds that across Draugr processes too: a second one waits, and finds it migrated.
 //
 // The scans call it rather than relying on warm because an offline run skips the prewarm. A
 // failure here is not reported: the scan that follows reads the same database and quotes what
 // Grype said about it.
 func (w *grypeDBWarmer) open(ctx context.Context) {
 	w.openOnce.Do(func() {
+		defer holdCache(ctx, w.lock)()
 		_, _ = w.run(ctx, []string{"grype", "db", "providers", "-o", "json"})
 	})
 }
 
 // sharedGrypeDB prepares the vulnerability database once per process for both Grype-backed
 // scanners (they share Grype's on-disk cache), so one download serves image and repository scans.
-var sharedGrypeDB = &grypeDBWarmer{run: execGrype}
+var sharedGrypeDB = &grypeDBWarmer{run: execGrype, lock: lockGrypeCache}
+
+// lockGrypeCache holds a lock on Grype's cache across Draugr processes, as lockTrivyCache does on
+// Trivy's. None is taken where there is no grype to run, so that machine gets no cache directory.
+func lockGrypeCache(ctx context.Context) func() {
+	if _, err := exec.LookPath("grype"); err != nil {
+		return func() {}
+	}
+	return lockCache(ctx, tools.GrypeCacheDir(), cacheWait)
+}

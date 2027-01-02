@@ -12,7 +12,7 @@ output.palette         standard or light-background                          sta
             Applies only on a terminal that announces full color in $COLORTERM. Others keep their own sixteen colors.
 output.tips            true or false                                         true
 output.top             a whole number of 0 or more                           10 for scan, every row for diff
-output.view            findings, actions or compact                          findings
+output.view            findings, actions, compact or verdict                 findings
 publish.apiUrl         a URL                                                 none
 scan.jobs              a whole number of 0 or more; 0, sized to the machine  0
 scan.limitToolThreads  true or false                                         false

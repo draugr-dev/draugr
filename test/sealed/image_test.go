@@ -9,8 +9,10 @@ import (
 	"encoding/json"
 	"io"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 )
 
@@ -112,5 +114,37 @@ func TestServeImageWithout(t *testing.T) {
 	writeFixture(t, blocked, "x")
 	if err := s.ServeImage(blocked); err == nil {
 		t.Error("served an image into a file")
+	}
+}
+
+func TestServeImageBuildsItsPrograms(t *testing.T) {
+	if _, err := exec.LookPath("go"); err != nil {
+		t.Skip("needs the go command")
+	}
+	root := t.TempDir()
+	writeFixture(t, filepath.Join(root, "source", "repo", "go.mod"+FixtureSuffix), "module example.com/a\n\ngo 1.21\n")
+	writeFixture(t, filepath.Join(root, "source", "repo", "main.go"), "package main\n\nfunc main() {}\n")
+	s := Scenario{Name: "demo", Dir: filepath.Join(root, "demo"), Expected: Expected{Programs: []ProgramExpectation{
+		{Scenario: "source", Path: "usr/bin/a"}, {Scenario: "source", Path: "usr/bin/b", Stripped: true},
+	}}}
+	served, again := t.TempDir(), t.TempDir()
+	for _, dir := range []string{served, again} {
+		if err := s.ServeImage(dir); err != nil {
+			t.Fatal(err)
+		}
+	}
+	layer, err := s.ServedLayer(served)
+	if err != nil || !strings.HasPrefix(layer, "sha256:") {
+		t.Fatalf("layer %q, %v", layer, err)
+	}
+	if second, _ := s.ServedLayer(again); second != layer {
+		t.Errorf("two builds gave layers %s and %s, so no run's digest is another's", layer, second)
+	}
+	if none, err := (Scenario{Name: "other"}).ServedLayer(served); none != "" || err != nil {
+		t.Errorf("a scenario with no image has the layer %q, %v", none, err)
+	}
+	writeFixture(t, filepath.Join(root, "source", "repo", "main.go"), "package main\n\nfunc main() { undefined() }\n")
+	if err := s.ServeImage(t.TempDir()); err == nil || !strings.Contains(err.Error(), "undefined") {
+		t.Errorf("a program that does not build gave %v, want the compiler's message", err)
 	}
 }

@@ -61,6 +61,10 @@ expiry is published as `status_notes`.
 Only vulnerabilities appear. A hardcoded secret and an open security group are real findings with
 no CVE to be unaffected by, and listing them here would describe them as something they are not.
 
+The document makes one statement per vulnerability, about the whole product, and publishes the least
+favorable status any of its findings has. So `not_affected` on an exclusion with `paths` is published
+as `under_investigation` while the vulnerability still counts in another file.
+
 ### Why a suppression is not automatically `not_affected`
 
 Because a suppression does not say *why* in a way a machine can read. "Not reachable" and "we are
@@ -166,10 +170,18 @@ cannot know whether a statement was meant for it.
 
 ## Keep it in version control
 
-The document is deterministic: the same run renders the same bytes, and its `@id` is a digest of its
-own content. So committing `openvex.json` gives you a diff that shows a decision changing rather
-than a file being regenerated, and because the `@id` moves with the content, a consumer caching by
-identifier cannot serve superseded claims.
+The `@id` is a digest of the author and the statements. It stays the same on every scan until one of
+them changes, so a consumer caching by identifier fetches a new copy only when they do.
+
+`timestamp` is the time of the scan, so it changes every time. After a scan, check whether anything
+else changed in your committed `out/openvex.json`:
+
+```bash
+git diff -I '"timestamp"' -- out/openvex.json
+```
+
+If this prints nothing, discard the new timestamp with `git restore out/openvex.json`. Otherwise,
+commit the file. A Draugr upgrade shows as a change to `tooling`.
 
 ## Reading somebody else's VEX
 
@@ -227,14 +239,46 @@ config:
     - url: https://platform.internal/vex/current.openvex.json
 ```
 
-Scoping is still done by the document. A statement names the package it is about, so a project-wide
-source widens which findings are *considered*. It does not let any statement claim more than it
-says.
+Scoping is still done by the document. Where a statement names a package, it covers only that one, so
+a project-wide source widens which findings are *considered*.
 
-A team publishing a [fragment](../reference/saga-schema.md#fragments) can declare the source in it,
-and every project pulling that fragment picks it up without knowing where the document lives. Use
-`url` or `repository` there rather than `path`: a fragment travels between repositories, and a
-relative path resolved against whoever ran the scan is one that works on a laptop and misses in CI.
+A [fragment](../reference/saga-schema.md#fragments) cannot hold `config.vexSources`. A team publishing
+one declares the source under `vex:` on the component it ships, where it applies to that component's
+findings, and every project pulling that fragment picks it up without knowing where the document
+lives. Use `url` or `repository` there rather than `path`: a fragment travels between repositories,
+and a relative path resolved against whoever ran the scan is one that works on a laptop and misses in
+CI.
+
+### What a statement covers
+
+A statement covers a finding when both of these match:
+
+- **The vulnerability**: its `name` or one of its `aliases` is the id the finding is reported under.
+  The finding's other ids are not compared, so a statement that names only a CVE does not cover a
+  finding reported under a GHSA id.
+- **The package**: the package URL in `@id`, or in `identifiers.purl` where `@id` is absent or is not a
+  package URL. Where a product lists subcomponents, theirs are read and the product's is not. A
+  product with no subcomponents is read as the package itself, so a statement that names only the
+  supplier's image or application covers none of the libraries inside it. Ask the supplier to list
+  the library under `subcomponents`.
+
+Qualifiers such as `?arch=amd64` and subpaths are ignored. The name and version are compared as
+written, capitals included: `pkg:pypi/Urllib3` does not cover `urllib3`.
+
+| Package URL in the statement | Covers |
+|---|---|
+| `pkg:pypi/urllib3@1.24.1` | That version |
+| `pkg:pypi/urllib3` | Every version, including ones released after the statement was made |
+| `pkg:pypi/urllib3`, status `fixed` | Nothing. `fixed` says which versions hold the fix, so it needs one |
+| None, such as a product named only by CPE | Nothing |
+| The statement lists no products | Every package in the components its source applies to |
+| The statement lists no products, status `fixed` | Nothing. It names no version that holds the fix |
+
+A finding excused by a package URL with no version says so: `everyVersion` in `report.json`, and `VEX
+(covers every version)` in the HTML report. Under **Unmatched**, a `fixed` statement with no version
+or no products reads `a fixed statement needs a version`, an `@id` that is not a package URL, with none in
+`identifiers.purl`, reads `not a package URL`, and a product with neither field reads `names no
+package URL`.
 
 ### What a claim can and cannot do
 
@@ -245,9 +289,10 @@ worth reporting and must never be the reason a finding stops counting.
 stands. A supplier's claim is additional evidence, not an override, and the reason whose author you
 can ask about is the more useful one to keep.
 
-**Contradictions resolve toward exposure.** If two statements disagree about one package, the one
-conceding *more* exposure wins. Believing the safer of two contradictory claims is how a tool
-talks somebody into shipping something.
+**Contradictions resolve toward exposure.** If two statements disagree about one finding, the one
+conceding *more* exposure wins, whether it names the exact version or every version, under any of the
+vulnerability's names. A statement naming the package beats one that lists no products. Believing the
+safer of two contradictory claims is how a tool talks somebody into shipping something.
 
 **Nothing is silent.** The console names what was excused and by whom:
 
@@ -265,12 +310,12 @@ ACCEPTED
 
 A statement that matched nothing gets a block of its own, because a document doing nothing looks
 exactly like one that is working, and it is named by the vulnerability and package that did not line
-up rather than counted. Usually the supplier and the scanner name the same package differently, and
-the two names side by side are what shows it:
+up rather than counted. Compare it with the package and version on the finding: usually the statement
+names another version, or spells the package differently.
 
 ```console
 UNMATCHED
-  VEX  CVE-2023-45803 · pkg:pypi/urllib3
+  VEX  CVE-2023-45803 · pkg:pypi/urllib3@1.26.17
 ```
 
 Run without `--controls` or `--components` to check every statement. **Unmatched** lists a

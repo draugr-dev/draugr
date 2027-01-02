@@ -18,10 +18,14 @@ func whereCell(r chosen.Row) tui.Cell {
 	return tui.Cell{Text: r.Where(), Shorten: func(n int) string { return scaffold.PathListWithin(r.Paths, n) }}
 }
 
-// initSays is what init's FOUND block says the scaffold does with the files.
-func initSays(r chosen.Row) string {
+// initSays is what init's FOUND block says the scaffold does with the files. named says the
+// scaffold writes an image entry live where the tree names the image, as --per-deployable does.
+func initSays(r chosen.Row, named bool) string {
 	if r.Ignored {
 		return "ignore lines, commented"
+	}
+	if named && r.Commented == "images" {
+		return dotJoin(r.On, r.Commented, ", written where the tree names them")
 	}
 	return dotJoin(r.On, r.Commented, ", commented")
 }
@@ -64,11 +68,17 @@ func dotJoin(on []string, left, suffix string) string {
 const initUnreadNote = "dependency files no scanner can take packages from · their packages will not be checked"
 
 // writeInitSummary prints what init wrote and what needs a person.
-func writeInitSummary(w io.Writer, col tui.Painter, t inventory.Tree, opts initOptions, at place) {
+func writeInitSummary(w io.Writer, col tui.Painter, t inventory.Tree, opts initOptions, at place, deployed deployedSummary) {
 	out := opts.output
 	_, _ = fmt.Fprintf(w, "%s wrote %s\n", col.Paint(tui.StylePass, "✓"), out)
 	if opts.perDirectory && len(t.Parts) == 0 {
 		_, _ = fmt.Fprintf(w, "  --per-directory: no directory below the root holds its own dependency file · wrote one component\n")
+	}
+	if opts.perDeployable && deployed.count == 0 {
+		_, _ = fmt.Fprintf(w, "  --per-deployable: no Dockerfile, Compose service with build: or Kubernetes workload found · wrote one component\n")
+	}
+	for _, note := range deployed.notes {
+		_, _ = fmt.Fprintf(w, "  --per-deployable: %s\n", note)
 	}
 	_, _ = fmt.Fprintln(w)
 
@@ -76,7 +86,7 @@ func writeInitSummary(w io.Writer, col tui.Painter, t inventory.Tree, opts initO
 		_, _ = fmt.Fprintln(w, col.Paint(tui.StyleMuted, "FOUND"))
 		tbl := tui.NewTable(col).Indent("  ").Fit(tui.Columns(w))
 		for _, r := range rows {
-			tbl.Row(tui.PlainCell(r.Kind), whereCell(r), tui.Styled(tui.StyleMuted, initSays(r)))
+			tbl.Row(tui.PlainCell(r.Kind), whereCell(r), tui.Styled(tui.StyleMuted, initSays(r, deployed.count > 0)))
 		}
 		tbl.Render(w)
 		_, _ = fmt.Fprintln(w)

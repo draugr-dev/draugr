@@ -351,6 +351,37 @@ func TestEachKindIsCutOnItsOwn(t *testing.T) {
 	}
 }
 
+// A reason that covers more files than a kind lists does not leave out the one file with another
+// reason, nor a component whose files come after, and what is kept stays in the caveats' order.
+func TestACutKeepsEveryComponentAndReason(t *testing.T) {
+	const slow, timedOut = "ran out of time, so findings may be missing", "3 rules timed out, other rules not run"
+	api := engine.InputCoverage{Component: "api", Control: "sast"}
+	for i := range 310 {
+		api.Unread = append(api.Unread, engine.UnreadInput{Repository: "r", Path: fmt.Sprintf("a/%03d.js", i), Reason: slow})
+	}
+	api.Unread = append(api.Unread, engine.UnreadInput{Repository: "r", Path: "src/server.js", Reason: timedOut})
+	web := engine.InputCoverage{Component: "web", Control: "sast",
+		Unread: []engine.UnreadInput{{Repository: "r", Path: "web.js", Reason: slow}}}
+	_, ns := written(t, Data{Run: engine.Result{Inputs: []engine.InputCoverage{api, web}}})
+
+	if len(ns) != 201 || ns[200].Properties.LeftOut != 112 {
+		t.Fatalf("got %d notifications, the last %+v, want 200 and one counting the other 112", len(ns), ns[len(ns)-1])
+	}
+	var got []string
+	for _, n := range ns[:200] {
+		got = append(got, n.Message.Text)
+	}
+	for _, want := range []string{"src/server.js: " + timedOut, "web.js: " + slow} {
+		if !slices.ContainsFunc(got, func(m string) bool { return strings.HasSuffix(m, want) }) {
+			t.Errorf("%q was left out", want)
+		}
+	}
+	if !strings.HasSuffix(got[0], "a/000.js: "+slow) || !strings.HasSuffix(got[197], "a/197.js: "+slow) ||
+		!strings.HasSuffix(got[199], "web.js: "+slow) {
+		t.Errorf("kept out of order: first %q, 198th %q, last %q", got[0], got[197], got[199])
+	}
+}
+
 // Past the limit, scan errors close the way caveats do.
 func TestScanErrorsAreCut(t *testing.T) {
 	msgs := make([]string, 202)

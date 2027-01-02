@@ -70,6 +70,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "bundler",
+              "fixedRelease": "2.2.3.1",
               "fixedVersion": "2.2.3.1",
               "name": "rack",
               "purl": "pkg:gem/rack@2.2.3",

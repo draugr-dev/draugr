@@ -1,0 +1,4 @@
+schema_version: "1.1"
+name: lower-in-an-image
+context:
+  scaffold_script: scaffold.sh

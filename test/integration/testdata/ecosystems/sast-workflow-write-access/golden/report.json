@@ -1,0 +1,139 @@
+{
+  "actions": [
+    {
+      "clears": 1,
+      "component": "sast-workflow-write-access",
+      "control": "sast",
+      "findings": "<cleared>",
+      "id": "f344bd3cd762aad9",
+      "kind": "code",
+      "locations": [
+        {
+          "kind": "file",
+          "line": 8,
+          "path": ".github/workflows/pr.yml",
+          "repository": "./sast-workflow-write-access"
+        }
+      ],
+      "priority": "P1",
+      "ruleIds": [
+        "draugr-fixture-run-shell-injection"
+      ],
+      "severity": "high",
+      "summary": "a run step inserts a ${{ }} expression into the shell script it runs",
+      "title": "Fix draugr-fixture-run-shell-injection",
+      "where": [
+        ".github/workflows/pr.yml:8"
+      ]
+    },
+    {
+      "clears": 1,
+      "component": "sast-workflow-write-access",
+      "control": "sast",
+      "findings": "<cleared>",
+      "id": "904c89aec31d80a7",
+      "kind": "code",
+      "locations": [
+        {
+          "kind": "file",
+          "line": 12,
+          "path": ".github/workflows/release.yml",
+          "repository": "./sast-workflow-write-access"
+        }
+      ],
+      "priority": "P4",
+      "ruleIds": [
+        "draugr-fixture-run-shell-injection"
+      ],
+      "severity": "high",
+      "summary": "a run step inserts a ${{ }} expression into the shell script it runs",
+      "title": "Fix draugr-fixture-run-shell-injection",
+      "where": [
+        ".github/workflows/release.yml:12"
+      ]
+    }
+  ],
+  "componentLabels": {
+    "sast-workflow-write-access": {}
+  },
+  "controls": [
+    {
+      "errors": 2,
+      "highest": "high",
+      "highestPriority": "P1",
+      "name": "sast",
+      "notes": 0,
+      "threshold": "",
+      "total": 2,
+      "verdict": "fail",
+      "warnings": 0
+    }
+  ],
+  "descriptor": {
+    "digest": "<cleared>",
+    "effective": "<cleared>",
+    "sources": [
+      {
+        "digest": "sha256:1b469d43412a383db7934b210fefd7b5b8e7d3dbd397f7d36eeba81e34cc335b",
+        "path": "draugr.saga.yaml",
+        "root": true
+      }
+    ]
+  },
+  "draugr": "<cleared>",
+  "effects": {
+    "allowed": [],
+    "declared": [],
+    "used": []
+  },
+  "gate": {
+    "failOnPriority": "P1"
+  },
+  "priorities": {
+    "p1": 1,
+    "p2": 0,
+    "p3": 0,
+    "p4": 1
+  },
+  "project": "sast-workflow-write-access",
+  "release": {
+    "version": "1.0"
+  },
+  "repositories": [
+    {
+      "revision": "<cleared>",
+      "url": "./sast-workflow-write-access"
+    }
+  ],
+  "scanners": [
+    {
+      "name": "semgrep",
+      "version": "<cleared>"
+    }
+  ],
+  "stats": {
+    "byControlMs": "<cleared>",
+    "cache": {
+      "enabled": false,
+      "hits": 0
+    },
+    "cacheHits": 0,
+    "concurrency": "<cleared>",
+    "deduped": 0,
+    "durationMs": "<cleared>",
+    "jobs": 1,
+    "peakToolMemoryBytes": "<cleared>",
+    "scans": 1
+  },
+  "targets": [
+    {
+      "components": [
+        "sast-workflow-write-access"
+      ],
+      "kind": "repository",
+      "status": "reached",
+      "target": "./sast-workflow-write-access"
+    }
+  ],
+  "verdict": "fail"
+}

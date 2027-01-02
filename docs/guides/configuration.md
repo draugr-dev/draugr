@@ -185,7 +185,7 @@ A project's `readOnly: false` or `requireDigest: false` under the machine's `tru
 
 ```yaml
 output:
-  view: actions      # findings (the default) | actions, a row per thing to do | compact
+  view: actions      # findings (the default) | actions, a row per thing to do | compact | verdict, naming no finding
   evidence: false    # true to always print what stands behind the verdict
   top: 20            # rows in the fix list
   tips: false        # leave out the contextual tips and the progress display, as --no-tips does

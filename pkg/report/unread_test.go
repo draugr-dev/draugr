@@ -9,6 +9,7 @@ import (
 	"testing"
 
 	"github.com/draugr-dev/draugr/pkg/engine"
+	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/saga"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 )
@@ -199,9 +200,9 @@ func TestUnreadNamesTheRepositoryWhereTheComponentScansTwo(t *testing.T) {
 
 // A file one scanner of a control read and another did not is a line of the evidence naming the
 // scanner and its reason, and neither a caveat nor something the gate fails on. A file no scanner of
-// a control read stays a caveat, with Trivy's parse error cut to the column and the control after it
-// kept. Two components over two repositories: the shared repository's file is named under both,
-// with its repository where the component scans two.
+// a control read stays a caveat, with Trivy's parse error whole.
+// Two components over two repositories: the shared repository's file is named under both, with its
+// repository where the component scans two.
 func TestAFileAnotherScannerReadIsEvidenceAndNotACaveat(t *testing.T) {
 	const (
 		gradle   = "https://github.com/acme/gradle"
@@ -230,7 +231,7 @@ func TestAFileAnotherScannerReadIsEvidenceAndNotACaveat(t *testing.T) {
 	out := renderWith(t, consoleReporter{}, d)
 	_, groups, _ := consoleCaveats(t, out)
 	want := []consoleCaveatGroup{{heading: "unread-files · licenses · web", marked: true, rows: []string{
-		"acme/bun:app/bun.lock " + string([]rune(notReadT)[:whyWidth-1]) + "…"}}}
+		"acme/bun:app/bun.lock " + notReadT}}}
 	if !reflect.DeepEqual(groups, want) {
 		t.Errorf("groups = %+v\nwant %+v:\n%s", groups, want, out)
 	}
@@ -384,5 +385,108 @@ func TestAnEarlierRunsReportIsEvidenceAndNotACaveat(t *testing.T) {
 	js := renderWith(t, jsonReporter{}, d)
 	if !strings.Contains(js, `"draugrOutput": [`) || !strings.Contains(js, `"path": ".draugr/out/report.html"`) {
 		t.Errorf("report.json does not record Draugr's own report:\n%s", js)
+	}
+}
+
+// A run that passes says how much it left unread under the counts and beside the verdict it ends on,
+// in every view, added up over its controls and components. One that fails does not repeat it there,
+// and one that read everything says nothing.
+func TestAPassSaysHowMuchItLeftUnread(t *testing.T) {
+	const api, web = "https://github.com/acme/api", "https://github.com/acme/web"
+	unread := []engine.InputCoverage{
+		{Component: "api", Control: "sast", Unread: []engine.UnreadInput{{Repository: api, Path: "main.go", Reason: "not read"}}},
+		{Component: "web", Control: "sca", Unread: []engine.UnreadInput{{Repository: web, Path: "bun.lock", Reason: "not read"}}},
+	}
+	const under, beside = "Partial: 2 files unread.", " · partial: 2 files unread"
+	for _, c := range []struct {
+		name    string
+		verdict norn.Verdict
+		inputs  []engine.InputCoverage
+		want    bool
+	}{
+		{"a pass with unread files", norn.Pass, unread, true},
+		{"a failure with unread files", norn.Fail, unread, false},
+		{"a pass that read everything", norn.Pass, nil, false},
+	} {
+		for _, view := range Views() {
+			d := goldenGroupedData()
+			d.Verdict.Verdict, d.Run.Inputs, d.View = c.verdict, c.inputs, view
+			d.Run.Targets = append(repositoryTargets("api", api), repositoryTargets("web", web)...)
+			out := renderWith(t, consoleReporter{}, d)
+			if got := strings.Contains(out, under); got != c.want {
+				t.Errorf("%s, --view %s: %q under the counts is %v, want %v:\n%s", c.name, view, under, got, c.want, out)
+			}
+			// The verdict view is short enough to end without the closing line.
+			if got := strings.Contains(out, beside); view != ViewVerdict && got != c.want {
+				t.Errorf("%s, --view %s: %q beside the closing verdict is %v, want %v:\n%s", c.name, view, beside, got, c.want, out)
+			}
+		}
+	}
+}
+
+// The SARIF report a run writes says which controls left files unread once it is read back, which is
+// all `draugr diff` has to say so in a pull request's comment.
+func TestTheSARIFReportSaysWhichControlsLeftFilesUnread(t *testing.T) {
+	const api, web = "https://github.com/acme/api", "https://github.com/acme/web"
+	d := goldenGroupedData()
+	d.Run.Targets = append(repositoryTargets("api", api), repositoryTargets("web", web)...)
+	d.Run.Inputs = []engine.InputCoverage{
+		{Component: "api", Control: "sast", Unread: []engine.UnreadInput{{Repository: api, Path: "main.go", Reason: "not read"}}},
+		{Component: "web", Control: "sast", Unread: []engine.UnreadInput{{Repository: web, Path: "main.go", Reason: "not read"}}},
+		{Component: "web", Control: "sca", Unread: []engine.UnreadInput{{Repository: web, Path: "bun.lock", Reason: "not read"}}},
+	}
+	read, err := sarif.FromSARIF([]byte(renderWith(t, sarifReporter{}, d)))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := []string{"sast", "sca"}; !reflect.DeepEqual(read.UnreadBy, want) {
+		t.Errorf("read back %q, want %q", read.UnreadBy, want)
+	}
+}
+
+// A file with no code stays a caveat, fails a gate on unread files and is not counted beside a pass
+// or named to `draugr diff`. A file not fully traced is counted in words of its own.
+func TestAPassCountsOnlyTheFilesAFindingCouldBeMissingFrom(t *testing.T) {
+	const repo = "https://github.com/acme/api"
+	image := engine.UnreadInput{Repository: repo, Path: "logo.png", Reason: "over 1 MB", Extent: sarif.ExtentNoCode}
+	traced := engine.UnreadInput{Repository: repo, Path: "traced.js", Reason: "ran out of time", Extent: sarif.ExtentNotTraced}
+	source := engine.UnreadInput{Repository: repo, Path: "big.js", Reason: "over 1 MB"}
+	var images []engine.UnreadInput
+	for i := range 2 * notificationsPerKind {
+		images = append(images, engine.UnreadInput{Repository: repo, Path: fmt.Sprintf("a%03d.png", i), Reason: "over 1 MB", Extent: sarif.ExtentNoCode})
+	}
+	for name, c := range map[string]struct {
+		unread []engine.UnreadInput
+		note   string
+		by     []string
+	}{
+		"an image":                       {[]engine.UnreadInput{image}, "", nil},
+		"a file not fully traced":        {[]engine.UnreadInput{image, traced}, "1 file not fully traced", []string{"sast"}},
+		"all three":                      {[]engine.UnreadInput{image, traced, source}, "1 file unread · 1 file not fully traced", []string{"sast"}},
+		"one source file in many images": {append(images, source), "1 file unread", []string{"sast"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			d := goldenGroupedData()
+			d.Verdict.Verdict = norn.Pass
+			d.Run.Targets = repositoryTargets("api", repo)
+			d.Run.Inputs = []engine.InputCoverage{{Component: "api", Control: "sast", Unread: c.unread}}
+			if got := unreadCounted(d.Run.Inputs); got != c.note {
+				t.Errorf("counted %q, want %q", got, c.note)
+			}
+			out := renderWith(t, consoleReporter{}, d)
+			if got := strings.Contains(out, "Partial: "+c.note+"."); got != (c.note != "") {
+				t.Errorf("a Partial line is %v:\n%s", got, out)
+			}
+			if n := len(caveats(d)); n < len(c.unread) {
+				t.Errorf("%d caveats for %d unread files", n, len(c.unread))
+			}
+			read, err := sarif.FromSARIF([]byte(renderWith(t, sarifReporter{}, d)))
+			if err != nil {
+				t.Fatal(err)
+			}
+			if !slices.Equal(read.UnreadBy, c.by) {
+				t.Errorf("read back %q, want %q", read.UnreadBy, c.by)
+			}
+		})
 	}
 }

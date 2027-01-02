@@ -79,19 +79,24 @@ func renderSARIF(w io.Writer, r Result, declared sarif.Declarations) error {
 	return err
 }
 
-// View is how much of each row a listing draws, the same three names `draugr scan` takes and with
-// the same meaning, so a reader who has learned one has learned the other.
+// View is how much of each row a listing draws, the same names `draugr scan` takes and with the
+// same meaning, so a reader who has learned one has learned the other.
 type View string
 
-// The three views.
+// The views.
 const (
 	ViewFindings View = "findings"
 	ViewActions  View = "actions"
 	ViewCompact  View = "compact"
+	// ViewVerdict draws no listing: the verdict, the gate and the count of findings in each band by
+	// state, new and fixed always among them. For a console or a comment that people other than the
+	// ones who can fix the findings read, such as a public repository's CI log or pull request. JSON
+	// and SARIF ignore it.
+	ViewVerdict View = "verdict"
 )
 
 // Views lists them, sorted, for the flag's own help.
-func Views() []string { return []string{"actions", "compact", "findings"} }
+func Views() []string { return []string{"actions", "compact", "findings", "verdict"} }
 
 // Options are what the caller asked for, beyond the comparison itself.
 type Options struct {
@@ -371,12 +376,21 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 	}
 	_, _ = fmt.Fprintf(w, "%s\n\n", strings.Join(line, "  "))
 
-	writeBandRows(w, col, r)
+	if opts.View == ViewVerdict {
+		drawBandRows(w, col, verdictBandRows(r))
+	} else {
+		writeBandRows(w, col, r)
+	}
 	writeGate(w, col, r)
 	writeUnrun(w, col, r)
+	writeUnread(w, col, r)
 	writeLeftOut(w, col, r)
 	if r.NoBase {
 		_, _ = fmt.Fprintf(w, "%s\n\n", col.Paint(tui.StyleMuted, noBaseNote+"."))
+	}
+	if opts.View == ViewVerdict {
+		writeVerdictTry(w, col, r)
+		return nil
 	}
 
 	entries := r.Changed()
@@ -384,7 +398,7 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 	case len(entries) == 0 && len(r.Objects) == 0:
 		// Not in the color of a pass where the scan left the change out: nothing about it was checked.
 		style := tui.StylePass
-		if len(r.LeftOut) > 0 || len(r.Unrun) > 0 {
+		if len(r.LeftOut) > 0 || len(r.Unrun) > 0 || len(r.UnreadBy) > 0 {
 			style = tui.StyleAccent
 		}
 		_, _ = fmt.Fprintln(w, col.Paint(style, nothingChanged(r)))
@@ -397,7 +411,8 @@ func renderConsole(w io.Writer, r Result, opts Options) error {
 	writeObjects(w, col, r, opts, len(entries) == 0)
 	writeMoved(w, col, r, opts)
 	writeReranked(w, col, r, opts)
-	if len(entries) > 0 || len(r.Moved) > 0 || len(r.Reranked) > 0 {
+	writeMoreFiles(w, col, r, opts, false)
+	if len(entries) > 0 || len(r.Moved) > 0 || len(r.Reranked) > 0 || len(r.InMoreFiles) > 0 {
 		writeTry(w, col, r, opts, entries)
 	}
 	return nil
@@ -842,6 +857,13 @@ func writeUnrun(w io.Writer, col tui.Painter, r Result) {
 	_, _ = fmt.Fprintln(w)
 }
 
+// writeUnread says which controls left files unread in the head scan.
+func writeUnread(w io.Writer, col tui.Painter, r Result) {
+	if note := r.UnreadNote(); note != "" {
+		_, _ = fmt.Fprintf(w, "%s\n\n", col.Paint(tui.StyleAccent, note+"."))
+	}
+}
+
 // writeLeftOut says which repositories' uncommitted files the head scan left out, whether or not a
 // gate was asked for, because without it a diff with nothing new reads as a change that adds nothing.
 func writeLeftOut(w io.Writer, col tui.Painter, r Result) {
@@ -861,7 +883,7 @@ func writeTry(w io.Writer, col tui.Painter, r Result, opts Options, entries []En
 	row := func(what, does string) {
 		t.Row(tui.Styled(tui.StyleMuted, what), tui.Styled(tui.StyleMuted, does))
 	}
-	if opts.Top > 0 && (len(entries) > opts.Top || len(r.Reranked) > opts.Top) {
+	if opts.Top > 0 && (len(entries) > opts.Top || len(r.Reranked) > opts.Top || len(r.InMoreFiles) > opts.Top) {
 		row("--top 0", "every one of them, not the first "+fmt.Sprint(opts.Top))
 	}
 	if opts.View != ViewCompact {
@@ -878,9 +900,27 @@ func writeTry(w io.Writer, col tui.Painter, r Result, opts Options, entries []En
 	t.Render(w)
 }
 
+// writeVerdictTry is TRY under --view verdict: the view that lists what changed, where something did.
+func writeVerdictTry(w io.Writer, col tui.Painter, r Result) {
+	if len(r.Changed()) == 0 && len(r.Moved) == 0 && len(r.Reranked) == 0 && len(r.Objects) == 0 &&
+		len(r.InMoreFiles) == 0 {
+		return
+	}
+	t := tui.NewTable(col).Indent("  ")
+	t.Row(tui.Styled(tui.StyleMuted, "--view findings"), tui.Styled(tui.StyleMuted, "each change, with its rule and where it is"))
+	_, _ = fmt.Fprintln(w, col.Paint(tui.StyleMuted, "TRY"))
+	t.Render(w)
+}
+
 // --- markdown ---
 
 func renderMarkdown(w io.Writer, r Result, opts Options) error {
+	if opts.View == ViewVerdict {
+		_, _ = fmt.Fprintln(w, "## Draugr diff")
+		_, _ = fmt.Fprintln(w)
+		writeMarkdownVerdictOf(w, r, verdictBandRows(r))
+		return nil
+	}
 	render := renderMarkdownTable
 	if opts.View == ViewActions {
 		render = renderMarkdownActions
@@ -891,6 +931,7 @@ func renderMarkdown(w io.Writer, r Result, opts Options) error {
 	writeMarkdownObjects(w, r)
 	writeMarkdownMoved(w, r, opts)
 	writeMarkdownReranked(w, r, opts)
+	writeMarkdownMoreFiles(w, r, opts)
 	return nil
 }
 
@@ -967,6 +1008,11 @@ func renderMarkdownActions(w io.Writer, r Result, opts Options) error {
 // The rule sits above the list rather than under it, because a change with forty rows would
 // otherwise leave the sentence explaining a FAIL somewhere a reviewer has to scroll to.
 func writeMarkdownVerdict(w io.Writer, r Result) {
+	writeMarkdownVerdictOf(w, r, bandRows(r))
+}
+
+// writeMarkdownVerdictOf is writeMarkdownVerdict with the band strips given.
+func writeMarkdownVerdictOf(w io.Writer, r Result, rows []bandRow) {
 	counts := strings.Join(headline(r, true), " · ")
 	if v, failed := verdict(r); v != "" {
 		mark := "✅"
@@ -977,7 +1023,7 @@ func writeMarkdownVerdict(w io.Writer, r Result) {
 	} else {
 		_, _ = fmt.Fprintf(w, "**%s**\n\n", counts)
 	}
-	writeMarkdownBands(w, r)
+	writeMarkdownBands(w, rows)
 	if r.Gate.Stated() {
 		_, _ = fmt.Fprintf(w, "_Gate: %s._\n\n", r.Gate.Sentence())
 		if note := r.Gate.BaseNote(); note != "" {
@@ -988,6 +1034,9 @@ func writeMarkdownVerdict(w io.Writer, r Result) {
 		}
 	}
 	for _, note := range r.UnrunNotes() {
+		_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
+	}
+	if note := r.UnreadNote(); note != "" {
 		_, _ = fmt.Fprintf(w, "_%s._\n\n", note)
 	}
 	for _, note := range r.LeftOutNotes() {
@@ -1003,10 +1052,10 @@ const noBaseNote = "Base: none, so every finding is new"
 
 // writeMarkdownBands is the terminal's band strips as lines of a comment, each only where it
 // has something in it. A bold count stands in for the terminal's filled chip.
-func writeMarkdownBands(w io.Writer, r Result) {
+func writeMarkdownBands(w io.Writer, rows []bandRow) {
 	var lines []string
-	for _, row := range bandRows(r) {
-		if row.counts == ([4]int{}) {
+	for _, row := range rows {
+		if row.counts == ([4]int{}) && !row.always {
 			continue
 		}
 		parts := []string{"_" + row.label + "_"}
@@ -1115,6 +1164,9 @@ type jsonDiff struct {
 	Moved   []jsonMove     `json:"moved"`
 	// Reranked is each finding whose band changed and nothing else did, raised ones first.
 	Reranked []jsonRerank `json:"reranked"`
+	// InMoreFiles are the unchanged and reranked findings the head has in more files than the base
+	// did, absent where there are none.
+	InMoreFiles []jsonMoreFiles `json:"inMoreFiles,omitempty"`
 	// NoBase is present, and true, when there was no base scan to compare against.
 	NoBase bool `json:"noBase,omitempty"`
 	// HeldToBase is what the base's declaration decided beyond the head's, absent where nothing.
@@ -1126,6 +1178,8 @@ type jsonDiff struct {
 	// could not run where the head's did, each absent where there were none.
 	CouldNotRun []string `json:"couldNotRun,omitempty"`
 	NoBaseFor   []string `json:"noBaseFor,omitempty"`
+	// UnreadBy are the controls that left files unread in the head scan.
+	UnreadBy []string `json:"unreadBy,omitempty"`
 	// NotCompared are the base's findings from a control the head scan could not run, which are not
 	// fixed, absent where there were none.
 	NotCompared []sarif.Result `json:"notCompared,omitempty"`
@@ -1220,6 +1274,14 @@ type jsonRerank struct {
 	Changed []Cause `json:"changed,omitempty"`
 }
 
+// jsonMoreFiles is a finding as head has it, with the files only head has it in and the files base
+// had it in.
+type jsonMoreFiles struct {
+	Finding    sarif.Result `json:"finding"`
+	AddedFiles []string     `json:"addedFiles"`
+	BaseFiles  []string     `json:"baseFiles"`
+}
+
 type jsonSummary struct {
 	New      int `json:"new"`
 	Fixed    int `json:"fixed"`
@@ -1252,6 +1314,7 @@ func renderJSON(w io.Writer, r Result) error {
 		HeldToBase:  heldJSON(r.Held),
 		LeftOut:     r.LeftOut,
 		CouldNotRun: r.Unrun,
+		UnreadBy:    r.UnreadBy,
 		NoBaseFor:   r.NoBaseFor,
 		NotCompared: r.NotCompared,
 	}
@@ -1268,6 +1331,9 @@ func renderJSON(w io.Writer, r Result) error {
 			doc.Summary.Lowered++
 		}
 		doc.Reranked = append(doc.Reranked, jsonRerank{Finding: rr.Result, FromPriority: rr.From, Direction: direction, Changed: rr.Causes()})
+	}
+	for _, m := range r.InMoreFiles {
+		doc.InMoreFiles = append(doc.InMoreFiles, jsonMoreFiles{Finding: m.Result, AddedFiles: m.Added, BaseFiles: m.Base})
 	}
 	if doc.New == nil {
 		doc.New = []sarif.Result{}
@@ -1305,16 +1371,22 @@ func drawBandRows(w io.Writer, col tui.Painter, rows []bandRow) {
 func drawBandLines(w io.Writer, col tui.Painter, rows []bandRow) bool {
 	width := 0
 	for _, row := range rows {
-		if row.counts != ([4]int{}) {
+		if row.counts != ([4]int{}) || row.always {
 			width = max(width, len(row.label))
 		}
 	}
 	for _, row := range rows {
-		if row.counts == ([4]int{}) {
+		if row.counts == ([4]int{}) && !row.always {
 			continue
 		}
 		label := fmt.Sprintf("%-*s", width, row.label)
-		_, _ = fmt.Fprintf(w, " %s  %s\n", col.Paint(tui.StyleMuted, label), col.BandChips(row.counts))
+		chips := col.BandChips(row.counts)
+		// Fixed findings are gone from head, so their strip is not filled the way the work still
+		// there is: the count is the same, and nothing in it is anybody's to do.
+		if row.gone {
+			chips = col.Paint(tui.StyleMuted, tui.Plain().BandChips(row.counts))
+		}
+		_, _ = fmt.Fprintf(w, " %s  %s\n", col.Paint(tui.StyleMuted, label), chips)
 	}
 	return width > 0
 }
@@ -1323,6 +1395,28 @@ func drawBandLines(w io.Writer, col tui.Painter, rows []bandRow) bool {
 type bandRow struct {
 	label  string
 	counts [4]int
+	// always draws the strip at zero, where the zero is the answer the reader came for.
+	always bool
+	// gone is a strip of findings no longer in head, drawn without the fill.
+	gone bool
+}
+
+// verdictBandRows is bandRows with the fixed findings after the changes that are still in head, and
+// the new and fixed strips drawn even at zero: under --view verdict the strips are the whole report,
+// and "0 new" is what a reader of a change's log looks for first.
+func verdictBandRows(r Result) []bandRow {
+	rows := bandRows(r)
+	out := make([]bandRow, 0, len(rows)+1)
+	for _, row := range rows {
+		if row.label == string(ChangeNew) {
+			row.always = true
+		}
+		out = append(out, row)
+		if row.label == string(ChangeAccepted) {
+			out = append(out, bandRow{label: string(ChangeFixed), counts: bands(r.Fixed), always: true, gone: true})
+		}
+	}
+	return out
 }
 
 // bandRows is every state of a finding in head, in the order both reports draw them: the changes
@@ -1330,13 +1424,13 @@ type bandRow struct {
 func bandRows(r Result) []bandRow {
 	open, held := splitUnchanged(r.Unchanged)
 	return []bandRow{
-		{string(ChangeNew), bands(r.New)},
-		{string(ChangeUnaccepted), bands(r.Unaccepted)},
-		{string(ChangeAccepted), bands(r.Accepted)},
-		{"moved", bands(movedResults(r.Moved))},
-		{"reranked", bands(rerankedResults(r.Reranked))},
-		{"unchanged", bands(open)},
-		{"still accepted", bands(held)},
+		{label: string(ChangeNew), counts: bands(r.New)},
+		{label: string(ChangeUnaccepted), counts: bands(r.Unaccepted)},
+		{label: string(ChangeAccepted), counts: bands(r.Accepted)},
+		{label: "moved", counts: bands(movedResults(r.Moved))},
+		{label: "reranked", counts: bands(rerankedResults(r.Reranked))},
+		{label: "unchanged", counts: bands(open)},
+		{label: "still accepted", counts: bands(held)},
 	}
 }
 

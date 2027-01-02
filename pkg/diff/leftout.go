@@ -6,7 +6,8 @@ import (
 )
 
 // LeftOutOf are the local repositories the head scan read at a commit while their checkouts held
-// uncommitted files, which the scan therefore did not read. A repository scanned with --working-tree
+// uncommitted files, which the scan therefore did not read, or while git could not say whether they
+// did. A repository scanned with --working-tree
 // read them, and is not listed.
 //
 // Read from the provenance the head report records, the same fields the scan's uncommitted-files
@@ -14,7 +15,7 @@ import (
 func LeftOutOf(head sarif.Report) []sarif.RepositoryRef {
 	var out []sarif.RepositoryRef
 	for _, r := range sarif.RepositoriesIn([]sarif.Report{head}) {
-		if !r.WorkingTree && r.Uncommitted > 0 {
+		if r.LeftOut() {
 			out = append(out, r)
 		}
 	}
@@ -45,8 +46,11 @@ func (r Result) WithoutLeftOut() Result {
 // leftOutCount is the headline's part for the files the head scan left out, empty where it left none.
 func (r Result) leftOutCount() string {
 	n := r.leftOutFiles()
-	if n == 0 {
+	switch {
+	case len(r.LeftOut) == 0:
 		return ""
+	case n == 0:
+		return "uncommitted files not counted"
 	}
 	return english.Count(n, "uncommitted file") + " not compared"
 }
@@ -62,6 +66,10 @@ func (r Result) LeftOutNotes() []string {
 	}
 	out := make([]string, 0, len(r.LeftOut)+1)
 	for _, repo := range r.LeftOut {
+		if repo.UncommittedUnread != "" {
+			out = append(out, "Uncommitted files in "+repo.URL+" were not counted: "+repo.UncommittedUnread)
+			continue
+		}
 		read := "its commit"
 		if s := repo.Short(); s != "" {
 			read = "commit " + s
@@ -69,11 +77,18 @@ func (r Result) LeftOutNotes() []string {
 		out = append(out, "Uncommitted changes were not compared: the head scan read "+read+" of "+repo.URL+
 			" and left out "+english.Count(repo.Uncommitted, "uncommitted file"))
 	}
+	if r.leftOutFiles() == 0 {
+		return out
+	}
 	return append(out, "To compare them, "+rescan)
 }
 
 // LeftOutSentence is why the files the head scan left out failed the diff, for the exit message.
 func (r Result) LeftOutSentence() string {
+	if r.leftOutFiles() == 0 {
+		return "the head scan could not count uncommitted files (config.gate.failOnCaveats lists uncommitted-files): " +
+			r.LeftOut[0].UncommittedUnread
+	}
 	return "the head scan left out " + english.Count(r.leftOutFiles(), "uncommitted file") +
 		" (config.gate.failOnCaveats lists uncommitted-files); " + rescan
 }

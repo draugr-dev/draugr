@@ -55,6 +55,9 @@ type Result struct {
 	// ones that did not reads as "nothing changed" to anybody who adds the headline up. Every finding
 	// in head stays in exactly one state. The gate does not read Reranked: nobody introduced these.
 	Reranked []Rerank
+	// InMoreFiles are the flaws in Unchanged and Reranked that the head has in more files than the base
+	// did. The gate does not read them.
+	InMoreFiles []InMoreFiles
 	// Objects are the checks listing objects whose list changed between the scans, with what joined
 	// and left each, in the same state in both: counting in both, or excused in both.
 	Objects []ObjectChange
@@ -94,6 +97,8 @@ type Result struct {
 	Unrun         []string
 	NoBaseFor     []string
 	UnrunAccepted bool
+	// UnreadBy are the controls that left files unread in the head scan: see sarif.Report.UnreadBy.
+	UnreadBy []string
 	// NotCompared are the base's findings from a control the head scan could not run. They are not
 	// fixed: nothing at the head looked for them.
 	NotCompared []sarif.Result
@@ -104,6 +109,9 @@ type Result struct {
 	// arrived are the accepted findings the base had no finding of: excused on arrival, by a rule
 	// that was already there or by one the change adds.
 	arrived []sarif.Result
+	// baseResults and headResults are the findings compared, kept so HoldToBase can compare them
+	// again without the exclusions the change adds.
+	baseResults, headResults []sarif.Result
 }
 
 // CompareWithoutBase is the comparison with no base scan: nothing at the base, so every finding
@@ -157,7 +165,7 @@ func Compare(base, head sarif.Report) Result {
 	baseRes, headRes := distinct(base.Results), distinct(head.Results)
 	pair := match(baseRes, headRes)
 
-	r := Result{baseClassUnknown: !recordsClassification(base)}
+	r := Result{baseClassUnknown: !recordsClassification(base), baseResults: baseRes, headResults: headRes}
 	matched := make([]bool, len(baseRes))
 	var held []int
 	for h, res := range headRes {
@@ -186,10 +194,15 @@ func Compare(base, head sarif.Report) Result {
 		}
 		r.place(res, was, inBase)
 	}
+	inRule := byRule(baseRes)
 	for _, c := range carriedOver(headRes, pair, held) {
 		var was sarif.Result
 		if c.base >= 0 {
 			was = baseRes[c.base]
+		}
+		if c.base >= 0 && strongerCopyAdded(headRes[c.head], was, baseRes, inRule) {
+			r.New = append(r.New, headRes[c.head])
+			continue
 		}
 		r.place(headRes[c.head], was, c.base >= 0)
 	}
@@ -210,6 +223,7 @@ func Compare(base, head sarif.Report) Result {
 	sortMoves(r.Moved)
 	sortReranks(r.Reranked)
 	sortObjectChanges(r.Objects)
+	r.InMoreFiles = inMoreFiles(baseRes, headRes, slices.Concat(r.Unchanged, rerankedResults(r.Reranked)))
 	// Head first, so a rule the change updated is described as it is now; base fills in whatever
 	// only the old scan saw, which is every fixed finding's rule.
 	r.Rules = map[string]sarif.Rule{}
@@ -274,7 +288,8 @@ type carried struct{ head, base int }
 // matches and is left out of every count as correlated. Read by its own fingerprint alone, the flaw
 // would be new at the head, and a gate on new findings would fail a change on a flaw the base
 // already had. So a counted copy whose flaw the base held in another scanner's name takes that base
-// finding's place: unchanged, reranked from its band, or whatever else the pair makes it.
+// finding's place: unchanged, reranked from its band, or whatever else the pair makes it, except
+// where strongerCopyAdded says the change added it.
 //
 // A copy is the counted one's where it is counted under it, in the same component, repository and
 // image, under a scanner and rule its alsoFoundBy names, and it was paired with a base finding. One
@@ -294,6 +309,63 @@ func carriedOver(head []sarif.Result, pair map[int]int, held []int) []carried {
 		if c >= 0 {
 			out[i].base = pair[c]
 		}
+	}
+	return out
+}
+
+// strongerCopyAdded reports whether res, a counted copy the base has no finding of, puts its flaw
+// in a file where the base did not have it and ranks above every copy the base counted.
+//
+// The base finding of another copy, was, then says nothing about it. A dependency the base holds in
+// a tool's lockfile at P3 is not what a change adds at P1 in the application's, and read as that
+// finding reranked it would pass a gate at P1. A copy in a file where the base had the flaw is the
+// same flaw under another scanner's name, and one that ranks no higher is a flaw the base already
+// counted. A base copy that was set aside was not counted, so it holds nothing back.
+//
+// inRule indexes base by rule, from byRule.
+func strongerCopyAdded(res, was sarif.Result, base []sarif.Result, inRule map[string][]int) bool {
+	if res.Suppressed() || res.Component != was.Component {
+		return false
+	}
+	names := append([]sarif.Observation{{Tool: res.Reporter(), RuleID: res.RuleID}}, res.Correlation.AlsoFoundBy...)
+	band, severity := 0, sarif.Severity("")
+	consider := func(b sarif.Result) (sameFile bool) {
+		if !b.Suppressed() {
+			band = max(band, prioritization.Priority(b.Priority).Rank())
+			if b.RankedSeverity().AtLeast(severity) {
+				severity = b.RankedSeverity()
+			}
+		}
+		return b.Location.URI == res.Location.URI
+	}
+	if consider(was) {
+		return false
+	}
+	for _, n := range names {
+		for _, i := range inRule[n.RuleID] {
+			b := base[i]
+			if b.Reporter() == n.Tool && sameFlawIn(b, res) && consider(b) {
+				return false
+			}
+		}
+	}
+	return prioritization.Priority(res.Priority).Rank() > band ||
+		res.RankedSeverity() != severity && res.RankedSeverity().AtLeast(severity)
+}
+
+// sameFlawIn reports whether b, under a name res's flaw goes by, is that flaw in the same component,
+// repository, image and package. One advisory can cover two packages, which are two flaws.
+func sameFlawIn(b, res sarif.Result) bool {
+	return b.Component == res.Component && b.Image == res.Image &&
+		sarif.RepositoryIdentity(b.Repository) == sarif.RepositoryIdentity(res.Repository) &&
+		(b.Package == nil || res.Package == nil || b.Package.Name == res.Package.Name)
+}
+
+// byRule is the findings' indexes by rule id.
+func byRule(rs []sarif.Result) map[string][]int {
+	out := make(map[string][]int, len(rs))
+	for i, r := range rs {
+		out[r.RuleID] = append(out[r.RuleID], i)
 	}
 	return out
 }
@@ -354,15 +426,23 @@ func standIns(rs []sarif.Result, counted, copies []int) []int {
 	return out
 }
 
-// copyOf reports whether cp is another scanner's copy of the flaw counted is counted for.
+// copyOf reports whether cp is another copy of the flaw counted is counted for.
+//
+// Never a copy set aside for one that counts, or the other way round. An exclusion limited to files
+// leaves a flaw's copies in two groups, each counted once, and a copy set aside in an example says
+// nothing about whether the base had the flaw in the application.
 func copyOf(cp, counted sarif.Result) bool {
+	if cp.Suppressed() != counted.Suppressed() {
+		return false
+	}
 	if cp.Correlation.CountedUnder != counted.Reporter() || cp.Component != counted.Component ||
 		cp.Image != counted.Image ||
 		sarif.RepositoryIdentity(cp.Repository) != sarif.RepositoryIdentity(counted.Repository) {
 		return false
 	}
 	for _, o := range counted.Correlation.AlsoFoundBy {
-		if o.Tool == cp.Reporter() && o.RuleID == cp.RuleID {
+		// The file is known in the run that counted the copies, and not once a report is read back.
+		if o.Tool == cp.Reporter() && o.RuleID == cp.RuleID && (o.Location == "" || o.Location == cp.Location.URI) {
 			return true
 		}
 	}
@@ -379,7 +459,7 @@ func distinct(results []sarif.Result) []sarif.Result {
 	seen := make(map[string]bool, len(results))
 	out := make([]sarif.Result, 0, len(results))
 	for _, res := range results {
-		k := identity(res) + "\x00" + strconv.Itoa(res.Location.StartLine) + "\x00" + res.PartialFingerprints[sarif.LineHashKey]
+		k := placeKey(res)
 		if seen[k] {
 			continue
 		}
@@ -387,6 +467,11 @@ func distinct(results []sarif.Result) []sarif.Result {
 		out = append(out, res)
 	}
 	return out
+}
+
+// placeKey is what tells a finding from every other in one report that distinct has read.
+func placeKey(res sarif.Result) string {
+	return sarif.Identity(res) + "\x00" + strconv.Itoa(res.Location.StartLine) + "\x00" + res.PartialFingerprints[sarif.LineHashKey]
 }
 
 // match pairs each head finding with the base finding it is, by index, one to one.
@@ -407,8 +492,8 @@ func match(base, head []sarif.Result) map[int]int {
 	pair := make(map[int]int, len(head))
 	used := make([]bool, len(base))
 	for _, key := range []func(sarif.Result) string{
-		contentKey, identity, packageKey, objectSetKey,
-		anyComponent(contentKey), anyComponent(identity), anyComponent(packageKey), anyComponent(objectSetKey),
+		sarif.ContentKey, sarif.Identity, sarif.PackageKey, sarif.ObjectSetKey,
+		anyComponent(sarif.ContentKey), anyComponent(sarif.Identity), anyComponent(sarif.PackageKey), anyComponent(sarif.ObjectSetKey),
 	} {
 		pool := map[string][]int{}
 		for _, b := range byLine(base) {
@@ -442,75 +527,6 @@ func byLine(rs []sarif.Result) []int {
 	return idx
 }
 
-// contentKey is a finding's content fingerprint with its tool and subject, or empty where the
-// finding has no fingerprint.
-//
-// **The message is the weak part of the identity, and some scanners put the commit in it.**
-// Gitleaks describes a secret with context that changes between two scans of the same unchanged
-// file, so the finding hashes differently on either side and is reported as new *and* fixed at
-// once. A diff that invents a finding and retires it in the same breath is one a reviewer learns
-// to scroll past, which costs more than the case it was built for.
-//
-// So a content fingerprint, where the finding has one, is tried first. Draugr computes it from the
-// lines around the finding rather than taking a scanner's word for it, so it means the same thing
-// whichever tool reported it.
-//
-// Identity is still tried after it, because matching on either can only find more pairs than
-// matching on one. A fingerprint that differs, which is what happens when the lines around a
-// finding were edited, would otherwise make it new and fixed for the opposite reason.
-func contentKey(r sarif.Result) string {
-	hash := r.PartialFingerprints[sarif.LineHashKey]
-	if hash == "" {
-		return ""
-	}
-	// The tool and the subject stay in the key. A content hash identifies a place in a file, and
-	// two scanners finding different things there are two findings.
-	return strings.Join([]string{
-		"content", r.Tool, r.RuleID, r.Location.URI, hash, r.Component,
-		sarif.RepositoryIdentity(r.Repository),
-	}, "\x00")
-}
-
-// packageKey is a finding about an installed package, keyed by the advisory and the package at its
-// version without the message, or empty for a finding that names no package.
-//
-// Such a finding's message is the vulnerability feed's prose: the advisory's description, the
-// version that fixes it, and whether it has an exploit score yet. The feed rewrites all three
-// without the package changing, and an image finding has no line to fingerprint, so keyed on
-// identity alone the same package in the same image would be reported fixed under the old wording
-// and new under the current one, failing a gate on a change that touched nothing. The package at
-// its version is what the finding is about: upgrading it changes the key, and the old finding is
-// fixed.
-func packageKey(r sarif.Result) string {
-	if r.Package == nil || r.Package.Name == "" {
-		return ""
-	}
-	return strings.Join([]string{
-		"package", r.Tool, r.RuleID, r.Location.URI, r.Package.Name, r.Package.Version, r.Component,
-		sarif.RepositoryIdentity(r.Repository),
-	}, "\x00")
-}
-
-// objectSetKey is a finding that lists the objects failing one check, keyed by the check and where
-// it was read without the message, or empty for a finding that lists none.
-//
-// Such a finding's message is its list of objects, so one pod joining a check's list changes the
-// message of a check that still fails for every object it failed for before. Keyed on identity
-// alone, the check would be reported fixed under its old message and new under its current one,
-// telling a reviewer a change fixed what it did not.
-//
-// The objects themselves decide what the pair is: Compare reports a check that gained one as new,
-// and one that kept or lost some as unchanged.
-func objectSetKey(r sarif.Result) string {
-	if len(r.Objects) == 0 {
-		return ""
-	}
-	return strings.Join([]string{
-		"objects", r.Tool, r.RuleID, r.Location.URI, r.Component,
-		sarif.RepositoryIdentity(r.Repository),
-	}, "\x00")
-}
-
 // gainedObjects reports whether head lists an object base did not, for two findings that both list
 // the objects failing a check.
 func gainedObjects(head, base sarif.Result) bool {
@@ -537,36 +553,6 @@ func anyComponent(key func(sarif.Result) string) func(sarif.Result) string {
 		r.Component = ""
 		return key(r)
 	}
-}
-
-// identity is a stable, line-insensitive key for cross-scan comparison. It deliberately
-// excludes the start line (line numbers drift as code moves, which would otherwise report an
-// unchanged finding as fixed+new) and the severity level (a re-scored finding is still the same
-// underlying issue). For CVE findings (SCA/images) the ruleID is the CVE and the URI is the
-// package/image, so this is stable; for SAST it keys on rule + file + message.
-//
-// It names a kind of finding in a place, not one finding: a file can hold several findings with
-// the same identity, and match pairs them one to one rather than as one.
-func identity(r sarif.Result) string {
-	// Component and repository are included for the opposite reason line and level are not: they do
-	// not drift, they are the subject. The same flaw at the same line in two components is two
-	// findings carrying two classifications, so one can be P1 and the other P4; the same file in two
-	// repositories is two projects to fix. Keyed without them, a diff keeps whichever it saw first
-	// and reports the other as neither new nor fixed. It simply is not there.
-	//
-	// The repository by its identity rather than as written, so a baseline from a scan that spelled
-	// it `…/api.git` and a head that spelled it `…/api` agree about which findings they share.
-	parts := []string{
-		r.Tool, r.RuleID, r.Location.URI, r.Message, r.Component,
-		sarif.RepositoryIdentity(r.Repository),
-	}
-	// An imported file can place one advisory in two packages at one line under one message, and the
-	// package is then what makes them two findings, as it does for the fingerprint. Only there, so
-	// every other finding pairs as it did.
-	if pkg := r.ImportedPackage(); pkg != "" {
-		parts = append(parts, pkg)
-	}
-	return strings.Join(parts, "\x00")
 }
 
 // sortMoves orders moves the way sortResults orders findings, by the head copy.

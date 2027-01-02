@@ -7,8 +7,11 @@ order: 20
 
 # Updating Draugr & tools
 
-Keep Draugr and its scanners current with two verified, opt-in commands. Nothing is ever
-downloaded during a scan.
+Keep Draugr and its scanners current with two verified, opt-in commands. A scan never installs or
+updates a tool. The scanners do fetch their rules and vulnerability data as they run, unless
+`--offline` is set.
+[What Draugr fetches, and when](../guides/air-gapped.md#what-draugr-fetches-and-when) says when each
+fetch happens, and `draugr doctor` prints the hosts.
 
 ## Update Draugr itself
 

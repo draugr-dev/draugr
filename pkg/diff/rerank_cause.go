@@ -91,14 +91,18 @@ func causes(was, now sarif.Result, withClass bool) []Cause {
 }
 
 // capLabel is the mark a recorded cap reason prints under: `kernel headers` for a kernel advisory
-// on a kernel headers package, held at P4, `unimportant to Debian` for a flaw Debian's security
-// tracker rates unimportant, held at P4, and `pinned` for every other, an action the lockfile pins.
+// on a kernel headers package, held at P4, `write access only` for a workflow shell injection whose
+// values only people with write access set, held at P4, `unimportant to Debian` for a flaw Debian's
+// security tracker rates unimportant, held at P4, and `pinned` for every other, an action the
+// lockfile pins.
 func capLabel(reason string) string {
 	switch reason {
 	case scanpolicy.KernelHeadersCap:
 		return "kernel headers"
 	case scanpolicy.DebianUnimportantCap:
 		return "unimportant to Debian"
+	case scanpolicy.WriteAccessCap:
+		return "write access only"
 	}
 	return "pinned"
 }

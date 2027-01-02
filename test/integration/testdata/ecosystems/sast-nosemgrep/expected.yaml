@@ -1,0 +1,25 @@
+# One call that a nosemgrep comment hides, and no other result of its rule. The finding arrives set
+# aside by the comment, and with its rule's rating: impact high and likelihood medium in the audit
+# subcategory, which is medium, where the rule's level alone reads as high.
+#
+# Semgrep's SARIF marks the finding hidden and leaves its rating out, and its JSON holds the rating and
+# lists a hidden result only under --disable-nosem. The golden is what fails if a Semgrep release
+# drops the mark under that option, which would bring back a finding somebody set aside.
+init:
+  controls: [sast, sca, secrets]
+  components:
+    - name: sast-nosemgrep
+      repositories: ["."]
+
+# init names no Semgrep rules, so the scan with its descriptor fetches the default pack, which an
+# offline scan refuses; the sealed fixture rule never runs there.
+initScan:
+  unreported:
+    - draugr-fixture-hidden-popen
+
+findings:
+  - control: sast
+    tool: Semgrep OSS
+    rule: draugr-fixture-hidden-popen
+    location: "app.py:5"
+    suppressed: tool

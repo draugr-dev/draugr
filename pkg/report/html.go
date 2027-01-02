@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/upgrade"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/norn"
 	"github.com/draugr-dev/draugr/pkg/sarif"
@@ -59,8 +60,8 @@ type htmlView struct {
 	// by somebody who never saw the console, and without it a component nothing checked reads as a
 	// clean one.
 	Caveats htmlCaveats
-	// CleanLine is what a run with no findings and no control in error closes on: cleanRunLine.
-	CleanLine string
+	// EmptyLine is what a run that lists no findings closes on: emptyLine.
+	EmptyLine string
 	Findings  []htmlFinding
 	// Provenance is what each scanner said about its own run, the standard applied, how much of it
 	// was decided, what it was scoped to. A shared HTML report is the copy that reaches someone who
@@ -286,7 +287,7 @@ type htmlChip struct {
 }
 
 // htmlDecision is one acceptance: why, where it is written, when it lapses, how many findings it
-// covers and in which bands, and, opened, every field the entry set, git's record of its line and
+// covers and in which bands, and, opened, every field the entry set, git's record of it and
 // the findings themselves. The count alone says how much was set aside and never what was
 // acceptable about it.
 //
@@ -303,7 +304,7 @@ type htmlDecision struct {
 	P1, P2, P3, P4 int
 	// Fields are the entry's own, in the descriptor's order, one per field it set.
 	Fields []htmlField
-	// History is git's record of the line, empty where the report carries none, and Unavailable
+	// History is git's record of the entry, empty where the report carries none, and Unavailable
 	// marks a record that says why git could not name a commit.
 	History     string
 	Unavailable bool
@@ -411,7 +412,10 @@ func fixPhrase(f finding) string {
 	}
 	if f.pkg != nil && f.pkg.Name != "" {
 		if f.pkg.FixedVersion != "" {
-			return "upgrade to " + fixedRelease(f)
+			if r := fixedRelease(f); r != "" {
+				return "upgrade to " + r
+			}
+			return "none listed above " + f.pkg.Version
 		}
 		if f.builtUpstream {
 			return "somebody else publishes it"
@@ -483,9 +487,16 @@ func provenanceFix(rule string) string {
 // A scanner may list one fix per maintained release line, as Trivy's "2.3.2, 2.2.5" does for Flask,
 // and the first it lists is not the lowest. From 2.0.1, 2.2.5 is the smaller upgrade. Where the
 // ecosystem cannot be ordered, the first listed is named. results.sarif keeps the whole list.
+//
+// Empty where every release listed is at or below the one installed: none of them is an upgrade, and
+// fixPhrase says none is listed above it. A newer release may still fix the flaw unlisted, so the
+// phrase says what the scanner listed rather than that nothing fixes it.
 func fixedRelease(f finding) string {
 	if v := upgradeTarget([]finding{f}); v != "" {
 		return v
+	}
+	if upgrade.NoneNewer(f.pkg) {
+		return ""
 	}
 	if fixes := fixesOf(f); len(fixes) > 0 {
 		return fixes[0]
@@ -537,6 +548,9 @@ type htmlFinding struct {
 	// HelpURI documents the rule. Rendered as a link because this is the one format where a
 	// link costs nothing, and a rule id names a finding without explaining it.
 	HelpURI string
+	// Distro is the distribution's own, lower rating beside the score that outranks it, and DistroURL
+	// its page for the CVE, which the text links to. Both empty where there is none.
+	Distro, DistroURL string
 	// AcceptedVia names the authority that set this finding aside: a rule in this project's
 	// descriptor, a supplier's document, or a comment in the source. Only set for a suppressed
 	// finding, and set for every one of them, because a row with a reason and no author reads as a
@@ -567,10 +581,9 @@ type htmlFinding struct {
 	// KernelHeaders names the kernel headers package and the kernel source a scanner matched the
 	// advisory through, as the console gives it under the row. Empty for every other finding.
 	KernelHeaders string
-	// Distro is the distribution's statement about the flaw, "Debian rates it unimportant for
-	// trixie", and DistroURL the tracker's page for the CVE it links to. Both empty where the run read
-	// none.
-	Distro, DistroURL string
+	// WriteAccess names the values a workflow step inserts where only people with write access set
+	// them, as the console gives it under the row. Empty for every other finding.
+	WriteAccess string
 	// Search is the lower-cased haystack the filter box matches against, precomputed so the
 	// page does not rebuild it per keystroke.
 	Search string
@@ -614,7 +627,7 @@ func (htmlReporter) Render(w io.Writer, d Data) error {
 			}
 		}
 		for _, msg := range dedupeMessages(own) {
-			view.Errors = append(view.Errors, htmlError{Control: name, Message: findingSummary(msg)})
+			view.Errors = append(view.Errors, htmlError{Control: name, Message: wholeError(msg)})
 		}
 	}
 	view.SARIFHref, view.SARIFTooBig = buildSARIFDownload(d)
@@ -664,7 +677,7 @@ func (htmlReporter) Render(w io.Writer, d Data) error {
 	view.Components = htmlComponents(d, s)
 	view.Found = d.Found
 	view.Caveats = htmlCaveatBlock(d, view.Components)
-	view.CleanLine, _ = cleanRunLine(d)
+	view.EmptyLine, _ = emptyLine(s, d)
 	view.Unattributed = d.UnattributedFindings
 	prio, sev, ctl, comp := map[string]int{}, map[string]int{}, map[string]int{}, map[string]int{}
 	fixes, tools, moved := map[string]int{}, map[string]int{}, map[string]int{}
@@ -1198,6 +1211,7 @@ func toHTMLFinding(f finding) htmlFinding {
 		Score: scoreStr(f), RuleID: f.ruleID, Control: f.control, Tool: dash(f.scannerName()),
 		Component: dash(f.component),
 		Location:  whereShown(f.location), Message: title, Full: full, HelpURI: f.helpURI,
+		Distro: distroRatingNote(f), DistroURL: distroRatingURL(f),
 		Detail:        f.addedDetail(),
 		Instruction:   findingInstruction(f),
 		Upgrade:       upgradeLabel(f),
@@ -1217,8 +1231,7 @@ func toHTMLFinding(f finding) htmlFinding {
 		Platforms:     platformNote(f.platforms),
 		Shipped:       shippedEvidence(f.shipped),
 		KernelHeaders: kernelHeadersNote(f),
-		Distro:        distroStatement(f),
-		DistroURL:     distroURL(f),
+		WriteAccess:   writeAccessNote(f),
 		ActionKey:     actionKeyFor(f),
 		// What the row shows is what it finds.
 		Search: strings.ToLower(strings.Join(
@@ -1325,8 +1338,19 @@ func toHTMLAction(a action) htmlAction {
 type htmlRepo struct {
 	Name        string
 	Revision    string
-	Uncommitted int
+	Uncommitted string
 	Local       bool
+}
+
+// uncommittedCell is what the repository table says of a checkout's uncommitted files, or "" for none.
+func uncommittedCell(r RepositoryProvenance) string {
+	switch {
+	case r.UncommittedUnread != "":
+		return "not counted"
+	case r.Uncommitted > 0:
+		return strconv.Itoa(r.Uncommitted) + " uncommitted"
+	}
+	return ""
 }
 
 // htmlRepos names each repository by something portable, and says so when there is nothing
@@ -1340,7 +1364,7 @@ type htmlRepo struct {
 func htmlRepos(refs []RepositoryProvenance) []htmlRepo {
 	out := make([]htmlRepo, 0, len(refs))
 	for _, r := range refs {
-		e := htmlRepo{Name: r.URL, Revision: r.Short(), Uncommitted: r.Uncommitted}
+		e := htmlRepo{Name: r.URL, Revision: r.Short(), Uncommitted: uncommittedCell(r)}
 		if e.Revision == "" {
 			e.Revision = "unknown"
 		}
@@ -1376,6 +1400,7 @@ var movementMenu = []struct{ key, label string }{
 	{movePinned, "held at P3, pinned by actions.lock"},
 	{moveKernelHeaders, "held at P4, kernel headers with no kernel code"},
 	{moveDebian, "held at P4, rated unimportant by Debian"},
+	{moveWriteAccess, "held at P4, write access only"},
 	{moveMinimum, "raised to a minimum severity"},
 	{moveUntouched, "ranked from severity alone"},
 }
@@ -2588,7 +2613,7 @@ prints each scanner's full output.</p>
 
 <section id="all">
 <h3 class="sub js-off">All findings</h3>
-{{if .MinPriority}}<p class="note">{{if .Hidden}}{{plural .Hidden "lower-priority finding"}} are not listed, and the counts still describe the whole run{{else}}The counts describe the whole run{{end}}.</p>{{end}}
+{{if .MinPriority}}<p class="note">{{if .Hidden}}{{plural .Hidden "lower-priority finding"}} {{if eq .Hidden 1}}is{{else}}are{{end}} not listed, and the counts still describe the whole run{{else}}The counts describe the whole run{{end}}.</p>{{end}}
 {{if .NonShipping}}<p class="note">{{.NonShipping}}, counted and listed after the rest.</p>{{end}}
 
 {{if .Findings}}
@@ -2599,17 +2624,15 @@ prints each scanner's full output.</p>
   <div class="what">
     {{if .Full}}<details class="more"><summary class="rule">{{template "rule" .}}<span class="hint" aria-hidden="true">more</span></summary><p class="full">{{.Full}}</p></details>
     {{- else}}<div class="rule">{{template "rule" .}}</div>{{end}}
-    <div class="sub">{{if and .Change (ne .Change "unchanged")}}<span class="moved{{if or (eq .Change "new") (eq .Change "unaccepted")}} up{{end}}"><span class="g">{{index $.StateMarks .Change}}</span>{{.Change}}</span>{{end}}{{if .MovedLabel}}<span class="moved {{.MovedDir}}"><span class="g">{{.MovedGlyph}}</span>{{.MovedLabel}}</span>{{end}}{{if .Component}}<span class="lbl">component</span> {{.Component}}<span class="faint"> · </span>{{end}}{{if .Location}}{{.Location}}<span class="faint"> · </span>{{end}}{{if .NonShipping}}{{.NonShipping}}<span class="faint"> · </span>{{end}}{{if .Aside}}{{.Aside}}<span class="faint"> · </span>{{end}}{{if .Platforms}}{{.Platforms}}<span class="faint"> · </span>{{end}}{{if .Shipped}}{{.Shipped}}<span class="faint"> · </span>{{end}}{{if .KernelHeaders}}{{.KernelHeaders}}<span class="faint"> · </span>{{end}}{{if .Distro}}<a href="{{.DistroURL}}" rel="noopener">{{.Distro}}</a><span class="faint"> · </span>{{end}}<span class="lbl">scanner</span> {{.Tool}}<span class="faint"> · </span><span class="lbl">fix</span> {{.Fix}}</div>
+    <div class="sub">{{if and .Change (ne .Change "unchanged")}}<span class="moved{{if or (eq .Change "new") (eq .Change "unaccepted")}} up{{end}}"><span class="g">{{index $.StateMarks .Change}}</span>{{.Change}}</span>{{end}}{{if .MovedLabel}}<span class="moved {{.MovedDir}}"><span class="g">{{.MovedGlyph}}</span>{{.MovedLabel}}</span>{{end}}{{if .Component}}<span class="lbl">component</span> {{.Component}}<span class="faint"> · </span>{{end}}{{if .Location}}{{.Location}}<span class="faint"> · </span>{{end}}{{if .NonShipping}}{{.NonShipping}}<span class="faint"> · </span>{{end}}{{if .Aside}}{{.Aside}}<span class="faint"> · </span>{{end}}{{if .Platforms}}{{.Platforms}}<span class="faint"> · </span>{{end}}{{if .Shipped}}{{.Shipped}}<span class="faint"> · </span>{{end}}{{if .KernelHeaders}}{{.KernelHeaders}}<span class="faint"> · </span>{{end}}{{if .Distro}}{{if .DistroURL}}<a href="{{.DistroURL}}" target="_blank" rel="noopener noreferrer">{{.Distro}}</a>{{else}}{{.Distro}}{{end}}<span class="faint"> · </span>{{end}}{{if .WriteAccess}}{{.WriteAccess}}<span class="faint"> · </span>{{end}}<span class="lbl">scanner</span> {{.Tool}}<span class="faint"> · </span><span class="lbl">fix</span> {{.Fix}}</div>
     {{with .Accepted}}<div class="sub"><span class="lbl">accepted</span> {{.}}</div>{{end}}
   </div>
 </div>{{end}}
 {{template "paging"}}
 </div>
 {{template "nomatch"}}
-{{else if .Errors}}
-<p>No findings. A control marked ERROR checked less than it was asked to.</p>
 {{else}}
-<p>{{.CleanLine}}</p>
+<p>{{.EmptyLine}}</p>
 {{end}}
 
 <p class="dl">
@@ -2804,7 +2827,7 @@ lists the other fields.</p>
 {{range .Scanned}}<tr>
   <td>{{.Name}}{{if .Local}} <span class="ctl-none">local checkout, no remote</span>{{end}}</td>
   <td><code>{{.Revision}}</code></td>
-  <td>{{if .Uncommitted}}{{.Uncommitted}} uncommitted{{else}}&mdash;{{end}}</td>
+  <td>{{if .Uncommitted}}{{.Uncommitted}}{{else}}&mdash;{{end}}</td>
 </tr>{{end}}
 </tbody>
 </table>

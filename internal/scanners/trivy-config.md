@@ -121,12 +121,50 @@ Draugr records the line only when all of these hold:
 - Before the drop, a start as root runs only shell builtins and setup commands that return: file
   utilities such as `chown`, `mkdir` and `cp`, user tools such as `adduser` and `usermod`, and a drop
   command that runs a step as the user. Any other program might stay running as root beside the
-  application, and so does anything sent to the background, sourced with `.`, or called through a
-  shell function.
+  application, and so does anything sent to the background or sourced with `.`.
+- A call to one of the script's own functions is read as the function's body, under the same rules.
+  The function has to be defined once, at the top level of the script and before the call, and not
+  removed with `unset`. A function that calls itself, or that drops to a user its caller passes in,
+  is not read.
 
 A script that cannot be read, a drop on only some of root's paths, or a drop to root leaves the
 finding without the line, ranked with the rest of its band. Draugr does not read supervisord.conf,
 so an image that drops root there still gets the finding as Trivy wrote it.
+
+### Images whose base sets a user
+
+An image takes its user from its base image, so one with no `USER` of its own does not always run as
+root. Google's distroless images set the user `nonroot` in the tags ending in `nonroot`. Where a
+Dockerfile's final stage starts from one and no `USER` follows, the `DS-0002` finding carries the
+base image as `baseUser`, and its sentence names it:
+
+```
+  P1  high      DS-0002
+      Image user should not be 'root'
+      gcr.io/distroless/static:nonroot already sets the user nonroot, so the image does not run as root
+      scanner trivy · fix change the infrastructure
+      Dockerfile:1
+```
+
+The finding keeps its band, still counts toward the gate, and is listed after the other findings of
+its band. To clear it, add `USER nonroot`, or exclude DS-0002 for this Dockerfile with a reason.
+
+Draugr recognizes `gcr.io/distroless/<image>:nonroot` and `:debug-nonroot`, with or without a digest,
+named by the final stage or by an earlier stage it starts from. It reads the name only and does not
+contact the registry. Any other base leaves the finding as Trivy wrote it, as does a tag given by a
+variable or a `USER` after the base.
+
+A base Draugr does not recognize, such as `nginxinc/nginx-unprivileged` or an image your team builds,
+can also set a user, and the finding is reported all the same. To check, find the image the final
+stage starts from, through any earlier stage it names. Pull it and run
+`docker image inspect --format '{{.Config.User}}' <image>`:
+
+- **Nothing, or `root` or `0` before any colon**: the container starts as root. Add a `USER` line
+  naming another user, unless the base's entrypoint needs root and
+  [drops it itself](#images-whose-entrypoint-drops-root).
+- **Any other user**: add a `USER` line that names it, or exclude DS-0002 with
+  [`config.exclude`](../../docs/reference/saga-schema.md#configexclude), giving the Dockerfile in
+  `paths` and the base image and its user in `reason`.
 
 ## Saga options
 
@@ -178,9 +216,12 @@ Two exclusions leave no record: an inline `#trivy:ignore:<id>` comment, which Tr
 every output format, and any exclusion on a Trivy older than 0.53.0.
 
 A pull request that adds or edits `.trivyignore`, `.trivyignore.yaml` or `trivy.yaml` at the root of
-the checkout, or a check file or directory `checks` names, is held to its base until it merges, as
+the checkout, a file `trivy.yaml` names, or a check file or directory `checks` names, is held to its base until it merges, as
 [`draugr diff`](../../docs/reference/cli.md#draugr-diff-basesarif-headsarif) describes.
 [`config.exclude`](../../docs/reference/saga-schema.md#configexclude) keeps the finding and its reason.
+
+[What Draugr passes on from `trivy.yaml`](../../docs/reference/saga-schema.md#settings-a-scanned-repository-may-not-make)
+leaves out `ignore-policy` and `rego`. Name custom checks with `checks` instead.
 
 ## Sentence
 

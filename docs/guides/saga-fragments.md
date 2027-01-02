@@ -40,7 +40,7 @@ Video: [Saga fragments: one descriptor in several files, and what they may not c
 
 Who accepted a finding is whoever approved the change that wrote its exclusion, recorded in that
 change's review where the branch requires one. A scan's `report.json` names each exclusion's file
-and line and the last commit to change that line, whose author wrote the line, and `draugr scan
+and line and the last commit to change what it says, with that commit's author, and `draugr scan
 --evidence` prints it under **Decisions**. The [report
 schema](../reference/report-schema.md#what-each-exclusion-carries) says when that history is
 reliable, and [Full history](../reference/report-schema.md#full-history) how to check out enough
@@ -57,7 +57,7 @@ findings. It cannot change policy.**
 | `config.exclude` | yes, appended |
 | `config.controls.provenance.signers` | yes, appended |
 | `fragments` | yes, resolved relative to itself |
-| `release`, `config.gate`, every other control setting, publishers, reports | **no** |
+| `release`, `config.gate`, `config.vexSources`, every other control setting, publishers, reports | **no** |
 
 That rule is what makes a one-line `fragments:` entry safe to review. Including a file cannot
 lower your gate or switch a control off; the worst it can do is add suppressions, and every one
@@ -206,8 +206,24 @@ fragments:
 change with no commit in your own repository. A tag is fine, the commit it resolved to is recorded,
 so a tag that moves is visible afterwards.
 
-Fragments inside a fetched repository resolve **within it**, so a repository that describes itself
-with relative paths keeps working when somebody else pulls it in.
+A `fragments:` path in a fetched fragment resolves **within the fetched repository**, and one that
+leads outside it is refused.
+
+These resolve **where Draugr runs**, in a fetched fragment too: a relative `repositories` url, an
+import's `file`, a host's `spec.path` and a VEX source's `path`. So `url: services/payments` works
+when Draugr runs at the root of the repository that holds that directory. In a project that pulls the
+fragment in, it scans that project's own `services/payments`, or fails with `repository does not exist`
+where there is none. In a fragment you publish, write the repository's full URL and name the
+directory in `paths`:
+
+```yaml
+components:
+  - name: payments
+    repositories:
+      - url: https://github.com/acme/platform.git
+        revision: v2.4.0
+        paths: ["services/payments"]
+```
 
 The repository is cloned with its full history, so an exclusion in a fetched fragment carries that
 repository's git history in the report, read at the commit the revision resolved to.
@@ -285,7 +301,8 @@ so checking one against the Saga's schema would report every valid fragment as b
 - **A pattern that matches nothing is an error.** Silence from a line somebody wrote on purpose is
   indistinguishable from a typo. If a product has no components on one cloud, do not list the
   pattern.
-- **Paths are relative to the file that names them**, not to your working directory, so
+- **A `fragments:` path is relative to the file that names it**, or to the repository's root where
+  the entry has a `url`. It is never relative to your working directory, so
   `../shared/exclusions.saga-fragment.yaml` from a component's own fragment works.
 - **A file matched by two patterns is loaded once.** Overlapping globs are normal, and loading a
   fragment twice would count its exclusions twice.

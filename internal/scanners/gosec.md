@@ -26,7 +26,7 @@ gosec is given the directory of each package in the module, as `go list ./...` l
 gosec's build tags:
 
 ```
-gosec -fmt sarif -no-fail -track-suppressions -concurrency 2 -out <file> -stdout -verbose json <package directory>…
+gosec -fmt sarif -no-fail -track-suppressions -concurrency 2 -out <file> -stdout -verbose json -log <file> <package directory>…
 ```
 
 That is every package the go command builds as part of the module, including one whose directory
@@ -58,7 +58,8 @@ platform, such as `integration`, is read only when `tags` names it.
 
 gosec writes its SARIF report to a temporary file and the same findings as JSON to its output. The
 JSON names each file by its full path, which Draugr uses to locate each SARIF finding under its
-module.
+module. gosec's log goes to a temporary file, where Draugr reads which packages gosec skipped rules
+for.
 
 Each module's run stands on its own:
 
@@ -80,13 +81,42 @@ Each module's run stands on its own:
 
   Draugr runs that `go list` in the module, with gosec's environment and build tags, before gosec,
   because gosec skips a package it cannot load and exits 0. The findings from the other modules are
-  kept. A problem inside one package, such as an import that does not resolve, does not stop the
-  load, and gosec reports on the rest.
+  kept. A problem inside one package does not stop the load; see
+  [Packages that do not compile](#packages-that-do-not-compile).
 - **A module in a `go.work` workspace** is loaded as the workspace builds it, from a copy of the
   `go.work` outside the read-only checkout, so a repository that commits `go.work` without a
   complete `go.work.sum` is analyzed in full. A module the `go.work` does not list runs with
   `GOWORK=off`. [govulncheck](govulncheck.md) runs with the same environment and describes the
   copy, a vendored workspace, and a `GOWORK` you set yourself.
+
+### Packages that do not compile
+
+gosec's data-flow rules follow a value from where it enters the program to where it is used, which
+takes a package that compiles. gosec skips them for a package with a compile error, and for every
+package that imports it, and exits 0. Code that a build step generates and nobody committed is enough.
+
+Each such package is an `unread-files` caveat on the file with the first error. The count includes
+the packages that import it:
+
+```
+  unread-files · sast · api
+    routes.go  gosec: data-flow rules skipped for 2 packages: line 3: undefined: generatedRoutes
+```
+
+gosec 2.31.0 skips G113, G115, G118 to G124, G407 to G409, G602 and G701 to G710, which include
+injection, path traversal and server-side request forgery. gosec's other rules still report on the
+package.
+
+To clear the caveat, fix the error, or commit the file it names. Running the build step before the
+scan does not help where `.gitignore` names what it writes: a scan reads the commits, and
+`--working-tree` leaves out ignored files. For a `go:embed` pattern that matches nothing, a committed
+placeholder that matches it is enough. gosec names the first errors it meets, so another file can take
+this one's place on the next scan: `git ls-files -oi --exclude-standard` lists every ignored file in
+your checkout. To fail a run that has one, set
+[`config.gate.failOnCaveats: [unread-files]`](../../docs/reference/saga-schema.md#configgate).
+
+A package gosec could not load at all has the reason `gosec: package not read:` and gosec's error. No
+gosec rule ran on it.
 
 A component scoped by `paths` to part of a module shares an analysis of the whole module, and keeps
 only the findings in its own files. [Scoping a
@@ -111,6 +141,39 @@ gosec rates each rule `HIGH`, `MEDIUM` or `LOW`, and a finding's severity is tha
 medium or low. gosec writes SARIF level `error` for `HIGH` and `MEDIUM` rules alike and records the rating as
 a tag on the rule, so Draugr reads the tag rather than the level. A rule without a rating tag keeps
 the level gosec wrote.
+
+### Values that are not credentials
+
+`G101`, *Potential hardcoded credentials*, reports a string given to a name such as `token` or
+`password`, whatever the string is. Where the whole value shows that it is something else, the finding
+is one level lower, medium in place of high, and its evidence line says what the value is:
+
+| The value is | Example | Evidence line |
+|---|---|---|
+| a path of two segments or more | `/settings/security/password` | `value is a path` |
+| an `http` or `https` URL with no user, query or fragment | `https://oauth2.googleapis.com/token` | `value is a URL` |
+| a SQL statement with no quoted text, hex value or comment in it | `SELECT id, token FROM tokens WHERE id = $1` | `value is a SQL statement` |
+
+Every other value keeps gosec's rating:
+
+- One word, such as `invalid_credentials`, or a sentence, because a password or a passphrase can look
+  the same.
+- A path or a URL with a segment, or a part of its host name, that does not read as words. A key can
+  start with a slash, and a webhook's address is itself the secret, in its path or in its host name.
+- A SQL statement with a comment, other than comment lines of letters alone above it, such as the
+  `-- name: GetToken :one` that sqlc writes.
+- A statement that sets several names, or a struct or a map with several such keys, unless every value
+  passes. gosec reports the statement and not which value it meant.
+- A value in the format of a known key, which gosec names in its message.
+
+A word is letters with at most two digits after them. It has at most 16 letters in one case in a row,
+and a run of more than eight has no four consonants together. Some real words fail that, such as
+`subscriptions`, and the finding then keeps its rating. A key of 16 lower-case letters or fewer can
+pass it, and the finding then ranks one level lower.
+
+The finding stays in the report and in the gate's count, and `results.sarif` keeps the level gosec
+wrote beside the rating. An [imported gosec file](sarif-import.md#each-tools-own-rating) keeps gosec's
+rating, because the import has no source to read the value from.
 
 ## What a `#nosec` becomes
 

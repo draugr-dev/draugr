@@ -149,7 +149,7 @@ over, so a reader can check one against the other rather than being asked to tru
 describes a file they cannot see:
 
 ```bash
-jq -r '.descriptor.effective' report.json | sha256sum   # equals descriptor.digest
+jq -j '.descriptor.effective' report.json | sha256sum   # equals descriptor.digest
 ```
 
 It is the **merged** form, so it is not any file in your repository. That is what makes it worth
@@ -230,12 +230,16 @@ field, with a block from a real run. `disabled` is `--no-gate`: the verdict stan
 exits 0 anyway, so anything reading the exit code was told the opposite of what this document
 says.
 
-Between `gate.threshold`, `controls[].threshold` and `controls[].highest`, a consumer can name
-which control crossed which band without reading the descriptor:
+A consumer can name which control failed, and against what, without reading the descriptor. On a
+run that gates on priority, the default, compare `controls[].highestPriority` with the control's
+entry in `gate.perControl`, or with `gate.failOnPriority` where it has none. On one that gates on
+severity, compare `controls[].highest` with `controls[].threshold`:
 
 ```bash
 # What failed, and against what
-jq -r '.controls[] | select(.verdict=="fail") | "\(.name): \(.highest) against \(.threshold)"' report.json
+jq -r '.gate as $gate | .controls[] | select(.verdict=="fail")
+  | if $gate.failOnPriority then "\(.name): \(.highestPriority) against \($gate.perControl[.name] // $gate.failOnPriority)"
+    else "\(.name): \(.highest) against \(.threshold)" end' report.json
 ```
 
 The block is absent on a document written before this existed, and on one written without a gate at
@@ -608,7 +612,7 @@ config:
     - kind: github-issue                  # license findings, for legal review
       select: { controls: [licenses] }
       label: draugr-licenses
-    - kind: github-issue                  # everything else, one issue per component
+    - kind: github-issue                  # every component and control, the two above included
       split: component
       minPriority: P2
 ```
@@ -748,7 +752,7 @@ not. The message names which of the two things happened, because they are the sa
 checks list and only one is about the code under review:
 
 ```console
-draugr: the gate passed, but publishing failed: post PR comment failed: 503 Service Unavailable
+draugr: the gate passed, but publishing failed: publisher "github-pr-comment": post PR comment failed: 503 Service Unavailable
 ```
 
 ## GitLab's own report formats
@@ -804,6 +808,10 @@ Code Quality carries the **priority**, because it has no policy engine behind it
 reviewer reads in order, and the useful order is the one that accounts for what the component is
 exposed to. The flaw's severity, the same one, leads the description, so nothing is lost.
 
+A merge request compares its findings with the target branch's by `fingerprint`. It stays the same
+when a finding moves to another line or its severity changes. It follows the package and its version
+for a dependency, and the text around the line for a finding in code.
+
 | Priority | Code Quality severity |
 |---|---|
 | P1 | `blocker` |
@@ -817,13 +825,9 @@ exposed to. The flaw's severity, the same one, leads the description, so nothing
 open and wait to be dismissed, asking again for a decision your Saga records with its reason and its
 author. They stay in Draugr's own report, marked.
 
-**`container_scanning`.** GitLab requires an image and an operating system on every container
-finding, which Draugr's image findings do not yet carry as fields, and filling a required field with
-a guess is worse than a report that does not exist. Those reach the merge request through
-`gitlab-codequality` in the meantime.
-
-`dependency_scanning` was in the same position and no longer is: a dependency finding carries its
-package, version and purl as fields, so the schema's requirement is met with facts.
+**Image findings with no operating system.** `gitlab-container-scanning` leaves out a finding whose
+scanner named no operating system, as on an image built from scratch, because GitLab requires one.
+Those findings reach the merge request through `gitlab-codequality`.
 
 ## Compact output, for tools and agents
 
@@ -851,6 +855,21 @@ On the console, `--view compact` is the same idea in the same word: one line per
 explanation on the row rather than under it. `markdown`, `html` and `junit` ignore it, because a
 row that has to carry its own explanation is a table cell with a paragraph in it.
 
+## A console that names no finding
+
+`--view verdict` prints the verdict, the count in each band, each control's result and where the
+reports went, and nothing that names a finding: no rule, file, package or message. A public
+repository's CI log can be read by anybody signed in, and a list of what a scan found, before
+anybody has fixed it, is a list of what is open to attack. The findings are still in the files:
+
+```bash
+draugr scan draugr.saga.yaml --view verdict -o .draugr/out
+```
+
+`report.json`, `results.sarif`, `--format json`, `--format sarif` and what every publisher delivers
+are the findings view's, so code scanning still receives each finding. Only the console changes.
+[`draugr scan --view`](../reference/cli.md#draugr-scan-sagayaml--dir) lists what each block holds.
+
 Every property a finding and a run carry, for anything reading the SARIF or `report.json`
 programmatically, is in the [report schema](../reference/report-schema.md).
 
@@ -872,6 +891,8 @@ finding, offered as ordinary download links:
   comma-separated because finding messages contain commas constantly: CSV would need quoting that
   spreadsheet importers handle inconsistently, and several locales expect `;` as the delimiter.
   Nothing in a finding contains a tab, so TSV needs no escaping and opens on a double-click.
+  `Severity` is the severity the report shows, `Scanner severity` is the scanner's own rating, and
+  `Movement` holds the finding's [marks](../concepts/reducing-the-noise.md#marks), such as `↑ KEV`.
 
 The TSV covers **every** finding including suppressed ones, each marked with the reason it was set
 aside. The download is the record, and you can filter in the spreadsheet.
@@ -938,6 +959,7 @@ is kept for the next report opened in the same browser.
 | `held at P3, pinned by actions.lock` | a GitHub Actions reference the repository's `actions.lock` pins to a commit |
 | `held at P4, kernel headers with no kernel code` | a kernel advisory matched to a kernel headers package in an image, such as `linux-libc-dev` |
 | `held at P4, rated unimportant by Debian` | a CVE Debian's security tracker rates unimportant for the image's Debian release, at the version installed |
+| `held at P4, write access only` | a workflow shell injection whose step inserts only values people with write access set |
 | `raised to a minimum severity` | a leaked credential, held at high whatever its scanner rated it |
 | `ranked from severity alone` | none of the others |
 
@@ -960,7 +982,7 @@ this was acceptable, and when" is the question the report exists to answer.
 a finding aside, titled by its reason, with the file and line it is written at, when it lapses, how many findings it
 covers and in which bands. An entry past its `expires` date is listed as `lapsed` and covers no
 findings, because they are open again. Opening a row lists every field the entry sets, in the
-descriptor's order, then **Last changed**, which is git's record of the entry's line, and the
+descriptor's order, then **Last changed**, which is git's record of the entry, and the
 findings the entry covers. *Findings* lists each suppressed finding with where its suppression is
 recorded and its reason.
 

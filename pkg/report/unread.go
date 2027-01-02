@@ -27,6 +27,8 @@ type unreadFile struct {
 	// path and kind are the file's path in its repository and the scanner's name for its format, and
 	// repository is the repository, which label only names where the component scans several.
 	path, kind, repository string
+	// noCode says the file holds no code (sarif.ExtentNoCode).
+	noCode bool
 }
 
 // unreadByComponent folds per-control coverage into one entry per component.
@@ -62,7 +64,7 @@ func unreadByComponent(inputs []engine.InputCoverage, targets []engine.TargetOut
 				j = len(out[i].files)
 				files[c.Component][k] = j
 				out[i].files = append(out[i].files, unreadFile{label: u.Repository + "\x00" + u.Path, reason: u.Reason,
-					path: u.Path, kind: u.Kind, repository: u.Repository})
+					path: u.Path, kind: u.Kind, repository: u.Repository, noCode: u.Extent == sarif.ExtentNoCode})
 			}
 			out[i].files[j].controls = append(out[i].files[j].controls, c.Control)
 		}
@@ -247,17 +249,26 @@ func ownOutputRows(inputs []engine.InputCoverage, targets []engine.TargetOutcome
 }
 
 // unreadNote is what a control's row says about the files its scans did not read in full, across
-// every component, as `11 files unread`, and empty where there are none. The caveats name them.
+// every component, as `11 files unread · 2 files not fully traced`, and empty where there are none. The
+// caveats name them.
 func unreadNote(inputs []engine.InputCoverage, control string) string {
-	files, systems := 0, 0
+	return unreadCounted(slices.DeleteFunc(slices.Clone(inputs),
+		func(c engine.InputCoverage) bool { return c.Control != control }))
+}
+
+// unreadCounted counts what the scans behind inputs did not read in full. A file with no code in it is
+// left out, because nothing can be missing from it, and stays among the caveats.
+func unreadCounted(inputs []engine.InputCoverage) string {
+	files, traced, systems := 0, 0, 0
 	for _, c := range inputs {
-		if c.Control != control {
-			continue
-		}
 		for _, u := range c.Unread {
-			if u.Kind == sarif.InputOperatingSystem {
+			switch {
+			case u.Extent == sarif.ExtentNoCode:
+			case u.Extent == sarif.ExtentNotTraced:
+				traced++
+			case u.Kind == sarif.InputOperatingSystem:
 				systems++
-			} else {
+			default:
 				files++
 			}
 		}
@@ -265,6 +276,9 @@ func unreadNote(inputs []engine.InputCoverage, control string) string {
 	var parts []string
 	if files > 0 {
 		parts = append(parts, english.Count(files, "file")+" unread")
+	}
+	if traced > 0 {
+		parts = append(parts, english.Count(traced, "file")+" not fully traced")
 	}
 	if systems > 0 {
 		parts = append(parts, english.Count(systems, "operating system")+" not checked")

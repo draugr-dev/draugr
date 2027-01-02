@@ -640,9 +640,9 @@ func TestAnActionsListingWithNoWorkSaysSo(t *testing.T) {
 	}
 }
 
-// The three names the flag accepts are the three the help text offers.
+// The names the flag accepts are the ones the help text offers.
 func TestViewsAreTheOnesTheFlagNames(t *testing.T) {
-	want := []View{ViewActions, ViewCompact, ViewFindings}
+	want := []View{ViewActions, ViewCompact, ViewFindings, View("verdict")}
 	got := Views()
 	if len(got) != len(want) {
 		t.Fatalf("Views() = %v, want one entry per view", got)

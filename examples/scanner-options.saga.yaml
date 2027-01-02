@@ -160,6 +160,10 @@ config:
       semgrep:
         config: p/owasp-top-ten                      # a registry ruleset, or a path or URL to a
                                                      # rules file. p/default when omitted
+        writeAccessInputs: report                    # lower (default) | report: whether a GitHub
+                                                     # Actions shell injection whose step inserts
+                                                     # only values people with write access set,
+                                                     # such as a dispatch input, is ranked P4
       gosec:
         enabled: true
         tags: [integration]                          # Go build tags to compile with. Code behind a

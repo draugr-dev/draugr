@@ -276,6 +276,8 @@ type sarifProperties struct {
 	// PrivilegeDrop is Result.PrivilegeDrop. It survives the file because the order a report lists
 	// findings in reads it, and because it is the scanner's evidence a reader checks the order against.
 	PrivilegeDrop *PrivilegeDrop `json:"privilegeDrop,omitempty"`
+	// BaseUser is Result.BaseUser, and survives the file for the reason PrivilegeDrop does.
+	BaseUser *BaseUser `json:"baseUser,omitempty"`
 	// Image and OperatingSystem describe the container a finding was found in. They survive the file
 	// for the reason Repository does. A report is written and read back by `draugr diff` and by every
 	// platform format, and a fact that exists only in memory is one all of them have to do without.
@@ -374,6 +376,9 @@ type sarifProperties struct {
 	// and a key as plain as "rating" is one a tool may well use for something else. A string where
 	// this expects an object would fail the whole file.
 	Rating *Rating `json:"draugr/rating,omitempty"`
+	// DistroRating is Result.DistroRating. It survives the file so that a reader of the SARIF alone
+	// sees what the scan showed.
+	DistroRating *DistroRating `json:"distroRating,omitempty"`
 	// PriorityFloor is why a band did not fall as far as the component's classification alone would
 	// have taken it, the control that said this finding is not bounded by where it sits.
 	//
@@ -394,6 +399,11 @@ type sarifProperties struct {
 	// finding's band and its package, and a reader of the file should see whose word they are.
 	// Namespaced, as Rating is, because this bag is also read from other tools' files.
 	Converter *Converter `json:"draugr/converter,omitempty"`
+	// WriteAccess is Result.WriteAccess: the values that held a shell-injection finding at P4, or why
+	// it kept its band. It survives the file for the reason Reachability does, since it is the
+	// evidence for a band it moved. Namespaced, as Rating is, because this bag is also read from other
+	// tools' files.
+	WriteAccess *WriteAccess `json:"draugr/writeAccess,omitempty"`
 	// Tags are rule-level labels. Draugr tags each rule with "scanner:<name>" so consumers
 	// (e.g. GitHub code scanning) surface which underlying scanner produced a finding.
 	Tags []string `json:"tags,omitempty"`
@@ -457,6 +467,8 @@ type sarifSuppressionProperties struct {
 	// from, so a consumer can quote the one to its supplier and tell revisions of the other apart.
 	StatementID string `json:"statementId,omitempty"`
 	Digest      string `json:"digest,omitempty"`
+	// EveryVersion is an imported claim about every version of the package.
+	EveryVersion bool `json:"everyVersion,omitempty"`
 	// Line is the line in Source the exclusion starts at.
 	Line int `json:"line,omitempty"`
 	// VEXStatus and VEXJustification are what the exclusion declared the suppression means as a claim
@@ -593,12 +605,12 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 		if s := res.Suppression; s != nil {
 			sup := sarifSuppression{Kind: s.Kind, Justification: s.Justification}
 			if s.Expires != "" || s.Origin != "" || s.Author != "" || s.Asserted != "" || s.Source != "" ||
-				s.StatementID != "" || s.Digest != "" || s.Line != 0 ||
+				s.StatementID != "" || s.Digest != "" || s.EveryVersion || s.Line != 0 ||
 				s.VEXStatus != "" || s.VEXJustification != "" || s.Service != "" {
 				sup.Properties = &sarifSuppressionProperties{
 					Expires: s.Expires,
 					Origin:  s.Origin, Author: s.Author, Asserted: s.Asserted, Source: s.Source,
-					StatementID: s.StatementID, Digest: s.Digest, Line: s.Line,
+					StatementID: s.StatementID, Digest: s.Digest, EveryVersion: s.EveryVersion, Line: s.Line,
 					VEXStatus: s.VEXStatus, VEXJustification: s.VEXJustification, Service: s.Service,
 				}
 			}
@@ -621,11 +633,11 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 		// Image and OperatingSystem are in the condition because they are the whole content of a
 		// container-scanning finding: writing the block only for a tool, a score or a priority
 		// would drop them for any finding carrying nothing else.
-		if tool != "" || res.Detail != "" || res.Control != "" || res.Escalation != nil || res.Exploited != nil || res.DistroStatement != nil || res.CVELookup != nil || res.Rating != nil || res.PriorityFloor != "" || res.PriorityCap != "" || res.SeverityFloor != "" || res.HasScore ||
+		if tool != "" || res.Detail != "" || res.Control != "" || res.Escalation != nil || res.Exploited != nil || res.CVELookup != nil || res.Rating != nil || res.DistroRating != nil || res.DistroStatement != nil || res.PriorityFloor != "" || res.PriorityCap != "" || res.SeverityFloor != "" || res.HasScore ||
 			res.Priority != "" || res.Image != "" || res.Correlation != nil ||
 			res.OperatingSystem != "" || res.Layer != nil || res.OSEndOfLife ||
 			res.ProviderOperated || res.BuiltUpstream || res.Historical || res.NonShipping != "" || res.Aside != "" || res.Scanner != "" || len(res.Platforms) > 0 || res.DetectSecretsBaseline || res.Undecided || len(res.Labels) > 0 || len(res.Objects) > 0 ||
-			res.Module != nil || res.PrivilegeDrop != nil || len(res.CWE) > 0 || res.Converter != nil {
+			res.Module != nil || res.PrivilegeDrop != nil || res.BaseUser != nil || len(res.CWE) > 0 || res.Converter != nil || res.WriteAccess != nil {
 			sr.Properties = &sarifProperties{
 				Tool: tool, Control: res.Control, Priority: res.Priority, Component: res.Component, Detail: res.Detail,
 				Title:    title,
@@ -638,6 +650,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 				DistroStatement:   res.DistroStatement,
 				CVELookup:         res.CVELookup,
 				Rating:            res.Rating,
+				DistroRating:      res.DistroRating,
 				PriorityFloor:     res.PriorityFloor,
 				PriorityCap:       res.PriorityCap,
 				SeverityFloor:     res.SeverityFloor,
@@ -646,6 +659,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 				Reachability:          res.Reachability,
 				Shipped:               res.Shipped,
 				PrivilegeDrop:         res.PrivilegeDrop,
+				BaseUser:              res.BaseUser,
 				Correlation:           res.Correlation,
 				OSEndOfLife:           res.OSEndOfLife,
 				ProviderOperated:      res.ProviderOperated,
@@ -660,6 +674,7 @@ func (r Report) MarshalSARIFWith(opts MarshalOptions) ([]byte, error) {
 				Objects:               res.Objects,
 				CWE:                   res.CWE,
 				Converter:             res.Converter,
+				WriteAccess:           res.WriteAccess,
 			}
 			if res.HasScore {
 				sr.Properties.SecuritySeverity = strconv.FormatFloat(res.Score, 'f', -1, 64)
@@ -830,7 +845,7 @@ func readSuppression(sups []sarifSuppression) *Suppression {
 	if p := first.Properties; p != nil {
 		sup.Expires = p.Expires
 		sup.Author, sup.Asserted, sup.Source, sup.Line = p.Author, p.Asserted, p.Source, p.Line
-		sup.StatementID, sup.Digest = p.StatementID, p.Digest
+		sup.StatementID, sup.Digest, sup.EveryVersion = p.StatementID, p.Digest, p.EveryVersion
 		sup.VEXStatus, sup.VEXJustification, sup.Service = p.VEXStatus, p.VEXJustification, p.Service
 		if p.Origin != "" {
 			// Draugr's own, read back as what it was written as.
@@ -933,6 +948,7 @@ func (r *Report) readRun(i int, run sarifRun) runReader {
 	// What could not run is the other half of what was read: a control absent from the results may
 	// have found nothing or never started, and only this says which.
 	r.ScanErrors = scanErrorsOf(run.Invocations, r.ScanErrors)
+	r.UnreadBy = unreadByOf(run.Invocations, r.UnreadBy)
 	// SARIF lets a result omit its level and inherit it from the rule's
 	// defaultConfiguration. Some tools (e.g. Semgrep) rely on this. Index the rules so
 	// we can resolve a result's severity from its ruleId.
@@ -1055,6 +1071,7 @@ func (rr runReader) result(sr sarifResult) Result {
 		res.Package = sr.Properties.Package
 		res.Module = sr.Properties.Module
 		res.PrivilegeDrop = sr.Properties.PrivilegeDrop
+		res.BaseUser = sr.Properties.BaseUser
 		res.Reachability = sr.Properties.Reachability
 		res.Shipped = sr.Properties.Shipped
 		res.Correlation = sr.Properties.Correlation
@@ -1063,11 +1080,13 @@ func (rr runReader) result(sr sarifResult) Result {
 		res.DistroStatement = sr.Properties.DistroStatement
 		res.CVELookup = sr.Properties.CVELookup
 		res.Rating = sr.Properties.Rating
+		res.DistroRating = sr.Properties.DistroRating
 		res.PriorityFloor = sr.Properties.PriorityFloor
 		res.PriorityCap = sr.Properties.PriorityCap
 		res.SeverityFloor = sr.Properties.SeverityFloor
 		res.CWE = sr.Properties.CWE
 		res.Converter = sr.Properties.Converter
+		res.WriteAccess = sr.Properties.WriteAccess
 	}
 	res.Suppression = readSuppression(sr.Suppressions)
 	return res

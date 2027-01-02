@@ -65,6 +65,21 @@
   "dependencyFiles": [
     {
       "component": "go-uncached-module",
+      "control": "sast",
+      "read": 0,
+      "scanners": [
+        "gosec"
+      ],
+      "unread": [
+        {
+          "path": "main.go",
+          "reason": "gosec: data-flow rules skipped for 1 package: line 9: could not import golang.org/x/text/language (invalid package name: \"\")",
+          "repository": "./go-uncached-module"
+        }
+      ]
+    },
+    {
+      "component": "go-uncached-module",
       "control": "sca",
       "read": 1,
       "scanners": [

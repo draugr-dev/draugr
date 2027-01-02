@@ -71,6 +71,44 @@ doctor saga.yaml --fail-on-uncovered` makes that a failing step instead of a not
 
 To scan an image before pushing it, see [Scanning an image before it is pushed](../../internal/controllers/images.md#scanning-an-image-before-it-is-pushed).
 
+## Without a descriptor
+
+A repository with no descriptor can run the action before it has one. With no `saga` input, the
+action scans the working directory, and with no descriptor in it, the scan builds one from the files
+it finds, the one `draugr init` would write (a zero-config scan). The log says so (`No *.saga.yaml
+here, scanning <dir>.`). `tools: true` provisions the scanners that scan runs. The findings, their
+priorities and their order are the ones `draugr scan .` gives on the same commit with the same
+release.
+
+```yaml
+name: Security
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+  pull-requests: write          # the pull-request comment
+jobs:
+  draugr:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0          # the comparison needs the base commit
+      - uses: draugr-dev/draugr@v0
+        with:
+          tools: true             # provision the scanners the zero-config scan runs
+          fail-on-new: P1         # fail a pull request on a new P1 finding
+```
+
+This is [`examples/github-actions-zero-config.yml`](../../examples/github-actions-zero-config.yml).
+On a pull request, the base and the head are each scanned zero-config from their own tree. The
+descriptor `draugr init` writes sets no `config.gate.failOnNew`, so the workflow sets `fail-on-new`;
+without it the comparison fails on nothing. A push fails on a P1 finding by default (`fail-on`). Run
+`draugr init` and commit its descriptor to choose the controls, declare exposure and criticality,
+and set the gate.
+
 ## Modes
 
 | `mode` | On | What it does | Needs |
@@ -134,7 +172,7 @@ scanning](code-scanning.md) for each mode in depth.
 
 | Input | Default | Description |
 |---|---|---|
-| `saga` |, (required) | Path to the Saga descriptor to scan. |
+| `saga` | | Path to the Saga descriptor to scan, or a directory. Empty scans the working directory. With no descriptor in it, the scan builds one from the files it finds (the one `draugr init` would write), as `draugr scan <dir>` does: see [without a descriptor](#without-a-descriptor). |
 | `mode` | `auto` | `auto` (diff on PRs, scan otherwise), `scan`, or `diff`. |
 | `version` | `latest` | Draugr release to use (with or without a leading `v`). Pin for reproducibility. |
 | `fail-on` | `P1` | (scan) What fails the gate: a priority band (`P1`–`P4`), which folds in what the descriptor declares about the component, or a severity (`critical`, `high`, `medium`, `low`). |
@@ -143,13 +181,14 @@ scanning](code-scanning.md) for each mode in depth.
 | `fail-on-new-priority` | | Deprecated: write the band in `fail-on-new`, which takes either vocabulary. |
 | `trust-descriptor-change` | | (diff) The digest a failing diff printed for the pull request's descriptor, which then decides the gate in place of the base's. For a pull request that changes its descriptor on purpose; remove it once merged. See [when a pull request changes its own descriptor](pr-diff.md#when-a-pull-request-changes-its-own-descriptor). |
 | `diff-view` | `findings` | (diff) What the pull-request comment says. `findings` is a row per finding; `actions` groups them into the things somebody would do, so six advisories in one library are one upgrade. |
+| `log` | `auto` | What the run's log shows. `auto` prints the verdict and the count in each band on a public repository, and the findings too on a private one; `verdict` and `findings` choose one for any repository. In diff mode it sets the pull-request comment and the job summary too. See [what a public repository's log shows](#what-a-public-repositorys-log-shows). |
 | `min-priority` |, | List findings at or above this band in the console output. |
 | `cache-dir` |, | Enable content-hash caching in this directory (relative to `working-directory`). |
 | `output` | `draugr-out` | Directory for `report.json`, `results.sarif` and any SBOMs (relative to `working-directory`). Written in both scan and diff mode. |
 | `working-directory` | `.` | Directory to run Draugr in. |
 | `args` |, | Extra raw arguments appended to `draugr scan` (escape hatch). |
 | `verify` | `true` | Cosign-verify the release signature (the checksum is always verified). A failed cosign installation is tried once more before the job fails. |
-| `tools` | `false` | Provision the external scanners with `draugr tools install --saga`, which fetches the ones this descriptor's controls will run and leaves the rest. Set `true` when the runner doesn't already have them. |
+| `tools` | `false` | Provision the external scanners with `draugr tools install --saga`, which fetches the ones this descriptor's controls will run and leaves the rest. With no descriptor, it fetches the ones a zero-config scan runs. Set `true` when the runner doesn't already have them. |
 | `feeds` | `false` | Fetch the exploitability datasets (KEV, EPSS) into the runner's cache before scanning. Set `true` when the Saga's `config.exploitability` reads them with `cache`. |
 
 ### Ranking by real-world exploitability
@@ -213,6 +252,35 @@ Outputs: **`sarif`** (path to the SARIF to upload: the new-findings one in diff 
 `code-scanning.sarif`, the complete scan in the form code scanning accepts) and
 **`report`** (path to `report.json`, always complete). Both point inside `output` and are written
 on pull requests too, so an `if: always()` upload step finds them whichever mode the action ran in.
+
+### What a public repository's log shows
+
+GitHub's [workflow run logs](https://docs.github.com/en/actions/monitoring-and-troubleshooting-workflows/using-workflow-run-logs)
+page says "You must be logged in to a GitHub account to view workflow run information, including for
+public repositories", so on a public repository anyone signed in can read the log. By default
+(`log: auto`) the action prints the findings there only when the repository is private. On a public
+one it prints the gate's verdict, the count of findings in each priority band and where the results
+went, and a notice saying so. A pass that left files unread says so in the log and in the comment,
+without naming them.
+
+| Destination | Who can read it on a public repository | With `log: auto` |
+|---|---|---|
+| The run's log | Anyone signed in to GitHub | The verdict and the counts |
+| The job summary, on a pull request from a fork | Anyone who can read the log | The verdict and the counts |
+| The pull-request comment, in diff mode | Anyone who can read the pull request | The gate and the count of new and fixed findings |
+| Code scanning's alerts | People with write permission: "You need write permission to view a summary of all the alerts for a repository" ([assessing alerts](https://docs.github.com/en/code-security/code-scanning/managing-code-scanning-alerts/assessing-code-scanning-alerts-for-your-repository)) | Every finding uploaded |
+| Code scanning's annotations on a pull request | Anyone who can read the pull request, which on a public repository is everyone: "Anyone with read permission for a repository can see code scanning annotations on pull requests" (the same page) | Only the findings the pull request adds, with `code-scanning: new`, in a diff that is already public; a contributor from a fork, who cannot list the alerts, sees there what to fix |
+| `report.json` and the SARIF files in `output` | Whoever the workflow hands them to | Every finding |
+
+The action reads the repository's visibility from the event, and from GitHub's API on an event
+whose payload has no repository, such as a schedule. Where neither answers, it shows the verdict,
+as on a public repository.
+
+Set `log: findings` to print the findings on any repository, which is the log a private repository
+gets by default, or `log: verdict` to keep them out of a private repository's log as well. A Draugr
+release from before the verdict view prints findings in every view. With `log: verdict` and such a
+release pinned in `version`, the action leaves the scan's output out of the log and posts no
+pull-request comment, and says so in the step.
 
 ## Server
 

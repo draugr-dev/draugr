@@ -30,7 +30,7 @@ const trivyConfigExclusionsArg = "--show-suppressed"
 // writes JSON, which is converted to SARIF with the exclusions added; any other command's output is
 // returned as Trivy wrote it. Converted SARIF also gives a check of a Dockerfile as a whole the
 // region of the whole file (see withWholeFileRegions). Either way a DS-0002 finding whose entrypoint script drops root carries
-// that line (see withEntrypointDrops), and the Terraform modules Trivy's log says it could not load or did not
+// that line (see withRootUserEvidence), and the Terraform modules Trivy's log says it could not load or did not
 // evaluate, and the Helm charts it could not render, are returned beside it (see
 // trivyUnloadedModules, trivyUnevaluatedModules and trivySkippedCharts).
 func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (stdout, stderr []byte, err error)) func(context.Context, string, []string) ([]byte, []sarif.Input, error) {
@@ -42,7 +42,7 @@ func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (st
 		unread := mergeUnread(slices.Concat(trivyUnloadedModules(stderr, dir), trivyUnevaluatedModules(stderr, dir),
 			trivySkippedCharts(stderr, dir)))
 		if !slices.Contains(argv, trivyConfigExclusionsArg) {
-			out, err = withEntrypointDrops(out, dir)
+			out, err = withRootUserEvidence(out, dir)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -53,13 +53,17 @@ func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (st
 			return nil, nil, err
 		}
 		inputs := slices.Concat(unread, trivyConfigRead(checked, unread))
+		convertible, paths, err := trivyPathsConvertKeeps(report)
+		if err != nil {
+			return nil, nil, err
+		}
 		f, err := os.CreateTemp("", "draugr-trivy-config-*.json")
 		if err != nil {
 			return nil, nil, err
 		}
 		path := f.Name()
 		defer func() { _ = os.Remove(path) }()
-		if _, err := f.Write(report); err != nil {
+		if _, err := f.Write(convertible); err != nil {
 			_ = f.Close()
 			return nil, nil, err
 		}
@@ -69,6 +73,9 @@ func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (st
 		sarifOut, _, err := run(ctx, dir, []string{"trivy", "convert", "--quiet", "--format", "sarif", path})
 		if err != nil {
 			return nil, nil, fmt.Errorf("convert its JSON report to SARIF: %w", err)
+		}
+		if sarifOut, err = withTrivyPaths(sarifOut, paths); err != nil {
+			return nil, nil, err
 		}
 		calls, err := trivyDownloadedModuleCalls(report, dir)
 		if err != nil {
@@ -84,7 +91,7 @@ func trivyConfigRun(run func(ctx context.Context, dir string, argv []string) (st
 		if out, err = withWholeFileRegions(out, excluded, dir); err != nil {
 			return nil, nil, err
 		}
-		if out, err = withEntrypointDrops(out, dir); err != nil {
+		if out, err = withRootUserEvidence(out, dir); err != nil {
 			return nil, nil, err
 		}
 		return out, inputs, nil

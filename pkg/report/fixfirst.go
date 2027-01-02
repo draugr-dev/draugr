@@ -74,12 +74,16 @@ func writeBlockHead(w io.Writer, col tui.Painter, f finding, width int) {
 
 	rule := col.Link(f.helpURI, f.ruleID)
 	// A row standing for several findings says how many beside the rule they share, and in how many
-	// files where that is more than one: the location below is the one foldFindings chose to show.
+	// files, or images for a signer, where that is more than one: the location below is the one foldFindings chose to show.
 	count := ""
 	if f.repeats > 0 {
 		count = english.Count(f.repeats+1, "finding")
 		if f.repeatFiles > 1 {
-			count += " in " + english.Count(f.repeatFiles, "file")
+			place := "file"
+			if isProvenance(f) {
+				place = "image"
+			}
+			count += " in " + english.Count(f.repeatFiles, place)
 		}
 	}
 	if who, expected, ok := unexpectedSigner(f); ok {
@@ -111,16 +115,20 @@ func writeBlockHead(w io.Writer, col tui.Painter, f finding, width int) {
 	room := max(width-blockIndent, minTitleWidth)
 	// A sentence about the resource that is also the message, Prowler's, is printed whole up to the
 	// width, rather than condensed the way a rule's description is.
-	switch {
+	switch who, uncovered := uncoveredSigner(f); {
+	case uncovered:
+		_, _ = fmt.Fprintln(w, "      "+signingIdentity(col, who, room))
 	case f.detail != "" && f.detail == f.message:
 		_, _ = fmt.Fprintln(w, "      "+elide(f.detail, room))
+	case anotherIssuer(f):
+		_, _ = fmt.Fprintln(w, "      "+elide(f.message, room))
 	case findingTitle(f) != "":
 		_, _ = fmt.Fprintln(w, "      "+elide(findingTitle(f), min(room, messageWidth)))
 	}
 	// Cut from the front, where Trivy names the object the location already shows, except the
-	// sentence naming the line where an image's entrypoint drops root, which opens with that line.
+	// sentence on an image that does not run as root after all, which opens with the evidence.
 	switch d := f.addedDetail(); {
-	case d != "" && f.privilegeDrop != nil:
+	case d != "" && f.notRoot():
 		_, _ = fmt.Fprintln(w, "      "+elide(d, room))
 	case d != "":
 		_, _ = fmt.Fprintln(w, "      "+elideFront(d, room))
@@ -324,6 +332,25 @@ func unexpectedSigner(f finding) (who, expected string, ok bool) {
 		return "", "", false
 	}
 	return rest[:i], strings.TrimSuffix(rest[i+len(", not "):], "."), true
+}
+
+// uncoveredSigner reads the identity that signed an image out of a provenance-not-covered finding's
+// message, as the cosign scanner writes it. The fix is to declare a signer with that identity, so the
+// row gives it under a signer's keys. False for an unsigned image, whose message names none.
+func uncoveredSigner(f finding) (who string, ok bool) {
+	if f.ruleID != "provenance-not-covered" {
+		return "", false
+	}
+	rest, ok := strings.CutPrefix(f.message, "No signer covers this image, which is signed by ")
+	return strings.TrimSuffix(rest, "."), ok
+}
+
+// anotherIssuer reports a provenance-unexpected-identity finding whose signature carries the declared
+// identity from another issuer, as the cosign scanner writes it. The two issuers are what the reader
+// compares and the expected one comes last, so the sentence takes the row's whole width.
+func anotherIssuer(f finding) bool {
+	return f.ruleID == "provenance-unexpected-identity" && strings.HasPrefix(f.message, "Signer ") &&
+		strings.Contains(f.message, ", wrong issuer: ")
 }
 
 // signingIdentity is a signing identity in width columns, under the keys a descriptor's GitHub signer

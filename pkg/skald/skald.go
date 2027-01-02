@@ -266,6 +266,10 @@ type priorityCounts struct {
 	P2 int `json:"p2"`
 	P3 int `json:"p3"`
 	P4 int `json:"p4"`
+	// Distinct is how many distinct findings the bands count, present only where it is fewer: a
+	// finding several components report is counted once in each, at each component's band
+	// (engine.DistinctFindings).
+	Distinct int `json:"distinct,omitempty"`
 }
 
 // findingReport is one ranked finding, emitted when a minimum priority filter is set.
@@ -309,6 +313,9 @@ type findingReport struct {
 	// a consumer holding a P1 on a `warning` has nothing to account for it. A `secrets` finding's
 	// level is `error`, and its rating holds the level the scanner wrote.
 	Rating *sarif.Rating `json:"rating,omitempty"`
+	// DistroRating is the distribution's own rating of the flaw in the package it built, where it is
+	// lower than the severity of the score, with the distribution's page for the CVE. Never ranked on.
+	DistroRating *sarif.DistroRating `json:"distroRating,omitempty"`
 	// SeverityFloor is the minimum severity the control holds its findings at, where it raised this
 	// one's rating. With escalation and reachability it is the rest of what a consumer needs to
 	// recompute the severity the band, and a severity gate, read.
@@ -335,13 +342,20 @@ type findingReport struct {
 	// Own says the finding's package is the project itself, as the dependency file it was found in
 	// records it, rather than a dependency. Absent on every package fetched from somewhere else.
 	Own bool `json:"own,omitempty"`
+	// FixedRelease is the release that clears the finding, absent wherever Draugr chose none
+	// (sarif.Package.FixedRelease).
+	FixedRelease string `json:"fixedRelease,omitempty"`
 	// NonShipping is the kind of directory the finding's file sits under where it holds
 	// documentation, examples or tests, or test for a Go test file: docs, example or test. Absent for
 	// a finding in shipped code and for a control that does not mark one, such as licenses.
 	NonShipping string `json:"nonShipping,omitempty"`
-	// Aside is why a counted finding is listed after the rest: generated, tooling, pinned or
-	// kernel-headers. Absent for every other finding.
+	// Aside is why a counted finding is listed after the rest: generated, tooling, pinned,
+	// kernel-headers or write-access. Absent for every other finding.
 	Aside string `json:"aside,omitempty"`
+	// WriteAccess is what Draugr read in the workflow of a GitHub Actions shell-injection finding:
+	// the values its step inserts, where only people with write access set each and the finding is
+	// held at P4, or why it keeps its band. Absent on every other finding.
+	WriteAccess *sarif.WriteAccess `json:"writeAccess,omitempty"`
 	// Scanner is the Draugr scanner that reported the finding, such as trivy-config, as `draugr
 	// controls` lists it; tool is the name the tool gives itself. Absent on a finding read from an
 	// older results.sarif.
@@ -357,6 +371,10 @@ type findingReport struct {
 	// another user, on a Dockerfile finding that says the image runs as root. Evidence that orders the
 	// finding after the rest of its band and leaves the band as it is. Absent on every other finding.
 	PrivilegeDrop *sarif.PrivilegeDrop `json:"privilegeDrop,omitempty"`
+	// BaseUser is the base image that sets a user other than root, on a Dockerfile finding that says
+	// the image runs as root. Evidence that orders the finding as PrivilegeDrop does. Absent on every
+	// other finding.
+	BaseUser *sarif.BaseUser `json:"baseUser,omitempty"`
 	// CWE are the CWE ids of the flaw, where the file the finding was read from states them: a
 	// declared converter's, or one of the tool imports that read a CWE. Absent on every other finding.
 	CWE []string `json:"cwe,omitempty"`
@@ -390,8 +408,10 @@ type suppressionNote struct {
 	Source      string `json:"source,omitempty"`
 	StatementID string `json:"statementId,omitempty"`
 	Digest      string `json:"digest,omitempty"`
+	// EveryVersion says an imported claim gave the package no version, and so covers every one.
+	EveryVersion bool `json:"everyVersion,omitempty"`
 	// Line is the line in Source a descriptor rule starts at. Source and Line match the rule's
-	// entry in descriptor.exclusions, which carries git's record of that line.
+	// entry in descriptor.exclusions, which carries git's record of it.
 	Line int `json:"line,omitempty"`
 }
 
@@ -850,10 +870,9 @@ type DescriptorRef struct {
 }
 
 // Exclusion is one config.exclude entry: every field it sets, the file and line it is written at,
-// and git's record of that line.
+// and git's record of who last changed it.
 //
-// The record of who set a finding aside is the repository's history of the line, which a reviewer
-// reads with git blame. The report carries it where the history is reliable and says why where it
+// The record of who set a finding aside is the repository's history of the entry. The report carries it where the history is reliable and says why where it
 // is not, so a platform reading the report can show it without the checkout.
 //
 // The entry's own fields travel with it because a reason is only auditable against what it
@@ -874,7 +893,7 @@ type Exclusion struct {
 	Expires string `json:"expires,omitempty"`
 	// VEX is the claim the entry makes for `--report vex`, absent where it makes none.
 	VEX *ExclusionVEX `json:"vex,omitempty"`
-	// GitHistory is what `git blame` says about Line. Absent where nobody asked, as a caller
+	// GitHistory is what git's history says about the entry. Absent where nobody asked, as a caller
 	// building a report from a model does.
 	GitHistory *saga.LineHistory `json:"gitHistory,omitempty"`
 }
@@ -1083,6 +1102,9 @@ type unreadFileReport struct {
 	Reason     string `json:"reason"`
 	// Partly marks a file the scans took some packages from and not all; Reason says what was left.
 	Partly bool `json:"partly,omitempty"`
+	// Extent is "no-code" for a file with no code to check and "not-fully-traced" for one the scanner
+	// opened and stopped tracing data through. Absent for every other unread file.
+	Extent string `json:"extent,omitempty"`
 }
 
 // missedFileReport is a dependency file one scanner of a control read no packages from while
@@ -1356,7 +1378,7 @@ func RenderJSONFor(w io.Writer, project string, release saga.Release, run engine
 				files.Read-- // the engine counts a file read in part as read; here it is counted once
 			}
 			files.Unread = append(files.Unread, unreadFileReport{
-				Repository: u.Repository, Path: u.Path, Reason: u.Reason, Partly: u.Partly,
+				Repository: u.Repository, Path: u.Path, Reason: u.Reason, Partly: u.Partly, Extent: string(u.Extent),
 			})
 		}
 		for _, m := range cov.Missed {
@@ -1474,6 +1496,9 @@ func summarizePriorities(run engine.Result, minPriority string) (*priorityCounts
 		return nil, nil, nil
 	}
 	sortFindings(findings)
+	if n := engine.DistinctFindings(run.Controls); n < counts.P1+counts.P2+counts.P3+counts.P4 {
+		counts.Distinct = n
+	}
 	if excused.Total == 0 {
 		return &counts, nil, findings
 	}
@@ -1500,11 +1525,11 @@ func toFinding(control string, res sarif.Result) findingReport {
 		Fingerprint:     res.Fingerprint(),
 		Escalation:      res.Escalation,
 		Exploited:       res.Exploited,
-		DistroStatement: res.DistroStatement,
 		CVELookup:       res.CVELookup,
 		Reachability:    res.Reachability,
 		Shipped:         res.Shipped,
 		Rating:          res.Rating,
+		DistroRating:    res.DistroRating,
 		SeverityFloor:   res.SeverityFloor,
 		PriorityCap:     res.PriorityCap,
 		Historical:      res.Historical,
@@ -1512,14 +1537,26 @@ func toFinding(control string, res sarif.Result) findingReport {
 		Provided:        res.Package != nil && res.Package.Provided,
 		CPEMatch:        res.Package != nil && res.Package.CPEMatch,
 		Own:             res.Package != nil && res.Package.Own,
+		FixedRelease:    fixedReleaseOf(res),
 		NonShipping:     res.NonShipping,
 		Aside:           res.Aside,
+		WriteAccess:     res.WriteAccess,
 		Platforms:       res.Platforms,
 		Undecided:       res.Undecided,
 		PrivilegeDrop:   res.PrivilegeDrop,
+		BaseUser:        res.BaseUser,
 		CWE:             res.CWE,
 		Converter:       res.Converter,
+		DistroStatement: res.DistroStatement,
 	}
+}
+
+// fixedReleaseOf is the release that clears a finding, or "" where its package names none.
+func fixedReleaseOf(res sarif.Result) string {
+	if res.Package == nil {
+		return ""
+	}
+	return res.Package.FixedRelease
 }
 
 // sortFindings orders most-urgent first: by priority, then numeric score, then SARIF level,
@@ -1814,7 +1851,7 @@ func suppressionOf(res sarif.Result) *suppressionNote {
 	return &suppressionNote{
 		Justification: s.Justification, Origin: s.Origin,
 		Author: s.Author, Asserted: s.Asserted, Source: s.Source, StatementID: s.StatementID, Digest: s.Digest,
-		Line: s.Line,
+		EveryVersion: s.EveryVersion, Line: s.Line,
 	}
 }
 

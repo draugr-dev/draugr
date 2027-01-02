@@ -80,6 +80,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "python",
+              "fixedRelease": "0.12.3",
               "fixedVersion": "0.12.3",
               "name": "flask",
               "purl": "pkg:pypi/flask@0.12.2",

@@ -11,8 +11,8 @@
 # ONE THING TO SET UP: Settings → CI/CD → Variables → add a *masked* variable named GITLAB_TOKEN
 # holding a project or group access token with `api` scope. The CI_JOB_TOKEN GitLab puts in every
 # job is read-only on the notes API, so the sticky comment cannot be posted with the credential
-# that is already there. Without it the job still scans and still gates, only the comment is
-# missing, and Draugr says which variable it wanted.
+# that is already there. Without it a merge request's job still scans and prints the gate's verdict,
+# then fails and names the variable, because a comment was asked for and not posted.
 
 include:
   # `remote:` and not `project:`, `include: project:` resolves against your own GitLab instance,

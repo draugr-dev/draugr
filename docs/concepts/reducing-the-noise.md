@@ -70,8 +70,8 @@ the reason.
 | `builtBy`, `operatedBy` | a finding nobody on your team can act on is named as somebody else's | report | none applies: `ledger` is yours | [What to fix first](what-to-fix-first.md#two-descriptor-fields-change-what-is-recommended) |
 
 The three acceptance routes are counted apart in every report. `config.exclude` is a decision
-somebody here committed, and the report carries the git history of each exclusion's line as the
-record of who. VEX is an assertion whose author you can ask. A scanner exclusion was written outside
+somebody here committed, and the report carries each exclusion's git history as the record of
+who. VEX is an assertion whose author you can ask. A scanner exclusion was written outside
 the descriptor with no author and no date, the weakest of the three. It splits again by where it was
 written, a directive in the scanned file or a rule in the scanner's configuration, because those send
 you to different people.
@@ -154,11 +154,12 @@ defined in [Signals](prioritization.md#signals), with what it moves and the key 
 | `↑ EPSS 0.62` | the EPSS score, printed to two places, is at or above `epssThreshold`, default 0.5 |
 | `↑ malicious` | the package is in the OSSF Malicious Packages Project |
 | `↑ deprecated` | the publisher marked the version deprecated |
-| `↓ unreachable` | `govulncheck` found no call path to the flaw, Go only |
+| `↓ unreachable` | `govulncheck` found no call path to the flaw, or no program in the image containing it, Go only |
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit, which holds the band at P3 |
 | `↓ kernel headers` | a kernel advisory matched to a kernel headers package in an image, such as `linux-libc-dev`, which holds the band at P4 |
 | `↓ unimportant to Debian` | Debian's security tracker rates the CVE unimportant for the image's Debian release, at the version installed, which holds the band at P4 |
+| `↓ write access only` | a workflow shell injection whose step inserts only values people with write access set, which holds the band at P4 |
 | `↑ floor` | a leaked credential, ranked at C1 whatever its component declares |
 | `↑ minimum` | a leaked credential, held at high whatever its scanner rated it |
 | `↩ history` | the finding describes a commit rather than the current tree, so its path may be gone |

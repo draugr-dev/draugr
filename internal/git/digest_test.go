@@ -103,3 +103,32 @@ func TestRootConfigIsKeptByAScopedCheckout(t *testing.T) {
 		}
 	}
 }
+
+// A digest of a short secret is enough to test guesses against, and a device has no end.
+func TestTreeDigestStaysInTheTree(t *testing.T) {
+	dir, outside := t.TempDir(), filepath.Join(t.TempDir(), "secret")
+	for path, body := range map[string]string{outside: "s3cret", filepath.Join(dir, "real"): "rules"} {
+		if err := os.WriteFile(path, []byte(body), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for link, to := range map[string]string{"out": outside, "endless": "/dev/zero", "inside": "real"} {
+		if err := os.Symlink(to, filepath.Join(dir, link)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	cannot := ContentDigest([]byte(unreadable))
+	for name, want := range map[string]string{
+		"real": ContentDigest([]byte("rules")), "inside": ContentDigest([]byte("rules")), "out": cannot, "endless": cannot,
+	} {
+		if got, ok := TreeDigest(dir, name); !ok || got != want {
+			t.Errorf("%s = %q, %v; want %q", name, got, ok, want)
+		}
+	}
+	if _, ok := TreeDigest(dir, "absent"); ok {
+		t.Error("a file that is not there has a digest")
+	}
+	if got, ok := PathDigest("/dev/zero"); !ok || got != cannot {
+		t.Errorf("a device = %q, %v; want it named unreadable", got, ok)
+	}
+}

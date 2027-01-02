@@ -115,7 +115,11 @@ func buildVEX(d Data) vexDocument {
 	sort.Strings(controls)
 	for _, name := range controls {
 		for _, res := range d.Run.Controls[name].Report.Results {
-			if res.VulnerabilityID() == "" {
+			// The vulnerability rather than the rule id, which Grype writes with the package appended: a
+			// consumer matches on the name, and a statement under each scanner's spelling could claim
+			// not_affected beside another that does not.
+			vuln := res.VulnerabilityID()
+			if vuln == "" {
 				continue
 			}
 			st := statementFor(res)
@@ -123,10 +127,10 @@ func buildVEX(d Data) vexDocument {
 			// or in two lockfiles of the same one. VEX statements are per product, and this document has
 			// one product, so the instances have to resolve to a single answer rather than contradict each
 			// other inside the same file.
-			if prev, seen := byVuln[res.RuleID]; seen && vexStatusRank[prev.Status] >= vexStatusRank[st.Status] {
+			if prev, seen := byVuln[vuln]; seen && vexStatusRank[prev.Status] >= vexStatusRank[st.Status] {
 				continue
 			}
-			byVuln[res.RuleID] = st
+			byVuln[vuln] = st
 		}
 	}
 
@@ -213,6 +217,9 @@ func importedStatement(sup *sarif.Suppression) vexStatement {
 		claim += " (" + sup.VEXJustification + ")"
 	}
 	note := who + " asserts " + claim
+	if sup.EveryVersion {
+		note += " for every version of the package"
+	}
 	if sup.Source != "" {
 		note += " in " + sup.Source
 	}
@@ -312,17 +319,16 @@ func withReleaseVersion(product, version string) string {
 	return head + "@" + version + product[len(head):]
 }
 
-// vexID is the document's identifier: a digest of its own content.
+// vexID is the document's identifier: a digest of who makes the statements and what they say.
 //
-// OpenVEX requires a unique IRI and suggests exactly this. Deriving it from the content rather
-// than from a clock or a counter means re-rendering the same run gives the same document, so a
-// VEX file can live in version control and a diff shows a decision changing rather than the file
-// being regenerated.
+// The timestamp is left out. OpenVEX defines it as the time the document was issued, so it moves on
+// every scan, and an identifier that moved with it would make each scan of an unchanged commit a new
+// document to a consumer that caches by `@id`. Any changed statement still changes the identifier.
 func vexID(doc vexDocument) string {
 	h := sha256.New()
 	// A hash.Hash never returns an error, which is why the writes below are not checked.
 	add := func(parts ...any) { _, _ = fmt.Fprintln(h, parts...) }
-	add(doc.Author, doc.Timestamp, doc.Version)
+	add(doc.Author, doc.Version)
 	for _, s := range doc.Statements {
 		for _, p := range s.Products {
 			add(s.Vulnerability.Name, p.ID, s.Status,

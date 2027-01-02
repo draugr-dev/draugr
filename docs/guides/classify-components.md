@@ -44,6 +44,9 @@ Component: web
   → web: exposure=public, criticality=critical
 ```
 
+On a descriptor written by `draugr init --per-deployable`, a line under each component's name says
+what deploys it, such as `Deployed by Compose service worker`.
+
 ## The ladders
 
 Both are fixed ladders (an organization can redefine the meaning; the levels stay stable):

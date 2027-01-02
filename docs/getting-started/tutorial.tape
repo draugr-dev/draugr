@@ -45,7 +45,7 @@ Show
 Type "# 1. Scan with nothing declared"
 Enter
 Sleep 1.5s
-Type "curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.196.0 sh"
+Type "curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.211.1 sh"
 Enter
 Wait@120s /^\$$/
 Sleep 1.5s
@@ -59,7 +59,7 @@ Wait@120s /^\$$/
 Type "cd draugr-demo"
 Enter
 Wait /^\$$/
-Type "git checkout bb729745becb4825ba9d3123c98ebb2ada5ce038"
+Type "git checkout 58685aad2c5ab0d84f2d49698bd823bb0c78cfc0"
 Enter
 Wait /^\$$/
 Sleep 1s

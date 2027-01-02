@@ -4,6 +4,7 @@ import (
 	"bufio"
 	"context"
 	"encoding/json"
+	"errors"
 	"log/slog"
 	"os"
 	"sync"
@@ -63,6 +64,7 @@ func NewGitleaks() plugin.Scanner {
 	s.secretsFile = gitleaksSecretsFile
 	s.settingFiles = gitleaksSettingFiles
 	s.unlisted = gitleaksUnlisted
+	s.named = gitleaksExtended
 	return s
 }
 
@@ -244,21 +246,32 @@ func gitleaksCommand(mode, format, dir string, cfg plugin.Config) []string {
 	// the scan. Falling back to the ruleset it would have extended keeps the secrets control
 	// working; what is lost is one rule, and the run says nothing false about what it looked for.
 	base := configPath(cfg, "config")
+	refused := false
 	if base == "" {
 		repo, err := gitleaksRepoRuleset(dir)
+		if errors.Is(err, errNotTOML) {
+			// Its own rules would not run, and a pass would not say so. Gitleaks is not given the file to
+			// fail on, since what one TOML parser refuses another may read.
+			return append(argv, "--config", gitleaksNoRuleset(".gitleaks.toml is not valid TOML"))
+		}
 		if err != nil {
+			refused = true
 			if _, warned := gitleaksRulesetWarned.LoadOrStore(dir, true); !warned {
-				slog.Warn(".gitleaks.toml not read; scanning with Gitleaks' built-in rules. Commit it as "+
-					"a regular file inside the repository, or name a ruleset with config",
+				slog.Warn(".gitleaks.toml not read; scanning with Gitleaks' built-in rules. Commit it, and any "+
+					"file it extends, as a regular file inside the repository, or name a ruleset with config",
 					"repository", dir, "reason", err)
 			}
 		}
 		base = repo
 	}
-	if composed, err := gitleaksConfigFor(base); err == nil {
+	composed, err := gitleaksConfigFor(base)
+	switch {
+	case err == nil:
 		argv = append(argv, "--config", composed)
-	} else if base != "" {
+	case base != "":
 		argv = append(argv, "--config", base)
+	case refused:
+		argv = append(argv, "--config", gitleaksNoRuleset(".gitleaks.toml was refused, and the ruleset to use instead could not be written"))
 	}
 	return argv
 }

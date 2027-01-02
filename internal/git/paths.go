@@ -16,12 +16,14 @@ import (
 // The committed tree rather than the working tree, because that is what a scan clones: a directory
 // that exists only on disk passes a look at the disk and fails the scan.
 //
-// A local repository is read in place and costs nothing. A remote is fetched into a temporary
+// A local repository is read in place and costs nothing. A remote, or a checkout git will not read in
+// place, is fetched into a temporary
 // repository at depth one with no blobs, the trees a sparse checkout reads first and nothing else,
 // so a monorepo is checked without being downloaded.
 func PathsAt(ctx context.Context, url, revision string, paths []string) (string, error) {
 	keep := selected(paths)
-	if IsLocalPath(url) {
+	// Another user's checkout that git refuses to read in place is fetched from, as a scan clones it.
+	if IsLocalPath(url) && !refusesInside(ctx, url) {
 		commit, err := ResolveRevision(ctx, url, revision)
 		if err != nil {
 			return "", err

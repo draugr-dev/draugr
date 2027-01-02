@@ -62,6 +62,16 @@ func (r Result) unrunCount() string {
 	return strings.Join(r.Unrun, ", ") + " not run at the head"
 }
 
+// UnreadNote says which controls left files unread in the head scan, since a finding the change adds
+// to one of them is not in the diff. Empty where every file was read, and on a diff that fails, which
+// already asks to be read.
+func (r Result) UnreadNote() string {
+	if _, failed := verdict(r); failed || len(r.UnreadBy) == 0 {
+		return ""
+	}
+	return "Partial: " + english.And(r.UnreadBy) + " did not check every file in full, so a finding there would be missing here"
+}
+
 // UnrunNotes are a sentence for the controls the head scan could not run and one for those the base
 // scan could not run, empty where both ran everything.
 func (r Result) UnrunNotes() []string {

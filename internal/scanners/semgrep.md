@@ -18,7 +18,7 @@ order: 150
 ## What it does
 
 Checks out the component's repository, then runs
-`semgrep scan --sarif --json-output <file> --verbose --max-target-bytes 1000000 --timeout-threshold 3 --no-error --metrics=off --config p/default <dir>`
+`semgrep scan --sarif --json-output <file> --verbose --time --disable-nosem --max-target-bytes 1000000 --timeout-threshold 3 --no-error --metrics=off --config p/default <dir>`
 to analyze the project's **own source code** for security bugs (injection, unsafe APIs, etc.). See
 the [SAST glossary entry](../../docs/reference/glossary.md#sast-static-application-security-testing).
 
@@ -27,6 +27,11 @@ the [SAST glossary entry](../../docs/reference/glossary.md#sast-static-applicati
   Semgrep 1.70.0 or later; an earlier Semgrep refuses the option and the scan reports the error.
 - `--verbose` makes the JSON report list the files Semgrep skipped, with the reason, which it
   leaves out otherwise. Draugr reads the list for [unread files](#unread).
+- `--time` makes the JSON report list where Semgrep ran out of time tracing data through the code
+  (see [Unread](#unread)). Draugr reads the list from the JSON report only.
+- `--disable-nosem` makes the JSON report list the results a `nosemgrep` comment hid, which it leaves
+  out otherwise, so Draugr can rate them. They stay hidden: the SARIF marks each one suppressed with
+  the option or without it.
 - `--max-target-bytes 1000000` skips files over 1 MB. `--timeout-threshold 3` stops running rules
   on a file after three timeouts.
 - `--no-error` keeps the process successful when findings exist (findings live in the SARIF
@@ -67,7 +72,7 @@ the [SAST glossary entry](../../docs/reference/glossary.md#sast-static-applicati
 
 ## Unread
 
-Semgrep finishes with exit 0 and reports findings only from the files it checked. Draugr reads two
+Semgrep finishes with exit 0 and reports findings only from the files it checked. Draugr reads three
 gaps from the JSON report and lists each file as an `unread-files` caveat:
 
 - **A file over 1 MB**, which Semgrep lists under `paths.skipped` with the reason
@@ -79,6 +84,12 @@ gaps from the JSON report and lists each file as an `unread-files` caveat:
 - **A rule that timed out on a file**, an entry in `errors` of type `Timeout`: `1 rule timed out,
   not checked: "x"`. When three rules time out on one file, Semgrep runs no further rule on it, and
   the reason reads `3 rules timed out, other rules not run`.
+- **A file where taint analysis stopped at Semgrep's time limit for one function**, an entry under
+  `time.fixpoint_timeouts`, which Semgrep writes when Draugr passes `--time`: `Semgrep ran out of
+  time tracing data through the code, so findings may be missing`. The limit is wall-clock time and
+  no flag sets it, so a busier machine gets through less before the limit, and two runs of one
+  commit can list different files. A listed file may have lost nothing; a file not listed lost
+  nothing to this limit in that run.
 
 A file Semgrep was told to skip, by `.semgrepignore`, `.gitignore` or a component's `ignore:`, is
 not listed. [`sast`](../controllers/sast.md#unread) has what to do about each and how to fail the
@@ -123,10 +134,12 @@ reads the metadata from the JSON report the same run writes.
 | `MEDIUM` | low | medium | high |
 | `LOW` | low | low | medium |
 
-- **One level lower**, never below low, for a rule with confidence `LOW` or subcategory `audit`, and
-  one level where it is both. Semgrep defines a `LOW` confidence rule as one that expects a fair
-  amount of false positives, and an audit rule as one for code auditors.
-- **No change** for confidence `MEDIUM` or `HIGH`, or subcategory `vuln` or `secure default`.
+- **One level lower**, never below low, for a rule with subcategory `audit`. Its author wrote it for
+  code auditors, so it points at code to review rather than at a flaw.
+- **No change** for subcategory `vuln` or `secure default`, or for any confidence. A `LOW` confidence
+  rule is one Semgrep expects a fair amount of false positives from. That says the rule could not
+  tell, and not that the finding is safe, so the finding keeps its severity and its evidence line
+  shows the confidence.
 - **The level** for a rule that does not state both impact and likelihood, which a rule written by
   hand usually does not, with `error` as high, `warning` as medium and `note` as low.
 
@@ -136,13 +149,13 @@ its lowest cell, Note, read as low. Semgrep says a registry rule's severity is a
 likelihood and impact, and publishes no table for the combination.
 
 The report prints the rating on the finding's evidence line, `impact high · likelihood high`, with
-`confidence low` or `subcategory audit` added where either applies, so a line without them is the
-table's cell. `results.sarif` keeps the level Semgrep wrote and adds the result property
-`draugr/rating`, which holds the severity, that line, and each of the four fields the rule states,
-with Semgrep's value.
+`confidence low` or `subcategory audit` added where either applies, so a line without `subcategory
+audit` is the table's cell. `results.sarif` keeps the level Semgrep wrote and adds the result
+property `draugr/rating`, which holds the severity, that line, and each of the four fields the rule
+states, with Semgrep's value.
 
-A result a `nosemgrep` comment suppressed has no entry in the JSON report, so it takes the rating of
-another result of the same rule, and keeps its level where there is none.
+A result a `nosemgrep` comment suppressed takes its rule's rating as any other does, so what somebody
+accepted reads at the severity it has without the comment.
 
 ## Counted once
 
@@ -170,6 +183,60 @@ about the whole file and Semgrep's falls inside it. Where the last `USER` is roo
 that line and Semgrep's rules do not fire. Where a `USER` comes after the `ENTRYPOINT`, Semgrep fires
 and Trivy does not, so each is a finding of its own. The match uses the rule ids the registry gives
 these two rules, so a copy of them loaded from a file under other ids is counted on its own.
+
+## Workflow shell injection
+
+The rule `yaml.github-actions.security.run-shell-injection.run-shell-injection` reports a GitHub
+Actions step whose `run:` script inserts a `${{ }}` expression, under any id ending in
+`run-shell-injection`. For each such finding in a file directly under `.github/workflows`, Draugr
+reads the workflow from the checkout Semgrep scanned and finds the step whose `run:` block holds the
+flagged line. It runs no `git` command in the repository.
+
+The finding is ranked P4 and marked `↓ write access only` where all of these hold:
+
+- Every expression in the step's `run:` block is `github.event_name`, `github.ref_type`,
+  `inputs.<name>` or `github.event.inputs.<name>`, or joins them to literals (a quoted string, a
+  number, `true`, `false` or `null`) with `||` and `&&`, in parentheses or not:
+  `inputs.channel || 'dev'` qualifies. GitHub's runner evaluates `||` and `&&` to one of their
+  operands, not to a boolean. A function such as `format()`, a comparison, `!` or an index keeps
+  the band, as does an expression Draugr cannot parse.
+- For an input, each trigger in the workflow's `on:` that can supply inputs is `workflow_dispatch`,
+  or `workflow_call` where every job in the repository's workflows that calls this workflow, as
+  `uses: ./.github/workflows/<file>`, passes in its `with:` a value for each input the step uses that
+  meets these rules in turn. A value with no expression qualifies. An input a caller leaves out takes
+  the default the workflow declares, which qualifies where its only expressions are
+  `github.event_name` and `github.ref_type`. Callers are read up to four workflows deep, and
+  workflows that call each other in a cycle keep the band. In a called workflow,
+  `github.event.inputs.<name>` is read as `inputs.<name>`.
+- No workflow in the repository contains `gh workflow run`, `createWorkflowDispatch` or
+  `/dispatches`, or is triggered by `repository_dispatch`. GitHub's
+  [Triggering a workflow](https://docs.github.com/en/actions/how-tos/write-workflows/choose-when-workflows-run/trigger-a-workflow)
+  says events triggered by the `GITHUB_TOKEN` "will not create a new workflow run", with exceptions,
+  among them "`workflow_dispatch` and `repository_dispatch` events always create workflow runs". A
+  workflow a pull request starts could then dispatch another with inputs it chose.
+
+Everything else keeps its band: another expression, such as `github.head_ref`,
+`github.event.pull_request.title`, `env.*`, `steps.*`, `needs.*`, `matrix.*` or `vars.*`; a
+reusable workflow nothing in the repository calls; a caller passing a value Draugr cannot read, or
+one that calls a workflow of the same file name in another repository, which may be this one; a
+workflow in the repository that does not parse; a flagged line outside a `run:` block; and a file in
+a subdirectory of `.github/workflows` or a composite action, whose inputs come from whatever calls
+it. `report.json` records the values under `writeAccess.values` on a lowered finding, and on every
+other finding of the rule the reason under `writeAccess.notLowered`, such as
+`the step inserts github.head_ref`.
+
+`writeAccessInputs: report` keeps every such finding at the band its severity gives, and records
+that the setting kept it:
+
+```yaml
+config:
+  controls:
+    sast:
+      semgrep:
+        writeAccessInputs: report   # lower (the default) | report
+```
+
+[Write access only](../../docs/concepts/prioritization.md#write-access-only) shows the row.
 
 ## Data
 

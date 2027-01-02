@@ -61,6 +61,9 @@ type Tree struct {
 	// Serves are the files that say the tree runs something reached over a network: a Dockerfile
 	// that exposes a port, a Kubernetes Service or Ingress, and a Compose file that publishes ports.
 	Serves []string
+	// Compose are the files Docker Compose reads by default name: compose.yaml, docker-compose.yml
+	// and their overrides. Listed by name only; `draugr init --per-deployable` reads their services.
+	Compose []string
 	// Parts are the directories below the root that hold their own dependency file or go.mod, the
 	// units a monorepo is made of. A JavaScript workspace member, a directory the root package.json
 	// or pnpm-workspace.yaml names, is not one by its package.json alone: the lockfile at the
@@ -89,6 +92,10 @@ const trivyPip = "requirements.txt"
 // unlike in manifests: a vendored Go module is not the project's, but a vendored jquery.js is
 // exactly the file retire.js exists to find.
 var skipDirs = []string{".git", "node_modules", ".venv", "venv", "site-packages", "__pycache__", ".tox", ".terraform"}
+
+// Skips reports whether a walk of a tree leaves out the directory called name, because it holds
+// installed copies of other people's code or tooling state.
+func Skips(name string) bool { return slices.Contains(skipDirs, name) }
 
 // versioned matches a library file named for its release: jquery-1.8.3.js, angular.1.2.min.js.
 var versioned = regexp.MustCompile(`[-.@]v?\d+\.\d+(\.\d+)?([-.][0-9A-Za-z]+)*\.js$`)
@@ -123,7 +130,7 @@ func Read(root string) Tree {
 			return nil //nolint:nilerr // an unreadable subtree holds nothing init can propose for
 		}
 		if d.IsDir() {
-			if p != root && slices.Contains(skipDirs, d.Name()) {
+			if p != root && Skips(d.Name()) {
 				return filepath.SkipDir
 			}
 			if p == root {
@@ -233,6 +240,9 @@ func Read(root string) Tree {
 		if !strings.HasSuffix(rel, ".json") && (declaresService(data) || isCompose(path.Base(rel)) && publishesPorts(data)) {
 			t.Serves = append(t.Serves, rel)
 		}
+		if isCompose(path.Base(rel)) {
+			t.Compose = append(t.Compose, rel)
+		}
 	}
 	slices.Sort(t.Dockerfiles)
 	slices.Sort(t.CloudFormation)
@@ -243,6 +253,7 @@ func Read(root string) Tree {
 	slices.Sort(t.VendoredJS)
 	slices.Sort(t.OpenAPI)
 	slices.Sort(t.Kubernetes)
+	slices.Sort(t.Compose)
 
 	var workflows []string
 	for _, rel := range yamls {

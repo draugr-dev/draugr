@@ -27,8 +27,8 @@ parameters:
     type: string
     default: draugr.saga.yaml
 
-  # auto  — full scan on a push, and on a pull request also gate on what it introduced
-  # scan  — full scan only
+  # auto  — full scan on a push, gated by the descriptor; on a pull request, gate on what it introduced
+  # scan  — full scan only, gated by the descriptor on every build
   # diff  — the pull-request delta only
   - name: mode
     type: string
@@ -68,6 +68,18 @@ parameters:
     type: string
     default: ""
 
+  # Keep scan results in this directory and reuse them for a target that has not changed. Empty for no
+  # cache. Give an absolute path, such as $(Pipeline.Workspace)/.draugr/cache, and restore it with a
+  # Cache@2 task before this template: docs/guides/caching-and-performance.md.
+  - name: cacheDir
+    type: string
+    default: ''
+
+  # Read that cache and write nothing to it, for a build whose code you do not trust.
+  - name: cacheReadOnly
+    type: boolean
+    default: false
+
   # Publish the JUnit findings to the Tests tab and the reports as a build artifact.
   - name: publishResults
     type: boolean
@@ -106,12 +118,23 @@ steps:
           # publishers act on push builds, and the pull request's comment comes from the diff step.
           # The reports are still written, for the Tests tab and the artifact. Build.Reason is read
           # from the environment at run time, as the diff step reads the pull request's target branch.
+          #
+          # In auto mode the next step is a pull request's gate, on what it introduced, so this scan
+          # leaves the verdict on the whole repository to push builds. --no-gate drops the verdict's
+          # exit code only: a scan that could not run a control still fails the step.
           publish=""
+          gate=""
           if [ "${BUILD_REASON:-}" = "PullRequest" ]; then
             publish="--no-publish"
+            if [ "${{ parameters.mode }}" = "auto" ]; then
+              gate="--no-gate"
+            fi
           fi
-          # shellcheck disable=SC2086 # publish is a deliberate word-split, empty on a push build
-          draugr scan "${{ parameters.saga }}" --report junit,sarif,html $publish \
+          cache=()
+          [ -n "${CACHE_DIR:-}" ] && cache+=(--cache-dir "$CACHE_DIR")
+          [ "${CACHE_READ_ONLY:-}" = "True" ] && cache+=(--cache-read-only)
+          # shellcheck disable=SC2086 # publish and gate are deliberate word-splits, empty on a push build
+          draugr scan "${{ parameters.saga }}" --report junit,sarif,html $publish $gate "${cache[@]}" \
             -o "$(Build.ArtifactStagingDirectory)"
         displayName: Scan
         env:
@@ -119,17 +142,33 @@ steps:
           # Needed only by the azure-work-item publisher, which this step runs on a push build, and
           # harmless otherwise.
           SYSTEM_ACCESSTOKEN: $(System.AccessToken)
+          CACHE_DIR: ${{ parameters.cacheDir }}
+          CACHE_READ_ONLY: ${{ parameters.cacheReadOnly }}
 
   - ${{ if ne(parameters.mode, 'scan') }}:
       - script: |
           set -euo pipefail
           target="${SYSTEM_PULLREQUEST_TARGETBRANCH#refs/heads/}"
+          cache=()
+          [ -n "${CACHE_DIR:-}" ] && cache+=(--cache-dir "$CACHE_DIR")
+          [ "${CACHE_READ_ONLY:-}" = "True" ] && cache+=(--cache-read-only)
 
           # --no-gate on both: these two scans exist to produce reports, and the diff is the
           # gate. Without it the base scan's FAIL — which any repository with a backlog
           # produces — takes the step down before the comparison runs. --no-publish on both, since
           # the diff posts the one comment and nothing else publishes from a pull request.
-          git checkout -q --detach "origin/$target"
+          #
+          # The build checks out the pull request merged onto one commit of the target branch. That
+          # commit is the base: the branch may have moved on since, and comparing against its tip
+          # credits the pull request with what changed there in between. The merge is recognized by
+          # its second parent, the pull request's own commit. A build of anything else keeps the tip.
+          base="origin/$target"
+          read -r _ first_parent second_parent more_parents <<<"$(git rev-list --parents -n 1 "$BUILD_SOURCEVERSION")"
+          if [ -z "${more_parents:-}" ] && [ -n "${second_parent:-}" ] && [ "$second_parent" = "${SYSTEM_PULLREQUEST_SOURCECOMMITID:-}" ]; then
+            base="$first_parent"
+          fi
+          echo "Comparing against $(git rev-parse "$base")"
+          git checkout -q --detach "$base"
           # A pull request that adds the descriptor has none at the base, and is compared against
           # no findings instead, so the first pull request that turns Draugr on is gated like any
           # other.
@@ -156,14 +195,14 @@ steps:
               echo "##vso[task.logissue type=warning]This Draugr release refuses the target branch's ${{ parameters.saga }}, so the target branch is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the target branch's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
               git show "$BUILD_SOURCEVERSION:./${{ parameters.saga }}" > "${{ parameters.saga }}"
             fi
-            draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif -o "$(Pipeline.Workspace)/draugr-base"
+            draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif "${cache[@]}" -o "$(Pipeline.Workspace)/draugr-base"
             git checkout -q -- "${{ parameters.saga }}"
           fi
 
           # A pull-request build checks out refs/pull/N/merge, which is on no branch, so
           # `git checkout -` cannot find its way home.
           git checkout -q --detach "$BUILD_SOURCEVERSION"
-          draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif -o "$(Pipeline.Workspace)/draugr-head"
+          draugr scan "${{ parameters.saga }}" --no-gate --no-publish --report sarif "${cache[@]}" -o "$(Pipeline.Workspace)/draugr-head"
 
           gate=""
           if [ -n "${FAIL_ON_NEW_PRIORITY:-}" ]; then
@@ -205,6 +244,8 @@ steps:
           FAIL_ON_NEW_PRIORITY: ${{ parameters.failOnNewPriority }}
           TRUST_DESCRIPTOR_CHANGE: ${{ parameters.trustDescriptorChange }}
           DIFF_VIEW: ${{ parameters.diffView }}
+          CACHE_DIR: ${{ parameters.cacheDir }}
+          CACHE_READ_ONLY: ${{ parameters.cacheReadOnly }}
 
   - ${{ if eq(parameters.publishResults, true) }}:
       # succeededOrFailed, because the run that failed is the one whose evidence you want.

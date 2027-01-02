@@ -95,8 +95,8 @@ risky.
 
 The snippets below are GitHub Actions. [On GitLab and Azure](#on-gitlab-and-azure) they are a
 `cache:` key and a `Cache@2` task over the same directories; the reasoning does not change, only
-the syntax does. None of the three Draugr templates wires a cache itself, because where one is kept
-is a property of the runner rather than of the scan.
+the syntax does. None of the three Draugr templates keeps a cache between runs itself, because where
+one is kept is a property of the runner rather than of the scan. Each takes its directory as a setting.
 
 ### Cache the scanner's data first
 
@@ -176,51 +176,73 @@ attack on the gate itself, and it is worth being plain about what does and does 
 
 ### On GitLab and Azure
 
-The same two directories, cached the way each system caches anything.
+The same two directories, with each system's own cache keeping them between runs. Each template takes
+the result cache's directory as a setting, and Trivy reads `TRIVY_CACHE_DIR` for its own.
 
-**GitLab** keys a `cache:` on the job. A cache is per branch by default, and `pull: true` on a
-merge-request job with `push: false` is the equivalent of `--cache-read-only`: a branch anybody can
-open cannot then decide what the default branch reads.
+**GitLab** takes a `cache:` on the job:
 
 ```yaml
 draugr:
   variables:
     DRAUGR_CACHE_DIR: .draugr/cache
+    TRIVY_CACHE_DIR: $CI_PROJECT_DIR/.cache/trivy
   cache:
     - key: trivy-db
       paths: [.cache/trivy]
+      when: always
     - key: "draugr-$CI_COMMIT_REF_SLUG"
       paths: [.draugr/cache]
-      policy: pull-push        # pull on a merge request, pull-push on the default branch
-  variables:
-    TRIVY_CACHE_DIR: .cache/trivy
+      when: always
 ```
+
+`when: always` saves both after a job whose gate failed, where GitLab otherwise saves a cache only when
+the job succeeds. The `DRAUGR_CACHE_` variables need a template from a release after v0.211.0: an
+earlier one ignores them, and the scan caches nothing.
 
 GitLab caches paths inside the project directory only, which is why `TRIVY_CACHE_DIR` moves the
 database there rather than leaving it in `$HOME`.
 
+A job with no `key` shares one cache named `default`, so the branch goes in the key. A branch can
+change its own key, so leave GitLab's [Use separate caches for protected
+branches](https://docs.gitlab.com/ci/caching/) setting on: it is what stops an unprotected branch
+writing what a protected one reads. On a merge request whose code you do not trust, set
+`DRAUGR_CACHE_READ_ONLY: "true"`, which passes `--cache-read-only` to the scan, or `policy: pull` on
+the cache entry, which restores it and uploads nothing.
+
 **Azure** uses the `Cache@2` task, which has to run before the template:
 
 ```yaml
-- task: Cache@2
-  inputs:
-    key: 'trivy-db | "$(Agent.OS)"'
-    path: $(Pipeline.Workspace)/.cache/trivy
-  displayName: Trivy database
+variables:
+  TRIVY_CACHE_DIR: $(Pipeline.Workspace)/.cache/trivy
 
-- task: Cache@2
-  inputs:
-    key: 'draugr | "$(Agent.OS)" | draugr.saga.yaml'
-    path: $(Pipeline.Workspace)/.draugr/cache
-  displayName: Draugr results
+steps:
+  - task: Cache@2
+    inputs:
+      key: '"trivy-db" | "$(Agent.OS)" | "$(Build.BuildId)"'
+      restoreKeys: '"trivy-db" | "$(Agent.OS)"'
+      path: $(TRIVY_CACHE_DIR)
+    displayName: Trivy database
 
-- template: azure-pipelines/draugr.yml@draugr
+  - task: Cache@2
+    inputs:
+      key: '"draugr" | "$(Agent.OS)" | "$(Build.BuildId)"'
+      restoreKeys: '"draugr" | "$(Agent.OS)"'
+      path: $(Pipeline.Workspace)/.draugr/cache
+    displayName: Draugr results
+
+  - template: .azure/draugr.yml
+    parameters:
+      cacheDir: $(Pipeline.Workspace)/.draugr/cache
 ```
 
-`Cache@2` restores on a key match and saves at the end of a successful job, so a failing job leaves
-the previous entry in place. It has no branch scoping of its own: a repository where anybody can
-run a pull-request pipeline shares one cache, so pass `--cache-read-only` on that path if untrusted
-code can reach it.
+An entry in Azure's cache [cannot be changed once saved](https://learn.microsoft.com/en-us/azure/devops/pipelines/release/caching),
+so the build number in the key saves a new one each time, and `restoreKeys` restores the newest. With a
+fixed key, every build would read the first database ever saved. `Cache@2` saves only when the job
+succeeds, so a build that fails its gate saves nothing.
+
+Azure keeps a cache per pipeline and branch. A pull-request build reads its target branch's and writes
+only to its own, so it cannot change what the target branch reads. To stop a build writing results at
+all, pass `cacheReadOnly: true`, which passes `--cache-read-only` to the scan.
 
 ### What a hit does and does not promise
 

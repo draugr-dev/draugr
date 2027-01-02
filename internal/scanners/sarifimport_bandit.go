@@ -23,8 +23,9 @@ var banditRatingFields = []string{"issue_severity", "issue_confidence"}
 // banditRating is the rating a Bandit result's properties give, or nil for one with no
 // issue_severity Draugr has a row for, which keeps its level.
 //
-// A result Bandit rates confidence LOW is one level lower than its severity. Bandit's level already
-// follows issue_severity, so the confidence is what the level loses.
+// The severity is issue_severity's whatever the confidence, as for a Semgrep rule: confidence LOW says
+// Bandit could not tell, which is no evidence that the finding is safe. The level loses the
+// confidence, so the detail states it.
 //
 // The detail names Bandit's own properties. Printed as "severity medium" beside a finding Draugr
 // ranks low, the scanner's word would read as a contradiction of the severity next to it.
@@ -33,13 +34,11 @@ func banditRating(props map[string]any) *sarif.Rating {
 	if !ok {
 		return nil
 	}
-	severity := banditSeverity[word]
 	detail := []string{"issue_severity " + strings.ToLower(word)}
 	if confidence, _ := ratingWord(props["issue_confidence"]); confidence == "LOW" {
 		detail = append(detail, "issue_confidence low")
-		severity = severity.Deescalate()
 	}
-	return newRating(severity, ratingFields(props, banditRatingFields...), detail...)
+	return newRating(banditSeverity[word], ratingFields(props, banditRatingFields...), detail...)
 }
 
 // banditSource names the rating a Bandit file's severities came from.

@@ -269,6 +269,15 @@ The tape types the version and demo commit the page pins, so a re-pin edits both
 `scripts/check-tutorial-tape.py`, in `make gate`, fails when the tape's commands differ from the
 page's.
 
+The exclusions in the demo's descriptor have dates, and the day after one passes, a reader sees
+findings the page does not show. The `tutorial` job of the Integration workflow, nightly and on
+demand, fails 30 days before the first date at the pinned commit. Renew that exclusion in
+draugr-demo, then run the page again and pin the new commit. To read the dates here:
+
+```bash
+DRAUGR_TUTORIAL_EXPIRY=1 go test -tags integration -v -run '^TestTutorialExpiry$' ./test/integration/
+```
+
 ### Adding a field to the Saga
 
 The JSON schema is what an editor answers with before Draugr does, so any place it is looser than

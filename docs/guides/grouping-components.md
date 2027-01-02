@@ -28,6 +28,9 @@ regroup until every component answers the two questions:
   directories that hold their own dependency file.
 - `draugr init --per-directory` writes a component for each of those directories, and a root
   component that leaves them out.
+- `draugr init --per-deployable` writes a component for each Dockerfile, each Compose service with a
+  `build:` and each Kubernetes workload, with the source it builds from and the image it runs, and a
+  root component for the rest. This is the [by deployment](#by-deployment) shape below.
 - `draugr survey github repos`, `gitlab projects` and `azure repos` write one component per
   repository.
 - `draugr survey k8s images --namespace <ns>` writes one component per namespace, with its running
@@ -103,9 +106,10 @@ routes their issues.
   component's code, so a flaw that flows across the boundary is not traced.
   [Scan a monorepo](monorepos.md) covers this and the root files several components share.
 - **Regrouping later does not make findings new.** `draugr diff` reports the findings of a split or
-  renamed component as moved, and a gate on new findings does not read moved findings. Where the new
-  component declares a different exposure or criticality, the finding is also listed with its
-  changed priority, and that declaration is the part to check. See
+  renamed component as moved, and a gate on new findings does not read moved findings. A split with
+  `paths` still fails that gate until the pipeline trusts the change, as does renaming a component
+  that declares no repository. Where the new component declares a different exposure or criticality,
+  the finding is also listed with its changed priority, and that declaration is the part to check. See
   [Gate PRs on new findings](pr-diff.md#moved-findings).
 
 **Next:** [classify each component](classify-components.md).

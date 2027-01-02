@@ -118,7 +118,7 @@ The identities themselves are in `--format sarif`, under `draugr/provenance`, wh
 copy from when writing a signer:
 
 ```console
-$ draugr scan --format sarif | jq '.runs[].properties["draugr/provenance"][].detail'
+$ draugr scan --format sarif | jq '.runs[].properties["draugr/provenance"][].detail // empty'
 {
   "cgr.dev/chainguard/static:latest identity": "https://github.com/chainguard-images/images/.github/workflows/release.yaml@refs/heads/main",
   "cgr.dev/chainguard/static:latest issuer": "https://token.actions.githubusercontent.com"
@@ -285,6 +285,14 @@ Where the line has no room for that, at 80 columns, it gives the workflow's file
 branch alone, `workflow release.yml · ref main`. An identity that is not a GitHub workflow's is
 printed as it is.
 
+Where the identity is the one the signer names and only the issuer differs, the message gives both
+issuers instead:
+
+    Signer our-ci, wrong issuer: accounts.google.com, not token.actions.githubusercontent.com.
+
+The same identity from another issuer is a different signer. Correct `issuer:` if you wrote the wrong
+one. Otherwise do not run the image until you know why another platform vouched for that identity.
+
 An image a signer covers and that carries no signature at all reports `provenance-unsigned`.
 
 Both land at the band the component earns. On a component declared public and critical that is P1;
@@ -340,6 +348,10 @@ config:
     provenance:
       trustRoot: .draugr/sigstore-root.json
 ```
+
+With `trustRoot` set, a scan fetches no trust root. It still asks the transparency log about a
+signature with no inclusion proof, and `--offline` stops that: the image is then reported as not
+checked.
 
 Produce the file on a machine with a network (`cosign initialize` populates `~/.sigstore`) and
 carry it across. Without it, a runner that cannot reach the log reports an error rather than a

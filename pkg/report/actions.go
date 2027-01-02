@@ -470,6 +470,9 @@ func groupActions(findings []finding, unpinned []string, copies ...finding) (act
 		if a.byRule {
 			a.summary = summaryFor(a)
 		}
+		if strings.HasPrefix(a.key, noFixKey) {
+			a.summary = distroRatingSummary(a.findings)
+		}
 		if a.atOneLine() {
 			a.title, a.summary = lineTitle(a.findings)
 			a.nameRepository = spansRepositories
@@ -776,7 +779,7 @@ func actionFor(f finding) (key, title string, kind skald.ActionKind, byRule bool
 	// Without this the finding falls through to its own rule and the row is titled with the
 	// advisory's description of the flaw, which describes what is wrong and never says what to do.
 	case f.pkg != nil && f.pkg.Name != "" && f.remediation != sarif.RemediationUpstream:
-		return "nofix\x00" + packageUnit(f),
+		return noFixKey + packageUnit(f),
 			fmt.Sprintf("Replace or accept %s %s, no fix available", f.pkg.Name, f.pkg.Version), skald.KindWait, false
 
 	// Nothing fixes these where they are, and the release underneath is the fix, one move for every
@@ -802,9 +805,9 @@ func actionFor(f finding) (key, title string, kind skald.ActionKind, byRule bool
 
 	// The same rule in several places is one thing to understand and apply, whether that is a
 	// missing directive in three Dockerfiles or a credential committed to four files. Except a
-	// Dockerfile whose entrypoint already drops root, which the findings list places after the rest
-	// of its band: grouped with one that runs as root, it would rank as that one does.
-	case f.privilegeDrop != nil:
+	// Dockerfile whose application is known not to run as root, which the findings list places after
+	// the rest of its band: grouped with one that runs as root, it would rank as that one does.
+	case f.notRoot():
 		return f.control + "\x00" + f.ruleID + "\x00dropped", titleFor(f), ruleKind(f), true
 	default:
 		return f.control + "\x00" + f.ruleID, titleFor(f), ruleKind(f), true
@@ -1129,6 +1132,35 @@ func actionVerb(f finding) string {
 	}
 }
 
+// noFixKey opens the key of an action about a package nobody has published a fix for.
+const noFixKey = "nofix\x00"
+
+// distroRatingSummary says how a distribution rates the flaws of a package with no fix, where it rates
+// any of them below its score, and "" otherwise.
+//
+// On this action alone: whether to accept a flaw is what the rating informs. Where a fix is published
+// the action is to take it, however the flaw is rated.
+func distroRatingSummary(findings []finding) string {
+	n, distro := 0, ""
+	for _, f := range findings {
+		if f.distroRating != nil {
+			n, distro = n+1, f.distroRating.Distro
+		}
+	}
+	switch {
+	case n == 0:
+		return ""
+	case len(findings) == 1:
+		return distroRatingNote(findings[0])
+	case n == 2 && len(findings) == 2:
+		return distro + " rates both flaws lower than their CVSS scores"
+	case n == len(findings):
+		return fmt.Sprintf("%s rates all %d flaws lower than their CVSS scores", distro, n)
+	default:
+		return fmt.Sprintf("%s rates %d of %d flaws lower than their CVSS scores", distro, n, len(findings))
+	}
+}
+
 // informationalBelow is the score under which a finding reports a fact rather than a flaw. Nuclei's
 // info templates score 1.0, and its low ones 2.0.
 const informationalBelow = 2
@@ -1200,15 +1232,15 @@ func (f finding) addedDetail() string {
 // c4b9e437-… has automatic rotation…". Its identifier gives way first, since the location names the
 // resource, and its end after that.
 //
-// The sentence on an image whose entrypoint drops root opens with the script's file and line, which
-// is what the reader checks, so it keeps its start.
+// The sentence on an image that does not run as root after all opens with the evidence, the script's
+// file and line or the base image, which is what the reader checks, so it keeps its start.
 func elideOccurrence(a action, width int) string {
 	sentence, count := a.summary, ""
 	if i := strings.LastIndex(sentence, " · +"); i >= 0 {
 		sentence, count = sentence[:i], sentence[i:]
 	}
 	room := max(width-utf8.RuneCountInString(count), minTitleWidth)
-	if len(a.findings) > 0 && a.findings[0].privilegeDrop != nil {
+	if len(a.findings) > 0 && a.findings[0].notRoot() {
 		if utf8.RuneCountInString(sentence) <= room {
 			return sentence + count
 		}

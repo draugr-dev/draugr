@@ -1,0 +1,275 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "runs": [
+    {
+      "automationDetails": {
+        "id": "images-go-programs/"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "toolExecutionNotifications": [
+            {
+              "descriptor": {
+                "id": "not-checked"
+              },
+              "level": "warning",
+              "message": {
+                "text": "repositories: controls off: iac, sast, sca, secrets"
+              },
+              "properties": {
+                "component": "images-go-programs",
+                "controls": [
+                  "iac",
+                  "sast",
+                  "sca",
+                  "secrets"
+                ],
+                "kind": "not-checked"
+              }
+            }
+          ]
+        }
+      ],
+      "properties": {
+        "draugr/provenance": [
+          {
+            "component": "images-go-programs",
+            "fields": {
+              "controls": "[\"images\"]",
+              "criticality": "critical",
+              "exposure": "public",
+              "repositories": "[\"./images-go-programs\"]",
+              "repositoryScopes": "[{\"url\":\"./images-go-programs\"}]"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "fields": {
+              "controls": "[]",
+              "exclusions": "[]"
+            },
+            "tool": "draugr/declared"
+          },
+          {
+            "tool": "govulncheck",
+            "version": "<cleared>"
+          },
+          {
+            "tool": "trivy",
+            "version": "<cleared>"
+          }
+        ]
+      },
+      "results": [
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "127.0.0.1:18080/images-go-programs:1.0"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "github.com/tidwall/gjson v1.6.5 → v1.6.6: Fixture: denial of service through a crafted gjson path"
+          },
+          "properties": {
+            "component": "images-go-programs",
+            "control": "images",
+            "criticality": "critical",
+            "exposure": "public",
+            "fingerprint": "<cleared>",
+            "image": "127.0.0.1:18080/images-go-programs:1.0",
+            "layer": {
+              "diffId": "<layer>",
+              "index": 0,
+              "of": 1
+            },
+            "package": {
+              "ecosystem": "gobinary",
+              "fixedRelease": "v1.6.6",
+              "fixedVersion": "v1.6.6",
+              "name": "github.com/tidwall/gjson",
+              "purl": "pkg:golang/github.com/tidwall/gjson@v1.6.5",
+              "version": "v1.6.5"
+            },
+            "priority": "P1",
+            "reachability": {
+              "analyzer": "govulncheck",
+              "asOf": "<today>",
+              "method": "program-symbols",
+              "programs": [
+                "usr/local/bin/parser"
+              ],
+              "reason": "usr/local/bin/parser is stripped of its symbol table, so its functions cannot be listed",
+              "state": "unknown"
+            },
+            "scanner": "trivy",
+            "tool": "trivy"
+          },
+          "ruleId": "CVE-2020-36067"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "127.0.0.1:18080/images-go-programs:1.0"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "golang.org/x/text v0.3.6 → v0.3.7: Fixture: out-of-bounds read in golang.org/x/text/language"
+          },
+          "properties": {
+            "component": "images-go-programs",
+            "control": "images",
+            "criticality": "critical",
+            "exposure": "public",
+            "fingerprint": "<cleared>",
+            "image": "127.0.0.1:18080/images-go-programs:1.0",
+            "layer": {
+              "diffId": "<layer>",
+              "index": 0,
+              "of": 1
+            },
+            "package": {
+              "ecosystem": "gobinary",
+              "fixedRelease": "v0.3.7",
+              "fixedVersion": "v0.3.7",
+              "name": "golang.org/x/text",
+              "purl": "pkg:golang/golang.org/x/text@v0.3.6",
+              "version": "v0.3.6"
+            },
+            "priority": "P1",
+            "reachability": {
+              "analyzer": "govulncheck",
+              "asOf": "<today>",
+              "method": "program-symbols",
+              "programs": [
+                "usr/local/bin/reader"
+              ],
+              "reason": "usr/local/bin/reader contains the vulnerable function",
+              "state": "unknown"
+            },
+            "scanner": "trivy",
+            "tool": "trivy"
+          },
+          "ruleId": "CVE-2021-38561"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "127.0.0.1:18080/images-go-programs:1.0"
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "golang.org/x/text v0.3.6 → v0.3.8: Fixture: denial of service through a crafted Accept-Language header"
+          },
+          "properties": {
+            "component": "images-go-programs",
+            "control": "images",
+            "criticality": "critical",
+            "exposure": "public",
+            "fingerprint": "<cleared>",
+            "image": "127.0.0.1:18080/images-go-programs:1.0",
+            "layer": {
+              "diffId": "<layer>",
+              "index": 0,
+              "of": 1
+            },
+            "package": {
+              "ecosystem": "gobinary",
+              "fixedRelease": "v0.3.8",
+              "fixedVersion": "v0.3.8",
+              "name": "golang.org/x/text",
+              "purl": "pkg:golang/golang.org/x/text@v0.3.6",
+              "version": "v0.3.6"
+            },
+            "priority": "P2",
+            "reachability": {
+              "analyzer": "govulncheck",
+              "asOf": "<today>",
+              "method": "program-symbols",
+              "programs": [
+                "usr/local/bin/reader"
+              ],
+              "rankedAs": "medium",
+              "state": "unreachable"
+            },
+            "scanner": "trivy",
+            "tool": "trivy"
+          },
+          "ruleId": "CVE-2022-32149"
+        }
+      ],
+      "tool": {
+        "driver": {
+          "name": "Draugr",
+          "rules": [
+            {
+              "fullDescription": {
+                "text": "Fixture advisory for Draugr's sealed tests."
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2020-36067",
+              "id": "CVE-2020-36067",
+              "name": "CVE-2020-36067",
+              "properties": {
+                "tags": [
+                  "scanner:trivy"
+                ]
+              },
+              "shortDescription": {
+                "text": "Fixture: denial of service through a crafted gjson path"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Fixture advisory for Draugr's sealed tests."
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2021-38561",
+              "id": "CVE-2021-38561",
+              "name": "CVE-2021-38561",
+              "properties": {
+                "tags": [
+                  "scanner:trivy"
+                ]
+              },
+              "shortDescription": {
+                "text": "Fixture: out-of-bounds read in golang.org/x/text/language"
+              }
+            },
+            {
+              "fullDescription": {
+                "text": "Fixture advisory for Draugr's sealed tests."
+              },
+              "helpUri": "https://avd.aquasec.com/nvd/cve-2022-32149",
+              "id": "CVE-2022-32149",
+              "name": "CVE-2022-32149",
+              "properties": {
+                "tags": [
+                  "scanner:trivy"
+                ]
+              },
+              "shortDescription": {
+                "text": "Fixture: denial of service through a crafted Accept-Language header"
+              }
+            }
+          ],
+          "version": "<cleared>"
+        }
+      }
+    }
+  ],
+  "version": "2.1.0"
+}

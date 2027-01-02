@@ -146,7 +146,8 @@ type PublishSettings struct {
 // except OfferInstall, which answers a question only a terminal is asked.
 type OutputSettings struct {
 	// View is what a console report shows: "findings" (a row each, with what argued with the band
-	// under it), "actions" (a row per thing to do) or "compact" (one line each).
+	// under it), "actions" (a row per thing to do), "compact" (one line each) or "verdict" (the
+	// verdict, the counts and where the reports went, naming no finding).
 	View string `yaml:"view,omitempty"`
 	// Evidence also prints what stands behind the verdict, tool provenance, what each control
 	// measured against, the scanned revision, what the run cost. A pointer, so a more specific

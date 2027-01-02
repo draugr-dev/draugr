@@ -251,8 +251,8 @@ components:
         url: https://api.example.com            # required
         type: api                               # browser | api (default browser); tunes header checks
         auth:                                   # optional, authenticates the dast scan
-          type: bearer                          #   bearer | header
-          header: X-API-Key                     #   required with type: header
+          type: header                          #   bearer | header
+          header: X-API-Key                     #   required with type: header, refused with bearer
           tokenEnv: STAGING_API_TOKEN           #   the variable holding it, which
                                                 #   $DRAUGR_TOKEN_ENVS must list; there is no
                                                 #   field for the credential itself, because a
@@ -893,7 +893,7 @@ misspelled setting. Each produced a descriptor that claimed a decision it was no
 | `trivy-fs` | `filePatterns` (`analyzer:regex`), which `trivy-license` reads the same repositories with; `detectionPriority` (`precise`, `comprehensive`), where `comprehensive` also reads a `requirements.txt` range at its minimum and reports the Go standard library at the lowest toolchain a `go.mod` accepts, whatever toolchain its builds use, and a range finding whose advisory a lockfile in the same directory also reports is counted once, at the lockfile ([Version ranges](../../internal/scanners/trivy-fs.md#version-ranges)); `resolveMaven`, fetch pom dependencies from Maven Central, declares [`disclosure`](../../internal/scanners/trivy-fs.md#what-is-sent); `includeDevDeps`, deprecated for [`devDependencies`](#development-dependencies) |
 | `grype`, `grype-fs` | `byCve`. Report under the CVE rather than the advisory ID, on by default |
 | `trivy-config` | `checks`, paths to your own Rego; `namespaces`, the top-level package names to evaluate, derived from the checks' `package` lines when unset |
-| `semgrep` | `config`, a registry ref, path or URL |
+| `semgrep` | `config`, a registry ref, path or URL; `writeAccessInputs` (`lower`, the default, or `report`), whether a GitHub Actions shell injection whose step inserts only values people with write access set is ranked P4 ([Write access only](../concepts/prioritization.md#write-access-only)) |
 | `gitleaks` | `config`, a rules file shared across repositories; `history`, scan commit history too, keeping findings whose path is inside the component's [`paths` and `ignore`](#scoping-a-repository) and reporting a secret still in the tree once, as the tree finding |
 | `virustotal` | `requestsPerMinute` |
 | `nuclei` | `intrusive`, run the templates that may write to the endpoint, declares [`mutate`](../../internal/scanners/nuclei.md#intrusive-templates); `rateLimit`, `concurrency`, `timeout`, `retries`, the scan's pace; `tags`, `excludeTags`, `templates`, which templates run; `interactsh`, the callback templates. [Options](../../internal/scanners/nuclei.md#options) |
@@ -1138,6 +1138,8 @@ beside the code if it is real. Their fix reads `rotate the credential if it is r
 | `report`, the default | Is counted, labeled with the kind of directory beside its location, and listed after the findings in shipped code, except that the console lists any finding that fails the gate first |
 | `suppress` | Stays in the report and in `report.json`, suppressed with the reason `in docs, examples or tests`, and out of the counts and the gate |
 
+Video: [Saga: what ships, development dependencies and test code](https://youtu.be/6T13kg9ezeA) (1:51).
+
 ```yaml
 config:
   controls:
@@ -1176,7 +1178,10 @@ its own, builds no program either, so a dependency finding in its `go.mod` or `g
 labeled where a file can't be read or the repository's `paths` or `ignore` could leave one out.
 
 The path is read below the repository's [`paths`](#scoping-a-repository), so a component scoped to
-`examples/demo` is shipped code, and only a directory beneath it is matched. For `sca` the location
+`examples/demo` is shipped code, and only a directory beneath it is matched. A path that is itself
+one of these directories, such as `docs` or `e2e/tests`, names that directory, and what it holds is
+labeled: the root component `draugr init --per-deployable` writes lists `docs` beside the source no
+deployable builds from, and its documentation stays documentation. For `sca` the location
 is the dependency file, so a `tests/go.mod` for a module only the tests build is marked. A flaw
 another manifest that ships also holds is counted under that manifest's copy.
 
@@ -1252,8 +1257,14 @@ document](#reading-a-suppliers-vex-componentsvex-configvexsources), both of whic
 **Three verdicts, not two.** `reachable`, `unreachable`, and `unknown`, and the third is what keeps
 the other two honest. A dependency used only from test files produces no `govulncheck` output at
 all, so the absence of a verdict is not evidence of unreachability. `unreachable` is only claimed
-for a module the run actually analyzed; anything else is reported as `unknown`, and `report.json`
-counts all three so you can see how much of the answer is missing.
+for a module the run actually analyzed. Anything else is reported as `unknown`, and so is a module
+your code uses where the advisory names no vulnerable function. `report.json` counts all three so you
+can see how much of the answer is missing.
+
+**Go programs in images are read too**, where the component declares `images` and the `images`
+control is on. An image finding is `unreachable` where no program in the image contains the
+vulnerable function. Reading them downloads the image layers that hold them:
+[Go programs in images](../../internal/scanners/govulncheck.md#go-programs-in-images) has the limits.
 
 The call path is in the SARIF and in `report.json`, ordered from your own code to the vulnerable
 symbol. **Go only**, a reachability claim without its language is an overclaim.
@@ -1407,9 +1418,24 @@ must be the same. Where either side names nothing, the line decides alone. A fin
 could match twice is left unmatched and counted.
 [`kics`](../../internal/scanners/kics.md#counted-once) lists the pairs.
 
-**An exclusion covers every scanner's copy.** Excusing `CVE-2020-14343` excuses it whichever tool
-found it: a decision about a vulnerability is a decision about the vulnerability, not about one
-tool's report of it.
+**An exclusion covers every scanner's copy, in the files it names.** What the entry lists decides how
+far it reaches:
+
+| The entry lists | It sets aside |
+|---|---|
+| `rules` only | the flaw in every file, whichever scanner found it. `CVE-2020-14343` covers Trivy's finding and Grype's |
+| `paths`, with or without `rules` | findings in files the paths match, whichever scanner found them. The same flaw in any other file still counts |
+
+So with `paths: [examples/]`, a vulnerable package locked in `examples/package-lock.json` and in the
+root `package-lock.json` is set aside in the first and still fails the gate in the second. To set
+both aside, add the other file to `paths`. The copies that still count are one finding.
+
+A [supplier's VEX statement](../guides/vex.md) names a package rather than a file, so it covers every
+file. An exclusion with `paths` and a `vex:` block still covers only the files its `paths` match.
+
+An entry in a scanner's own ignore file, such as `.trivyignore.yaml`, sets aside the other scanners'
+copies too. Where that scanner still reports the flaw in another file, only the copies in the files it
+set aside are.
 
 ```bash
 draugr controls --options   # the authoritative list, read from the same schemas the gate enforces
@@ -1529,16 +1555,17 @@ config:
 ```
 
 **`minPriority`** narrows one report to findings at or above a priority band (`P1`–`P4`), leaving
-every other report complete. It exists for the SARIF that becomes review comments: a reviewer shown
+every other report complete, the files `-o` writes included. It exists for the SARIF that becomes review comments: a reviewer shown
 every finding in the repository reads none of them, while the JSON beside it is evidence and
 evidence is not something to trim.
 
 Narrowing an artifact is otherwise refused, and for a good reason, a file that claims to be the scan
 and is not misleads whatever reads it, most sharply `draugr diff`, which reads a missing finding as
 a fixed one. What makes this different is that it is **declared**: written in the descriptor, and
-recorded inside the artifact it produced, so a consumer can tell a narrowed file from a whole one.
-`--min-priority` on the command line still trims only what is printed; `--artifact-min-priority` is
-the flag that narrows a file, and it says so in the file.
+recorded inside the SARIF it produced, so a consumer can tell a narrowed file from a whole one. Only
+SARIF names the band; a narrowed `report.json` lists fewer `findings` than its `priorities` count.
+`--min-priority` on the command line leaves the SARIF complete; `--artifact-min-priority` is the flag
+that narrows it, and it records the band the same way.
 
 The `github` publisher renders the `sarif` report for itself, so `kind: github` is the whole of
 it. It never stores a secret in
@@ -1948,6 +1975,8 @@ flaws in its test runner and set aside that runner's license.
 | `suppress`, the default | Stays in the report and in `report.json`, suppressed with the reason `development dependency`, and out of the counts and the gate |
 | `report` | Is counted, with `dev` beside it |
 
+Video: [Saga: licenses of the tools you never ship](https://youtu.be/_RtmGg1gzt8) (1:18).
+
 ```yaml
 config:
   controls:
@@ -2078,10 +2107,10 @@ in what the run covered, listed under **Caveats** in the report:
 |---|---|
 | `not-checked` | a part of the component the run did not examine: a surface it declares that no enabled control looks at (for a host, `headers` or `tls`; `dast` leaves both to them), or a file that needs a scanner this machine cannot run, where [`config.detect`](#configdetect) turned the scanner on or the scan has no descriptor |
 | `not-measured` | a scanner that cannot honor a component's scope, so it did not run for that component |
-| `unread-files` | a file whose contents no scanner read in full, in a repository that was read: a dependency file, a Terraform file calling a module that was not loaded or not evaluated, a Helm chart that was not rendered, a file the secrets scan skipped, a source file Semgrep skipped or did not finish, a `go.mod` gosec found no Go package in, or an image whose operating system the scanner does not support |
+| `unread-files` | a file whose contents no scanner read in full, in a repository that was read: a dependency file, a Terraform file calling a module that was not loaded or not evaluated, a Helm chart that was not rendered, a file the secrets scan skipped, a source file Semgrep skipped or did not finish, a `go.mod` gosec found no Go package in, a Go file whose compile error made gosec skip rules, or an image whose operating system the scanner does not support |
 | `unread-checks` | a check the scan could not evaluate, or could evaluate only in part: a cloud check whose read was denied, a CIS Kubernetes check whose audit read nothing on the node `kube-bench-job` ran it on, or an HTTP header check on an endpoint that answered with a non-2xx status |
 | `unbound-imports` | an imported SARIF file, GitHub's alerts or SonarQube's issues, naming no commit or another one, so nothing ties its findings to the code being scanned |
-| `uncommitted-files` | a local repository with uncommitted changes the scan did not read, because it read the committed revision; [`--working-tree`](cli.md#--working-tree-for-the-loop-of-fixing-something) reads them. Draugr's own reports are not counted: those in `.draugr/out`, in the run's `-o`, and in any folder holding a `report.json` or `results.sarif` an earlier run wrote. A file of yours beside them still counts |
+| `uncommitted-files` | a local repository with uncommitted changes the scan did not read, because it read the committed revision; [`--working-tree`](cli.md#--working-tree-for-the-loop-of-fixing-something) reads them. Also a local repository whose uncommitted files Git would not count, such as a checkout another user owns. Draugr's own reports are not counted: those in `.draugr/out`, in the run's `-o`, and in any folder holding a `report.json` or `results.sarif` an earlier run wrote. A file of yours beside them still counts |
 
 ```yaml
 config:
@@ -2399,6 +2428,25 @@ remote URL is analyzed as `paths` writes it, because its tree cannot be listed w
 > with the reason someone gave. Use `ignore` for code that is not yours to answer for, like a
 > vendored tree. Use `exclude` for a finding you have looked at and accepted.
 
+#### Settings a scanned repository may not make
+
+Trivy, Grype and Syft read their configuration from the repository they scan. Draugr passes on the
+settings about findings and ignores the rest, so scanning a repository you did not write cannot write
+files on your machine, send what it holds elsewhere or run a program the repository names. A warning
+names each setting ignored and where to make it instead: `config.exclude` for a finding an
+`ignore-policy` set aside, and trivy-config's `checks` for a custom check named under `rego`.
+
+| File | Passed on | Ignored, among others |
+|---|---|---|
+| `trivy.yaml` | `severity`, `ignorefile`, and the options under `scan`, `pkg`, `vulnerability`, `license` and `misconfiguration` that choose what is reported | `output`, `server`, `db`, `cache`, `module`, `registry`, `ignore-policy`, `rego` |
+| `.grype.yaml`, `.grype/config.yaml` | `ignore`, `exclude`, `only-fixed`, `match` and the other options about matches | `file`, `output`, `log`, `db`, `registry`, `external-sources` |
+| `.syft.yaml`, `.syft/config.yaml` | `exclude`, `scope`, `default-catalogers`, `select-catalogers`, `platform` | `file`, `output`, `log`, `registry` |
+
+A file these settings name, such as `ignorefile`, has to be inside the repository. Grype's and Syft's
+TOML files are not read. To make an ignored setting yourself, use the tool's environment variables,
+such as `TRIVY_CACHE_DIR`, or name a file of your own with `TRIVY_CONFIG`, `GRYPE_CONFIG` or
+`SYFT_CONFIG`, which replaces the repository's.
+
 ## `config.exclude`
 
 ```yaml
@@ -2415,6 +2463,8 @@ config:
       reason: "Upstream fix lands in v2.4. Reachable only from the offline importer."
       expires: 2026-08-14
 ```
+
+Video: [Saga: suppression comments, counted instead of hidden](https://youtu.be/oBv0-ZEojwM) (1:19).
 
 Every real repository has paths that aren't the application, fixtures, examples, generated code,
 vendored trees, and rules that don't apply to them. Saying so in the Saga means one syntax for every
@@ -2492,17 +2542,17 @@ was never there.
 
 **Who, why, and until when.** The question asked of a suppression is not whether the scanner ran. It
 is who decided this was acceptable, and when. `reason` answers why and `expires` until when. The
-repository's history of the exclusion's line says who last changed it and when: the last commit to
-change the line, its author and its date, which a reviewer reads with `git blame` and the report
-carries for each exclusion.
+repository's history says who last changed the exclusion and when: the last commit to change any of
+its fields, a deleted `expires` included, with its author and date. The report carries it for each
+exclusion.
 
-That author is who wrote the line, not who approved it, and git records whatever name the person
-committing configured. The approval is the review of the pull request or merge request that added
-the line, so it exists only where the branch requires a review before a change merges. Where the
+That author is who made the change, not who approved it, and git records whatever name the person
+committing configured. The approval is the review of the pull request or merge request that made
+it, so it exists only where the branch requires a review before a change merges. Where the
 branch does not, nothing records a decision beyond the author's own.
 
 `--evidence` prints each exclusion that set findings aside, with its file and line and git's record
-of that line. From a scan of a descriptor and one fragment, each committed by a different author:
+of who last changed it. From a scan of a descriptor and one fragment, each committed by a different author:
 
 ```
 DECISIONS
@@ -2516,8 +2566,8 @@ DECISIONS
 ```
 
 The history is reported only where it is reliable. A shallow clone, which is what most CI systems
-check out by default, holds no history behind its boundary commit and attributes every older line
-to it, so a line there is reported as unavailable rather than credited to whoever made that commit.
+check out by default, holds no history behind its boundary commit and attributes every older change
+to it, so an exclusion last changed there is reported as unavailable rather than credited to whoever made that commit.
 The same repository cloned with `--depth 1` prints:
 
 ```
@@ -2531,7 +2581,7 @@ DECISIONS
   git history unavailable: the line is older than the shallow clone's history; fetch full history
 ```
 
-An uncommitted line is reported as unavailable too. `report.json` carries the same record for every
+An uncommitted change is reported as unavailable too. `report.json` carries the same record for every
 exclusion, matched or not; [report schema](report-schema.md#what-each-exclusion-carries) lists the
 fields, and [Full history](report-schema.md#full-history) the CI setting that checks out full
 history.
@@ -2542,7 +2592,7 @@ values:
 
 | `origin` | what set the finding aside | who to ask |
 |---|---|---|
-| `saga` | a rule in this descriptor | whoever committed the rule's line, as its git history records |
+| `saga` | a rule in this descriptor | whoever last changed the rule, as its git history records |
 | `vex` | a claim [imported from a supplier's document](#reading-a-suppliers-vex-componentsvex-configvexsources) | the supplier |
 | `tool` | a directive in the scanned file, a `#nosec` or `//nolint:gosec`, a `# nosemgrep` or a `gitleaks:allow` | whoever committed the line |
 | `scanner` | the scanner's own configuration, a `.trivyignore` line or a Grype `ignore:` rule | whoever owns that file |
@@ -2682,9 +2732,20 @@ than letting them disappear, because a finding somebody excluded and a finding n
 identical once the scanner has dropped it.
 
 An exclusion the scanner records in no output format cannot be counted, such as a
-`#trivy:ignore` comment in an IaC file. Where a run read a `.semgrepignore`, or a `.gitleaks.toml`
-with an allowlist, the block names each file once per repository, `.semgrepignore kept some files
-from semgrep; what it covered is not listed`, and `report.json` lists it under `unlistedSetAsides`. Where a scanner reports
+`#trivy:ignore` comment in an IaC file. Where a run read a file that can set findings aside without
+listing them, the block says so once per repository and scanner, as in `.semgrepignore kept some files
+from semgrep; what it covered is not listed`, and `report.json` lists it under `unlistedSetAsides`:
+
+- a `.semgrepignore`, a `.retireignore`, a `.retireignore.json` or a `kics.config`;
+- a `.gitleaks.toml`, or a file it extends, with an allowlist;
+- a `trivy.yaml` with a setting that chooses what is reported, such as `severity`, `scan.skip-dirs` or
+  `vulnerability.ignore-status`;
+- a Grype configuration file with a setting such as `exclude`. The matches its `ignore` rules set aside
+  are counted under `scanner exclusions`;
+- in a scan of an image, a `.trivyignore`, a `.trivyignore.yaml` or the file `ignorefile` names, since
+  Trivy's report on an image does not list what they set aside.
+
+Where a scanner reports
 only some of its exclusions, its page in the [catalog](catalog.md) says which.
 [`config.exclude`](#configexclude) keeps the finding and the reason in every case.
 

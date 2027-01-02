@@ -24,6 +24,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/preflight"
 	"github.com/draugr-dev/draugr/internal/registry"
 	"github.com/draugr-dev/draugr/internal/sagafetch"
+	"github.com/draugr-dev/draugr/internal/scanners"
 	"github.com/draugr-dev/draugr/internal/selfupdate"
 	"github.com/draugr-dev/draugr/internal/surfaces"
 	"github.com/draugr-dev/draugr/internal/tools"
@@ -32,6 +33,7 @@ import (
 	"github.com/draugr-dev/draugr/pkg/saga"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	"github.com/draugr-dev/draugr/internal/exploitdata"
 	"github.com/draugr-dev/draugr/pkg/report"
 	"github.com/draugr-dev/draugr/pkg/skald"
 	"github.com/draugr-dev/draugr/pkg/tui"
@@ -49,6 +51,8 @@ type doctorOptions struct {
 	requirePolicy bool
 	// The scope a scan takes, so a preflight checks the targets that scan would read.
 	components, controls, labels, exposure, criticality []string
+	// allowEffects are the scan's --allow-effects, so both commands judge one run.
+	allowEffects []string
 }
 
 // doctorRun is what runDoctor needs from the command's flags.
@@ -73,6 +77,8 @@ type doctorRun struct {
 	requirePolicy bool
 	scope         engine.Scope
 	probes        preflight.Probes
+	// allowEffects are effects accepted for the run on top of the descriptor's.
+	allowEffects []string
 	// data reads the state of the scanners' data. Set by the command; nil reads none, so a test
 	// asks no tool on the machine running it.
 	data func(context.Context, *engine.Registry, *saga.Model) []engine.ScannerData
@@ -89,14 +95,20 @@ func newDoctorCommand() *cobra.Command {
 		Long: "Report which external scanner tools are present, missing, or out of date, with an\n" +
 			"install hint for each.\n\n" +
 			"Given a Saga, also validates the descriptor, checks only the tools its enabled\n" +
-			"controls need, and checks each target: repositories resolve, paths exist, images\n" +
-			"are readable and hosts connect; without one, checks every tool. Exits non-zero\n" +
-			"when the descriptor is invalid, a required tool is missing or a target check fails.",
+			"controls need, lists the feeds its scan reads, and checks each target:\n" +
+			"repositories resolve, paths exist, images are readable and hosts connect. Lists\n" +
+			"what the scanners do besides reading, such as creating something in a cluster.\n" +
+			"Without a Saga, checks every tool. Exits non-zero when the descriptor is invalid,\n" +
+			"a required tool or feed is missing, a target check fails, or the scan would\n" +
+			"refuse a scanner because nobody accepted its effects.",
 		Args: cobra.MaximumNArgs(1),
 		RunE: func(cmd *cobra.Command, args []string) error {
 			sagaPath := ""
 			if len(args) == 1 {
 				sagaPath = args[0]
+			}
+			if err := errors.Join(saga.CheckEffects("--allow-effects", opts.allowEffects)...); err != nil {
+				return err
 			}
 			detect := func(ctx context.Context, t tools.Tool) tools.Status {
 				return tools.Detect(ctx, t, nil, nil)
@@ -123,7 +135,7 @@ func newDoctorCommand() *cobra.Command {
 			run := doctorRun{
 				json: opts.json, failOnUncovered: opts.failOnUncovered, strict: opts.strict,
 				reach: true, offline: offline, requirePolicy: opts.requirePolicy,
-				data: doctorData, pins: pins,
+				data: doctorData, pins: pins, allowEffects: opts.allowEffects,
 				scope: engine.Scope{
 					Components: opts.components, Controls: opts.controls, Labels: opts.labels,
 					Exposure: exposures(opts.exposure), Criticality: criticalities(opts.criticality),
@@ -158,6 +170,8 @@ func newDoctorCommand() *cobra.Command {
 			strings.Join(namesOf(saga.Criticalities), ", "))
 	cmd.Flags().StringSliceVar(&opts.controls, "controls", nil,
 		"check only the targets these controls would read")
+	cmd.Flags().StringSliceVar(&opts.allowEffects, "allow-effects", nil,
+		"count these scanner effects as accepted ("+saga.EffectKindList()+"), as the same flag on draugr scan does")
 	return cmd
 }
 
@@ -194,7 +208,7 @@ func runDoctor(
 		}
 		if err != nil {
 			if run.json {
-				_ = writeDoctorJSON(w, dv, &descriptorReport{Path: sagaPath, Valid: false, Error: err.Error()}, nil, nil, 0, nil, nil, nil, nil)
+				_ = writeDoctorJSON(w, dv, &descriptorReport{Path: sagaPath, Valid: false, Error: err.Error()}, nil, nil, 0, nil, nil, nil, nil, nil, nil)
 			} else {
 				col := tui.For(w)
 				// The reason is carried by the error, which the CLI prints. Written here too it
@@ -237,11 +251,14 @@ func runDoctor(
 	}
 
 	var checks []preflight.Check
+	var effects []plannedEffect
 	if model != nil && run.reach {
-		var err error
-		if checks, err = checkTargets(ctx, reg, model, run); err != nil {
+		jobs, err := planScan(ctx, reg, model, run)
+		if err != nil {
 			return err
 		}
+		checks = append(checkTargets(ctx, jobs, run), checkTrustRoots(jobs)...)
+		effects = plannedEffects(reg, jobs, model, run.allowEffects)
 	}
 
 	// The organization's policy, from the server the descriptor publishes to. Judged on the
@@ -294,13 +311,17 @@ func runDoctor(
 	if run.data != nil {
 		data = run.data(ctx, reg, model)
 	}
+	feedStates, err := doctorFeeds(reg, model, time.Now())
+	if err != nil {
+		return err
+	}
 
 	if run.json {
 		var desc *descriptorReport
 		if sagaPath != "" {
 			desc = &descriptorReport{Path: sagaPath, Valid: true}
 		}
-		if err := writeDoctorJSON(w, dv, desc, statuses, run.pins, missing, uncovered, checks, orgPolicy, data); err != nil {
+		if err := writeDoctorJSON(w, dv, desc, statuses, run.pins, missing, uncovered, checks, orgPolicy, data, feedStates, effects); err != nil {
 			return err
 		}
 	} else {
@@ -319,10 +340,11 @@ func runDoctor(
 		if len(statuses) > 0 {
 			writeDoctorTable(w, statuses, run.pins)
 		}
-		writeDoctorData(w, data)
+		writeDoctorData(w, data, feedStates)
 		if len(checks) > 0 {
 			writeTargetChecks(w, checks)
 		}
+		writePlannedEffects(w, effects)
 		if orgPolicy != nil {
 			_, _ = fmt.Fprintln(w)
 			// Whose sign-in the server judged the descriptor for, since a login is a person's and the
@@ -390,6 +412,12 @@ func runDoctor(
 	}
 	if unwritable > 0 {
 		return errors.New(unwritableAdvice(statuses))
+	}
+	if advice := feedAdvice(feedStates); advice != "" {
+		return errors.New(advice)
+	}
+	if advice := effectAdvice(effects); advice != "" {
+		return errors.New(advice)
 	}
 	// After the missing-tool checks and before the surface note: a target this machine cannot
 	// reach fails the scan the way a missing tool does, where an uncovered surface only narrows it.
@@ -461,13 +489,13 @@ func doctorLoad(ctx context.Context, path string, reach, offline bool) (*saga.Mo
 	return res.Model, nil
 }
 
-// checkTargets plans the scan the flags describe and checks each target it would read.
+// planScan plans the scan the flags describe.
 //
 // Planned by the engine rather than read off the descriptor, so the targets are the ones the scan
 // would read: a repository no enabled control scans is not checked, and one two components share is
-// checked once. Every effect is allowed, because the question is what the scan could touch, and the
-// approval it asks for is the scan's own business.
-func checkTargets(ctx context.Context, reg *engine.Registry, model *saga.Model, run doctorRun) ([]preflight.Check, error) {
+// checked once. Every effect is allowed, so a scanner the scan would refuse is planned too, and
+// plannedEffects says which those are.
+func planScan(ctx context.Context, reg *engine.Registry, model *saga.Model, run doctorRun) ([]engine.PlannedJob, error) {
 	if err := run.scope.Validate(*model, controlNames(reg)); err != nil {
 		return nil, err
 	}
@@ -482,11 +510,36 @@ func checkTargets(ctx context.Context, reg *engine.Registry, model *saga.Model, 
 	if err != nil {
 		return nil, fmt.Errorf("the scan cannot be planned:\n  %s", strings.ReplaceAll(err.Error(), "\n", "\n  "))
 	}
+	return jobs, nil
+}
+
+// checkTargets checks each target the planned jobs would read.
+func checkTargets(ctx context.Context, jobs []engine.PlannedJob, run doctorRun) []preflight.Check {
 	targets := make([]plugin.Target, 0, len(jobs))
 	for _, j := range jobs {
 		targets = append(targets, j.Job.Target)
 	}
-	return preflight.Run(ctx, targets, preflight.Options{Offline: run.offline, Probes: run.probes}), nil
+	return preflight.Run(ctx, targets, preflight.Options{Offline: run.offline, Probes: run.probes})
+}
+
+// checkTrustRoots checks each Sigstore trust root file the planned jobs verify against, once. A scan
+// whose file is missing checks no signature.
+func checkTrustRoots(jobs []engine.PlannedJob) []preflight.Check {
+	var out []preflight.Check
+	seen := map[string]bool{}
+	for _, pj := range jobs {
+		path := scanners.TrustRootOf(pj.Job)
+		if path == "" || seen[path] {
+			continue
+		}
+		seen[path] = true
+		c := preflight.Check{Kind: "trust root", Target: path, Status: preflight.Passed, Detail: "a Sigstore trusted root"}
+		if err := scanners.CheckTrustRoot(path); err != nil {
+			c.Status, c.Detail = preflight.Failed, err.Error()
+		}
+		out = append(out, c)
+	}
+	return out
 }
 
 // writeTargetChecks lists each target check and its result: a table when it fits the terminal, and
@@ -822,18 +875,21 @@ func doctorData(ctx context.Context, reg *engine.Registry, model *saga.Model) []
 }
 
 // writeDoctorData lists each data source in the words the scan's evidence block uses, so the two
-// answers read alike. Nothing when no scanner reports one.
-func writeDoctorData(w io.Writer, data []engine.ScannerData) {
+// answers read alike, then each feed the descriptor reads. Nothing when there is neither.
+func writeDoctorData(w io.Writer, data []engine.ScannerData, feedStates []exploitdata.FeedState) {
+	col := tui.For(w)
 	var lines []string
 	for _, d := range data {
 		if l := report.DataSourceState(d); l != "" {
 			lines = append(lines, l)
 		}
 	}
+	for _, f := range feedStates {
+		lines = append(lines, feedLine(col, f))
+	}
 	if len(lines) == 0 {
 		return
 	}
-	col := tui.For(w)
 	_, _ = fmt.Fprintf(w, "\n%s\n", doctorHeading(col, "Data"))
 	for _, l := range lines {
 		_, _ = fmt.Fprintf(w, "  %s\n", l)
@@ -932,6 +988,7 @@ type unwritableReport struct {
 func writeDoctorJSON(
 	w io.Writer, dv draugrReport, desc *descriptorReport, statuses []tools.Status, pins map[string]toolPin,
 	missing int, uncovered []string, checks []preflight.Check, policy *skald.PolicyCheck, data []engine.ScannerData,
+	feedStates []exploitdata.FeedState, effects []plannedEffect,
 ) error {
 	report := struct {
 		Draugr     draugrReport      `json:"draugr"`
@@ -953,9 +1010,16 @@ func writeDoctorJSON(
 		// Data is the state of each data source the scanners read, in report.json's scannerData
 		// form.
 		Data []skald.ScannerData `json:"data,omitempty"`
+		// Feeds are the feeds the descriptor's scan reads from the cache, each with what would fail
+		// the scan, where anything does.
+		Feeds []feedReport `json:"feeds,omitempty"`
+		// Effects are what the descriptor's scan does besides reading, each with whether the scan
+		// would run it, where that needs accepting.
+		Effects []plannedEffect `json:"effects,omitempty"`
 	}{
 		Draugr: dv, Descriptor: desc, Tools: make([]toolReport, 0, len(statuses)), Missing: missing,
 		UncoveredSurfaces: uncovered, Targets: checks, Policy: policy, Data: skald.ScannerDataFrom(data),
+		Feeds: feedReports(feedStates), Effects: effects,
 	}
 	if dir, err := tools.BinDir(); err == nil {
 		report.ToolsDir = dir
@@ -1056,6 +1120,7 @@ func scanContacts(reg *engine.Registry, model *saga.Model) []scanContact {
 	var scanners []plugin.ScannerInfo
 	var optioned map[string]bool
 	var clouds map[string]bool
+	var local map[string]bool
 	if model == nil {
 		for _, s := range reg.Scanners() {
 			scanners = append(scanners, s.Info())
@@ -1063,12 +1128,16 @@ func scanContacts(reg *engine.Registry, model *saga.Model) []scanContact {
 	} else {
 		scanners = needs.Scanners(reg, model)
 		optioned = optionDisclosures(reg, model)
+		local = ownData(reg, model)
 		clouds = declaredClouds(model)
 	}
 	var rows []scanContact
 	for _, info := range scanners {
 		for _, control := range info.Controls {
 			for _, d := range info.Data {
+				if local[info.Name] {
+					break
+				}
 				if clouds != nil && len(d.Providers) > 0 && !slices.ContainsFunc(d.Providers, func(p string) bool { return clouds[p] }) {
 					continue
 				}
@@ -1102,6 +1171,26 @@ func scanContacts(reg *engine.Registry, model *saga.Model) []scanContact {
 		return a.Scanner < b.Scanner
 	})
 	return rows
+}
+
+// ownData names the scanners whose every planned job in a scan of model reads a copy of its data the
+// descriptor names, so the scan fetches none.
+func ownData(reg *engine.Registry, model *saga.Model) map[string]bool {
+	planned, _ := engine.New(reg).Plan(*model)
+	own := map[string]bool{}
+	for _, pj := range planned {
+		sc, ok := reg.Scanner(pj.Job.Scanner)
+		if !ok {
+			continue
+		}
+		local, ok := sc.(plugin.LocalDataReader)
+		if !ok {
+			continue
+		}
+		before, seen := own[pj.Job.Scanner]
+		own[pj.Job.Scanner] = local.ReadsLocalData(pj.Job.Config) && (before || !seen)
+	}
+	return own
 }
 
 // declaredClouds is the providers of the accounts the descriptor's components run in, which are the

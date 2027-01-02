@@ -38,13 +38,16 @@ func nothingChanged(r Result) string {
 	}
 	// A change that is not committed is not in the head scan, so "already there" would vouch for a
 	// change nobody scanned.
+	if len(r.LeftOut) > 0 && r.leftOutFiles() == 0 {
+		return "Nothing new was reported, but any uncommitted changes were not compared."
+	}
 	if len(r.LeftOut) > 0 {
 		return "Nothing new was reported, but the uncommitted changes were not compared."
 	}
-	if len(r.Moved) == 0 && len(r.Reranked) > 0 {
+	if len(r.Moved) == 0 && len(r.Reranked) > 0 && len(r.InMoreFiles) == 0 {
 		return "Nothing is new or fixed. Only priorities changed."
 	}
-	if len(r.Moved) > 0 || len(r.Reranked) > 0 {
+	if len(r.Moved) > 0 || len(r.Reranked) > 0 || len(r.InMoreFiles) > 0 {
 		return "Nothing is new or fixed."
 	}
 	return "Nothing changed. Every finding was already there."

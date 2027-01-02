@@ -42,6 +42,9 @@ const gitleaksIgnoreAllowArg = "--ignore-gitleaks-allow"
 // Gitleaks without it, and losing the record of an allow comment is the lesser of the two.
 func gitleaksRun(run func(ctx context.Context, dir string, argv []string) ([]byte, error), version func(context.Context) string) func(context.Context, string, []string) ([]byte, error) {
 	return func(ctx context.Context, dir string, argv []string) ([]byte, error) {
+		if err := gitleaksRefusal(argv); err != nil {
+			return nil, err
+		}
 		out, err := run(ctx, dir, argv)
 		i := slices.Index(argv, "--report-path")
 		if err != nil || i < 0 || i+1 >= len(argv) || !trivyAtLeast(version(ctx), gitleaksAllowSince) {

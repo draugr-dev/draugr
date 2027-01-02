@@ -147,6 +147,11 @@ type Data struct {
 	// empty where it went to none. The report a server receives is rendered before it is recorded,
 	// so only what this machine shows and writes afterwards can name them.
 	Published []PublishedRun
+	// Publishing names where the run's other publishers deliver its reports, as the descriptor
+	// names each destination, and is empty where none will. They deliver once the console is
+	// printed, so the caller names them from the descriptor, and one that cannot deliver logs why.
+	// Only the verdict view prints them, as the place its findings went.
+	Publishing []string
 	// Unclassified reports that no component declares exposure or criticality.
 	//
 	// A caveat on every band in the report: with nothing declared, each component is read as public
@@ -322,11 +327,29 @@ const (
 	// For a reader who already knows what they are looking at and is asking how much there is, and
 	// for a consumer that parses rather than reads.
 	ViewCompact View = "compact"
+	// ViewVerdict is the verdict, the count in each band and where the findings went, and no
+	// finding: no rule, location, package or message.
+	//
+	// For a log somebody other than the people who can fix the findings can read, such as a public
+	// repository's CI log. It changes only what the console prints: json, sarif and every file a run
+	// writes or publishes are the findings view's, so code scanning still receives every finding.
+	ViewVerdict View = "verdict"
 )
+
+// Filed is d as a report written to a file or delivered by a publisher is rendered from: under
+// --view verdict, the findings view, and otherwise d. The verdict view keeps findings out of a log;
+// a file is read by whoever the run hands it to, and a report that left them out would read as a
+// scan that found none, which code scanning, for one, takes as every alert fixed.
+func (d Data) Filed() Data {
+	if d.View == ViewVerdict {
+		d.View = ViewFindings
+	}
+	return d
+}
 
 // Views lists every view, the default first. The one list `draugr config validate` checks
 // `output.view` against and the config schema offers, so the two cannot name different sets.
-func Views() []View { return []View{ViewFindings, ViewActions, ViewCompact} }
+func Views() []View { return []View{ViewFindings, ViewActions, ViewCompact, ViewVerdict} }
 
 // Summary is one line on what the view shows, for a schema or a list of choices. "" for a name that
 // is not a view.
@@ -338,6 +361,8 @@ func (v View) Summary() string {
 		return "A row per thing to do, each saying how many findings it clears."
 	case ViewCompact:
 		return "One line per finding."
+	case ViewVerdict:
+		return "The verdict, the count in each band and where the findings went, naming no finding."
 	}
 	return ""
 }
@@ -833,7 +858,7 @@ func (f finding) scannerName() string {
 
 type finding struct {
 	// repeats is how many further findings a row of the findings view stands for (foldFindings), and
-	// repeatFiles how many files they and the row's own finding are in. Zero on a finding not folded.
+	// repeatFiles how many files, or images under a provenance rule, they and the row's own finding are in. Zero on a finding not folded.
 	repeats, repeatFiles int
 	// priorityCap is why the band was held below what severity and context gave
 	// (sarif.Result.PriorityCap), empty where nothing held it down.
@@ -853,6 +878,9 @@ type finding struct {
 	// another user, on a finding saying the image runs as root. It lists the finding after the rest of
 	// its band, which is unchanged; the scanner's detail sentence names the line.
 	privilegeDrop *sarif.PrivilegeDrop
+	// baseUser is the base image that sets a user other than root, on the same kind of finding, and
+	// lists it the same way.
+	baseUser *sarif.BaseUser
 	// detail is the scanner's sentence about this occurrence, where the message is the rule's title.
 	detail                                             string
 	control, ruleID, tool, priority, location, message string
@@ -893,6 +921,9 @@ type finding struct {
 	// rating is the scanner's own rating where it decided the severity, so the severity column can
 	// be checked against what the scanner said.
 	rating *sarif.Rating
+	// distroRating is the distribution's own, lower rating (sarif.Result.DistroRating), nil where it
+	// gave none or agrees with the score.
+	distroRating *sarif.DistroRating
 	// reachability is what analysis concluded about this finding, when an analyzer covered it.
 	reachability *sarif.Reachability
 	// shipped is what the binaries built from the finding's dependency file install of its package,
@@ -919,9 +950,13 @@ type finding struct {
 	// it lists the finding after every one in shipped code.
 	nonShipping string
 	// aside is why a counted finding is listed after the rest though it is not under docs, examples
-	// or tests (sarif.Result.Aside): generated, tooling or pinned. Shown beside the location in the
-	// words asideNote gives it.
+	// or tests (sarif.Result.Aside): generated, tooling, pinned, kernel-headers or write-access. Shown
+	// beside the location in the words asideNote gives it.
 	aside string
+	// writeAccess is what Draugr read in the workflow of a GitHub Actions shell-injection finding
+	// (sarif.Result.WriteAccess). Its values are named under a row marked `↓ write access only`; the
+	// reason a finding kept its band is report.json's alone.
+	writeAccess *sarif.WriteAccess
 	// uses is the `uses:` reference a GitHub Actions mutable-tag finding is on (sarif.Result.Uses),
 	// which decides the finding a folded row shows (foldLead). Never printed.
 	uses string
@@ -989,6 +1024,7 @@ type summary struct {
 	// reported so a short list next to large counts isn't mystifying.
 	minPriority    string
 	hidden         int
+	hiddenBy       map[string][]finding // the same findings, by control
 	verdict        norn.Verdict
 	prioritized    bool
 	p1, p2, p3, p4 int
@@ -1023,6 +1059,10 @@ type summary struct {
 	// unimportant for the release (scanpolicy.DebianUnimportantCap). Counted over every finding, for
 	// the reason bySignal is.
 	debianUnimportant int
+	// writeAccess is how many findings are workflow shell injections whose step inserts only values
+	// people with write access set (sarif.AsideWriteAccess), each ranked P4. Counted over every
+	// finding, for the reason bySignal is.
+	writeAccess int
 	// shipsUnset counts, by component, the findings `ships: images` would lower: no binary in the
 	// component's images installs their version, and the component does not declare its images are
 	// everything it ships. Counted over every finding, for the reason bySignal is.
@@ -1221,6 +1261,9 @@ func summarize(d Data) summary {
 			if res.PriorityCap == scanpolicy.DebianUnimportantCap {
 				s.debianUnimportant++
 			}
+			if res.Aside == sarif.AsideWriteAccess {
+				s.writeAccess++
+			}
 			if shipsWouldLower(res) {
 				s.shipsUnset = countUp(s.shipsUnset, res.Component)
 			}
@@ -1250,7 +1293,12 @@ func summarize(d Data) summary {
 		for _, f := range s.findings {
 			if atOrAbove(f.priority, d.MinPriority) {
 				kept = append(kept, f)
+				continue
 			}
+			if s.hiddenBy == nil {
+				s.hiddenBy = map[string][]finding{}
+			}
+			s.hiddenBy[f.control] = append(s.hiddenBy[f.control], f)
 		}
 		s.hidden = len(s.findings) - len(kept)
 		s.findings = kept
@@ -1307,6 +1355,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		escalation:      res.Escalation,
 		exploited:       exploitedOf(res),
 		rating:          res.Rating,
+		distroRating:    res.DistroRating,
 		reachability:    res.Reachability,
 		shipped:         res.Shipped,
 		shipsWouldLower: shipsWouldLower(res),
@@ -1319,6 +1368,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		historical:      res.Historical,
 		nonShipping:     res.NonShipping,
 		aside:           res.Aside,
+		writeAccess:     res.WriteAccess,
 		uses:            res.Uses,
 		platforms:       res.Platforms,
 		component:       res.Component,
@@ -1332,6 +1382,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		pkg:             findingPackage(control, res.Package),
 		module:          res.Module,
 		privilegeDrop:   res.PrivilegeDrop,
+		baseUser:        res.BaseUser,
 		operatingSystem: res.OperatingSystem,
 		upgradePolicy:   res.UpgradePolicy,
 		policyFrom:      res.UpgradePolicyFrom,
@@ -1356,10 +1407,11 @@ func atOrAbove(got, want string) bool {
 const maxLaterRank = 2
 
 // laterRank places a finding in the order before its band does: 0 for the rest, 1 for a finding set
-// aside (generated code, a tool's dependency, a pinned action, an image's kernel headers), 2 for one
-// under docs, examples or tests. The aside findings come before docs and tests because generated
-// code and the tools that run in CI are still part of what runs, and kernel headers ship in the
-// image; a test fixture is not.
+// aside (generated code, a tool's dependency, a pinned action, an image's kernel headers, a workflow
+// step only people with write access set the values of), 2 for one under docs, examples or tests.
+// The aside findings come before docs and tests because generated code and the tools that run in CI
+// are still part of what runs, kernel headers ship in the image, and the workflow still runs; a test
+// fixture is not.
 //
 // groupActions ranks an action by the least of its findings' ranks, so the fix lists and the findings
 // agree on what comes last.
@@ -1373,12 +1425,15 @@ func laterRank(f finding) int {
 	return 0
 }
 
-// droppedOrder places a finding inside its band: 1 where the image's entrypoint script starts the
-// application as another user (sarif.Result.PrivilegeDrop), which lists it after the rest, and 0
-// otherwise. groupActions ranks an action by the least of its findings', so an action clearing one
+// notRoot reports whether a finding saying an image runs as root carries evidence that its
+// application does not: an entrypoint script that drops root, or a base image that sets a user.
+func (f finding) notRoot() bool { return f.privilegeDrop != nil || f.baseUser != nil }
+
+// droppedOrder places a finding inside its band: 1 where the image's application is known to run as
+// another user (notRoot), which lists it after the rest, and 0 otherwise. groupActions ranks an action by the least of its findings', so an action clearing one
 // finding without that evidence ranks as that finding does.
 func droppedOrder(f finding) int {
-	if f.privilegeDrop != nil {
+	if f.notRoot() {
 		return 1
 	}
 	return 0
@@ -1418,10 +1473,38 @@ func sortFindings(fs []finding) {
 			return a.repository < b.repository
 		}
 		if a.location != b.location {
-			return a.location < b.location
+			return placeBefore(a.location, b.location)
 		}
 		return a.ruleID < b.ruleID
 	})
+}
+
+// placeBefore orders two locations in one repository, for findings nothing else tells apart. The first
+// is the one a row covering several files names, so it is the file most worth opening.
+//
+// A Dockerfile or Compose file named for CI or tests comes after one that may be deployed. Then the
+// files compare without their lines: compared with them, Dockerfile.e2e:1 sorts before Dockerfile:1,
+// because a dot sorts before a colon.
+func placeBefore(a, b string) bool {
+	fileA, fileB := lineSuffix.ReplaceAllString(a, ""), lineSuffix.ReplaceAllString(b, "")
+	if la, lb := builtForTests(fileA), builtForTests(fileB); la != lb {
+		return lb
+	}
+	if fileA != fileB {
+		return fileA < fileB
+	}
+	return a < b
+}
+
+// builtForTests reports whether file is a Dockerfile or a Compose file that declares nothing
+// deployed. Only those two, whose names say what they build: a source file named for a test may hold
+// the code that ships.
+func builtForTests(file string) bool {
+	words := nonshipping.NameWords(path.Base(file))
+	declares := slices.ContainsFunc(words, func(w string) bool {
+		return w == "dockerfile" || w == "containerfile" || w == "compose"
+	})
+	return declares && nonshipping.NotDeployed(file) != ""
 }
 
 // rankOrder compares two findings on everything sortFindings ranks by before where they are:
@@ -1644,6 +1727,46 @@ func analyzerCoverage(d Data, analyzer string) string {
 	return strings.Join(said, " · ")
 }
 
+// maxFailureLength holds an analyzer's failure to a few lines of the block. ERRORS has the whole of it.
+const maxFailureLength = 300
+
+// analyzerFailures says where an analyzer failed and why, one clause per reason, or "" where it
+// failed nowhere. Without it the counts beside it read as an answer about the whole run, and a
+// reader of this block alone isn't told what to fix.
+func analyzerFailures(d Data, analyzer string) string {
+	var reasons []string
+	components := map[string][]string{}
+	for _, f := range d.Run.FailedScans {
+		if f.Scanner != analyzer {
+			continue
+		}
+		reason := strings.TrimPrefix(strings.Join(strings.Fields(f.Detail), " "), "run "+analyzer+": ")
+		reason = truncate(reason, maxFailureLength)
+		if _, ok := components[reason]; !ok {
+			reasons = append(reasons, reason)
+			components[reason] = nil
+		}
+		if f.Component != "" && !slices.Contains(components[reason], f.Component) {
+			components[reason] = append(components[reason], f.Component)
+		}
+	}
+	said := make([]string, 0, len(reasons))
+	for _, reason := range reasons {
+		where := ""
+		// With one component there is nothing to tell apart, as coverageNamed has it.
+		if len(d.Components) > 1 && len(components[reason]) > 0 {
+			where = " in " + english.And(components[reason])
+		}
+		said = append(said, "failed"+where+": "+reason)
+	}
+	return strings.Join(said, " · ")
+}
+
+// joinSaid joins the clauses that say something.
+func joinSaid(clauses ...string) string {
+	return strings.Join(slices.DeleteFunc(clauses, func(s string) bool { return s == "" }), " · ")
+}
+
 // sortedControlNames orders the run's controls, so a report built twice reads the same.
 func sortedControlNames(d Data) []string {
 	names := make([]string, 0, len(d.Run.Controls))
@@ -1800,12 +1923,15 @@ func unlistedRows(d Data) []unlistedRow {
 	out := make([]unlistedRow, 0, len(d.Run.Unlisted))
 	for _, u := range d.Run.Unlisted {
 		where := u.File
-		if len(repos) > 1 {
+		if len(repos) > 1 && u.Repository != "" {
 			where += " in " + path.Base(strings.TrimRight(u.Repository, "/"))
 		}
 		said := "kept some files from " + u.Scanner + "; what it covered is not listed"
-		if path.Base(u.File) == ".gitleaks.toml" {
+		switch {
+		case u.Scanner == "gitleaks":
 			said = "its allowlist kept some findings from " + u.Scanner + "; what it covered is not listed"
+		case path.Base(u.File) != ".semgrepignore":
+			said = "can set aside " + u.Scanner + " findings without listing them"
 		}
 		out = append(out, unlistedRow{where: where, said: said})
 	}
@@ -2125,9 +2251,9 @@ func reachabilityBlock(d Data) (rows []string, notes []string) {
 		// the answer, and printing both put a sentence about finding no module beside a count of
 		// what was decided, which reads as the report contradicting itself.
 		if a.Reachable+a.Unreachable+a.Unknown == 0 {
-			said := analyzerCoverage(d, a.Analyzer)
+			said := joinSaid(analyzerCoverage(d, a.Analyzer), analyzerFailures(d, a.Analyzer))
 			if said == "" {
-				said = "nothing it could analyze"
+				said = "no verdict on any finding"
 			}
 			rows = append(rows, fmt.Sprintf("%-*s  %s", width, a.Analyzer, said))
 			continue
@@ -2139,11 +2265,14 @@ func reachabilityBlock(d Data) (rows []string, notes []string) {
 		if a.Contributed > 0 {
 			row += fmt.Sprintf(" (%s only it reported)", english.Count(a.Contributed, "finding"))
 		}
+		row = joinSaid(row, analyzerFailures(d, a.Analyzer))
 		rows = append(rows, row)
 	}
 	if r.Unknown > 0 {
 		// Named whenever there is any, because it is the qualifier on everything above it: a
-		// dependency no analysis could cover has not been found safe.
+		// dependency no analysis decided has not been found safe. Said of the verdict and not of the
+		// coverage, because an analyzer can cover a dependency and still have nothing to decide on,
+		// which the finding's own line then says (undecidedReason).
 		//
 		// "no analyzer" rather than "the analyzer", which is the same count read as a statement
 		// about one tool. The block above prints a row per analyzer precisely because more than
@@ -2152,7 +2281,7 @@ func reachabilityBlock(d Data) (rows []string, notes []string) {
 		// "unknown" rather than a second word for it. It is the value the descriptor, the schema
 		// and `report.json` all carry, and a reader who meets one word in the terminal and goes
 		// looking for it in the documentation should find the same one.
-		notes = append(notes, "Unknown means no analyzer covered it. Those are ranked as reported.")
+		notes = append(notes, "Unknown means no analyzer reached a verdict. Those are ranked as reported.")
 	}
 	return rows, notes
 }
@@ -2179,6 +2308,15 @@ func reachabilityPath(r *sarif.Reachability) string {
 	return out + attribution(r)
 }
 
+// undecidedReason says why an analyzer that ran gave no verdict, and who it was: "module used, the
+// advisory names no function (govulncheck, 2026-12-29)". "" where the analyzer gave no reason.
+func undecidedReason(r *sarif.Reachability) string {
+	if r == nil || r.State != sarif.ReachabilityUnknown || r.Reason == "" {
+		return ""
+	}
+	return r.Reason + attribution(r)
+}
+
 // unreachableCredit names who decided a finding is never called, and when.
 //
 // The mark on the row says the band was lowered; this is the part a reader would otherwise have to
@@ -2192,6 +2330,10 @@ func reachabilityPath(r *sarif.Reachability) string {
 func unreachableCredit(r *sarif.Reachability) string {
 	if r == nil || r.State != sarif.ReachabilityUnreachable || r.RankedAs == "" {
 		return ""
+	}
+	if len(r.Programs) > 0 {
+		// A finding on an image does not say which program it is about, and this verdict is about them.
+		return "no vulnerable function in " + sarif.ProgramList(r.Programs) + attribution(r)
 	}
 	credit := strings.TrimSuffix(strings.TrimPrefix(attribution(r), " ("), ")")
 	if r.Build == nil || len(r.Build.Platforms) == 0 || credit == "" {
@@ -2376,7 +2518,7 @@ func withoutRepositoryFields(fields []sarif.Field) []sarif.Field {
 	out := make([]sarif.Field, 0, len(fields))
 	for _, f := range fields {
 		switch f.Key {
-		case "repository", "revision", "uncommitted":
+		case "repository", "revision", "uncommitted", "uncommittedUnread":
 		default:
 			out = append(out, f)
 		}
@@ -2539,7 +2681,7 @@ func (g GateSettings) chosen() bool {
 	return g.FailOnPriority != "" && g.FailOnPriority != norn.DefaultPriority
 }
 
-// decision is one acceptance: where it is written, git's record of that line, why, when it lapses,
+// decision is one acceptance: where it is written, git's record of it, why, when it lapses,
 // and how many findings it covers.
 type decision struct {
 	// key is decisionKey of every finding this decision covers.
@@ -2573,6 +2715,8 @@ type decision struct {
 // source was written by whoever was editing the file, possibly to get a build green.
 func acceptedVia(res sarif.Result) string {
 	switch {
+	case res.Imported() && res.Suppression.EveryVersion:
+		return "VEX (covers every version)"
 	case res.Imported():
 		return "VEX"
 	case res.SetAsideInImport():
@@ -2606,7 +2750,7 @@ func acceptedVia(res sarif.Result) string {
 // are two decisions with two histories. A suppression that names no line, as one read from an
 // older report, falls back to the reason and the date alone.
 //
-// Who wrote the exclusion is git's record of its line, from the report's descriptor block.
+// Who last changed the exclusion is git's record, from the report's descriptor block.
 //
 // Only what this project decided. A supplier's analysis and a comment in the source are both
 // reasons a finding stopped counting, and neither is a decision anybody here recorded: counting
@@ -2712,7 +2856,7 @@ func recordedIn(res sarif.Result) string {
 }
 
 // exclusionEntries indexes the report's descriptor block by where each exclusion is written: its
-// fields as the descriptor wrote them, and git's record of its line.
+// fields as the descriptor wrote them, and git's record of it.
 func exclusionEntries(d Data) map[exclusionKey]*skald.Exclusion {
 	out := map[exclusionKey]*skald.Exclusion{}
 	if d.Descriptor == nil {

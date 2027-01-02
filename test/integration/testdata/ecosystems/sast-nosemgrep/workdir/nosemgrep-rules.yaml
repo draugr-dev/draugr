@@ -1,0 +1,14 @@
+# A rule that states the ratings Draugr ranks a Semgrep finding by, which the rules of
+# ../../semgrep.yaml leave out. Impact high and likelihood medium in the audit subcategory is medium,
+# where the rule's own level, ERROR, reads as high.
+rules:
+  - id: draugr-fixture-hidden-popen
+    languages: [python]
+    severity: ERROR
+    message: os.popen runs its argument through a shell
+    pattern: os.popen(...)
+    metadata:
+      impact: HIGH
+      likelihood: MEDIUM
+      confidence: MEDIUM
+      subcategory: [audit]

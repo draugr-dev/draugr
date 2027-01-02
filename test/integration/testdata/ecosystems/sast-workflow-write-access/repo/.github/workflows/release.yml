@@ -1,0 +1,12 @@
+name: Release
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version to release
+        required: true
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "release ${{ inputs.version }} from ${{ github.event_name }}"

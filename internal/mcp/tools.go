@@ -1,6 +1,7 @@
 package mcp
 
 import (
+	"cmp"
 	"context"
 	"fmt"
 	"os"
@@ -11,6 +12,7 @@ import (
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 
+	"github.com/draugr-dev/draugr/internal/changegate"
 	"github.com/draugr-dev/draugr/internal/detect"
 	"github.com/draugr-dev/draugr/internal/detect/chosen"
 	"github.com/draugr-dev/draugr/internal/english"
@@ -22,7 +24,6 @@ import (
 	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/internal/surfaces"
 	"github.com/draugr-dev/draugr/internal/tools"
-	"github.com/draugr-dev/draugr/pkg/diff"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/prioritization"
@@ -244,7 +245,7 @@ type Finding struct {
 	// The evidence behind the rank, as fields rather than a sentence, so an assistant asked "why is
 	// this P1" or "can we even reach it" answers from what Draugr decided rather than guessing.
 	SeverityFloor string        `json:"severityFloor,omitempty" jsonschema:"the minimum severity this finding's control holds its findings at, present only where it raised the scanner's rating"`
-	Reachability  *Reachability `json:"reachability,omitempty" jsonschema:"whether this project's code reaches the vulnerable code, when a reachability analyzer ran"`
+	Reachability  *Reachability `json:"reachability,omitempty" jsonschema:"whether this project's code, or a program in the image, reaches the vulnerable code, when a reachability analyzer ran"`
 	Shipped       *Shipped      `json:"shipped,omitempty" jsonschema:"the version of this finding's package that each Go binary built from its go.mod installs, when the component declares images"`
 	Escalation    *Escalation   `json:"escalation,omitempty" jsonschema:"the exploitability signal that raised this finding's severity, when one did"`
 	AlsoFoundBy   []string      `json:"alsoFoundBy,omitempty" jsonschema:"other scanners that reported the same flaw; counted once, under this finding"`
@@ -258,6 +259,8 @@ type Reachability struct {
 	RankedAs string   `json:"rankedAs,omitempty" jsonschema:"the severity the finding was ranked at after reachability was applied, when it moved"`
 	Symbols  []string `json:"symbols,omitempty" jsonschema:"the vulnerable functions the analyzer looked for"`
 	Path     []string `json:"path,omitempty" jsonschema:"one call path from this project's code to a vulnerable function, outermost first"`
+	Programs []string `json:"programs,omitempty" jsonschema:"for a finding in an image, the Go programs in it that were read"`
+	Reason   string   `json:"reason,omitempty" jsonschema:"what the state rests on, where the analyzer could say: why an unknown one was not decided, or that a program in an image does not contain the vulnerable function"`
 }
 
 // Shipped is what the binaries built from a finding's dependency file install of its package.
@@ -308,6 +311,7 @@ type Accepted struct {
 	Origin           string `json:"origin,omitempty" jsonschema:"saga (a rule in the descriptor), vex (a supplier's statement this project accepted), tool or scanner (an annotation in the source)"`
 	Author           string `json:"author,omitempty" jsonschema:"who made an imported VEX statement"`
 	Asserted         string `json:"asserted,omitempty" jsonschema:"when an imported VEX statement was made"`
+	EveryVersion     bool   `json:"everyVersion,omitempty" jsonschema:"an imported VEX statement names the package by a URL with no version, so it covers every version, later ones included"`
 	Source           string `json:"source,omitempty" jsonschema:"the descriptor, fragment or VEX document the decision was written in"`
 	Line             int    `json:"line,omitempty" jsonschema:"for a rule in the descriptor, the line in source it starts at; report.json carries that line's git history in descriptor.exclusions[].gitHistory"`
 	VEXStatus        string `json:"vexStatus,omitempty" jsonschema:"not_affected, affected or fixed; empty reads as affected"`
@@ -563,7 +567,7 @@ func acceptedFrom(res sarif.Result) Accepted {
 		RuleID: res.RuleID, Severity: string(res.Severity("")), RankedSeverity: string(res.RankedSeverity()),
 		Location:  locationOf(res),
 		Component: res.Component, Justification: s.Justification,
-		Expires: s.Expires, Origin: s.Origin, Author: s.Author, Asserted: s.Asserted, Source: s.Source,
+		Expires: s.Expires, Origin: s.Origin, Author: s.Author, Asserted: s.Asserted, EveryVersion: s.EveryVersion, Source: s.Source,
 		Line: s.Line, VEXStatus: s.VEXStatus, VEXJustification: s.VEXJustification,
 	}
 	if p := res.Package; p != nil {
@@ -627,7 +631,12 @@ func findingFrom(rep sarif.Report, res sarif.Result) Finding {
 	if r := res.Reachability; r != nil {
 		f.Reachability = &Reachability{
 			State: string(r.State), Analyzer: r.Analyzer, Method: r.Method,
-			RankedAs: string(r.RankedAs), Symbols: r.Symbols,
+			RankedAs: string(r.RankedAs), Symbols: r.Symbols, Programs: r.Programs, Reason: r.Reason,
+		}
+		// Said outright, because "unreachable" alone reads as a claim about calls, and here the function
+		// is not in the program at all.
+		if r.Method == sarif.MethodProgramSymbols && r.State == sarif.ReachabilityUnreachable && r.Reason == "" {
+			f.Reachability.Reason = "no vulnerable function is in " + sarif.ProgramList(r.Programs)
 		}
 		if len(r.Paths) > 0 {
 			for _, fr := range r.Paths[0].Frames {
@@ -758,13 +767,13 @@ type ScanOutput struct {
 }
 
 // UnreadFile is a dependency file no scanner serving a control took packages from, a file calling
-// a Terraform module no scanner loaded, a file the secrets scan skipped, or a source file Semgrep
-// skipped or did not finish.
+// a Terraform module no scanner loaded, a file the secrets scan skipped, a .gitleaksignore whose
+// entries naming a commit set nothing aside, or a source file Semgrep skipped or did not finish.
 type UnreadFile struct {
 	Component  string   `json:"component"`
 	Repository string   `json:"repository,omitempty"`
 	Path       string   `json:"path"`
-	Reason     string   `json:"reason" jsonschema:"no lockfile, no pinned versions, a count of requirements not pinned or not read with their names where few, for a pom.xml a count of dependency versions not resolved or transitive dependencies not resolved, no packages read, 'not parsed:' and the parser's error, modules not loaded, 'archive extension, not read' with what to do, no files read, 'over 1 MB, not scanned' with what to do, or a count of rules that timed out with their ids"`
+	Reason     string   `json:"reason" jsonschema:"no lockfile, no pinned versions, a count of requirements not pinned or not read with their names where few, for a pom.xml a count of dependency versions not resolved or transitive dependencies not resolved, no packages read, 'not parsed:' and the parser's error, modules not loaded, 'archive extension, not read' with what to do, no files read, 'over 1 MB, not scanned' with what to do, for a .gitleaksignore a count of entries naming a commit that set nothing aside with why, or a count of rules that timed out with their ids"`
 	Controls   []string `json:"controls" jsonschema:"the controls whose scanners did not read it"`
 }
 
@@ -1376,7 +1385,7 @@ type DiffInput struct {
 	HeadPath string `json:"headPath" jsonschema:"path to the results.sarif from the revision being proposed"`
 	// FailOnNew mirrors the flag CI uses, so an assistant can ask the question the pipeline
 	// will ask rather than a different one.
-	FailOnNew string `json:"failOnNew,omitempty" jsonschema:"report whether a new finding at or above this would fail a gate, in either vocabulary: a priority band (P1-P4), which folds in the component's declared exposure and criticality, or a severity (critical, high, medium, low), compared with each new finding's rankedSeverity"`
+	FailOnNew string `json:"failOnNew,omitempty" jsonschema:"the threshold CI passes to draugr diff --fail-on-new: a priority band (P1-P4), which folds in the component's declared exposure and criticality, or a severity (critical, high, medium, low), compared with each new finding's rankedSeverity. Pass it whenever CI has one; without it only the gate the base scan recorded applies"`
 	Limit     int    `json:"limit,omitempty" jsonschema:"maximum new findings to return; defaults to 20"`
 }
 
@@ -1396,10 +1405,18 @@ type DiffOutput struct {
 	// Fixed is named rather than only counted, because it is the half of a change worth saying
 	// out loud and an assistant summarizing a diff has nothing else to praise.
 	Fixed []Finding `json:"fixed,omitempty"`
-	// WouldFail answers the question CI will ask, when failOnNew is given.
-	WouldFail   bool   `json:"wouldFail,omitempty" jsonschema:"true when a new finding meets failOnNew; only meaningful when failOnNew was given"`
-	GateApplied string `json:"gateApplied,omitempty" jsonschema:"the threshold wouldFail was computed against"`
-	Note        string `json:"note,omitempty"`
+	// NotComparedCount and Excused are what a count of new and fixed findings leaves out, and a
+	// change that hides a finding shows up in one of them.
+	NotComparedCount int       `json:"notComparedCount,omitempty" jsonschema:"findings in base that head did not look for, because the change turned off or narrowed their control, or it could not run; they are not fixed"`
+	ExcusedCount     int       `json:"excusedCount,omitempty" jsonschema:"new findings set aside by an exclusion this change adds; not in newCount, and the gate counts them as new until the exclusion merges"`
+	Excused          []Finding `json:"excused,omitempty" jsonschema:"the findings excusedCount counts"`
+	// WouldFail is absent only where no gate was asked for and nothing else fails the comparison, so
+	// an assistant never has to read a missing field as a pass.
+	WouldFail   *bool    `json:"wouldFail,omitempty" jsonschema:"whether draugr diff would fail this change. A control that could not run in head fails it. With a gate, so does a new finding that meets it, a control the change turns off or narrows, or an edited file that can set findings aside. Absent when there is no gate and every control ran"`
+	Reason      string   `json:"reason,omitempty" jsonschema:"why it would fail, in the words draugr diff exits with"`
+	Notes       []string `json:"comparisonNotes,omitempty" jsonschema:"notes on the comparison: where the base's gate or descriptor overrides the change's, controls that could not run or read every file, and uncommitted files that were not compared"`
+	GateApplied string   `json:"gateApplied,omitempty" jsonschema:"the threshold for new findings: failOnNew, or the gate the base scan recorded when failOnNew was not given"`
+	Note        string   `json:"note,omitempty"`
 }
 
 // DiffReportsTool compares two scans and reports what the change introduced.
@@ -1409,7 +1426,7 @@ type DiffOutput struct {
 // first question the same way before and after a change, which tells an assistant nothing about
 // the change. This is the same comparison `draugr diff` makes, so the answer an assistant gives
 // and the answer the pull request gate gives cannot differ.
-func DiffReportsTool(_ context.Context, _ *mcp.CallToolRequest, in DiffInput) (*mcp.CallToolResult, DiffOutput, error) {
+func DiffReportsTool(ctx context.Context, _ *mcp.CallToolRequest, in DiffInput) (*mcp.CallToolResult, DiffOutput, error) {
 	if in.BasePath == "" || in.HeadPath == "" {
 		return nil, DiffOutput{}, fmt.Errorf("basePath and headPath are both required")
 	}
@@ -1426,19 +1443,7 @@ func DiffReportsTool(_ context.Context, _ *mcp.CallToolRequest, in DiffInput) (*
 	if limit <= 0 {
 		limit = defaultLimit
 	}
-	res := diff.Compare(base, head)
-	rules := sarif.Report{Rules: res.Rules}
-
-	out := DiffOutput{NewCount: len(res.New), FixedCount: len(res.Fixed), MovedCount: len(res.Moved),
-		RerankedCount: len(res.Reranked)}
-	for _, r := range res.Reranked {
-		if r.Raised() {
-			out.RaisedCount++
-		}
-	}
-	out.New = findingsFrom(rules, res.New, limit)
-	out.Fixed = findingsFrom(rules, res.Fixed, limit)
-
+	judged := changegate.Options{Typed: in.FailOnNew != ""}
 	if in.FailOnNew != "" {
 		// Either vocabulary, the same as the flag it mirrors. An assistant asking "would CI fail"
 		// has to be able to ask it the way the pipeline asks it, and most pipelines gate on a band.
@@ -1446,12 +1451,52 @@ func DiffReportsTool(_ context.Context, _ *mcp.CallToolRequest, in DiffInput) (*
 		if err != nil {
 			return nil, DiffOutput{}, fmt.Errorf("failOnNew: %w", err)
 		}
-		out.GateApplied = value
 		if kind == saga.GateSeverity {
-			out.WouldFail = len(res.GateNew(sarif.Severity(value), "")) > 0
+			judged.FailOn = sarif.Severity(value)
 		} else {
-			out.WouldFail = len(res.GateNew("", value)) > 0
+			judged.FailOnPriority = value
 		}
+	}
+	// The verdict `draugr diff` gives: held to the base's descriptor and files, and failing where a
+	// control could not run.
+	verdict, err := changegate.Judge(ctx, in.BasePath, base, in.HeadPath, head, judged)
+	if err != nil {
+		return nil, DiffOutput{}, err
+	}
+	// Without its digest the notes leave out how to trust the change over the base. That is for a
+	// person to decide, and the failing pipeline prints it to them.
+	verdict.Held.Digest = ""
+	failure := changegate.Failure(verdict)
+	res := verdict.Counted()
+	rules := sarif.Report{Rules: res.Rules}
+
+	out := DiffOutput{NewCount: len(res.New), FixedCount: len(res.Fixed), MovedCount: len(res.Moved),
+		RerankedCount: len(res.Reranked), NotComparedCount: len(res.Held.Unscanned) + len(res.NotCompared),
+		ExcusedCount: len(res.Held.SelfAccepted)}
+	for _, r := range res.Reranked {
+		if r.Raised() {
+			out.RaisedCount++
+		}
+	}
+	out.New = findingsFrom(rules, res.New, limit)
+	out.Fixed = findingsFrom(rules, res.Fixed, limit)
+	for _, f := range res.Held.SelfAccepted[:min(limit, len(res.Held.SelfAccepted))] {
+		out.Excused = append(out.Excused, findingFrom(rules, f))
+	}
+	if res.Gate.Stated() || failure != nil {
+		fails := failure != nil
+		out.WouldFail = &fails
+		out.GateApplied = cmp.Or(res.Gate.FailOnPriority, string(res.Gate.FailOn))
+	}
+	if failure != nil {
+		out.Reason = failure.Error()
+	}
+	if note := res.Gate.BaseNote(); note != "" {
+		out.Notes = append(out.Notes, note)
+	}
+	out.Notes = append(out.Notes, slices.Concat(res.Held.Notes(), res.UnrunNotes(), res.LeftOutNotes())...)
+	if note := res.UnreadNote(); note != "" {
+		out.Notes = append(out.Notes, note)
 	}
 	if len(res.New) > limit {
 		out.Note = fmt.Sprintf("showing the %d most urgent of %d new findings; raise limit to see more",
@@ -1574,7 +1619,7 @@ func SurveyTool(reg *surveyor.Registry) mcp.ToolHandlerFor[SurveyInput, SurveyOu
 		// Without this the descriptor declares images and enables nothing to look at them, a scan that
 		// examines nothing and passes, which is the verdict this project is otherwise careful never to
 		// produce.
-		out.Controls = surfaces.EnableControls(&model)
+		out.Controls = surfaces.EnableControls(&model, frag.Components)
 
 		data, err := saga.Marshal(&model)
 		if err != nil {

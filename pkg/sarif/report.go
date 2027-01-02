@@ -8,10 +8,13 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
+	"net/url"
 	"regexp"
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/draugr-dev/draugr/internal/english"
 )
 
 // Level is the severity of a result, mirroring SARIF's result.level.
@@ -113,7 +116,7 @@ type Result struct {
 	NonShipping string `json:"nonShipping,omitempty"`
 	// Aside is what makes a finding in shipped code, or in a repository's own dependency files, one
 	// to fix after the rest while it still counts at its priority: AsideGenerated, AsideTooling,
-	// AsidePinned or AsideKernelHeaders. Empty for every other finding.
+	// AsidePinned, AsideKernelHeaders or AsideWriteAccess. Empty for every other finding.
 	//
 	// Apart from NonShipping because what it marks may ship, as generated code does, so no
 	// nonShippingPaths setting reaches it. A report lists these findings after the rest and names
@@ -300,6 +303,10 @@ type Result struct {
 	// Evidence, never a verdict: the band and the counts stay as they are, and the finding is listed
 	// after the others in its band. Not part of Fingerprint, for the reason Escalation is not.
 	PrivilegeDrop *PrivilegeDrop `json:"privilegeDrop,omitempty"`
+	// BaseUser is the base image that sets a user other than root for an image a finding says runs as
+	// root. Nil on every finding but a Dockerfile's "image user should not be root" whose base is known
+	// to set one. Evidence as PrivilegeDrop is, and it orders the finding the same way.
+	BaseUser *BaseUser `json:"baseUser,omitempty"`
 	// Aliases are the other identifiers the scanner reported for this same finding, beside the one
 	// its rule id carries. retire.js names an advisory's CVEs and its GitHub advisory id together,
 	// and a rule id holds one of them; govulncheck names the Go advisory id beside the CVE or GitHub
@@ -395,6 +402,13 @@ type Result struct {
 	// Rating is set when the scanner published its own rating of this finding beside the SARIF
 	// level, and that rating decided the severity. Nil where the level or a numeric score did.
 	Rating *Rating `json:"rating,omitempty"`
+	// DistroRating is the distribution's own rating of the flaw in the package it built, where that is
+	// lower than the severity of the score Draugr ranks the finding by. Shown and never ranked on: a
+	// distribution rating a flaw low is a statement about its build, for a person to weigh. Nil on a
+	// finding about anything but an operating system package, and wherever the two agree.
+	//
+	// Not part of Fingerprint, for the reason Escalation is not.
+	DistroRating *DistroRating `json:"distroRating,omitempty"`
 	// Escalation is set when exploitability enrichment raised this finding's severity, and says
 	// which signal did it. Nil when nothing moved it.
 	//
@@ -441,6 +455,23 @@ type Result struct {
 	// A converter's properties are trusted because the descriptor declared it, and the stamp is what
 	// lets a reader see which properties rest on that trust rather than on a scanner's own output.
 	Converter *Converter `json:"converter,omitempty"`
+	// WriteAccess is what Draugr read in the workflow of a GitHub Actions shell-injection finding:
+	// the values its step inserts into the script where only people with write access to the
+	// repository set each of them, which marks the finding AsideWriteAccess, or why the finding keeps
+	// its band. Nil on every other finding.
+	WriteAccess *WriteAccess `json:"writeAccess,omitempty"`
+}
+
+// WriteAccess is how Draugr read the step a GitHub Actions shell-injection finding is on. One of
+// its fields is set: Values where the finding is marked AsideWriteAccess, NotLowered where it
+// keeps its band.
+type WriteAccess struct {
+	// Values are the `${{ }}` expressions the step inserts into its script, each once, in the order
+	// the script first inserts them, such as `github.event_name` and `inputs.version`.
+	Values []string `json:"values,omitempty"`
+	// NotLowered is why the finding keeps its band, such as "a workflow in this repository
+	// dispatches workflows: .github/workflows/bot.yml".
+	NotLowered string `json:"notLowered,omitempty"`
 }
 
 // Converter records that a declared converter wrote a finding, and what it set on it.
@@ -572,6 +603,19 @@ type PrivilegeDrop struct {
 	Line int    `json:"line"`
 }
 
+// BaseUser is the base image of a Dockerfile's final stage, where that image sets a user other than
+// root and the Dockerfile sets none after it. An image takes its user from its base, so one with no
+// USER of its own runs as that user.
+type BaseUser struct {
+	// Image is the base image as the Dockerfile names it.
+	Image string `json:"image"`
+	// User is the user the base image sets.
+	User string `json:"user"`
+	// File is the Dockerfile, relative to the repository root, and Line the line of the FROM.
+	File string `json:"file"`
+	Line int    `json:"line"`
+}
+
 // Package is the dependency a finding is about.
 //
 // Scanners have always known this and only ever said it in prose. Trivy's message reads "Package:
@@ -593,6 +637,12 @@ type Package struct {
 	// a different and more alarming answer than "unknown", and the reason this is reported rather
 	// than inferred from the absence of a fix.
 	FixedVersion string `json:"fixedVersion,omitempty"`
+	// FixedRelease is the one release to move to: of the releases FixedVersion names, one per release
+	// line where a scanner lists several, the lowest that clears the finding by the package's own
+	// ecosystem's order. A scan sets it. Empty where there is no fix, where FixedVersion names several
+	// releases for an ecosystem Draugr does not order, and, in one it does, where a version cannot be
+	// read or none is newer than Version, so a reader can tell a chosen release from the first of a list.
+	FixedRelease string `json:"fixedRelease,omitempty"`
 	// PURL is the package URL, e.g. "pkg:pypi/flask@0.12.2". The one identifier that is portable
 	// across ecosystems and the one every consumer of this asked for first.
 	PURL string `json:"purl,omitempty"`
@@ -720,6 +770,22 @@ type Rating struct {
 	Fields map[string]string `json:"fields,omitempty"`
 }
 
+// DistroRating is a distribution's rating of one flaw in a package it builds, beside the score the
+// finding ranks by, so a reader deciding whether to accept the finding sees both.
+type DistroRating struct {
+	// Distro is the distribution as a sentence names it: "Debian".
+	Distro string `json:"distro"`
+	// Severity is its rating, in the four words the scanner maps every distribution's own onto.
+	Severity Severity `json:"severity"`
+	// URL is the distribution's page for the CVE. Empty where Draugr knows of none.
+	URL string `json:"url,omitempty"`
+	// ScoreSource is who published the higher CVSS score, as a sentence names them: "NVD", "Red Hat".
+	ScoreSource string `json:"scoreSource,omitempty"`
+	// Score is that score. Kept here because the finding's own may be another scanner's, where two
+	// reported the flaw and the copy counted is not the one that read the rating.
+	Score float64 `json:"score,omitempty"`
+}
+
 // Match is a dataset that applied to a finding.
 //
 // The same three facts an Escalation carries about the dataset that won, minus the severities:
@@ -805,7 +871,8 @@ const (
 	// the route appears the day somebody writes the call. That is why this ranks a finding
 	// lower and never removes it.
 	ReachabilityUnreachable ReachabilityState = "unreachable"
-	// ReachabilityUnknown means no analysis covered this dependency.
+	// ReachabilityUnknown means no analysis covered this dependency, or one did and the advisory
+	// names nothing it could look for, which Reachability.Reason then says.
 	//
 	// The whole reason the state is explicit. An analyzer that never looked at a dependency produces
 	// exactly the same silence as one that looked and found nothing, and treating the two alike turns
@@ -854,6 +921,17 @@ type Reachability struct {
 	// Paths are the routes found from this project's code to the vulnerable code, each ordered
 	// caller first. Empty unless State is reachable.
 	Paths []CallPath `json:"paths,omitempty"`
+	// Reason is why an unknown state was not decided, where the analyzer can say: the program uses
+	// the module, and the advisory names no function to look for a route to. Empty for the others.
+	Reason string `json:"reason,omitempty"`
+	// UsedFrom are the files, relative to the module, that the module is called from, where the
+	// state is unknown because the advisory names no function. They show that the module is used and
+	// nothing about the flaw, which is why they are not Paths. A call in a file the analyzer did not
+	// name is "".
+	UsedFrom []string `json:"usedFrom,omitempty"`
+	// Programs are the built programs in an image the verdict was read from, each one linked with the
+	// package at the finding's version. Empty for a verdict read from source.
+	Programs []string `json:"programs,omitempty"`
 	// RankedAs is the severity the priority band was computed from, set only when the state
 	// moved it. The report still displays the scanner's own severity; this explains a P3 sitting
 	// on a "high" row, the way Escalation.To explains a P1 on a "medium" one.
@@ -1067,6 +1145,9 @@ type Suppression struct {
 	// StatementID is, for an imported claim, the statement's id within its VEX document, where the
 	// supplier gave one. Empty for a descriptor rule, and for a statement with no id.
 	StatementID string `json:"statementId,omitempty"`
+	// EveryVersion is set for an imported claim that names the package with no version, which covers
+	// every version of it, including any released after the claim was made.
+	EveryVersion bool `json:"everyVersion,omitempty"`
 	// Digest is, for an imported claim, the sha256 of the VEX document as read, so a reader can tell
 	// which revision of a document excused the finding. Empty for a descriptor rule.
 	Digest string `json:"digest,omitempty"`
@@ -1079,6 +1160,23 @@ type Suppression struct {
 	// then who dismissed it, Asserted when, and Source the alert. Empty for a suppression read from a
 	// file and for every one Draugr makes.
 	Service string `json:"service,omitempty"`
+	// files is the files the decision is limited to (LimitTo). Held for the run and never written:
+	// Source and Line name the rule that holds the paths.
+	files *FileScope
+}
+
+// LimitTo limits the decision to the files a descriptor rule's `paths` name.
+func (s *Suppression) LimitTo(files *FileScope) { s.files = files }
+
+// Files is the files the decision is limited to, and nil for a decision about the flaw wherever it
+// is, such as a rule that names only rule ids. Known only in the run that made the decision.
+func (s Suppression) Files() *FileScope { return s.files }
+
+// FileScope is the files a suppression covers. A pointer to one keeps Suppression comparable, and
+// every finding one rule sets aside shares the rule's.
+type FileScope struct {
+	// Covers reports whether a finding located at uri is in one of the files.
+	Covers func(uri string) bool
 }
 
 // Where says where a tool recorded that it suppressed a finding: dismissed in GitHub's service for an
@@ -1189,6 +1287,11 @@ const (
 	// it is built from, which Package.Upstream names. The package holds the kernel's headers for
 	// building programs and none of the kernel's code, and a container runs its host's kernel.
 	AsideKernelHeaders = "kernel-headers"
+	// AsideWriteAccess marks a GitHub Actions shell-injection finding whose step inserts into its
+	// script only values that people with write access to the repository set, which
+	// Result.WriteAccess names: the event's name, the kind of ref, and inputs of a workflow
+	// dispatched by hand or called only by workflows that pass such values.
+	AsideWriteAccess = "write-access"
 )
 
 // JustificationNonShipping is the reason recorded on a finding that a control's nonShippingPaths
@@ -1332,6 +1435,9 @@ type Report struct {
 	// control with no findings and no entry here ran and found nothing; one with an entry was not
 	// read at all. Read only, like AutomationID: MarshalOptions.Notifications writes them.
 	ScanErrors map[string][]string `json:"-"`
+	// UnreadBy are the controls that left files with code in them unread or not fully traced, read
+	// back from the unread-files notifications as ScanErrors is. Such a control ran, and a finding in a file it did not read is not here.
+	UnreadBy []string `json:"-"`
 	// Rules is the metadata the scanner published about the rules it applied, keyed by rule id. A
 	// result names its rule; the rule is what explains it. Carrying this through is what lets a
 	// reader, in a terminal, an editor, or a pull request. Find out what "DS-0002" means. Not every
@@ -1504,6 +1610,8 @@ type Input struct {
 	// "no pinned versions", "no packages read", or "not parsed: " and the parser's error. For a
 	// Terraform file, the module blocks it calls that the scanner could not load, as `module "vpc"
 	// not loaded`. For a file searched for secrets, "archive extension, not read" and what to do about it, or "no files read" against the repository root.
+	// For a .gitleaksignore, how many of its entries naming a commit set nothing aside in the tree,
+	// and why.
 	// For a source file, why a SAST scanner did not check all of it, as `over 1 MB, not scanned`
 	// and what to do about it, or `1 rule timed out, not checked: "x"`. For a go.mod, why govulncheck could not load the
 	// module, as `not loaded by govulncheck: main.go:5:2: undefined: Assets`.
@@ -1521,7 +1629,23 @@ type Input struct {
 	// with the run's other unread files and is not a caveat: it is the tool's own output, not
 	// source, so nothing a reader should split or exclude.
 	DraugrOutput bool `json:"draugrOutput,omitempty"`
+	// Extent says how far Unread goes, where the scanner's own account shows it is less than a file
+	// of code nobody read. Empty otherwise, and where nothing shows it.
+	Extent Extent `json:"extent,omitempty"`
 }
+
+// Extent is how much an unread file leaves unchecked. Every extent is a caveat; what differs is
+// whether a pass says beside its verdict that it is partial, and in which words.
+type Extent string
+
+const (
+	// ExtentNoCode is a file with no code to check, such as an image over the size limit or the go.mod
+	// of a module without a Go file. No finding can be missing from it.
+	ExtentNoCode Extent = "no-code"
+	// ExtentNotTraced is a file the scanner opened and checked, and stopped tracing data through before
+	// it was done.
+	ExtentNotTraced Extent = "not-fully-traced"
+)
 
 // Consulted is one exploitability dataset a run had available.
 //
@@ -2146,9 +2270,17 @@ type RepositoryRef struct {
 	// Uncommitted counts files in the working copy. Not part of what was scanned unless
 	// WorkingTree is set, in which case they are precisely what was.
 	Uncommitted int `json:"uncommitted,omitempty"`
+	// UncommittedUnread is why git could not count those files, and empty when it did.
+	UncommittedUnread string `json:"uncommittedUnread,omitempty"`
 	// WorkingTree reports that the scan read the checkout on disk rather than a commit, so the
 	// result is not reproducible from the revision alone.
 	WorkingTree bool `json:"workingTree,omitempty"`
+}
+
+// LeftOut reports whether the scan read a commit while the checkout held uncommitted files, or while
+// git could not say whether it did.
+func (r RepositoryRef) LeftOut() bool {
+	return !r.WorkingTree && (r.Uncommitted > 0 || r.UncommittedUnread != "")
 }
 
 // Short renders the revision the way a human refers to a commit, with git's own "+" for a tree
@@ -2175,6 +2307,8 @@ func (p Provenance) Repository() (RepositoryRef, bool) {
 			r.Revision = f.Value
 		case "uncommitted":
 			r.Uncommitted, _ = strconv.Atoi(f.Value)
+		case "uncommittedUnread":
+			r.UncommittedUnread = f.Value
 		case "workingTree":
 			r.WorkingTree = f.Value == "true"
 		}
@@ -2246,6 +2380,11 @@ const (
 	// another build tag, is outside it. Not a proof of absence, because the builds read may not be
 	// every build that ships.
 	MethodNotBuilt = "not-built"
+	// MethodProgramSymbols listed the functions of a built program and looked for the vulnerable one.
+	// A program that lacks the function cannot run it. One that holds it may never call it, so this
+	// method decides unreachable and never reachable. Bounded by the programs read, which Programs
+	// names.
+	MethodProgramSymbols = "program-symbols"
 )
 
 // ProvesAbsence reports whether a method's unreachable verdict is strong enough to lower a band.
@@ -2260,10 +2399,54 @@ const (
 // de-escalation, and one added later gets the strict reading until somebody classifies it here.
 func ProvesAbsence(method string) bool {
 	switch method {
-	case MethodCallGraph, MethodDataFlow:
+	case MethodCallGraph, MethodDataFlow, MethodProgramSymbols:
 		return true
 	default:
 		return false
+	}
+}
+
+// ProgramList names the programs a sentence is about, cut to the first where there are many.
+func ProgramList(paths []string) string {
+	if len(paths) > 2 {
+		return fmt.Sprintf("%s and %d other programs", ProgramName(paths[0]), len(paths)-1)
+	}
+	names := make([]string, len(paths))
+	for i, p := range paths {
+		names[i] = ProgramName(p)
+	}
+	return english.And(names)
+}
+
+// ProgramName is a program's path as a sentence prints it. Whoever built the image chose the path, and
+// the sentence goes to a terminal and into a pull request comment, so what either would act on, such
+// as an escape sequence, a link or a mention, is percent-encoded. A usual path is unchanged.
+func ProgramName(path string) string {
+	return strings.NewReplacer("@", "%40", ":", "%3A").Replace((&url.URL{Path: path}).EscapedPath())
+}
+
+// StrongerThan reports whether r claims more exposure than other, which is the verdict to keep where
+// two are about one flaw. A nil verdict claims nothing.
+//
+// Reachable outranks everything. Next is a module that is used by code an advisory gives no function
+// to look for: another build's silence about that module says nothing about the build that uses it, so
+// unreachable does not replace it and lower the finding. Unreachable outranks the rest of the
+// undetermined ones, where nothing looked.
+func (r *Reachability) StrongerThan(other *Reachability) bool { return r.exposure() > other.exposure() }
+
+func (r *Reachability) exposure() int {
+	switch {
+	case r == nil:
+		return -1
+	case r.State == ReachabilityReachable:
+		return 3
+	case r.State == ReachabilityUnknown && len(r.UsedFrom)+len(r.Programs) > 0:
+		return 2
+	case r.State == ReachabilityUnreachable:
+		return 1
+	default:
+		// Not built claims nothing about a build nobody analyzed, so it ranks with unknown.
+		return 0
 	}
 }
 

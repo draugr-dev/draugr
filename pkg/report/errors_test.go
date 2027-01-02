@@ -30,14 +30,22 @@ func TestShortReasonKeepsWhatWentWrong(t *testing.T) {
 		// A tool the kernel killed says so in one clause, so the reason is the whole of it.
 		{"run gitleaks: was killed by SIGKILL, usually because memory ran out",
 			"was killed by SIGKILL, usually because memory ran out"},
+		// A crashed tool's reason starts at "crashed", which decides whether to retry or report it, and
+		// names a signal after a colon of its own.
+		{"run trivy: exit status 2: crashed: fatal error: fault (SIGSEGV: segmentation violation)",
+			"crashed: fatal error: fault (SIGSEGV: segmentation violation)"},
+		{"run trivy: exit status 2: crashed: panic: runtime error: invalid memory address or nil pointer dereference (SIGSEGV: segmentation violation)",
+			"crashed: panic: runtime error: invalid memory address or nil pointer dereference (SIGSEGV: segmentation violation)"},
+		{"run trivy: exit status 2: crashed: panic: boom", "crashed: panic: boom"},
 		// git's `fatal` says only that it failed, so the last clause speaks, without the address.
 		{"gitleaks: git clone: exit status 128: fatal: repository '/home/u/shop/app' does not exist",
 			"repository does not exist"},
-		{"draugr-k8s-policies: " + strings.Repeat("x", 120), strings.Repeat("x", whyWidth-1) + "…"},
+		// However long, a reason is kept whole: its end is often what to do about it.
+		{"draugr-k8s-policies: " + strings.Repeat("x", 120), strings.Repeat("x", 120)},
 		// An apostrophe in prose is no quoted address, so the clause holding it is the reason, beside
 		// git's single-quoted repository above.
 		{"nuclei: auth.tokenEnv: $STAGING_API_TOKEN is not listed in $DRAUGR_TOKEN_ENVS. Set DRAUGR_TOKEN_ENVS=STAGING_API_TOKEN in the pipeline's environment (comma-separated for several)",
-			"$STAGING_API_TOKEN is not listed in $DRAUGR_TOKEN_ENVS. Set DRAUGR_TOKEN_ENVS=S…"},
+			"$STAGING_API_TOKEN is not listed in $DRAUGR_TOKEN_ENVS. Set DRAUGR_TOKEN_ENVS=STAGING_API_TOKEN in the pipeline's environment (comma-separated for several)"},
 		{"run x: token: the runner's variable isn't set", "the runner's variable isn't set"},
 		// An imported SARIF file that cannot be read for this run says why, the file being the target,
 		// and what to do, whole within the width.
@@ -47,6 +55,13 @@ func TestShortReasonKeepsWhatWentWrong(t *testing.T) {
 			"file has 4f2a9c1e7b3d, commit is 123509aace3d. Fix commit, or run the tool again"},
 		{"sarif-import: reports/bandit.sarif: names repository draugr-demo, which component api does not declare",
 			"names repository draugr-demo, which component api does not declare"},
+		// A message that ends in the value it is about keeps the clause that says what is wrong with it.
+		{"run grype: exit status 1: invalid VEX status in vex-add setting: vex.json",
+			"invalid VEX status in vex-add setting: vex.json"},
+		{"run x: exit status 1: rules/custom.yaml", "rules/custom.yaml"},
+		// Git's refusal of another user's repository names the setting, not its closing line.
+		{"git clone: exit status 128: fatal: detected dubious ownership in repository at '/work/.git' To add an exception for this directory, call: git config --global --add safe.directory /work/.git fatal: Could not read from remote repository. Please make sure you have the correct access rights and the repository exists.",
+			"another user owns it; if trusted, add to Git's safe.directory: /work/.git"},
 		// A registry's request id is not a reason; the clause before it is.
 		{"run trivy: exit status 1: … UNAUTHORIZED: authentication required, visit https://aka.ms/acr/authorization for more information. CorrelationId: 5bf38f62-783a-4cad-a09e-5262470783fa",
 			"authentication required"},
@@ -60,12 +75,62 @@ func TestShortReasonKeepsWhatWentWrong(t *testing.T) {
 		// An authorizer's own note after the refusal, and an identity with an escaped quote in it.
 		{`draugr-k8s-policies: list roles: roles.rbac.authorization.k8s.io is forbidden: User "o\"brien@example.com" cannot list resource "roles" in API group "rbac.authorization.k8s.io" at the cluster scope: RBAC: clusterrole.rbac.authorization.k8s.io "auditor" not found`,
 			"cannot list roles (rbac.authorization.k8s.io) at the cluster scope"},
-		// A refusal still too long for the width keeps its start, the verb and the resource.
+		// A refusal in a namespace, from an API group of its own.
 		{`list x: User "u" cannot list resource "verylongresourcenamesthatgoonandon" in API group "some.very.long.group.example.com" in the namespace "a-namespace-with-a-long-name"`,
-			`cannot list verylongresourcenamesthatgoonandon (some.very.long.group.example.co…`},
+			`cannot list verylongresourcenamesthatgoonandon (some.very.long.group.example.com) in the namespace "a-namespace-with-a-long-name"`},
 	} {
-		if got := shortReason(c.detail, whyWidth); got != c.want {
+		if got := shortReason(c.detail); got != c.want {
 			t.Errorf("shortReason(%q) = %q, want %q", c.detail, got, c.want)
+		}
+	}
+}
+
+// Each report says the whole reason, whose end is what to do about it: the console wrapped under the
+// target, at a terminal's width or into a file, and the HTML and markdown in full.
+func TestAReasonIsReadableToItsEnd(t *testing.T) {
+	reason := "its advisory database is not in /home/ci/.draugr/data/retirejs, and it would download one from " +
+		"GitHub (--offline or DRAUGR_OFFLINE is set). Scan once on a machine with a network, then copy " +
+		"/home/ci/.draugr/data/retirejs to this one"
+	msg := "retire.js cannot run offline: " + reason
+	d := Data{Run: engine.Result{
+		Controls:   map[string]plugin.ControlResult{"sca": {Report: sarif.Report{}}},
+		ScanErrors: map[string][]string{"sca": {msg}},
+		Stats:      engine.Stats{Failures: []engine.Unscanned{{Control: "sca", Kind: "repository", Target: ".", Detail: msg}}},
+		Targets: []engine.TargetOutcome{{Kind: "repository", Target: ".", Status: engine.TargetFailed, Detail: msg,
+			Components: []string{"web"}}},
+	}}
+	for _, cols := range []int{0, 60, 240} {
+		var b strings.Builder
+		writeUnreached(&b, tui.Painter{}, cols, "  ", "Target",
+			[]unreachedRow{{name: "repository .", components: []string{"web"}, why: shortReason(msg)}})
+		if got := strings.Join(strings.Fields(b.String()), " "); !strings.Contains(got, reason) {
+			t.Errorf("at %d columns:\n%s", cols, b.String())
+		}
+		for _, line := range strings.Split(b.String(), "\n") {
+			if limit := max(cols, messageWidth+4); cols > 0 && len(line) > min(limit, cols) {
+				t.Errorf("at %d columns, a line of %d: %q", cols, len(line), line)
+			}
+		}
+	}
+	for name, r := range map[string]Reporter{"html": htmlReporter{}, "markdown": markdownReporter{}} {
+		var b strings.Builder
+		if err := r.Render(&b, d); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(b.String(), "Scan once on a machine with a network, then copy /home/ci/.draugr/data/retirejs to this one") {
+			t.Errorf("the %s report cuts the reason", name)
+		}
+		// The same where another scanner read the target, which leaves the reason an error of the
+		// control and not of the target.
+		partial := d
+		partial.Run.Stats.Failures = nil
+		partial.Run.Targets = []engine.TargetOutcome{{Kind: "repository", Target: ".", Status: engine.TargetReached}}
+		b.Reset()
+		if err := r.Render(&b, partial); err != nil {
+			t.Fatal(err)
+		}
+		if !strings.Contains(b.String(), "then copy /home/ci/.draugr/data/retirejs to this one") {
+			t.Errorf("the %s report cuts the reason of a control's error", name)
 		}
 	}
 }

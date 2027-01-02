@@ -5,9 +5,11 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"io/fs"
 	"log/slog"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -15,11 +17,13 @@ import (
 	"github.com/spf13/cobra"
 
 	"github.com/draugr-dev/draugr/internal/builtins"
+	"github.com/draugr-dev/draugr/internal/changegate"
 	"github.com/draugr-dev/draugr/internal/detect"
 	"github.com/draugr-dev/draugr/internal/enrich"
 	"github.com/draugr-dev/draugr/internal/exploitdata"
 	"github.com/draugr-dev/draugr/internal/git"
 	"github.com/draugr-dev/draugr/internal/netpolicy"
+	"github.com/draugr-dev/draugr/internal/outfile"
 	"github.com/draugr-dev/draugr/internal/preflight"
 	"github.com/draugr-dev/draugr/internal/registry"
 	sbomgen "github.com/draugr-dev/draugr/internal/sbom"
@@ -183,8 +187,9 @@ func newScanCommand() *cobra.Command {
 			"against, the scanned revision, and what the run cost")
 	cmd.Flags().StringVar(&opts.view, "view", string(report.ViewFindings),
 		"what the report shows: `findings` (a block each: what it is, what is known about it, and "+
-			"where), actions (a row per thing to do) or compact (one line each; in json and sarif, "+
-			"no indentation and no rule prose)")
+			"where), actions (a row per thing to do), compact (one line each; in json and sarif, "+
+			"no indentation and no rule prose) or verdict (the verdict, the count in each band and "+
+			"where the reports went, naming no finding; the console only)")
 	cmd.Flags().StringVar(&opts.group, "group", "",
 		"deprecated: --view findings or --view actions")
 	_ = cmd.Flags().MarkDeprecated("group", "use --view, which also covers what --compact did")
@@ -196,9 +201,8 @@ func newScanCommand() *cobra.Command {
 		"do not cache an image identified only by a tag: a tag can be rebuilt, so a hit can be right about the key and wrong about the image")
 	cmd.Flags().StringVar(&opts.minPriority, "min-priority", "", "list findings at or above this priority band (P1-P4)")
 	cmd.Flags().StringVar(&opts.artifactMinPriority, "artifact-min-priority", "",
-		"also narrow the -o artifacts to this band, and record the band inside them; "+
-			"--min-priority alone narrows only what is printed, because a file that silently "+
-			"omits findings is read as a scan that did not find them")
+		"narrow the sarif, code-scanning and json reports -o writes to this band, and record the band in the two SARIF ones; "+
+			"--min-priority alone leaves SARIF complete")
 	cmd.Flags().StringSliceVar(&opts.allowEffects, "allow-effects", nil,
 		"accept scanner effects for this run ("+saga.EffectKindList()+"); config.allowEffects is the reviewed equivalent")
 	cmd.Flags().StringVar(&opts.kevFile, "kev", "", "CISA KEV catalog: a file path, or `auto`/`cache` to read ~/.draugr/feeds. A CVE on it is escalated to critical")
@@ -234,7 +238,7 @@ func newScanCommand() *cobra.Command {
 	cmd.Flags().DurationVar(&opts.policyWait, "policy-wait", publish.DefaultPolicyWait,
 		"total time to wait for the draugr-api servers' policy verdict on the published run; a verdict not decided by then "+
 			"is named on the POLICY line, and is an error under --policy (0 = do not wait)")
-	cmd.Flags().IntVar(&opts.top, "top", 10, "console: max rows in the ranked table; findings of one rule share a row (0 = every finding, one row each)")
+	cmd.Flags().IntVar(&opts.top, "top", 10, "console: max rows in the ranked list; findings of one rule share a row (0 = every finding, one row each)")
 	cmd.Flags().BoolVar(&opts.noTips, "no-tips", false,
 		"suppress the console's contextual tips and progress line (also DRAUGR_NO_TIPS, or output.tips: false in draugr.config.yaml)")
 	cmd.Flags().StringSliceVar(&opts.components, "components", nil,
@@ -354,6 +358,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	if opts.artifactMinPriority, err = validatePriority("--artifact-min-priority", opts.artifactMinPriority); err != nil {
 		return err
 	}
+	noteNothingToNarrow(os.Stderr, opts)
 	// Before the scan, not after. A typo discovered once the scanners have finished is a wasted
 	// pipeline minute for a mistake that was visible on the command line.
 	// The gate as this run reads it: a per-control threshold for a control --controls leaves out
@@ -556,7 +561,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	components, unattributed := componentVerdicts(policy, model, reports, scope, run.Stats.Unscanned)
 	// Compared before the report is built, so every document the run writes or publishes states the
 	// gate on new findings beside the verdict rather than leaving it to a later command.
-	compared, err := againstBase.compare(run)
+	compared, err := againstBase.compare(ctx, run)
 	if err != nil {
 		return err
 	}
@@ -627,7 +632,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 			Disabled:       opts.noGate,
 			FailOnNew:      againstBase.setting(),
 			FailOnNewFrom:  againstBase.from,
-			DeclaredNew:    declaredNew(model.Config.Gate),
+			DeclaredNew:    changegate.DeclaredNew(model.Config.Gate),
 			HeldToBase:     againstBase.gate.Base != "",
 			HeldNotes:      compared.result.Held.Notes(),
 			New:            compared.findings,
@@ -646,7 +651,6 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		ReportsDir: opts.outputDir,
 		// Only where a file publisher will write: -o names its own folder, and --no-publish runs none.
 		PublishedSARIF: publishedSARIF(opts.outputDir == "" && !opts.noPublish, model.Config.Publishers),
-		Reports:        reportFormats(&opts),
 		// With nothing declared, every component is read as public and critical. The report says so
 		// beside the counts rather than leaving a reader to take a ranking as a statement about their
 		// application.
@@ -678,6 +682,9 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		// placed only where a file in it declares the image.
 		Declared: report.ImageDeclarations(model, git.RepositoryPaths(ctx, ".")),
 	}
+	// Settled before the console renders, so it lists only files this run writes.
+	var unwritten []error
+	data.Reports, unwritten = writable(reportFormats(&opts), data)
 	// A caveat of a kind the gate lists fails the run as an error does, and is accepted the way an
 	// error is. Decided once the report data exists, because a caveat is read off the same data the
 	// report prints, so the two cannot disagree about which ones there were.
@@ -718,6 +725,12 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 				gateFails = true
 			}
 		}
+		// The publishers delivering after the console, named so the verdict view can say where the
+		// findings it leaves out went. Offline, the ones held say so themselves.
+		later, _ := publish.HeldOffline(publish.ExceptAPI(model.Config.Publishers))
+		for _, cfg := range later {
+			data.Publishing = append(data.Publishing, publish.Destination(cfg))
+		}
 	}
 	if format == "template" {
 		art, err := report.Build(saga.ReportConfig{
@@ -739,7 +752,12 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		}
 	}
 	if opts.outputDir != "" {
-		if err := writeArtifacts(opts.outputDir, opts.reports, data, model.Release, run, verdict, minPriority, declaredBand(opts, model)); err != nil {
+		// Named rather than failed on: a pipeline template asks for every report its platform reads,
+		// whether or not this descriptor has something to put in each.
+		for _, reason := range unwritten {
+			slog.WarnContext(ctx, "report not written", "because", reason)
+		}
+		if err := writeArtifacts(opts.outputDir, opts.reports, data, model.Release, run, verdict, minPriority, opts.artifactMinPriority); err != nil {
 			return err
 		}
 	}
@@ -778,6 +796,11 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 			return alsoPublish(err, publishErr)
 		}
 	}
+	// A failed delivery and a failed gate look the same in a checks list, so the message says which
+	// this is. Under --no-gate the verdict may still be a fail, and then it claims no pass.
+	if publishErr != nil && verdict.Verdict == norn.Pass {
+		return fmt.Errorf("the gate passed, but publishing failed: %w", publishErr)
+	}
 	return publishErr
 }
 
@@ -785,8 +808,8 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 //
 // Both are worth knowing and only one can be the exit message, so the run's own outcome leads:
 // a gate that failed is what the reader has to act on, and a publisher that could not deliver
-// the evidence is the second sentence rather than the first. When the run itself was fine, the
-// publishing failure is the outcome and stands alone.
+// the evidence is the second sentence rather than the first. When the run itself was fine, runScan
+// reports the publishing failure as the outcome.
 func alsoPublish(outcome, publishErr error) error {
 	if publishErr == nil {
 		return outcome
@@ -813,15 +836,17 @@ func resolveView(opts *scanOptions) error {
 	case opts.group != "":
 		return fmt.Errorf("--group %q is not action or none; --view replaces it", opts.group)
 	}
-	switch report.View(opts.view) {
 	// Empty is unset rather than mistyped: a caller building the options directly, or a test, gets
 	// the same default the flag does rather than an error about a flag it never set.
-	case "", report.ViewFindings, report.ViewActions, report.ViewCompact:
-		return nil
-	default:
-		return fmt.Errorf("--view %q is not %s, %s or %s", opts.view,
-			report.ViewFindings, report.ViewActions, report.ViewCompact)
+	var names []string
+	for _, v := range report.Views() {
+		if opts.view == "" || report.View(opts.view) == v {
+			return nil
+		}
+		names = append(names, string(v))
 	}
+	return fmt.Errorf("--view %q is not %s or %s", opts.view,
+		strings.Join(names[:len(names)-1], ", "), names[len(names)-1])
 }
 
 // topChosen reports whether --top or output.top chose how many rows to list.
@@ -922,25 +947,42 @@ func reportFormats(opts *scanOptions) []string {
 	return opts.reports
 }
 
-// declaredBand is the priority band the artifacts were asked to be narrowed to, or "" for the
-// complete set.
-//
-// The flag wins over the descriptor so a workflow can narrow what it uploads without editing a
-// file it may not own, the same precedence every other scan setting uses. Only a sarif report's
-// band is consulted, because -o writes one sarif and asking which of several reports it came from
-// has no answer.
-func declaredBand(opts scanOptions, model *saga.Model) string {
-	if opts.artifactMinPriority != "" {
-		return opts.artifactMinPriority
-	}
-	for _, p := range model.Config.Publishers {
-		for _, r := range p.Reports {
-			if r.Format == "sarif" && r.MinPriority != "" {
-				return r.MinPriority
-			}
+// writable splits the formats a run was asked to write into those with something in them and the
+// reason each of the others has nothing.
+func writable(formats []string, data report.Data) (written []string, unwritten []error) {
+	for _, f := range formats {
+		if err := report.NothingToWrite(f, data); err != nil {
+			unwritten = append(unwritten, err)
+			continue
 		}
+		written = append(written, f)
 	}
-	return ""
+	return written, unwritten
+}
+
+// bandedArtifacts are the formats --artifact-min-priority narrows.
+var bandedArtifacts = []string{"sarif", report.CodeScanningFormat, "json"}
+
+// noteNothingToNarrow says on w that --artifact-min-priority was passed to a run that writes none of
+// the files it narrows. Said rather than refused, because the run is complete without it.
+func noteNothingToNarrow(w io.Writer, opts scanOptions) {
+	if opts.artifactMinPriority == "" {
+		return
+	}
+	why := "without -o <dir> this run writes none"
+	if opts.outputDir != "" {
+		if len(opts.reports) == 0 || slices.ContainsFunc(opts.reports, func(f string) bool {
+			return slices.Contains(bandedArtifacts, f)
+		}) {
+			return
+		}
+		why = "--report names none of them"
+	}
+	note := "--artifact-min-priority narrows the sarif, code-scanning and json reports, and " + why + ", so it changed nothing."
+	if cols := tui.Columns(w); cols > 0 {
+		note = strings.Join(tui.Wrap(note, cols), "\n")
+	}
+	_, _ = fmt.Fprintln(w, note)
 }
 
 // firstNonEmpty returns the first value that is set.
@@ -960,12 +1002,13 @@ func firstNonEmpty(vals ...string) string {
 func writeArtifacts(dir string, formats []string, data report.Data, release saga.Release,
 	run engine.Result, verdict norn.Result, minPriority, declared string,
 ) error {
-	if err := os.MkdirAll(dir, 0o750); err != nil {
+	if err := git.MakeOutputDir(context.Background(), dir); err != nil {
 		return err
 	}
 	if len(formats) == 0 {
 		formats = defaultArtifacts
 	}
+	data = data.Filed()
 
 	for _, format := range formats {
 		name := report.Filename(format)
@@ -974,10 +1017,10 @@ func writeArtifacts(dir string, formats []string, data report.Data, release saga
 		// whatever consumes it, most sharply `draugr diff`, which reads a missing finding as a fixed
 		// one.
 		//
-		// `declared` is the exception, and the difference is that it was asked for: a descriptor
-		// that says minPriority on a report, or --artifact-min-priority on the command line. The
-		// artifact then states the band inside itself, so a consumer can tell a narrowed file from
-		// a whole one rather than having to assume.
+		// `declared` is the exception, and the difference is that it was asked for, with
+		// --artifact-min-priority. The artifact then states the band inside itself, so a consumer
+		// can tell a narrowed file from a whole one rather than having to assume. A publisher's
+		// minPriority is not a request for it: it narrows what that publisher delivers.
 		switch format {
 		case "json":
 			if err := writeTo(filepath.Join(dir, name), func(w io.Writer) error {
@@ -1011,9 +1054,15 @@ func writeArtifacts(dir string, formats []string, data report.Data, release saga
 			if err != nil {
 				return err
 			}
-			if err := writeTo(filepath.Join(dir, name), func(w io.Writer) error {
-				return r.Render(w, data)
-			}); err != nil {
+			path := filepath.Join(dir, name)
+			err = writeTo(path, func(w io.Writer) error { return r.Render(w, data) })
+			if errors.Is(err, report.ErrNothingToWrite) {
+				// An earlier run's file at this path would be collected as this run's.
+				if err = os.Remove(path); errors.Is(err, fs.ErrNotExist) {
+					err = nil
+				}
+			}
+			if err != nil {
 				return err
 			}
 		}
@@ -1022,21 +1071,16 @@ func writeArtifacts(dir string, formats []string, data report.Data, release saga
 	// SBOMs are evidence of the run and belong with the rest of it, so -o writes them too
 	// rather than making them reachable only through a configured publisher.
 	for _, a := range report.SBOMArtifacts(run.SBOMs) {
-		if err := os.WriteFile(filepath.Join(dir, a.Filename), a.Bytes, 0o600); err != nil {
+		if err := outfile.Write(filepath.Join(dir, a.Filename), 0o600, a.Bytes); err != nil {
 			return fmt.Errorf("write %s: %w", a.Filename, err)
 		}
 	}
 	return nil
 }
 
-// writeTo creates path and hands the writer to render, closing it either way.
+// writeTo creates path from what render writes.
 func writeTo(path string, render func(io.Writer) error) error {
-	f, err := os.Create(path) // #nosec G304 -- operator-provided output dir
-	if err != nil {
-		return err
-	}
-	defer func() { _ = f.Close() }()
-	if err := render(f); err != nil {
+	if err := outfile.Render(path, 0o666, render); err != nil {
 		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
 	}
 	return nil

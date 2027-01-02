@@ -4,7 +4,6 @@ import (
 	"context"
 	"log/slog"
 	"path"
-	"slices"
 	"strings"
 
 	"github.com/draugr-dev/draugr/internal/git"
@@ -178,6 +177,9 @@ func (o *moduleOwner) attribute(report sarif.Report) sarif.Report {
 // analyzer reports a sample of the routes it found rather than every one.
 func (o *moduleOwner) keep(r sarif.Result) (sarif.Result, bool) {
 	reach := r.Reachability
+	if reach != nil && len(reach.UsedFrom) > 0 {
+		return o.keepUsed(r)
+	}
 	if reach == nil || len(reach.Paths) == 0 {
 		return r, o.owns(r.Location.URI)
 	}
@@ -204,14 +206,38 @@ func (o *moduleOwner) keep(r sarif.Result) (sarif.Result, bool) {
 	return r, false
 }
 
-// entryFile is the repository-relative file a call path starts in: its first frame with a file,
-// which the analyzer reports relative to the module root, under the directory of the manifest the
-// finding is located at. A path with no file is placed at the manifest itself.
+// keepUsed is keep for a finding whose module is used and whose advisory names no function. The files
+// that use the module place it, as a call path's first file places a reachable one.
+func (o *moduleOwner) keepUsed(r sarif.Result) (sarif.Result, bool) {
+	narrowed := *r.Reachability
+	narrowed.UsedFrom = nil
+	for _, file := range r.Reachability.UsedFrom {
+		if o.owns(underManifest(file, r.Location.URI)) {
+			narrowed.UsedFrom = append(narrowed.UsedFrom, file)
+		}
+	}
+	if len(narrowed.UsedFrom) == 0 {
+		if !o.owns(r.Location.URI) {
+			return r, false
+		}
+		narrowed.Reason = "" // the use is another component's
+	}
+	r.Reachability = &narrowed
+	return r, true
+}
+
+// entryFile is the repository-relative file a call path starts in: its first frame with a file.
 func entryFile(p sarif.CallPath, manifest string) string {
-	i := slices.IndexFunc(p.Frames, func(f sarif.CallFrame) bool { return f.File != "" })
-	if i < 0 {
+	return underManifest(p.EntryFile(), manifest)
+}
+
+// underManifest is the repository-relative path of a file the analyzer reports relative to the module
+// root, under the directory of the manifest the finding is located at. No file is placed at the
+// manifest itself.
+func underManifest(file, manifest string) string {
+	if file == "" {
 		return manifest
 	}
-	file := strings.TrimPrefix(p.Frames[i].File, "./")
+	file = strings.TrimPrefix(file, "./")
 	return path.Join(path.Dir(manifest), file)
 }

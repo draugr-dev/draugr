@@ -46,8 +46,8 @@ type FileKind string
 const (
 	// FileVEX is a VEX document the descriptor names, under config.vexSources or a component's vex.
 	FileVEX FileKind = "vex"
-	// FileScanner is one of the scanners' own configuration files at the root of a checkout, such
-	// as `.trivyignore` (see git.RootConfig).
+	// FileScanner is one of the scanners' own configuration files, such as `.trivyignore`, or a file
+	// one of them names.
 	FileScanner FileKind = "scanner"
 	// FileSetting is a file or directory a control's setting names, such as a Semgrep ruleset.
 	FileSetting FileKind = "setting"
@@ -57,8 +57,9 @@ const (
 type DeclaredFile struct {
 	Kind FileKind `json:"kind"`
 	// Repository is the URL of the repository whose checkout held a scanner's file, as the
-	// descriptor writes it. Empty for the other kinds, which are read where Draugr runs or from
-	// where the descriptor points.
+	// descriptor writes it. Empty for a file a scan of anything else, such as an image, read from the
+	// directory Draugr runs in, and for the other kinds, which are read where Draugr runs or from where
+	// the descriptor points.
 	Repository string `json:"repository,omitempty"`
 	// Path is as written: a scanner's file from the root of its checkout, a VEX source's path, URL
 	// or `repository#path`, or the path a setting gives.
@@ -74,8 +75,8 @@ type DeclaredFile struct {
 // listing what it kept.
 type UnlistedSetAside struct {
 	// Repository is the URL of the repository whose checkout held the file, as the descriptor
-	// writes it.
-	Repository string `json:"repository"`
+	// writes it. Empty for a file read from the directory Draugr runs in.
+	Repository string `json:"repository,omitempty"`
 	// File is its path from the root of the checkout.
 	File string `json:"file"`
 	// Scanner is the scanner that honored it.

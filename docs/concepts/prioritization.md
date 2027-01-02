@@ -18,7 +18,7 @@ finding's **severity**. Severity starts as the scanner's rating, and **signals**
 code move it before the band is read: KEV, EPSS and dependency health raise it, reachability lowers
 it. The **context floor** moves the tier for a leaked credential.
 
-Video: [Why Draugr ranks by priority, not severity alone](https://youtu.be/_1WxVVTGrck) (1:38).
+Video: [Why Draugr ranks by priority, not severity alone](https://youtu.be/ggU66mT6FAY) (1:50).
 
 This page follows one finding through each step, and so does
 [Reducing the noise](reducing-the-noise.md). The **ledger CVE** is a CVSS 7.5 flaw in a Go module
@@ -104,6 +104,7 @@ The ledger CVE's high comes from its CVSS score, 7.5.
 | CVSS 4.0 to 6.9 | <span class="dr-med">medium</span> |
 | CVSS below 4.0 | <span class="dr-low">low</span> |
 | a Semgrep rule's impact and likelihood | by the table in [`semgrep`](../../internal/scanners/semgrep.md#severity) |
+| a value gosec's `G101` reports that is a path, a URL or a SQL statement | one level below gosec's rating, as [`gosec`](../../internal/scanners/gosec.md#values-that-are-not-credentials) lists |
 | an imported file's own rating, from Bandit, gosec, CodeQL, Fortify, dependency-check or Snyk, or by the import's mapping | by the tables in [`sarif-import`](../../internal/scanners/sarif-import.md#each-tools-own-rating) |
 | no score or rating: SARIF level `error` | <span class="dr-high">high</span> |
 | SARIF level `warning` | <span class="dr-med">medium</span> |
@@ -133,11 +134,12 @@ The table lists every mark a finding can carry, signals and other inputs alike.
 | `↑ EPSS 0.62` | the EPSS score, printed to two places, is at or above `epssThreshold`, default 0.5 | up one level | `config.exploitability.epss` | as the finding is ranked |
 | `↑ malicious` | the package is in the OSSF Malicious Packages Project | to <span class="dr-crit">critical</span> | `config.dependencyHealth.enabled` | after every scanner finishes |
 | `↑ deprecated` | the publisher marked the version deprecated | up one level | `config.dependencyHealth.enabled` | after every scanner finishes |
-| `↓ unreachable` | `govulncheck` found no call path to the flaw, Go only | down one level | `config.reachability.analyzers` | after every scanner finishes |
+| `↓ unreachable` | `govulncheck` found no call path to the flaw, or no program in the image containing it, Go only | down one level | `config.reachability.analyzers` | after every scanner finishes |
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version | down one level | `ships: images` on the component | after every scanner finishes |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit | holds the band at P3 | an `actions.lock` in the repository | as the finding is ranked |
 | `↓ kernel headers` | a scanner matched a kernel advisory to a kernel headers package in an image, such as `linux-libc-dev`, through the kernel source it is built from | holds the band at P4 | always on, see [Kernel headers](#kernel-headers) | as the finding is ranked |
 | `↓ unimportant to Debian` | Debian's security tracker rates the CVE unimportant for the image's Debian release, at the version of the source package installed | holds the band at P4 | `config.exploitability.debianTracker`, see [Flaws Debian rates unimportant](#flaws-debian-rates-unimportant) | as the finding is ranked |
+| `↓ write access only` | a workflow shell injection whose step inserts only values people with write access to the repository set | holds the band at P4 | on by default, `config.controls.sast.semgrep.writeAccessInputs`, see [Write access only](#write-access-only) | as `semgrep` reports it |
 | `↑ floor` | a leaked credential, ranked at C1 whatever its component declares | nothing; the tier moves | always on, see [Context floor](#context-floor) | as the finding is ranked |
 | `↑ minimum` | a leaked credential, held at high whatever its scanner rated it | up to the control's minimum severity | always on, see [Where severity comes from](#where-severity-comes-from) | as the finding is ranked |
 | `↩ history` | the finding describes a commit rather than the current tree, so its path may be gone | nothing | `history: true` under `config.secrets.gitleaks` | as `gitleaks` reports it |
@@ -368,6 +370,57 @@ debian-tracker` fetches it with the security-support list of each release it cov
 `security-tracker.debian.org` and `salsa.debian.org`. A copy older than `maxAge`, none at all, or
 one a run under `--offline` cannot fetch lowers nothing, and `SIGNALS` says the tracker was not
 read and why. Doubt never lowers a finding.
+
+## Write access only
+
+Semgrep's `run-shell-injection` rule reports a GitHub Actions `run:` step that inserts a `${{ }}`
+expression into its shell script, because a value such as a pull request's title can carry shell
+commands. The rule matches the expression, not who sets its value. When only people with write
+access to the repository set every value a step inserts, an injection through it needs that access,
+and anyone with it can already change the workflow itself.
+
+`sast` ranks such a finding P4 and marks it `↓ write access only`. Draugr reads the workflow from the
+same checkout Semgrep scanned and lowers the finding only when all of these hold:
+
+- Every expression in the flagged step's `run:` block is `github.event_name`, `github.ref_type`,
+  `inputs.<name>` or `github.event.inputs.<name>`, or joins them to quoted strings, numbers,
+  `true`, `false` or `null` with `||` and `&&`, as `inputs.channel || 'dev'` does. GitHub sets the
+  first two from a fixed list of values, and its `||` and `&&` give one of their operands, so the
+  step inserts one of those values or a value the workflow's author wrote. A function, a comparison
+  or an index keeps the band.
+- An input comes from a workflow dispatched by hand (`workflow_dispatch`), which needs write access,
+  or from a reusable workflow (`workflow_call`) where every caller in the repository's
+  `.github/workflows` passes a value that meets these same rules, read up to four callers deep.
+  A reusable workflow with no caller in the repository keeps its band.
+- No workflow in the repository dispatches workflows, through `gh workflow run`,
+  `createWorkflowDispatch` or a `/dispatches` endpoint, and none is triggered by
+  `repository_dispatch`. GitHub runs a dispatched workflow even when a run's `GITHUB_TOKEN` sent the
+  dispatch, so a workflow a pull request starts could choose the inputs.
+
+Any other expression, such as `github.head_ref`, `env.*` or `steps.*`, a workflow that does not
+parse, a caller Draugr cannot account for, or a flagged line outside a `run:` block keeps the band
+the severity gives.
+
+```
+  P4  high      yaml.github-actions.security.run-shell-injection.run-shell-injection
+      Using variable interpolation `${{...}}` with `github` context data in a `run:` step could…
+      ↓ write access only · scanner semgrep · fix change the code
+      .github/workflows/release.yml:13 · values set only with write access
+      only people with write access set github.event_name, inputs.version
+```
+
+`SIGNALS` counts them, as `write access only  1 finding at P4`. `report.json` marks each with
+`aside: write-access`, the `priorityCap` that held it and the values under `writeAccess.values`, and
+records why every other finding of the rule kept its band under `writeAccess.notLowered`. To keep
+these findings at their band, set the scanner's `writeAccessInputs` to `report`:
+
+```yaml
+config:
+  controls:
+    sast:
+      semgrep:
+        writeAccessInputs: report
+```
 
 ## Examples
 
@@ -620,17 +673,18 @@ config:
     analyzers: [govulncheck]   # Go only; needs a Go toolchain
 ```
 
-Only a method that follows the code can lower severity, because a verdict of no path is worth what
-the analysis could not see:
+Only a method that follows the code, or reads the built program, can lower severity, because a
+verdict of no path is worth what the analysis could not see:
 
 | method | did | an unreachable verdict |
 |---|---|---|
 | `call-graph` | followed calls from an entry point to the vulnerable symbol | lowers severity one level |
 | `data-flow` | followed the data as well as the calls | lowers severity one level |
+| `program-symbols` | listed the functions of each Go program in an image | lowers severity one level |
 | `framework-heuristic` | read a framework's conventions about wired handlers | reported, nothing moves |
 | `import-check` | saw whether the vulnerable package is referenced | reported, nothing moves |
 
-govulncheck follows the call graph. A verdict from a weaker method travels in the report and says it
+govulncheck follows the call graph of source code, and lists the functions of a built program. A verdict from a weaker method travels in the report and says it
 moved nothing. A SARIF import carries one only in Draugr's own `reachability` result property:
 
 ```

@@ -15,18 +15,21 @@ import (
 )
 
 // stubScan stands in for the binary in the Action's scan step. It advertises the code-scanning report
-// unless STUB_OLD is set, records the arguments of its scan in STUB_SCAN_ARGS, prints STUB_STDERR to
-// stderr and exits STUB_EXIT, as the real one prints a failure and exits 1.
+// unless STUB_OLD is set, and the verdict view when STUB_VERDICT is, records the arguments of its
+// scan in STUB_SCAN_ARGS, prints STUB_STDERR to stderr and exits STUB_EXIT, as the real one prints a
+// failure and exits 1. Outside the verdict view it lists a finding, stubFinding, as the console does.
 const stubScan = `#!/usr/bin/env bash
 case "$1" in
   version) echo "draugr stub" ;;
   scan)
     if [ "$2" = "--help" ]; then
       [ -n "$STUB_OLD" ] || echo "  --report strings   formats to write into -o (code-scanning, console, json, sarif); default json,sarif"
+      [ -z "$STUB_VERDICT" ] || echo "      --view findings   what the report shows: findings, actions, compact or verdict"
       exit 0
     fi
     echo "${*:2}" > "$STUB_SCAN_ARGS"
     echo "FAIL  1 finding at or above P1"
+    case " ${*:2} " in *" --view verdict "*) ;; *) echo "  P1  high  draugr-fixture-eval  app/server.js:3" ;; esac
     [ -z "$STUB_STDERR" ] || printf '%s\n' "$STUB_STDERR" >&2
     exit "${STUB_EXIT:-0}" ;;
 esac
@@ -240,5 +243,19 @@ func TestTheActionDiffUploadsTheCodeScanningReportForAll(t *testing.T) {
 				t.Errorf("the head scan was asked for %q, want the code-scanning report beside results.sarif", head)
 			}
 		})
+	}
+}
+
+// With no saga input, the scan step scans the working directory, which the CLI reads zero-config
+// when it holds no descriptor, as `draugr scan .` does. A blank first argument would leave the
+// target to however the binary reads an empty string.
+func TestTheActionScansTheWorkingDirectoryWithNoSaga(t *testing.T) {
+	t.Parallel()
+	run := runActionScan(t, "INPUT_SAGA=")
+	if run.exit != 0 {
+		t.Fatalf("exit %d:\n%s", run.exit, run.out)
+	}
+	if !strings.HasPrefix(run.args, ". --output ") {
+		t.Errorf("scan args = %q, want the working directory first", run.args)
 	}
 }

@@ -17,12 +17,18 @@ type ImageContents struct {
 	// Binaries are the Go binaries the scanner found in the image. Empty for an image it read and
 	// found none in.
 	Binaries []Binary `json:"binaries,omitempty"`
+	// Matched is set where Binaries are only the programs the scanner's findings are about, and not
+	// every one in the image. That a module is in none of them then says nothing.
+	Matched bool `json:"matched,omitempty"`
 }
 
 // Binary is one program found in an image.
 type Binary struct {
 	// Path is where the binary is in the image, `usr/local/bin/dockerd`.
 	Path string `json:"path"`
+	// Layer is the digest, before compression, of the image layer that holds the binary, and empty
+	// where the scanner does not say.
+	Layer string `json:"layer,omitempty"`
 	// Root is the package URL of the module the binary was built from, as the binary's own build
 	// information records it, and empty where the scanner read none.
 	Root string `json:"root,omitempty"`

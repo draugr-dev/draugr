@@ -43,7 +43,7 @@ For every tool:
   that means it found something, to allow on its own:
 
   ```bash
-  osv-scanner scan source --format json --output-file reports/osv-scanner.json . || [ $? -eq 1 ]
+  osv-scanner scan source -r --format json --output-file reports/osv-scanner.json . || [ $? -eq 1 ]
   ```
 
   `|| true` allows every exit code, so a run that failed and wrote nothing passes too.
@@ -180,12 +180,14 @@ grype dir:. -o json --file reports/grype.json
 Checked on OSV-Scanner 2.7.1. Findings go in `sca`, imported as `format: osv-scanner-json`.
 
 ```bash
-osv-scanner scan source --format json --output-file reports/osv-scanner.json . || [ $? -eq 1 ]
+osv-scanner scan source -r --format json --output-file reports/osv-scanner.json . || [ $? -eq 1 ]
 ```
 
 - **Exit code:** 1 when OSV-Scanner finds a vulnerability, and 128 when it finds no packages.
 - **Rating:** the CVSS score, else the advisory's severity, else medium.
 - **Import the JSON, not the SARIF.** The SARIF carries no score.
+- **Keep `-r`.** Without it OSV-Scanner reads the top folder only, and a lockfile in a subfolder is left
+  out of the file with nothing to say so.
 - **Write the file with `--output-file`.** `--output` is deprecated.
 
 ## Checkov

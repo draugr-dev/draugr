@@ -70,9 +70,7 @@ func takeConfigFiles(planned []PlannedJob, reports []*sarif.Report) ([]DeclaredF
 		slices.Sort(ds)
 		files = append(files, DeclaredFile{Kind: FileScanner, Repository: k.repository, Path: k.path, Digests: ds})
 	}
-	slices.SortFunc(unlisted, func(a, b UnlistedSetAside) int {
-		return cmp.Or(cmp.Compare(a.Repository, b.Repository), cmp.Compare(a.File, b.File), cmp.Compare(a.Scanner, b.Scanner))
-	})
+	sortUnlisted(unlisted)
 	return files, unlisted
 }
 

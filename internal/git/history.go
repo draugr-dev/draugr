@@ -9,6 +9,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -34,37 +35,6 @@ const (
 	// line at all.
 	HistoryShallow = "the line is older than the shallow clone's history; fetch full history"
 )
-
-// RecordExclusionHistory sets each exclusion's History from git blame on the line it starts at,
-// one git invocation per file.
-//
-// Read-only. Nothing here fetches: a shallow clone stays shallow and its boundary is reported as
-// such, and a partial clone is not allowed to fetch the objects blame would ask for. A rule with no
-// file or line, which is one built in code rather than read from a descriptor, gets no history.
-func RecordExclusionHistory(ctx context.Context, rules []saga.ExcludeRule) {
-	byFile := map[string][]int{}
-	var files []string
-	for i, r := range rules {
-		if r.File == "" || r.Line <= 0 {
-			continue
-		}
-		if _, ok := byFile[r.File]; !ok {
-			files = append(files, r.File)
-		}
-		byFile[r.File] = append(byFile[r.File], i)
-	}
-	for _, file := range files {
-		lines := make([]int, 0, len(byFile[file]))
-		for _, i := range byFile[file] {
-			lines = append(lines, rules[i].Line)
-		}
-		histories := LineHistories(ctx, file, lines)
-		for _, i := range byFile[file] {
-			h := histories[rules[i].Line]
-			rules[i].History = &h
-		}
-	}
-}
 
 // LineHistories reports what git's history says about each of lines in file, keyed by line.
 //
@@ -139,17 +109,29 @@ func LineHistories(ctx context.Context, file string, lines []int) map[int]saga.L
 	return out
 }
 
-// historyGit runs one read-only git command in dir.
+// historyGit runs one git command in dir. Each reads the repository's history, apart from the fetch
+// with which DeepenFromLocalSource writes it, which allows the file transport and no other.
 //
 // The environment shuts out what could make a lookup reach the network or read anything other
 // than the repository's own history: a partial clone may not fetch the objects blame asks for,
 // replace refs are ignored, and git's messages are in English so the reasons above can be told
 // apart.
 func historyGit(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return historyGitInput(ctx, dir, nil, args...)
+}
+
+// historyGitInput is historyGit for a command that reads input.
+func historyGitInput(ctx context.Context, dir string, input []byte, args ...string) ([]byte, error) {
 	full := append([]string{"-C", dir, "-c", "protocol.allow=never"}, args...)
 	cmd := exec.CommandContext(ctx, "git", full...) // #nosec G204 -- fixed subcommands; the paths come from the descriptor being scanned
-	cmd.Env = append(os.Environ(),
+	cmd.Env = append(withoutRepositoryEnv(os.Environ()),
 		"LC_ALL=C", "GIT_NO_LAZY_FETCH=1", "GIT_NO_REPLACE_OBJECTS=1", "GIT_TERMINAL_PROMPT=0")
+	// A killed git can leave a child such as upload-pack holding stderr open; past this, Wait stops
+	// waiting for it rather than holding the scan.
+	cmd.WaitDelay = 5 * time.Second
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
 	var stderr bytes.Buffer
 	cmd.Stderr = &stderr
 	out, err := cmd.Output()
@@ -163,6 +145,27 @@ func historyGit(ctx context.Context, dir string, args ...string) ([]byte, error)
 }
 
 // historyFailure words a git call that failed for a reason none of the named ones covers.
+// repositoryEnv names the variables that tell git which repository, object store or index to use.
+// Draugr may run under a git hook or wrapper that exports them, and every git command here names
+// its repository itself, so one inherited would send a read, or the fetch that deepens a clone, to
+// a repository other than the one named.
+var repositoryEnv = []string{
+	"GIT_DIR", "GIT_WORK_TREE", "GIT_COMMON_DIR", "GIT_INDEX_FILE", "GIT_OBJECT_DIRECTORY",
+	"GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_SHALLOW_FILE", "GIT_QUARANTINE_PATH",
+}
+
+// withoutRepositoryEnv is env less the variables repositoryEnv names.
+func withoutRepositoryEnv(env []string) []string {
+	out := make([]string, 0, len(env))
+	for _, kv := range env {
+		name, _, _ := strings.Cut(kv, "=")
+		if !slices.Contains(repositoryEnv, name) {
+			out = append(out, kv)
+		}
+	}
+	return out
+}
+
 func historyFailure(ctx context.Context, what string, err error) string {
 	if errors.Is(ctx.Err(), context.DeadlineExceeded) {
 		return fmt.Sprintf("%s did not answer within %s", what, historyTimeout)

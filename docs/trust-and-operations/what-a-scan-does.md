@@ -25,7 +25,8 @@ draugr controls   # which scanners declare what
 draugr doctor     # which of them your own descriptor would invoke
 ```
 
-Neither runs a scan, so both are safe against a repository you are still deciding about.
+Neither runs a scan, so both are safe against a repository you are still deciding about. `doctor`
+exits non-zero where the scan would refuse a scanner because nobody [accepted](#consent) its effects.
 
 ## Disclosure
 
@@ -49,8 +50,9 @@ config:
   allowEffects: [mutate]
 ```
 
-or `--allow-effects mutate` for a single run. A scanner whose effect has not been accepted stops
-the run *before* it does anything, and the refusal says what it would have done:
+or `--allow-effects mutate` for a single run. A scanner whose effect has not been accepted never
+starts. The other scanners still run, the run fails, and the refusal says what the scanner would have
+done:
 
 ```
 kubernetes/platform/kube-bench-job: this scanner has effects that have not been accepted. Add

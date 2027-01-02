@@ -53,7 +53,8 @@ type UnreadInput struct {
 	// what stopped Trivy rendering the chart, as `run helm dependency build; redis not in
 	// charts/`. For a file searched for
 	// secrets, "archive extension, not read" and what to do about it, or at the repository root
-	// "no files read". For a source file Semgrep skipped or did not finish, `over 1 MB, not scanned`
+	// "no files read". For a .gitleaksignore, how many of its entries naming a commit set nothing
+	// aside in the tree, and why. For a source file Semgrep skipped or did not finish, `over 1 MB, not scanned`
 	// and what to do about it, or the rules that
 	// timed out on it, as `1 rule timed out, not checked: "x"`. For a go.mod, why govulncheck could
 	// not load the module.
@@ -69,6 +70,9 @@ type UnreadInput struct {
 	Kind string
 	// Partly marks a file a scan took some packages from and not all, which Read counts as read.
 	Partly bool
+	// Extent is how far the gap goes (sarif.Input.Extent), empty unless every scan that left the file
+	// unread says so.
+	Extent sarif.Extent
 }
 
 // MissedInput is a dependency file one scanner of a control read no packages from while another
@@ -108,6 +112,9 @@ func inputCoverage(byCtl map[string][]sarif.Report) []InputCoverage {
 		missed map[fileKey]map[string]string
 		// kinds holds the format a scanner named for each file.
 		kinds map[fileKey]string
+		// extents holds how far each file is unread. Scans that disagree leave it empty, which is the
+		// extent that assumes the most was missed.
+		extents map[fileKey]sarif.Extent
 	}
 	scopes := map[scope]*acc{}
 	for control, reports := range byCtl {
@@ -118,7 +125,8 @@ func inputCoverage(byCtl map[string][]sarif.Report) []InputCoverage {
 				if a == nil {
 					a = &acc{scanners: map[string]bool{}, read: map[fileKey]map[string]bool{}, unread: map[fileKey]string{},
 						partly: map[fileKey]string{}, partlyBy: map[fileKey]map[string]bool{}, analysis: map[fileKey]bool{}, analyzed: map[fileKey]bool{},
-						missed: map[fileKey]map[string]string{}, kinds: map[fileKey]string{}, own: map[fileKey]string{}}
+						missed: map[fileKey]map[string]string{}, kinds: map[fileKey]string{}, own: map[fileKey]string{},
+						extents: map[fileKey]sarif.Extent{}}
 					scopes[k] = a
 				}
 				f := fileKey{in.Repository, in.Path}
@@ -145,6 +153,11 @@ func inputCoverage(byCtl map[string][]sarif.Report) []InputCoverage {
 				if in.Unread == "" {
 					addTo(a.read, f, in.Scanner)
 					continue
+				}
+				if e, ok := a.extents[f]; !ok {
+					a.extents[f] = in.Extent
+				} else if e != in.Extent {
+					a.extents[f] = ""
 				}
 				if in.Packages > 0 {
 					// Read in part, so counted as read, and listed with what was not read unless
@@ -191,14 +204,14 @@ func inputCoverage(byCtl map[string][]sarif.Report) []InputCoverage {
 			if _, some := a.partly[f]; some {
 				continue
 			}
-			cov.Unread = append(cov.Unread, UnreadInput{Repository: f.repository, Path: f.path, Reason: reason, Kind: a.kinds[f]})
+			cov.Unread = append(cov.Unread, UnreadInput{Repository: f.repository, Path: f.path, Reason: reason, Kind: a.kinds[f], Extent: a.extents[f]})
 		}
 		for f, reason := range a.partly {
 			if len(a.read[f]) > 0 {
 				continue
 			}
 			cov.Read++
-			cov.Unread = append(cov.Unread, UnreadInput{Repository: f.repository, Path: f.path, Reason: reason, Kind: a.kinds[f], Partly: true})
+			cov.Unread = append(cov.Unread, UnreadInput{Repository: f.repository, Path: f.path, Reason: reason, Kind: a.kinds[f], Partly: true, Extent: a.extents[f]})
 		}
 		for f, byScanner := range a.missed {
 			if len(a.read[f]) == 0 && len(a.partlyBy[f]) == 0 {

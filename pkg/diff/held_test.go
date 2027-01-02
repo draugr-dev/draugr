@@ -584,6 +584,18 @@ func TestAChangeCannotAcceptWhatItAdds(t *testing.T) {
 	}
 }
 
+// A base exclusion written with a percent-encoded path is the base's own, and the change did not add
+// it.
+func TestABaseExclusionWithAnEncodedPathIsNotTheChanges(t *testing.T) {
+	found := suppressed(res("trivy", "DS-0002", sarif.LevelError, "a b/Dockerfile", 1, "P1"))
+	found.Scanner = "trivy-config"
+	r := Compare(sarif.Report{}, sarif.Report{Results: []sarif.Result{found}})
+	base := engine.Declarations{Exclusions: []saga.ExcludeRule{{Paths: []string{"a%20b/Dockerfile"}}}}
+	if got := r.HoldToBase(base, engine.Declarations{}, true, matrixRank); len(got.Held.SelfAccepted) != 0 {
+		t.Errorf("self-accepted = %+v", got.Held.SelfAccepted)
+	}
+}
+
 // What the base held is said in every format, and a base that recorded nothing says so.
 func TestWhatTheBaseHeldIsSaid(t *testing.T) {
 	self := suppressed(on(res("trivy", "CVE-SELF", sarif.LevelError, "go.mod", 2, "P2"), "api", "restricted", "supporting"))

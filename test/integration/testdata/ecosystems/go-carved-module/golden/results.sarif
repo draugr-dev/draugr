@@ -98,6 +98,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "gomod",
+              "fixedRelease": "v1.6.6",
               "fixedVersion": "v1.6.6",
               "name": "github.com/tidwall/gjson",
               "purl": "pkg:golang/github.com/tidwall/gjson@v1.6.5",
@@ -181,6 +182,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "gomod",
+              "fixedRelease": "v1.6.6",
               "fixedVersion": "v1.6.6",
               "name": "github.com/tidwall/gjson",
               "purl": "pkg:golang/github.com/tidwall/gjson@v1.6.5",

@@ -11,7 +11,7 @@ Reachability analysis for Go modules: which of a repository's known vulnerabilit
 actually reach.
 
 - **Control:** `sca`
-- **Target:** repository
+- **Target:** repository, and the Go programs in [the images a component declares](#go-programs-in-images)
 - **Tool:** [`govulncheck`](https://pkg.go.dev/golang.org/x/vuln/cmd/govulncheck), from the Go team
 - **Enabled by:** `config.reachability.analyzers: [govulncheck]`. Opt-in, because it needs the Go
   toolchain and only answers for Go
@@ -123,18 +123,80 @@ path per vulnerable function, so with none of its own the verdict is `unknown`. 
 with the component whose `paths` name the module's `go.mod`, and goes to any other component only
 with a call path from its files.
 
+## Go programs in images
+
+The same setting covers the Go programs in the images a component declares. Trivy lists every
+advisory against the modules a program was linked with, the standard library included, and a program
+seldom contains all the functions those advisories are about. `gosu`, which the official database
+images install, is the usual case.
+
+After the image scan, Draugr fetches the layers holding a Go program with a finding, takes those
+programs out, and runs `govulncheck -mode binary` on each. The programs are read and never run.
+
+| The programs linked with the module | Verdict |
+|---|---|
+| every one was read, and none contains the vulnerable function | `unreachable`: a program cannot run a function it lacks |
+| at least one contains it | `unknown`, naming the program. It may never call the function |
+| one is stripped of its symbol table (`-ldflags "-s"`), and none contains it | `unknown`, because its functions cannot be listed |
+| the advisory names no function | `unknown` |
+
+```
+  P1  high      CVE-2021-38561
+      scanner trivy · golang.org/x/text v0.3.6 → v0.3.7
+      app:1.0 · usr/local/bin/reader contains the vulnerable function (govulncheck, 2026-12-29)
+
+  P2  medium    CVE-2022-32149
+      ↓ unreachable · scanner trivy · golang.org/x/text v0.3.6 → v0.3.8
+      app:1.0 · no vulnerable function in usr/local/bin/reader (govulncheck, 2026-12-29)
+```
+
+A finding on an image names the image and not a program, so one verdict stands for every program
+linked with that version of the module, and `reachability.programs` lists them.
+
+**A program that could not be read lowers nothing.** The image is then an `unread-files` caveat with
+the reason, and its findings keep their band. That covers an offline scan, a registry that refuses
+the download, an image only the local Docker daemon holds, a layer compressed with zstd, a layer whose
+content is not what its digests name, a program stored as a sparse file or with a compressed symbol
+table, and one over a limit: 1 GiB to download, 4 GiB unpacked, 512 MiB for one program, 1 GiB for all
+the programs of a layer, and five minutes for one image. `govulncheck` is stopped on a program for
+which it writes more than 64 MB or, on Linux, uses more than 1 GiB of memory. A smaller
+`--tool-memory` applies instead.
+
+Grype also reports programs that an operating system package installed, which Trivy leaves out. Where
+both scan the image, a finding is lowered only once every program either of them names was read.
+
+**The download is repeated on each scan unless `--cache-dir` is set.** With it, the verdicts are kept
+under the digests of the layers and the date of the Go vulnerability database, and a later scan of
+the same image fetches nothing.
+
 ## The three verdicts, and why there are three
 
 | verdict | means |
 |---|---|
 | `reachable` | a call path was found, and is attached as evidence |
 | `unreachable` | the module was analyzed and no path was found |
-| `unknown` | no analysis covered it, or the only call path found starts in another component's code |
+| `unknown` | no analysis covered it, the advisory does not say where in the module the flaw is, or the only call path found starts in another component's code |
 
 The third is the one that keeps the other two honest. A call graph's silence about a module means
 something only where the module was in the graph, so `unreachable` from a call graph is only claimed
 when the run reported `scan_level: symbol` **and** the module appears in the run's `SBOM` message.
 Anything else govulncheck reports on is `unknown`.
+
+**An advisory that names no function decides nothing by being used.** A record copied from another
+database and marked `UNREVIEWED` commonly lists the module and nothing in it, and govulncheck then
+counts every function of the module as vulnerable. A call path shows only that the program uses the
+module, so the finding is `unknown`, carries no path, keeps its priority, and says why:
+
+```console
+module used, the advisory names no function (govulncheck, 2026-12-29)
+```
+
+`report.json` gives the sentence as `reachability.reason` and the files that call into the module as
+`reachability.usedFrom`. Where nothing in the program calls the module at all, the finding is
+`unreachable` as for any other advisory.
+
+An advisory that names a package and no function in it is different: the Go vulnerability database
+means the whole package. A call into that package is `reachable`, with its path.
 
 **A requirement the build does not compile is shown as `not-built`, and nothing moves.**
 govulncheck's `SBOM` lists the module of every package the run loaded, the dependencies those

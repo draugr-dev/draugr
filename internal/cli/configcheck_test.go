@@ -49,7 +49,7 @@ func TestConfigSetRefusesWhatValidateRefuses(t *testing.T) {
 		{"tools.trivvy.version", "1.0.0",
 			`tools: "trivvy" is not a tool this build of Draugr installs, did you mean "trivy"?`},
 		{"output.top", "-5", `output.top: expected a whole number of 0 or more, got -5`},
-		{"output.view", "banana", `output.view: "banana" is not findings, actions or compact`},
+		{"output.view", "banana", `output.view: "banana" is not findings, actions, compact or verdict`},
 		{"output.view", "actoins", `did you mean "actions"?`},
 		{"output.palette", "dark", `output.palette: "dark" is not standard or light-background`},
 		{"cache.ttl", "-1h", `cache.ttl: expected a duration of 0s or more, got -1h`},
@@ -104,7 +104,7 @@ func TestConfigValidateChecksEveryFile(t *testing.T) {
 		"✗ ~/.draugr/config.yaml",
 		`tools: "trivvy" is not a tool this build of Draugr installs, did you mean "trivy"?`,
 		`controls: "sats" is not a control this build of Draugr provides, did you mean "sast"?`,
-		`output.view: "banana" is not findings, actions or compact`,
+		`output.view: "banana" is not findings, actions, compact or verdict`,
 		"run `draugr controls` to see what this build provides",
 		config.KeysHint,
 	} {
@@ -360,7 +360,7 @@ func TestConfigSetRefusesAnEditThatAddsAProblem(t *testing.T) {
 		t.Fatal("an edit that adds a problem was written")
 	}
 	if !strings.Contains(err.Error(), "that edit would add a problem to the file, so nothing was written:\n  "+
-		`output.view: "banana" is not findings, actions or compact`) {
+		`output.view: "banana" is not findings, actions, compact or verdict`) {
 		t.Errorf("the added problem is not named: %v", err)
 	}
 	if strings.Contains(err.Error(), "trivvy") {

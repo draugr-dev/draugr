@@ -114,6 +114,7 @@
             "image": "127.0.0.1:18080/options-grype:1.0",
             "package": {
               "ecosystem": "python",
+              "fixedRelease": "5.4",
               "fixedVersion": "5.4",
               "name": "pyyaml",
               "purl": "pkg:pypi/pyyaml@5.3.1",
@@ -150,6 +151,7 @@
             "image": "127.0.0.1:18080/options-grype:1.0",
             "package": {
               "ecosystem": "python",
+              "fixedRelease": "5.4",
               "fixedVersion": "5.4",
               "name": "pyyaml",
               "purl": "pkg:pypi/pyyaml@5.3.1",

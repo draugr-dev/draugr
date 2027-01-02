@@ -2,7 +2,8 @@
 # module proxy could supply it, and an offline scan must not ask: gosec and govulncheck load
 # packages with `go`, which would download it. Draugr runs every tool offline with the proxy off,
 # so govulncheck reports the dependency it could not load, report.json carries that line, and the
-# harness's resolver records no lookup. Trivy reads go.mod without loading anything.
+# harness's resolver records no lookup. gosec skips its data-flow rules for the package that imports
+# it, which report.json carries too. Trivy reads go.mod without loading anything.
 init:
   controls: [sca, secrets, sast]
   scanners: [sast.gosec]

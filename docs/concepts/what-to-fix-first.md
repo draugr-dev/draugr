@@ -126,7 +126,8 @@ Findings in the same step are ordered by [exploitation](prioritization.md#exploi
 on KEV and then one EPSS raised, then by reachability, then by severity and its score.
 
 A Dockerfile finding whose
-[entrypoint already drops root](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root)
+[entrypoint already drops root](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root),
+or whose [base image sets another user](../../internal/scanners/trivy-config.md#images-whose-base-sets-a-user),
 is listed last in its band.
 
 A rule that fires many times is one decision, so its findings share one row, counted beside the
@@ -134,7 +135,9 @@ rule as `G115 · 250 findings in 18 files`. The row shows the first finding's lo
 row of mutable GitHub Actions tags shows an action published outside GitHub's `actions` and `github`
 organizations where it holds one, because only GitHub moves the tags on its own actions. A row never
 mixes bands, components, repositories or packages, and findings under docs, examples or tests never
-share a row with those in shipped code. `--top 0` gives every finding its own row.
+share a row with those in shipped code. Images share a row about signing only where the
+finding says the same of each, such as one signing identity or no signature at all, and that row
+counts images. `--top 0` gives every finding its own row.
 
 **This does not change the priority itself.** Priority feeds the gate, so demoting a finding because
 nobody here can fix it would weaken a build gate as a side effect of annotating a descriptor, and
@@ -152,14 +155,16 @@ To order two rows in one list, compare them key by key from the top. The first k
 
 1. **Where its findings sit.** An action clearing any finding in shipped code comes first. Next
    comes one whose findings are all in generated code, developer tools or pinned actions, which
-   still run in a build or in CI, or in an image's kernel headers, which hold none of the kernel's
-   code. Last comes one whose findings are all under docs, examples or
+   still run in a build or in CI, in an image's kernel headers, which hold none of the kernel's
+   code, or in workflow steps whose inserted values only people with write access set. Last comes
+   one whose findings are all under docs, examples or
    tests, whatever their bands. A band reads the component's exposure and criticality, which
    describe what it ships, so a P1 in a test fixture is ranked for a place it does not run.
 2. **Priority.** The highest band among the findings the action clears. An action clearing one P1
    outranks one clearing forty P4s, and an action with no band comes after every action with one.
 3. **Root already dropped.** An action whose every finding is a Dockerfile whose
-   [entrypoint starts the application as another user](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root)
+   [entrypoint starts the application as another user](../../internal/scanners/trivy-config.md#images-whose-entrypoint-drops-root),
+   or whose [base image sets one](../../internal/scanners/trivy-config.md#images-whose-base-sets-a-user),
    comes after the rest of its band. Its band and its count are unchanged.
 4. **Exploitation.** An action clearing a finding on CISA's Known Exploited Vulnerabilities (KEV)
    catalog comes first in its band, whether or not KEV raised that finding. Next comes an action
@@ -195,7 +200,8 @@ severity with what adjusted it are also on each finding in `report.json` and `re
 `fixes.upgrade` is in the descriptor.
 
 A Dockerfile finding whose entrypoint drops root carries the script's file and line, and the command
-that drops root, as `privilegeDrop` in `report.json` and `results.sarif`.
+that drops root, as `privilegeDrop` in `report.json` and `results.sarif`. One whose base image sets
+a user other than root carries that image and user as `baseUser`.
 
 ## Two descriptor fields change what is recommended
 
@@ -242,9 +248,9 @@ in **Wait for a release** only when none has. Its findings read `update <image>`
 fixes Draugr knows are versions of packages inside the image, not of the image. Its licenses become a second action, a review of what
 the image carries, because a newer image carries the same licenses.
 
-Video: [Saga: container images, and who can fix them](https://youtu.be/nWGr5qYSLw8) (1:30).
-
 On `self` (the default), a package inside the image is yours, and the rows say to upgrade it.
+
+Video: [Saga: container images, and who can fix them](https://youtu.be/nWGr5qYSLw8) (1:30).
 
 ### Why both default to `self`
 

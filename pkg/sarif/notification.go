@@ -3,6 +3,7 @@ package sarif
 import (
 	"encoding/json"
 	"net/url"
+	"slices"
 	"strings"
 )
 
@@ -27,6 +28,8 @@ type Notification struct {
 	// LeftOut is how many notifications of this kind this one stands for, on the one that closes a
 	// kind cut to a limit, and zero on any other.
 	LeftOut int
+	// NoCode says the files the condition names hold no code, so no finding can be missing from them.
+	NoCode bool
 }
 
 // NotificationLocation is one file or image a notification names.
@@ -55,6 +58,7 @@ func (s *sarifInvocations) UnmarshalJSON(data []byte) error {
 			Properties struct {
 				Kind     string   `json:"kind"`
 				Controls []string `json:"controls"`
+				NoCode   bool     `json:"noCode"`
 			} `json:"properties"`
 		} `json:"toolExecutionNotifications"`
 	}
@@ -68,7 +72,7 @@ func (s *sarifInvocations) UnmarshalJSON(data []byte) error {
 		for _, n := range inv.ToolExecutionNotifications {
 			kept.ToolExecutionNotifications = append(kept.ToolExecutionNotifications, sarifNotification{
 				Message:    n.Message,
-				Properties: sarifNotificationProperties{Kind: n.Properties.Kind, Controls: n.Properties.Controls},
+				Properties: sarifNotificationProperties{Kind: n.Properties.Kind, Controls: n.Properties.Controls, NoCode: n.Properties.NoCode},
 			})
 		}
 		out = append(out, kept)
@@ -79,6 +83,24 @@ func (s *sarifInvocations) UnmarshalJSON(data []byte) error {
 
 // ScanErrorKind is the notification kind Draugr writes for a control that could not run.
 const ScanErrorKind = "scan-error"
+
+// UnreadFilesKind is the notification kind Draugr writes for a file a control did not read in full.
+const UnreadFilesKind = "unread-files"
+
+// unreadByOf adds the controls the run's unread-files notifications name to into, sorted and each
+// once, leaving out a file with no code in it. The controls and not a count: a notification can stand for several files, and a long list is
+// cut, so counting them would come out short.
+func unreadByOf(invocations sarifInvocations, into []string) []string {
+	for _, inv := range invocations {
+		for _, n := range inv.ToolExecutionNotifications {
+			if n.Properties.Kind == UnreadFilesKind && !n.Properties.NoCode {
+				into = append(into, n.Properties.Controls...)
+			}
+		}
+	}
+	slices.Sort(into)
+	return slices.Compact(into)
+}
 
 // scanErrorsOf is what the run's scan-error notifications say, by control: each message without the
 // control's name, which the writer puts in front of it.
@@ -139,6 +161,8 @@ type sarifNotificationProperties struct {
 	Controls  []string `json:"controls,omitempty"`
 	// LeftOut is Notification.LeftOut.
 	LeftOut int `json:"leftOut,omitempty"`
+	// NoCode is Notification.NoCode.
+	NoCode bool `json:"noCode,omitempty"`
 	// LocationsLeftOut is how many of the notification's locations maxNotificationLocations cut.
 	LocationsLeftOut int `json:"locationsLeftOut,omitempty"`
 }
@@ -164,7 +188,7 @@ func invocationsOf(notifications []Notification) (sarifInvocations, bool) {
 			Locations:  locations,
 			Properties: sarifNotificationProperties{
 				Kind: n.Kind, Component: n.Component, Controls: n.Controls,
-				LeftOut: n.LeftOut, LocationsLeftOut: left,
+				LeftOut: n.LeftOut, NoCode: n.NoCode, LocationsLeftOut: left,
 			},
 		})
 	}

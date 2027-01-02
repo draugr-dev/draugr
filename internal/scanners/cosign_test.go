@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"os"
 	"path/filepath"
 	"slices"
 	"strings"
@@ -324,9 +325,9 @@ func TestCosignPrefersTheDigest(t *testing.T) {
 func TestCosignPassesTheTrustRoot(t *testing.T) {
 	s, calls := stubCosign(t, ok(signedJSON))
 	cfg := expecting()
-	cfg["trustRoot"] = "/etc/draugr/root.json"
+	cfg["trustRoot"] = trustRootFile(t)
 	scan(t, s, cfg)
-	if !strings.Contains(strings.Join((*calls)[0], " "), "--trusted-root /etc/draugr/root.json") {
+	if !strings.Contains(strings.Join((*calls)[0], " "), "--trusted-root "+cfg["trustRoot"].(string)) {
 		t.Errorf("the cached root should reach cosign: %v", (*calls)[0])
 	}
 }
@@ -615,25 +616,42 @@ func TestDiscoveryReadsTheIssuerOfABundleSignature(t *testing.T) {
 	}
 }
 
-// The right identity under the wrong issuer is refused, and the refusal names the issuer. The
-// finding names the identity found all the same: an issuer in that place reads as the identity of
-// whoever signed.
-func TestAnIssuerMismatchNamesTheIdentityNotTheIssuer(t *testing.T) {
-	const account = "keyless@acme-release.iam.gserviceaccount.com"
-	s := bundleCosign(t, bundleCert{account, "https://accounts.google.com"})
-	rep, err := s.Scan(context.Background(), plugin.ImageTarget{Ref: "ghcr.io/acme/tool@sha256:aaaa"}, plugin.Config{
-		"signer": "our-ci", "identity": account,
-		"issuer": "https://token.actions.githubusercontent.com", "unmatched": "observe",
-	})
-	if err != nil {
-		t.Fatal(err)
+// The declared identity from another issuer is refused, and the finding names both issuers: naming the
+// identity, which is the one the signer declares, would read as the signer refusing itself. A
+// different identity is named whatever its issuer.
+func TestASignatureFromAnotherIssuerNamesBothIssuers(t *testing.T) {
+	const (
+		account = "keyless@acme-release.iam.gserviceaccount.com"
+		google  = "https://accounts.google.com"
+		github  = "https://token.actions.githubusercontent.com"
+		issuers = "Signer our-ci, wrong issuer: accounts.google.com, not token.actions.githubusercontent.com."
+	)
+	bare := func(subject, issuer string) *cosignVerifier {
+		s, _ := stubCosign(t, exits(cosignExitNoMatch), ok(fmt.Sprintf(
+			`[{"critical":{"type":%q},"optional":{"Issuer":%q,"Subject":%q}}]`, cosignSignatureType, issuer, subject)))
+		return s
 	}
-	if len(rep.Results) != 1 || rep.Results[0].RuleID != "provenance-unexpected-identity" {
-		t.Fatalf("results = %v, want one provenance-unexpected-identity", rep.Results)
-	}
-	msg := rep.Results[0].Message
-	if strings.Contains(msg, "accounts.google.com") || !strings.Contains(msg, account) {
-		t.Errorf("message = %q, want the identity found and no issuer in its place", msg)
+	exact := plugin.Config{"signer": "our-ci", "identity": account, "issuer": github, "unmatched": "observe"}
+	pattern := plugin.Config{"signer": "our-ci", "identityRegexp": `^keyless@acme-.*$`, "issuer": github, "unmatched": "observe"}
+	for name, c := range map[string]struct {
+		s    *cosignVerifier
+		cfg  plugin.Config
+		want string
+	}{
+		"attestation, another issuer":             {bundleCosign(t, bundleCert{account, google}), exact, issuers},
+		"attestation, another identity":           {bundleCosign(t, bundleCert{"x@acme.dev", google}), exact, "Signed by x@acme.dev, not our-ci."},
+		"signature, another issuer":               {bare(account, google), exact, issuers},
+		"signature, another issuer, by a pattern": {bare(account, google), pattern, issuers},
+		"signature, another identity":             {bare("x@acme.dev", google), exact, "Signed by x@acme.dev, not our-ci."},
+		"signature, no pattern match":             {bare("x@acme.dev", google), pattern, "Signed by x@acme.dev, not our-ci."},
+		"signature, issuer not read":              {bare(account, ""), exact, "Signed by " + account + ", not our-ci."},
+	} {
+		t.Run(name, func(t *testing.T) {
+			rep := scan(t, c.s, c.cfg)
+			if len(rep.Results) != 1 || rep.Results[0].RuleID != "provenance-unexpected-identity" || rep.Results[0].Message != c.want {
+				t.Errorf("results = %+v, want one provenance-unexpected-identity saying %q", rep.Results, c.want)
+			}
+		})
 	}
 }
 
@@ -879,7 +897,7 @@ func TestCosignRunsOfflineWithATrustRoot(t *testing.T) {
 	offline(t)
 	s, calls := stubCosign(t, ok(signedJSON))
 	cfg := expecting()
-	cfg["trustRoot"] = "/etc/draugr/root.json"
+	cfg["trustRoot"] = trustRootFile(t)
 	if rep := scan(t, s, cfg); len(rep.Results) != 0 {
 		t.Errorf("a signature verified offline is not a finding: %v", rep.Results)
 	}
@@ -902,9 +920,9 @@ func TestCosignOnlinePassesNoOfflineFlag(t *testing.T) {
 // signer. It is reported as not checked, never as somebody else's signature or as unsigned, both
 // for a declared signer and for an image the control only observes.
 func TestCosignReportsAnUnprovenSignatureAsNotChecked(t *testing.T) {
-	observing := plugin.Config{"unmatched": "observe", "trustRoot": "/etc/draugr/root.json"}
+	observing := plugin.Config{"unmatched": "observe", "trustRoot": trustRootFile(t)}
 	declared := expecting()
-	declared["trustRoot"] = "/etc/draugr/root.json"
+	declared["trustRoot"] = trustRootFile(t)
 	for name, cfg := range map[string]plugin.Config{"declared": declared, "observed": observing} {
 		t.Run(name, func(t *testing.T) {
 			offline(t)
@@ -942,5 +960,55 @@ func TestCosignOfflineEffectsLeaveOutTheTransparencyLog(t *testing.T) {
 	}
 	if strings.Contains(got[0].Detail, "transparency log") || !strings.Contains(got[0].Detail, "registry") {
 		t.Errorf("offline effect = %q, want the registry alone", got[0].Detail)
+	}
+}
+
+// trustRootFile is a Sigstore trusted-root file, as far as anything here reads into one.
+func trustRootFile(t *testing.T) string {
+	t.Helper()
+	path := filepath.Join(t.TempDir(), "root.json")
+	if err := os.WriteFile(path, []byte(`{"mediaType": "application/vnd.dev.sigstore.trustedroot+json;version=0.1"}`), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	return path
+}
+
+// cosign says "no such file or directory" of a missing root and nothing else, which beside an image
+// reads as the image missing. The setting and the file are named instead, and cosign is not run.
+func TestCosignNamesATrustRootItCannotUse(t *testing.T) {
+	dir := t.TempDir()
+	for name, tc := range map[string]struct {
+		content *string
+		want    string
+	}{
+		"missing":    {nil, "cannot be read (no such file or directory); a relative path"},
+		"empty JSON": {new("{}"), "is not a Sigstore trusted-root file"},
+		"not JSON":   {new("root"), "is not a Sigstore trusted-root file"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			path := filepath.Join(dir, strings.ReplaceAll(name, " ", "-")+".json")
+			if tc.content != nil {
+				if err := os.WriteFile(path, []byte(*tc.content), 0o600); err != nil {
+					t.Fatal(err)
+				}
+			}
+			s, calls := stubCosign(t, ok(signedJSON))
+			cfg := expecting()
+			cfg["trustRoot"] = path
+			_, err := s.Scan(context.Background(), plugin.ImageTarget{Ref: "ghcr.io/acme/p:1.0"}, cfg)
+			if want := "the provenance control's trustRoot, " + path + ", " + tc.want; err == nil || !strings.HasPrefix(err.Error(), want) {
+				t.Errorf("err = %v, want %s", err, want)
+			}
+			if len(*calls) != 0 {
+				t.Errorf("cosign ran: %v", *calls)
+			}
+		})
+	}
+}
+
+func TestCosignReadsLocalDataOnlyWithATrustRoot(t *testing.T) {
+	s := NewCosign().(plugin.LocalDataReader)
+	if s.ReadsLocalData(expecting()) || !s.ReadsLocalData(plugin.Config{"trustRoot": "root.json"}) {
+		t.Error("a job reads its own trust root exactly where it names one")
 	}
 }

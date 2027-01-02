@@ -36,8 +36,8 @@ Draugr's output is meant to be read by a person first. The readable, colorized p
 way around.
 
 - **Readable and colorized out of the box.** The scan summary leads with a verdict, priority
-  counts, and a ranked table of what to fix first (with a header and a column naming both the control
-  *and* the scanner behind each finding). Logs render the same way,
+  counts, and a ranked list of what to fix first, naming the scanner behind each finding. Logs
+  render the same way,
   `HH:MM:SS LEVEL  message key=value`, so diagnostics are legible at a glance. Color appears
   only on an interactive terminal and honors [`NO_COLOR`](https://no-color.org); piped or
   redirected output stays plain text.
@@ -71,7 +71,7 @@ lowers the barrier for a newcomer, without dumbing things down for a professiona
 ## 4. Uncertainty never lowers a finding
 
 A finding moves down the list only on evidence. For Go, when `govulncheck` finds no call path from
-your code to a vulnerable function, the row drops a level and says `↓ unreachable`. Where no analysis
+your code to a vulnerable function, the row drops a level and says `↓ unreachable`. In an image, the evidence is that no Go program there contains the function. Where no analysis
 ran, nothing moves. Where Draugr cannot tell, it assumes the worse case or leaves the rank alone:
 
 - **A component nobody classified ranks as public and critical**, so its findings surface rather

@@ -41,6 +41,26 @@ func TestAFileThatKeptFindingsUnlistedIsNamed(t *testing.T) {
 	}
 }
 
+// A file an image scan read from the working directory belongs to no repository, and a tool's settings
+// file is said to be able to set findings aside, since which of its settings did is not known.
+func TestASettingsFileOfNoRepositoryIsNamedAlone(t *testing.T) {
+	d := unlistedData("https://example.com/api.git", "https://example.com/web.git")
+	d.Run.Unlisted = []engine.UnlistedSetAside{{File: "trivy.yaml", Scanner: "trivy"},
+		{Repository: "https://example.com/web.git", File: "rules/extra.toml", Scanner: "gitleaks"}}
+	out := renderConsole(t, d)
+	for _, want := range []string{
+		"trivy.yaml  ", "can set aside trivy findings without listing them",
+		"rules/extra.toml in web.git  its allowlist kept some findings from gitleaks; what it covered is not listed",
+	} {
+		if !strings.Contains(out, want) {
+			t.Errorf("console does not say %q:\n%s", want, out)
+		}
+	}
+	if strings.Contains(out, "trivy.yaml in") {
+		t.Errorf("trivy.yaml is given a repository:\n%s", out)
+	}
+}
+
 // acceptedNote is the sentence under the HTML report's Accepted heading.
 func acceptedNote(t *testing.T, d Data) string {
 	t.Helper()

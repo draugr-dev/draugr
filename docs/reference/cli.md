@@ -307,17 +307,110 @@ is a directory the root `package.json` names under `workspaces` (npm, Yarn, Bun)
 `packages:` in an object, or one `pnpm-workspace.yaml` names under `packages:`. A member with a
 lockfile of its own, or a dependency file of another ecosystem, is still a part.
 
+`--per-deployable` gives a public website and an internal job built from one repository their own
+exposure and criticality. It writes a component for each thing the tree builds or deploys, and
+[`draugr classify`](#draugr-classify-sagayaml--directory) asks about each one separately. A
+repository that builds one thing needs only plain `draugr init`. It reads three kinds of file:
+
+- **Dockerfiles.** The build context is the directory that holds the Dockerfile.
+- **Compose files** (`compose.yaml`, `docker-compose.yml` and their overrides). Each service with a
+  `build:` uses that build's `context` and `dockerfile`, and its `image:` names the image. The
+  Dockerfile a service builds belongs to that service and gets no component of its own. A service
+  named again in a second Compose file in the same directory, such as an override, is the same
+  service.
+- **Kubernetes manifests** outside a Helm chart. Each Deployment, StatefulSet, DaemonSet, Job and
+  CronJob contributes the images in its pod's `containers` and `initContainers`.
+
+Each component is named after what deploys it: the Compose service, the Dockerfile's directory (with
+`job` from `Dockerfile.job`), or the workload. Names that would collide gain the directory, `compose`
+or the workload's kind. The comment beside the name says what deploys the component, and
+`draugr classify` shows it when it asks; delete the comment and classify no longer shows it:
+
+```yaml
+components:
+  - name: shop   # not deployed on its own · the source no Dockerfile, Compose service or workload builds from
+    repositories:
+      - url: .
+        paths: [compose.yaml, deploy, tools]
+  - name: web   # deployed by Dockerfile cmd/web/Dockerfile · Kubernetes Deployment web
+    repositories:
+      - url: .
+        paths: [cmd/web, go.mod, internal]
+    images:             # container CVEs, with config.controls.images: {enabled: true}
+      - image: example/web:1.2
+  - name: worker   # deployed by Compose service worker
+    repositories:
+      - url: .
+        paths: [cmd/job, go.mod, internal]
+    images:             # container CVEs, with config.controls.images: {enabled: true}
+      - image: example/worker:2.0
+  - name: cache   # deployed by Kubernetes StatefulSet cache
+    images:             # container CVEs, with config.controls.images: {enabled: true}
+      - image: redis:7   # no Dockerfile in this tree builds it · add builtBy: upstream to this image if somebody else publishes it
+```
+
+What each component carries:
+
+- **`paths:`** is the build context. Where the context sits inside a module whose dependency files
+  are above it, as one `go.mod` at the root behind two Dockerfiles is, those files are listed too, so
+  each component reads the module's dependencies and ranks their findings by its own answers. A
+  Compose `dockerfile` outside the context is listed as well. A context that is the whole tree gets
+  no `paths:`.
+- **Go code the module shares**, such as `internal/` above, is listed on every component built from
+  that module, and a finding in it ranks by each component's own answers. A directory holding Go
+  code is listed whole. A Dockerfile that shows no Go may still package a binary built from the
+  module outside Docker, so the code stays listed. Where every stage of the Dockerfile starts from
+  another language's runtime or a web server (`python`, `node`, `nginx`) and none runs `go`, a
+  comment above `paths:` names the shared code and says to delete it if the image runs no Go.
+- **`images:`** lists the image by name where the tree gives one: a Compose service's `image:`, or a
+  workload's image that matches what a Dockerfile builds. An image matches a Compose service with the
+  same repository, at any tag or digest, or a Dockerfile's component whose name is the last part of
+  the image's repository. The workload then joins that component. With no name known, the image is
+  left as a commented placeholder.
+- **A workload whose image no Dockerfile in the tree builds** gets a component with that image and no
+  `repositories:`.
+- **A deployable that may not be deployed** keeps its component, and the comment beside its name says
+  why and ends `delete this component if nothing deploys it`, for you to judge before classifying it.
+  It is written for:
+  - a Dockerfile or Compose file in a dot-directory such as `.oss-scanner/`;
+  - a Dockerfile named as a base image, such as `Dockerfile.base`;
+  - a Dockerfile in a directory named as a base image, such as `images/app_base/`, when another
+    Dockerfile builds `FROM` an image named `app-base` and no Compose service builds this one;
+  - a Compose service assigned `profiles:`, which a plain `docker compose up` does not start. The
+    comment names the profiles that do.
+
+The **root component** holds what no deployable builds from:
+
+- **What it holds.** Its `paths:` name only that source: here the Compose file, the Kubernetes
+  manifests and `tools/`. Directories of docs, examples and tests stay on it, Go code or not.
+- **When none is written.** When nothing is left, or a deployable builds from the whole tree. When
+  nothing in the tree is built, only run, it keeps the whole tree.
+- **What git lists.** In a git repository init names only files git lists, so build output and files
+  `.gitignore` names are left out. A new file no commit holds yet is named too: commit it before a
+  scan, which reads commits.
+- **What is skipped.** Descriptors and the `.draugr` directory are on no component. A Dockerfile,
+  Compose file or Kubernetes manifest under docs, examples or tests is not read for deployables.
+  Neither is a Dockerfile or Compose file under `.devcontainer`, which declares a development
+  container, or one whose name holds `ci`, `test`, `tests`, `e2e`, `eval` or `evals` as a word, such
+  as `docker-compose.ci.yml` or `Dockerfile.test`. What it builds from stays on the root component.
+
+init prints a `--per-deployable:` line for each file it skipped or could not read or place, and for
+a tree with nothing to deploy, where it writes the one component plain `draugr init` writes.
+`--per-deployable` cannot be combined with `--per-directory` or `--fragment`.
+
 | Flag | Default | Description |
 |------|---------|-------------|
 | `-o, --output` | `[dir]/draugr.saga.yaml` | Path to write, relative to the working directory rather than `[dir]` (`-` for stdout). With `--fragment`, the default is `[dir]/draugr.saga-fragment.yaml` |
 | `-f, --force` | `false` | Overwrite an existing file |
 | `--per-directory` | `false` | Write a component for each directory that holds its own dependency file |
+| `--per-deployable` | `false` | Write a component for each Dockerfile, Compose service with `build:` and Kubernetes workload |
 | `--fragment` | `false` | Write a Saga fragment: one component, no release and no policy |
 
 ```bash
 draugr init                 # write draugr.saga.yaml for the current project
 draugr init -o - | less     # preview without writing
 draugr init --per-directory # one component per directory with its own dependency file
+draugr init --per-deployable # one component per Dockerfile, Compose service and workload
 draugr init services/api    # write services/api/draugr.saga.yaml
 draugr init services/payments --fragment    # a Saga fragment, component named for the directory
 ```
@@ -397,7 +490,7 @@ them in place:
 
 | Row | Shown when |
 |---|---|
-| `--top 0` | The ranked table stopped short or put several findings on a row, or a list under `--view actions` stopped short |
+| `--top 0` | The ranked list stopped short or put several findings on a row, or a list under `--view actions` stopped short |
 | `--report json,sarif,html -o .draugr/out` | A block stopped short, at `… and 4 more` or `… and 4 more findings, not listed.`, or `--top 0` listed every finding, and the run writes no HTML report. In every view, `--view compact` included. The run it suggests writes the HTML report beside the files `draugr explain`, `--base` and `draugr diff` read, where `explain` looks for them. With `-o` set, the row is `--report` with the formats the run writes and `html`, because `--report` replaces its default |
 | `--evidence` | A caveat row stands for several files, such as `Cargo.lock ×2`, and `--evidence` is off |
 
@@ -441,7 +534,7 @@ DRAUGR  FAIL  3 P1 3 P2 3 P3 1 P4
 
 | Line | Shown when |
 |---|---|
-| The verdict and counts | Always. A clean run reads `no findings`, and a scoped or partial run adds what it covered, such as `scoped to 1 of 3 components and the sast control` |
+| The verdict and counts | Always. A clean run reads `no findings`, and a scoped or partial run adds what it covered, such as `scoped to 1 of 3 components and the sast control`. A run that passes and left files unread adds `partial: 2 files unread`. Where several components report one finding (from a file they share, or the same advisory against the same package version in their lockfiles), each counts it at its own band, so the bands can add up to more than there is to fix. The line then adds `· 373 distinct findings`, the count with each finding once. Findings in different repositories or images stay separate |
 | What fails the run | A control fails (`sca fails`), a control shows `ERROR` under `CONTROLS` because its scanner hit a scan error (`dast errored`), or a caveat fails the run, named by kind and component (`unread-files in api and storefront fail the run`) or, where that would pass the terminal's width, by kind alone or counted (`2 caveats fail the run`) |
 | `FIX FIRST` | The run listed `FIX FIRST`, in the findings view and `--view compact`. The rule id and location are printed whole; where the line would pass the terminal's width or 96 columns, the location goes on the line under the rule, and the fix with it where the rule and the fix alone would pass it |
 
@@ -683,12 +776,12 @@ The flag tables below follow the groups in `draugr scan --help`.
 | `--format` | `console` | What to print: `console`, `markdown`, `json`, `sarif`, `vex`, `template` |
 | `-o, --output` | - | Directory to write reports into: `report.json` and `results.sarif` unless `--report` says otherwise, and one SBOM per target when [`config.sbom`](saga-schema.md#sbom-generation) is set |
 | `--report` | `json,sarif` | Formats to write into `-o`: `console`, `evidence`, `html`, `json`, `junit`, `markdown`, `sarif`, `code-scanning` (the `sarif` report as GitHub code scanning accepts it), `vex`, and the `gitlab-*` reports. Replaces the default rather than adding to it. See [below](#--format-prints---report-writes) |
-| `--view` | `findings` | What the report shows: `findings`, `actions` or `compact` |
+| `--view` | `findings` | What the report shows: `findings`, `actions`, `compact` or `verdict` |
 | `--group` | - | Deprecated. `--group action` is `--view actions`, `--group none` is `--view findings` |
 | `--evidence` | `false` | Console: also print what stands behind the verdict: tool provenance, what each control measured against, the scanned revision, and what the run cost. `--report evidence` writes the same content to a file |
-| `--top` | `10`, or `3` under `--view actions` | Console: how many rows to list in the ranked table. Findings of one rule at one priority in one component and repository share a row. Under `--view actions`, actions listed in each list. `0` = every finding, one row each. A shared row reads `G115 · 250 findings in 18 files` |
+| `--top` | `10`, or `3` under `--view actions` | Console: how many rows the ranked list shows. Findings of one rule at one priority in one component and repository share a row. Under `--view actions`, actions listed in each list. `0` = every finding, one row each. A shared row reads `G115 · 250 findings in 18 files` |
 | `--min-priority` | - | List findings at or above this priority band (`P1`–`P4`). Narrows what is printed; `results.sarif` and publishers keep the full set. See [below](#what---min-priority-narrows) |
-| `--artifact-min-priority` | - | Also narrow the `-o` artifacts to this band, and record the band inside them. See [below](#what---min-priority-narrows) |
+| `--artifact-min-priority` | - | Narrow `results.sarif`, `code-scanning.sarif` and `report.json` in `-o` to this band, and record the band in the two SARIF files. Without one of those files to write, the run says the flag changed nothing. See [below](#what---min-priority-narrows) |
 | `--compact` | `false` | Deprecated. Use `--view compact` |
 | `--template` | - | Inline Go `text/template` (with `--format template`) |
 | `--template-file` | - | Go `text/template` file (with `--format template`) |
@@ -704,8 +797,71 @@ The flag tables below follow the groups in `draugr scan --help`.
 - `compact`: one line per finding; in `json` and `sarif` output, no indentation and no rule
   documentation. See
   [machine-readable output](../guides/reports-and-publishers.md#compact-output-for-tools-and-agents).
+- `verdict`: the verdict, the count in each band, each control's result and where the reports
+  went, and nothing that names a finding. For a log people other than the ones who fix the
+  findings can read, such as a public repository's GitHub Actions log. Only the console changes:
+  `--format json`, `--format sarif`, the `-o` files and what each publisher delivers are the
+  `findings` view's, every finding included.
 
-The `-o` report files carry every finding whatever the view. The ranked table's heading says
+Under `--view verdict` the console prints:
+
+```
+DRAUGR  FAIL  draugr-demo 0.0.0  34.5s
+
+ 3 P1 3 P2 3 P3 1 P4
+
+CONTROLS
+  iac       FAIL   1 P1 1 P3
+  licenses  pass   1 P3
+  sast      FAIL   1 P2 1 P3
+  sca       FAIL   2 P1 1 P2 1 P4 · 2 files unread
+  secrets   FAIL   1 P2
+  dast      ERROR  did not run
+
+CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that do
+  unread-files  2  in payments
+
+SIGNALS
+  KEV   not read · --kev auto reads it
+  EPSS  not read · --epss auto reads it
+
+Gate: fails on P1.
+
+REPORTS
+  out/results.sarif  what draugr explain, --base and draugr diff read
+  out/report.json    the whole run, for a script
+
+PUBLISHED
+  https://draugr.example.com/runs/run-0042  draugr-demo · run-0042
+
+PUBLISHING  delivered after this summary; one that cannot deliver says so below
+  github
+  file: evidence/
+
+TRY
+  --view findings  each finding, with its rule and where it is
+```
+
+What each block holds under `--view verdict`:
+
+| Block | Holds |
+|---|---|
+| The verdict line and band counts | As in every view, with the notes under the counts, such as no component declaring exposure or criticality |
+| `CONTROLS` | Each control's result and counts, and how many files it left unread. A control that errored says `did not run`, `did not finish` or which tool is not installed, never the scanner's own message, which can quote what it read. A policy check is counted, `2 rules broken`, without the rows that quote a setting |
+| `ERRORS` | How many targets no scanner reached, not which |
+| `CAVEATS` | How many caveats of each kind, and the components they are in, not the files |
+| `SIGNALS` | Only the feeds not read, as under `--view compact` |
+| `Gate:` | Always, since the verdict means only as much as the rule it was measured against |
+| `REPORTS`, `PUBLISHED` | The files `-o` wrote and the servers the run was published to, as in every view |
+| `PUBLISHING` | The other publishers the descriptor names, which deliver after the console is printed. One that cannot deliver logs why |
+| `TRY` | `--view findings`, and `-o .draugr/out` where the run wrote its findings nowhere |
+
+It leaves out `FIX FIRST`, `WHAT TO DO`, `FOUND`, `COMPONENTS`, `MEASURED AGAINST`, `ACCEPTED`,
+`UNMATCHED` and the evidence, which name a rule, a file, a package or what a scanner recorded, and
+the closing lines' `FIX FIRST`. A run held to its base with `--base` prints its strips by state and
+the change's gate, and no `CHANGED` listing.
+
+The `-o` report files carry every finding whatever the view. The ranked list's heading says
 whether it is a shortlist or every finding, and `--top 0` also lists every row under `ERRORS` and
 `CAVEATS`, where the default is ten each. By default the unread files of one component that share a
 reason take one row under `CAVEATS`, which counts them and names the first three. `--top 0` gives
@@ -1024,6 +1180,10 @@ from the paths named in `artifacts: reports:`; see
 [reports & publishers](../guides/reports-and-publishers.md#gitlabs-own-report-formats) for which
 GitLab surface each one feeds, and on which tier.
 
+`gitlab-cyclonedx` is written only when the run has a CycloneDX JSON SBOM with a package in it.
+Otherwise the scan warns `report not written`, says why, and writes the other reports. The exit code
+does not change.
+
 `-o` on its own writes `report.json` and `results.sarif`. `--report` replaces that default rather
 than adding to it.
 
@@ -1047,6 +1207,9 @@ CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that d
   uncommitted-files
     2 uncommitted files  not in commit b447e384 · --working-tree reads them
 ```
+
+Where Git would not count them, such as in a checkout another user owns, the row says
+`uncommitted files not counted` and why.
 
 Files Draugr itself loads from disk are not counted, whether or not they are committed: the
 descriptor the scan was given, its fragments and its configuration file, such as
@@ -1089,7 +1252,7 @@ draugr: --working-tree needs a local checkout, and https://github.com/acme/api.g
 | `--format json` / `--format sarif` on **stdout** | **Yes** |
 | `-o <dir>/report.json` | Its **findings list** only. The priority counts still describe the whole run |
 | `-o <dir>/results.sarif` | **No**, always complete |
-| Configured publishers, including `github` code scanning | **No**. Always complete, and the run logs that it ignored the flag |
+| Configured publishers, including `github` code scanning | **No**. Each delivers what its own `reports` ask for, and the run logs that it ignored the flag |
 
 The files stay complete because **GitHub code scanning and
 [`draugr diff`](#draugr-diff-basesarif-headsarif) both read a finding missing from a file as
@@ -1099,12 +1262,15 @@ fixed**.
 
 These narrow a file deliberately:
 
-- **`--artifact-min-priority P1`**, or **`minPriority: P1`** on a report in
-  [`config.publishers`](saga-schema.md#configpublishers), narrows the written SARIF and JSON.
+- **`--artifact-min-priority P1`** narrows `results.sarif`, `code-scanning.sarif` and `report.json` in
+  `-o`. The other formats `--report` writes ignore it.
+- **`minPriority: P1`** on a report in [`config.publishers`](saga-schema.md#configpublishers) narrows
+  what that publisher delivers. The files `-o` writes stay complete.
 - **`draugr diff --format sarif`** emits only the findings a change introduced.
 
-Both **record what they left out**: a narrowed SARIF carries a `draugr/min-priority` provenance
-entry naming the band, as a scoped run records its scope.
+With the first two, a narrowed SARIF **records its band** in a `draugr/min-priority` provenance entry,
+as a scoped run records its scope. `report.json` names no band: its `priorities` still count the whole
+run, beside a shorter `findings` list.
 
 **A comparison refuses a report narrowed to a band it would misread.** A base narrowed to `P2`
 compared with a whole head would report every P3 or P4 finding as new, and a head narrowed above its
@@ -1332,14 +1498,20 @@ components, then a `PRIORITY CHANGED` table with a row for each finding whose pr
 its component.
 
 **Reranked** is a finding in both scans and excused in neither, in the same component, whose priority band
-changed: a component that declared its exposure or criticality, or a new exploitation signal. A
-`RERANKED` table lists each with the band it had and the band it has (`P1 → P3`), raised ones
+changed: a component that declared its exposure or criticality, or a new exploitation signal. The
+exception is a [higher-ranked copy in another file](../guides/pr-diff.md#reranked-findings), which is
+new. A `RERANKED` table lists each with the band it had and the band it has (`P1 → P3`), raised ones
 first, and the headline counts how many were raised and how many lowered. A line under the heading
 names a component's changed exposure or criticality. The line under a row names what moved that
 finding alone, such as `↑ KEV` or `↓ unreachable`. Both appear only where both scans record the
 input. A reranked finding
 is not counted as unchanged. A finding that changed component and band is moved, not reranked, and its
 band change is in `PRIORITY CHANGED`.
+
+An unchanged or reranked flaw that `head` has in more files than `base` did is listed again in an
+`IN MORE FILES` table, with the files only `head` has it in, a renamed one included, and the files
+`base` had it in. It is not new and the gate does not read it. The [diff guide](../guides/pr-diff.md#known-flaws-in-more-files)
+has an example.
 
 New, unaccepted, accepted and fixed findings are listed in one `CHANGED` table, ranked by priority,
 with what happened to each finding in its own column. Within a band, what needs somebody comes
@@ -1378,8 +1550,8 @@ CHANGED  4, by priority
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--format` | `console` | Output format: `console`, `json`, `markdown`, `sarif`. `sarif` emits the new findings only, for code scanning on a pull request |
-| `--view` | `findings` | Console: how much of each row to show. `findings` adds the finding's own sentence under the row, `compact` is one line each, `actions` groups by the thing to do |
-| `--top` | `0` | Console: how many changed findings to list (`0` = all), or how many actions under `--view actions`. Also caps the moved findings whose priority changed, and the reranked findings |
+| `--view` | `findings` | Console: how much of each row to show. `findings` adds the finding's own sentence under the row, `compact` is one line each, `actions` groups by the thing to do. `verdict` lists no finding: the console and the `markdown` comment print the verdict, the gate and the strips, with `new` and `fixed` drawn even at zero and `fixed` counted from `base`. `json` and `sarif` are unchanged. See [below](#the-verdict-view-of-a-diff) |
+| `--top` | `0` | Console: how many changed findings to list (`0` = all), or how many actions under `--view actions`. Also caps the moved findings whose priority changed, the reranked findings and the flaws in more files |
 | `--min-priority` | - | Report only new findings at or above this priority band (`P1`–`P4`), plus new findings with no priority; fixed, moved, reranked and unchanged are unaffected. Narrows the diff, never the scans it was computed from |
 | `--repository` | - | Keep only new findings from this repository, plus those belonging to none (an image, a host). For a code-scanning upload, whose paths anchor to one checkout |
 | `--fail-on-new` | - | Fail if a new finding is at or above this: a priority band (`P1`–`P4`) or a severity (`critical`, `high`, `medium`, `low`). Overrides [`config.gate.failOnNew`](saga-schema.md#configgate). Without either, the diff exits 0, unless the head scan could not run a control |
@@ -1396,6 +1568,47 @@ CHANGED  4, by priority
 
 The gate reads **new** only. Accepted, unaccepted, moved and reranked findings do not trip it, and
 each is reported.
+
+#### The verdict view of a diff
+
+`--view verdict` prints what the gate decided and how many findings are in each state and band,
+and lists none of them. It is for a pull request or a CI log that people other than the ones who
+fix the findings can read. The console:
+
+```console
+$ draugr diff base/results.sarif head/results.sarif --view verdict --fail-on-new P1
+DRAUGR DIFF  FAIL  10 new  3 fixed  10 unchanged
+
+ new        7 P1 3 P2 0 P3 0 P4
+ fixed      2 P1 1 P2 0 P3 0 P4
+ unchanged  5 P1 5 P2 0 P3 0 P4
+
+Gate: fails on any P1 this change introduces.
+
+TRY
+  --view findings  each change, with its rule and where it is
+```
+
+And the comment `--publish` posts, which `--format markdown` prints:
+
+```markdown
+## Draugr diff
+
+❌ **FAIL** · 🔺 10 new · ✅ 3 fixed · 10 unchanged
+
+_new_ · **7 P1** · **3 P2** · 0 P3 · 0 P4<br>
+_fixed_ · **2 P1** · **1 P2** · 0 P3 · 0 P4<br>
+_unchanged_ · **5 P1** · **5 P2** · 0 P3 · 0 P4
+
+_Gate: fails on any P1 this change introduces._
+```
+
+Where the diff does not fail and a control did not check every file in full in the head scan, a line
+names the control, in every view and in the comment: `Partial: sast did not check every file in full,
+so a finding there would be missing here.` A file with no code in it does not count. The head scan's `CAVEATS` name the files.
+
+The notes on controls that did not run, uncommitted files and the base's declarations print as in
+every view, since they name controls, repositories and descriptors rather than findings.
 
 **The gate in the descriptor.** Without `--fail-on-new`, the gate is
 [`config.gate.failOnNew`](saga-schema.md#configgate) in the descriptor `--saga` names, or in the
@@ -1433,10 +1646,8 @@ declared: each component's `exposure`, `criticality`, controls and repositories 
 `ignore` and `revision` of each, a digest of each setting of every control it runs, and the
 [`config.exclude`](saga-schema.md#configexclude) rules in force. It also records a digest of each
 file outside the descriptor that can set findings aside or change what a scanner finds: every VEX
-document the descriptor names, the scanners' own configuration files at the root of each checkout a
-scan reads (`.trivyignore`, `.trivyignore.yaml`, `trivy.yaml`, `.grype.yaml`, `.grype/config.yaml`,
-`.semgrepignore`, `.gitleaksignore` and `.gitleaks.toml`), every `.semgrepignore` below the root,
-which Semgrep reads in any directory, and each ruleset or template a control's
+document the descriptor names, the [scanners' own configuration files](#files-recorded-for-each-scanner)
+in each checkout a scan reads, and each ruleset or template a control's
 setting names (Gitleaks and Semgrep `config`, trivy-config `checks`, Nuclei `templates`), a
 directory by every file under it. A setting or a file is recorded as a digest and never as its
 value, since a value may hold a credential. A repository's `url`, `paths`, `ignore` and `revision`
@@ -1466,7 +1677,9 @@ the change to the base's declaration until it merges:
   `trivyFs` to `retirejs`, narrowing `pkgTypes` or pointing `semgrep` at another ruleset fails the
   gate the way a narrowed `paths` does, on one component or on a project-wide control.
 - A new finding set aside by a `config.exclude` rule the base did not have is listed as accepted and
-  gated as new.
+  gated as new. What is new is read as though the change's own rules did not apply, so a flaw the base
+  excuses in one folder is new in another, and one the base counts is new where the change adds it at
+  a higher band.
 - A file the change adds, or reads with other content than the base did, fails the gate until
   the pipeline trusts the change, whichever control it applies to: a `not_affected` statement in a
   VEX document, a line in `.trivyignore` or `.gitleaksignore`, an allowlist in `.gitleaks.toml`, or
@@ -1474,8 +1687,9 @@ the change to the base's declaration until it merges:
   since that only widens what is reported. A VEX document fetched from a URL or read from another
   repository is compared by where it is, not by what it says, because the change cannot edit it and
   the base already chose to trust it.
-- A base report from 0.189.3 or earlier did not record a `.semgrepignore` below the root. The diff
-  reads the file at the commit the base report names, from the checkout it runs in, so an unchanged
+- A base report from 0.189.3 or earlier did not record a `.semgrepignore` below the root. Of the other files in
+  [the table](#files-recorded-for-each-scanner), one from 0.209.0 or earlier recorded only those marked
+  `*`. The diff reads a file the base did not record at the commit the base report names, from the checkout it runs in, so an unchanged
   file passes and an edited one is held as changed. Where it cannot read it, because the checkout
   lacks the commit (a shallow clone), the report names no commit, or the base was scanned with
   uncommitted changes, the file is held as added and the run says how to settle it. For a missing
@@ -1544,8 +1758,34 @@ objects failing a check such as a `kubernetes` one, by the same without the mess
 each of those again without the component, which is how a moved finding is found. A check that
 gained an object is new; one that only kept or lost objects is unchanged, never fixed. The line number and the severity are
 never part of it, so a finding that moved within a file or was re-scored is unchanged, or reranked
-where its band changed, rather than fixed and new. The [diff guide](../guides/pr-diff.md#what-counts-as-the-same-finding) has the
+where its band changed, rather than fixed and new, except for a
+[higher-ranked copy in another file](../guides/pr-diff.md#reranked-findings). The [diff guide](../guides/pr-diff.md#what-counts-as-the-same-finding) has the
 detail.
+
+### Files recorded for each scanner
+
+A change that adds or edits one of these files fails the gate until the pipeline trusts it:
+
+| Scanner | Files | Files they name |
+|---|---|---|
+| Trivy | `.trivyignore`\*, `.trivyignore.yaml`\*, `trivy.yaml`\* | `ignorefile`, `vulnerability.vex`, `misconfiguration.helm.values` and `misconfiguration.terraform.vars` |
+| Grype | `.grype.yaml`\*, `.grype/config.yaml`\*, and either name ending in `.yml`, `.json` or `.toml` | `vex-documents` |
+| Gitleaks | `.gitleaksignore`\*, `.gitleaks.toml`\* | `path` under `[extend]`, two files deep |
+| Semgrep | `.semgrepignore`\* in any directory | `:include` |
+| Retire.js | `.retireignore`, `.retireignore.json` | |
+| KICS | `kics.config` | |
+
+\* Also recorded from 0.189.2 to 0.209.0, at the root of a repository's checkout.
+
+Each is read at the root of the checkout unless the table says otherwise. A scan of an image reads Trivy's
+and Grype's files from the directory Draugr runs in, so those are recorded there, with no repository beside
+their name.
+
+Where a `.semgrepignore` includes a file outside the checkout, Draugr does not read that file, so the gate
+fails on every change until it is trusted. Copy the file into the repository to avoid that. A Gitleaks
+ruleset the descriptor names may extend a file outside the checkout. That file is held to its base like the
+ruleset, and one that cannot be read fails the gate. Draugr ignores a Trivy or Grype setting that points outside the
+checkout.
 
 ---
 
@@ -1694,7 +1934,9 @@ repositories enable `sca`, `secrets`, `sast` and `iac`; images enable `images`; 
 `headers` and `tls`; clusters enable `kubernetes`. `dast` is never enabled this way, because it
 sends attack traffic at a live service.
 
-**A control already configured is never touched**, including one set to `enabled: false`.
+**A control already configured is never touched**, including one set to `enabled: false`. A component
+the survey does not find enables nothing, even if the descriptor holds it: `survey provenance`, which
+finds no component, enables only `provenance`.
 
 **Several surveys can write one descriptor**: each folds into the descriptor already at `--output`,
 which is also how discovery is added to a descriptor maintained by hand.
@@ -1720,6 +1962,15 @@ A guided wizard that sets each component's **`exposure`** and **`criticality`**,
 finding prioritization, and writes them back into the descriptor (preserving comments and
 formatting). It asks a few questions per component and derives the values. By default it asks only
 about components missing either one.
+
+Where [`draugr init --per-deployable`](#draugr-init-dir) wrote the descriptor, each question names
+what deploys the component, read from the comment beside its name:
+
+```console
+Component: web
+  Deployed by Dockerfile cmd/web/Dockerfile · Kubernetes Deployment web
+  Exposure, who can reach it?
+```
 
 Finds the descriptor the same way [`draugr scan`](#draugr-scan-sagayaml--dir) does: with no
 argument, or with a directory, it uses the `*.saga.yaml` or `*.saga.yml` there. With more than one,
@@ -1854,7 +2105,11 @@ With a descriptor, it **exits non-zero** when:
 
 - the descriptor cannot be loaded or names a control this build does not provide;
 - a required tool is missing, has no data, or cannot write where it keeps its data;
-- a target check fails;
+- a [feed](#draugr-feeds-status) the scan would fail without is missing from the cache, or is a
+  `govulndb` copy that is too old or fails its checks;
+- a target check fails, or a Sigstore `trustRoot` file the scan verifies against is missing or is not
+  one;
+- the scan would refuse a scanner because nobody accepted its [effects](#effects);
 - under `--policy`, the organization's [policy](#policy) would refuse or fail the scan;
 - a `draugr-api` publisher has an endpoint with neither a token nor a
   [login](#draugr-login-server), or a token without an endpoint, or a `tokenEnv` that
@@ -1993,7 +2248,8 @@ image       python:3.8-slim                                     ✓ in the local
 image       ghcr.io/acme/api:2.1                                ✗ 403 forbidden, no credential for ghcr.io
 ```
 
-The scope flags `draugr scan` takes narrow the target checks to the components and controls they
+The scope flags `draugr scan` takes narrow the target checks, the trust root
+check and the [effects](#effects) to the components and controls they
 select; the tool, network and data lists still cover the whole descriptor, and without a descriptor
 the flags do nothing. `--offline` skips every check that needs the network and marks each
 `not checked: --offline`, while a local repository and the local Docker daemon are still checked.
@@ -2044,6 +2300,25 @@ A login that has expired, been revoked, or lacks the `check` scope leaves the po
 and the reason names the `draugr login` command to run. So does a descriptor with no `project:`, a
 project your token cannot reach, and one you hold no role in, each named in the reason.
 
+### Effects
+
+Given a descriptor, doctor lists what its scanners do besides reading, and whether each
+[effect](../trust-and-operations/what-a-scan-does.md) that needs accepting has been:
+
+```console
+$ draugr doctor draugr.saga.yaml
+EFFECTS  (what this scan's scanners do besides reading)
+  Scanner         Effect     Consent         What happens
+  kube-bench-job  mutate     ✗ not accepted  creates a short-lived Job in the cluster and deletes it when the scan finishes
+  kube-bench-job  privilege  ✗ not accepted  that Job runs with hostPID and mounts host paths read-only, which is what reading a node's kubelet and control-plane configuration requires
+draugr: the scan would not run kube-bench-job without accepting mutate and privilege: add mutate and privilege to config.allowEffects in your Saga, or to --allow-effects here and on the scan
+```
+
+A scanner with an effect marked `✗` would not run, so doctor exits non-zero. Accept it in
+[`config.allowEffects`](saga-schema.md#configalloweffects), or pass the `--allow-effects` you pass to
+the scan. `--json` carries the list under `effects`, each with `scanner`, `kind`, `detail` and, where
+it needs accepting, `consent`, which is `accepted` or `refused`.
+
 ### Network
 
 Doctor lists every host a scan contacts besides its targets, per control: the reference data each
@@ -2083,6 +2358,11 @@ Doctor reads what the tools left on disk and downloads nothing. `--json` carries
 `data`, in `report.json`'s `scannerData` form. A tool that reports nothing about its data has no
 line, and neither does one that is not installed, which `TOOLS` already reports as missing.
 
+Given a descriptor, the block also lists each feed its scan reads from the cache. `✗` marks one the
+scan would fail without, and any other text after the date says what the scan does about a missing
+or old copy. `--json` carries them under `feeds`, each with `name`, `downloaded` where there is a
+copy, and `problem` or `note` where there is something to say.
+
 ### What nothing is looking at
 
 Doctor lists each surface a component declares with every control for it off, from the same
@@ -2102,6 +2382,7 @@ The list is **reported, not failed**, unless `--fail-on-uncovered` is passed or
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--json` | `false` | Emit the report as JSON instead of tables. A tool not at the version Draugr tests carries `testedVersion`; a tool not at its configured pin carries `pinnedVersion` and `pinnedIn`, the file that pins it, in its place. `govulncheck` carries `buildGo`, the Go it was built with, and `testedGo` where that Go is older than the one Draugr builds it with |
+| `--allow-effects` | - | Count these scanner effects as accepted, as the same flag on [`draugr scan`](#scanners-that-do-more-than-read) does |
 | `--fail-on-uncovered` | `false` | Exit non-zero when the descriptor declares a surface no enabled control looks at. Also the behavior when [`config.gate.failOnCaveats`](saga-schema.md#configgate) lists `not-checked` |
 | `--strict` | `false` | Exit non-zero when a tool is not at its configured pin, or not the version Draugr tests where it has none, or is a `govulncheck` built with an older Go than Draugr builds it with, with or without a descriptor. With one, a missing tool's message comes first |
 | `--policy` | `false` | Ask the `draugr-api` server for the organization's policy, sending the token. Exit non-zero when it could not be checked, as well as when a scan would be refused or fail by it |
@@ -2170,7 +2451,28 @@ draugr: denied · ABCD-EFGH · nothing stored
 draugr: expired · ABCD-EFGH · not approved within 15m · run `draugr login https://draugr.example` again
 ```
 
-The server defaults to `$DRAUGR_API_URL`. It must be `https`, or `http` to this machine.
+With no server given, `draugr login` uses the first of these that is set:
+
+1. `$DRAUGR_API_URL`
+2. `publish.apiUrl` in this machine's configuration, `~/.draugr/config.yaml`, or in the file
+   `--config` or `$DRAUGR_CONFIG` names
+3. `https://app.draugr.dev`, the server Draugr hosts
+
+A `publish.apiUrl` in a project's own `draugr.config.yaml` is ignored here. The server must be
+`https`, or `http` to this machine.
+
+Login prints the server's address before sending anything to it. When it falls back to
+`https://app.draugr.dev`, it says so and sends the device name `unnamed`. For a server named by
+argument, variable or configuration, it sends this machine's hostname, which whoever approves sees.
+
+```console
+$ draugr login
+LOGIN  https://app.draugr.dev
+  default  for your own server, run `draugr login <server>` or set $DRAUGR_API_URL
+  code     ABCD-EFGH
+  open     https://app.draugr.dev/#/device
+  expires  15m
+```
 
 **The token checks policy and nothing else.** It carries only the `check` scope, lasts until the
 server's expiry with no refresh, and the [`draugr-api`](saga-schema.md#configpublishers) publisher
@@ -2197,7 +2499,7 @@ $ draugr logout https://draugr.example
 logged out · https://draugr.example · ana@acme.com · acme · token revoked
 ```
 
-The server defaults to `$DRAUGR_API_URL`. Where the server cannot be reached, or under
+With no server given, it uses the one [`draugr login`](#draugr-login-server) would. Where the server cannot be reached, or under
 `--offline`, logout still removes the login and exits non-zero, because the token stays valid on
 the server until it expires. With no login for the server, it prints `not logged in` and exits
 zero.
@@ -2306,8 +2608,10 @@ is `can't write` and names each cache that fails with the variable that moves it
 **What gets installed.** `--saga` installs the tools that descriptor's scan will run and nothing
 else. With no arguments it reads the current directory the way `draugr scan` does: it installs what
 the descriptor there runs, or, with no descriptor, what a zero-config scan runs, which is what
-`draugr init` would enable for the tree, and says which on its first line. With more than one
-descriptor it asks which on a terminal and otherwise exits naming them. `--all` installs everything
+`draugr init` would enable for the tree, and says which on its first line. `--saga` given a
+directory reads that directory the same way, so `draugr tools install --saga ./service` installs
+what `draugr scan ./service` runs. With more than one descriptor it asks which on a terminal and
+otherwise exits naming them. `--all` installs everything
 this host can have. `--all`, `--saga` and a tool list are refused in combination.
 
 **Some are built from a package, not downloaded as a binary.** `govulncheck` needs Go 1.21 or newer,
@@ -2339,7 +2643,7 @@ a Go older than the pin is not current, so the next install replaces it.
 | `--dry-run` | `false` | Print the install plan and exit |
 | `--force` | `false` | Reinstall even when the pinned build is already present, which also repairs a modified binary |
 | `--version` | - | Install this version instead of the one Draugr ships. Takes exactly one named tool |
-| `--saga` | - | Install only the tools that descriptor's scan will run |
+| `--saga` | - | Install only the tools that descriptor's scan will run. A directory is read as `draugr scan <dir>` reads it: the descriptor in it, or with none, what its zero-config scan runs |
 | `--all` | `false` | Install every tool Draugr can provision |
 
 ```bash
@@ -2679,7 +2983,7 @@ controls:               # merged *underneath* the descriptor's own settings
 | `output.palette` | standard or light-background | standard | The colors of every command's output on a terminal that announces full color in `$COLORTERM`. Other terminals keep their own sixteen colors. |
 | `output.tips` | true or false | true | Whether a console scan prints its contextual tips and its progress line. Unset means it prints them. Overridden by `--no-tips` and `$DRAUGR_NO_TIPS`. |
 | `output.top` | a whole number of 0 or more | 10 for scan, every row for diff | How many rows a console report lists. `0` keeps the command's own default, a cap for `scan` and every row for `diff`. Overridden by `--top`. |
-| `output.view` | findings, actions or compact | findings | What a console report shows. Overridden by `--view`. |
+| `output.view` | findings, actions, compact or verdict | findings | What a console report shows. Overridden by `--view`. |
 | `publish.apiUrl` | a URL | none | Where the `draugr-api` publisher posts when `$DRAUGR_API_URL` is unset. In a project's draugr.config.yaml it is used only on the origin of `publish.apiUrl` in `~/.draugr/config.yaml`, or one `$DRAUGR_API_ORIGINS` lists. Never holds a token. |
 | `scan.jobs` | a whole number of 0 or more; 0, sized to the machine | 0 | How many scan jobs run at once. `0` means one per CPU or per 2 GiB of memory, whichever is fewer. Overridden by `--jobs`. |
 | `scan.limitToolThreads` | true or false | false | Whether each tool's threads and Go build processes are held to its job's share of half the CPUs or one per 4 GiB of memory, whichever is fewer, for less memory and a slower scan. Unset means each tool sizes itself to the machine. Overridden by `--limit-tool-threads`. |

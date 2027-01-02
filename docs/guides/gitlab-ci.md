@@ -156,9 +156,9 @@ The template renders `gitlab-cyclonedx` and collects `draugr-out/gl-sbom-*.cdx.j
 artifact fills both *Secure → Dependency List* and the merge request's *License Compliance* tab,
 each package with its version, license, packager and the file it was declared in.
 
-Without `config.sbom` there is nothing to render: the format says so rather than writing an empty
-document, because an SBOM report with no SBOM behind it is a clean-looking answer to a question
-nobody asked. Requires Syft, which `draugr tools install` provisions.
+Without `config.sbom`, or in a repository with no packages, there is nothing to render. The scan warns
+`report not written` with the reason and carries on, and the gate decides the job. It writes no empty
+document, because GitLab would show one as a project with no dependencies. Requires Syft, which `draugr tools install` provisions.
 
 ## Server
 
@@ -203,6 +203,7 @@ draugr:
     DRAUGR_DIFF_VIEW: actions             # the comment lists what to do, not every finding
     DRAUGR_GATE_DEFAULT_BRANCH: "false"   # keep the default branch green so the widgets populate
     DRAUGR_TOOLS: "false"                 # a runner image that already has the scanners
+    DRAUGR_CACHE_DIR: .draugr/cache       # reuse scan results; a `cache:` keeps them between pipelines
 ```
 
 ## Make the second scan cheap
@@ -213,8 +214,8 @@ and a cache that expired or was never written costs time rather than correctness
 scanned and both sides still come from the same binary.
 
 A `cache:` key on the job does it. See [caching and
-performance](caching-and-performance.md#on-gitlab-and-azure) for the keys, and for why a
-merge-request job should pull rather than push the result cache.
+performance](caching-and-performance.md#on-gitlab-and-azure) for the keys, and for when a job should
+read the result cache without writing it.
 
 ## Scanners the runner needs
 

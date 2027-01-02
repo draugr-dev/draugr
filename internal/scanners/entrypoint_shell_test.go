@@ -1,6 +1,7 @@
 package scanners
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 )
@@ -101,8 +102,6 @@ func TestAScriptThatMayRunAsRootIsNoEvidence(t *testing.T) {
 		"unclosed if":              "#!/bin/sh\nif [ \"$(id -u)\" = 0 ]; then\n  exec su-exec app \"$@\"\n",
 		"unclosed heredoc":         "#!/bin/sh\ncat <<EOF\nexec su-exec app \"$@\"\n",
 		"guard in an elif":         "#!/bin/sh\nif [ -n \"$X\" ]; then\n  exec \"$@\"\nelif [ \"$(id -u)\" = 0 ]; then\n  exec su-exec app \"$@\"\nfi\nexec \"$@\"\n",
-		"a function keyword":       "#!/bin/bash\nfunction prep {\n  chown app /data\n}\nprep\nexec su-exec app \"$@\"\n",
-		"a function with parens":   "#!/bin/bash\nfunction prep() { :; }\nprep\nexec su-exec app \"$@\"\n",
 		"exit in a subshell":       "#!/bin/sh\n( exit 0 )\n",
 		"a while loop condition":   "#!/bin/sh\nwhile pgrep db; do sleep 1; done\nexec su-exec app \"$@\"\n",
 		"case without in":          "#!/bin/sh\ncase \"$1\"\n  x) ;;\nesac\nexec su-exec app \"$@\"\n",
@@ -176,5 +175,90 @@ func TestShellShapesAroundTheDropAreRead(t *testing.T) {
 	got, ok := scriptDrop(script)
 	if !ok || got.command != "su-exec" || got.line != 18 {
 		t.Errorf("drop %+v (%v), want su-exec on line 18", got, ok)
+	}
+}
+
+// A call to a function the script defines runs its body, read under the same rules as the rest.
+func TestTheScriptsOwnFunctionsAreRead(t *testing.T) {
+	const drop = "exec su-exec app \"$@\"\n"
+	for name, tc := range map[string]struct {
+		script string
+		line   int
+	}{
+		"setup only":            {"#!/bin/sh\nf() {\n  addgroup x\n}\nf 1\n" + drop, 6},
+		"function keyword":      {"#!/bin/bash\nfunction prep {\n  chown app /data\n}\nprep\n" + drop, 6},
+		"keyword and parens":    {"#!/bin/bash\nfunction prep() { :; }\nprep\n" + drop, 4},
+		"the drop is in it":     {"#!/bin/sh\nrun() {\n  exec su-exec app \"$@\"\n}\nchown app /data\nrun /app/server\n", 3},
+		"one calls another":     {"#!/bin/sh\na() { b; }\nb() { chown app /data; }\na\n" + drop, 5},
+		"returns early":         {"#!/bin/sh\nf() {\n  [ -S /var/run/docker.sock ] || return 0\n  addgroup app docker\n}\nf\n" + drop, 7},
+		"returns from an if":    {"#!/bin/sh\nf() {\n  if [ -z \"$X\" ]; then return; fi\n  chown app /data\n}\nf\n" + drop, 7},
+		"always returns":        {"#!/bin/sh\nf() { return 1; }\nf || true\n" + drop, 4},
+		"returns from a loop":   {"#!/bin/sh\nf() { for x in a b; do return; done; nginx() { :; }; }\nf\n" + drop, 4},
+		"called in a pipeline":  {"#!/bin/sh\nlog() { echo hi; }\nlog | tee /log\n" + drop, 4},
+		"called in a condition": {"#!/bin/sh\nready() { [ -d /data ]; }\nif ready; then chown app /data; fi\n" + drop, 4},
+		"a command's name":      {"#!/bin/sh\nnginx() { echo no; }\nnginx\n" + drop, 4},
+		"a variable names whom": {"#!/bin/sh\nrun() { exec su-exec \"$PUID\" \"$@\"; }\nrun /app\n", 2},
+		"unsets another":        {"#!/bin/sh\nf() { :; }\nunset HOME\nf\n" + drop, 5},
+		"called more than once": {"#!/bin/sh\nlog() { echo \"$1\"; }\nlog a\nlog b\n" + drop, 5},
+		"defined for non-root":  {"#!/bin/sh\nif [ \"$(id -u)\" != 0 ]; then\n  f() { nginx; }\n  f\n  exec \"$@\"\nfi\n" + drop, 7},
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got, ok := scriptDrop(tc.script); !ok || got.command != "su-exec" || got.line != tc.line {
+				t.Errorf("drop %+v (%v), want su-exec on line %d of\n%s", got, ok, tc.line, tc.script)
+			}
+		})
+	}
+}
+
+// Where a call may run something else than setup, or it is not certain which body it runs, the script
+// is no evidence.
+func TestAFunctionThatCannotBeVouchedForIsNoEvidence(t *testing.T) {
+	const drop = "exec su-exec app \"$@\"\n"
+	for name, script := range map[string]string{
+		"runs a daemon":               "#!/bin/sh\nf() { nginx; }\nf\n" + drop,
+		"runs one through another":    "#!/bin/sh\na() { b; }\nb() { nginx; }\na\n" + drop,
+		"runs one after a return":     "#!/bin/sh\nf() { [ -n \"$X\" ] && return; nginx; }\nf\n" + drop,
+		"in the background":           "#!/bin/sh\nf() { sleep 5 & }\nf\n" + drop,
+		"called in the background":    "#!/bin/sh\nf() { :; }\nf &\n" + drop,
+		"sources a file":              "#!/bin/sh\nf() { . /env.sh; }\nf\n" + drop,
+		"runs its argument":           "#!/bin/sh\nf() { \"$@\"; }\nf nginx\n" + drop,
+		"execs its argument":          "#!/bin/sh\nf() { exec \"$@\"; }\nf nginx\n" + drop,
+		"calls itself":                "#!/bin/sh\nf() { f; }\nf\n" + drop,
+		"calls itself in two steps":   "#!/bin/sh\na() { b; }\nb() { a; }\na\n" + drop,
+		"drops to its argument":       "#!/bin/sh\nrun() { exec su-exec \"$1\" /app; }\nrun root\n",
+		"runs a step as its argument": "#!/bin/sh\nrun() { gosu ${1:-app} /app/daemon; }\nrun root\n" + drop,
+		"drops to it by a variable":   "#!/bin/sh\nrun() { local u=\"$1\"; exec su-exec \"$u\" /app; }\nrun root\n",
+		"find drops to its argument":  "#!/bin/sh\nf() { find /x -exec gosu \"$1\" /app/daemon \\;; }\nf root\n" + drop,
+		"called before it is defined": "#!/bin/sh\nnginx\nnginx() { :; }\n" + drop,
+		"defined twice":               "#!/bin/sh\nf() { :; }\nf() { nginx; }\nf\n" + drop,
+		"defined in a branch":         "#!/bin/sh\nif [ -n \"$X\" ]; then\n  nginx() { :; }\nfi\nnginx\n" + drop,
+		"defined after &&":            "#!/bin/sh\n[ -n \"$X\" ] && nginx() { :; }\nnginx\n" + drop,
+		"defined in a subshell":       "#!/bin/sh\n( nginx() { :; } )\nnginx\n" + drop,
+		"defined in a function":       "#!/bin/sh\nf() { nginx() { :; }; }\nnginx\n" + drop,
+		"unset":                       "#!/bin/sh\nnginx() { :; }\nunset -f nginx\nnginx\n" + drop,
+		"unset by a variable":         "#!/bin/sh\nnginx() { :; }\nunset -f \"$X\"\nnginx\n" + drop,
+		"replaces exec":               "#!/bin/bash\nexec() { nginx; }\n" + drop,
+		"replaces a setup command":    "#!/bin/sh\nchown() { nginx; }\nchown app /data\n" + drop,
+		"return outside one":          "#!/bin/sh\nreturn\n" + drop,
+		"exits in one":                "#!/bin/sh\nf() { exit 0; }\nf\n" + drop,
+	} {
+		t.Run(name, func(t *testing.T) {
+			if got, ok := scriptDrop(script); ok {
+				t.Errorf("drop %+v read from\n%s", got, script)
+			}
+		})
+	}
+}
+
+// Each function calls the next twice, so following every call would take 2^60 steps.
+func TestFunctionsThatCallEachOtherOftenAreFollowedOnce(t *testing.T) {
+	var b strings.Builder
+	b.WriteString("#!/bin/sh\n")
+	for i := range 60 {
+		fmt.Fprintf(&b, "f%d() { f%d; f%d; }\n", i, i+1, i+1)
+	}
+	b.WriteString("f60() { :; }\nf0\nexec su-exec app \"$@\"\n")
+	if got, ok := scriptDrop(b.String()); !ok || got.line != 64 {
+		t.Errorf("drop %+v (%v), want line 64", got, ok)
 	}
 }

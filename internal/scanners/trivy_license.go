@@ -113,6 +113,7 @@ func NewTrivyLicense() plugin.Scanner {
 	repo := newRepoScannerWithParser(info, trivyLicenseRepoArgs, parseTrivyLicenses)
 	repo.cacheVersion = sharedTrivyVersion.cacheVersion
 	repo.runLogged = trivyFSRun(trivyFSExec)
+	repo.unlisted = toolUnlisted("trivy", "misconfiguration.", "vulnerability.")
 	repo.accounts = true
 
 	image := tooladapter.New(tooladapter.Config{

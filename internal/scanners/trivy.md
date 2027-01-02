@@ -48,6 +48,16 @@ at P4 and marked `↓ unimportant to Debian`, as
 [Flaws Debian rates unimportant](../../docs/concepts/prioritization.md#flaws-debian-rates-unimportant)
 describes.
 
+**A distribution's lower rating is shown beside the score.** For an operating system package, Draugr
+ranks by the highest CVSS score Trivy reports, and the distribution may rate the same flaw lower for
+the package it built. The finding then says so, such as `Ubuntu rates this flaw low; Red Hat scores it
+9.8`. For Debian it says `unimportant or low`: Trivy reports both of Debian's words as low, and
+`unimportant` means the flaw does not affect the package Debian built, or is no problem in practice.
+Where the run read Debian's tracker, it gives Debian's own word and release instead, such as `Debian
+rates it unimportant for trixie; NVD scores it 9.8`.
+The HTML report links to the distribution's page for the CVE, where Draugr knows one. A package
+with no fix shows the rating on its action too. The priority doesn't change.
+
 **Every Go binary in the image is listed**, with the module its build information names and the
 modules it was linked with, vulnerable or not. A Go dependency finding in a repository of the same
 component is compared with the binaries built from its `go.mod`, as

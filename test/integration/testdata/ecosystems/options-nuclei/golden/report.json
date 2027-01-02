@@ -207,6 +207,7 @@
     }
   ],
   "priorities": {
+    "distinct": 4,
     "p1": 0,
     "p2": 1,
     "p3": 7,

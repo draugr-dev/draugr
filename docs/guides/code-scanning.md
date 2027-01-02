@@ -56,8 +56,12 @@ config:
     - kind: github
       reports:
         - format: sarif
-          minPriority: P1    # this report only; the JSON beside it stays complete
+          minPriority: P1
 ```
+
+The band narrows this upload, from the default branch too, and GitHub
+[resolves the alerts it leaves out](#what-narrowing-does-to-existing-alerts). The files `-o` writes
+stay complete, and so does the pull-request diff the Action makes from them.
 
 ### A descriptor that describes more than one repository
 
@@ -85,8 +89,26 @@ created an analysis on `refs/pull/N/merge` and left all 96 open.
 
 So on a pull request, narrowing costs you nothing you were relying on. On a default branch it would,
 an upload narrowed to `P1` there resolves the P2–P4 alerts, and they are the ones nobody is looking
-at but somebody may still need. That is why a push is never narrowed: there is nothing to diff
-against, so it uploads the complete scan.
+at but somebody may still need. `code-scanning: new` has no effect on a push, which has nothing to
+diff against. A `minPriority` in the descriptor does narrow a push.
+
+To narrow pull requests only, leave `minPriority` out of the descriptor. The Action runs no publisher
+on a pull request, so upload its `sarif` output in a step of your own, and set the band on the Draugr step:
+
+```yaml
+- id: draugr
+  uses: draugr-dev/draugr@v0
+  with:
+    saga: draugr.saga.yaml
+    fail-on-new: P1
+    code-scanning-min-priority: ${{ github.event_name == 'pull_request' && 'P1' || '' }}
+- if: always() && github.event_name == 'pull_request'
+  uses: github/codeql-action/upload-sarif@v3
+  with:
+    sarif_file: ${{ steps.draugr.outputs.sarif }}
+```
+
+The band applies while `code-scanning` is `new`, the default.
 
 A narrowed SARIF records the band it was narrowed to, so nothing reading it later, including
 [`draugr diff`](pr-diff.md), which reads a missing finding as a fixed one, mistakes it for a

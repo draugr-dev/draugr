@@ -58,7 +58,8 @@ no signer from that identity.
 
 Each value is read only from a refusal about its own field. cosign refuses an identity and an
 issuer in sentences of the same shape, `expected SAN value "…", got "…"` and `expected issuer value
-"…", got "…"`, and a finding names the identity found, never an issuer in its place.
+"…", got "…"`, and a finding never gives an issuer in the identity's place. Where the
+identity is the one the signer names and only the issuer differs, the finding gives both issuers.
 
 ### What the exit code means
 
@@ -164,7 +165,8 @@ unsaid.
 **Sigstore trust root**, from `tuf-repo-cdn.sigstore.dev`. cosign keeps it under `~/.sigstore`,
 and Draugr warms it once per run with `cosign initialize` so a component with fourteen images does
 not open fourteen concurrent requests for one file. `TUF_ROOT` moves that copy, and `TUF_MIRROR`
-names another repository to fetch it from.
+names another repository to fetch it from. A scan whose every image is checked against `trustRoot`
+fetches nothing.
 
 `draugr doctor`, and the `data` row under `draugr scan --evidence`, report the copy cosign holds:
 the version of its root metadata, such as `root 16`, and when cosign last refreshed it. They report

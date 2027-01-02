@@ -2,6 +2,7 @@
 package git
 
 import (
+	"cmp"
 	"context"
 	"encoding/json"
 	"errors"
@@ -31,6 +32,9 @@ type Tree struct {
 	// missing; for a working-tree copy they are what it uniquely contains. WorkingTree says
 	// which, so nothing has to infer it from a count.
 	Dirty int
+	// DirtyUnread is why git could not count them, and empty when it did. Dirty is 0 then, which on
+	// its own would read as a clean checkout.
+	DirtyUnread string
 	// WorkingTree reports that this copy came from a checkout on disk, uncommitted work included,
 	// rather than from a commit. So it is not reproducible.
 	WorkingTree bool
@@ -156,7 +160,8 @@ func requirePaths(ctx context.Context, dir string, keep []string) error {
 //
 // Both of Checkout's exit paths go through here, so neither can forget one of the two.
 func resolved(ctx context.Context, dir, source string) Tree {
-	t := Tree{Dir: dir, Dirty: UncommittedFiles(ctx, source)}
+	t := Tree{Dir: dir}
+	t.Dirty, t.DirtyUnread = UncommittedFiles(ctx, source)
 	out, err := exec.CommandContext(ctx, "git", "-C", dir, "rev-parse", "HEAD").Output() // #nosec G204 -- Draugr's own temporary checkout
 	if err != nil {
 		return t
@@ -233,32 +238,34 @@ var gitRun = func(ctx context.Context, args ...string) error {
 	return nil
 }
 
-// UncommittedFiles counts a local repository's uncommitted changes, or 0 when there are none,
-// the path is not local, or git cannot say.
+// UncommittedFiles counts a local repository's uncommitted changes: 0 when there are none, or when
+// url has no working tree to hold any. unread is why git could not count them, and empty otherwise.
 //
 // Exists because a local path is cloned like any other source: the scan sees the *committed*
 // state, not the files on disk. That is right. A scan has to describe a revision someone else can
 // reproduce. And it is invisible, so a change that introduces a finding passes until it is
-// committed. Best-effort: a scan must not fail because git could not answer a courtesy question.
-func UncommittedFiles(ctx context.Context, url string) int {
+// committed. A count git refuses is returned as unread rather than failing the scan, which read the
+// commit all the same: a gate that fails on uncommitted files then fails on not knowing.
+func UncommittedFiles(ctx context.Context, url string) (n int, unread string) {
 	if !IsLocalPath(url) {
-		return 0
+		return 0, ""
 	}
 	// -uall names each untracked file rather than the folder holding it, so a folder an earlier run
 	// wrote its reports into can have those reports left out and anything else in it still counted.
 	// -z keeps a path with a space or a quote in it whole.
 	args := append([]string{"-C", url, "status", "--porcelain", "-z", "--untracked-files=all", "--", "."}, ownExcludes(ctx, url)...)
-	out, err := exec.CommandContext(ctx, "git", args...).Output() // #nosec G204 -- the descriptor's own repository path and Draugr's own files
+	status := exec.CommandContext(ctx, "git", args...) // #nosec G204 -- the descriptor's own repository path and Draugr's own files
+	status.Env = append(os.Environ(), "LC_ALL=C")      // uncountedReason reads git's words
+	out, err := status.Output()
 	if err != nil {
-		return 0 // not a repository, or no git; the clone will say so properly
+		return 0, uncountedReason(err)
 	}
 	root, err := exec.CommandContext(ctx, "git", "-C", url, "rev-parse", "--show-toplevel").Output() // #nosec G204 -- the descriptor's own repository path
 	if err != nil {
-		return 0
+		return 0, uncountedReason(err)
 	}
 	top := strings.TrimSpace(string(root))
 	held := map[string]bool{} // folder → whether it holds a report Draugr wrote
-	n := 0
 	entries := strings.Split(string(out), "\x00")
 	for i := 0; i < len(entries); i++ {
 		e := entries[i]
@@ -274,7 +281,25 @@ func UncommittedFiles(ctx context.Context, url string) int {
 		}
 		n++
 	}
-	return n
+	return n, ""
+}
+
+// uncountedReason is why git could not list a checkout's uncommitted files, or "" where there is no
+// checkout to hold any: a folder in no repository, whose clone says so, and a bare repository.
+func uncountedReason(err error) string {
+	exit, ok := errors.AsType[*exec.ExitError](err)
+	if !ok {
+		return "" // git did not start, and then neither did the clone
+	}
+	said := string(exit.Stderr)
+	if dubiousOwnership.MatchString(said) {
+		return "another user owns the checkout; if trusted, add it to Git's safe.directory"
+	}
+	if strings.Contains(said, "not a git repository") || strings.Contains(said, "must be run in a work tree") {
+		return ""
+	}
+	line, _, _ := strings.Cut(strings.TrimSpace(said), "\n")
+	return "git status failed: " + cmp.Or(strings.TrimPrefix(line, "fatal: "), exit.Error())
 }
 
 // reportNames are the files a run writes into its output folder, one for each report format.
@@ -472,13 +497,18 @@ func notRepository(ctx context.Context, path string) bool {
 // Subdirectory returns the root of the work tree holding path, and where path sits in it as a
 // slash-separated path with no trailing slash. rel is empty when path is the root, and ok is false
 // when path is not a local directory in a work tree, which includes a bare repository.
+//
+// It answers for a checkout another user owns too, which git may still clone. Whether it does is for
+// the clone to say, about the root rather than about a folder that is no repository.
 func Subdirectory(ctx context.Context, path string) (root, rel string, ok bool) {
 	if !IsLocalPath(path) {
 		return "", "", false
 	}
-	out, err := exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "--show-toplevel", "--show-prefix").Output() // #nosec G204 -- the descriptor's own repository path
+	ask := exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "--show-toplevel", "--show-prefix") // #nosec G204 -- the descriptor's own repository path
+	ask.Env = append(os.Environ(), "LC_ALL=C")                                                          // refusedRoot reads git's words
+	out, err := ask.Output()
 	if err != nil {
-		return "", "", false
+		return refusedRoot(path, err)
 	}
 	lines := strings.Split(strings.TrimRight(string(out), "\n"), "\n")
 	if len(lines) == 0 || lines[0] == "" {
@@ -488,6 +518,23 @@ func Subdirectory(ctx context.Context, path string) (root, rel string, ok bool) 
 		rel = strings.TrimSuffix(lines[1], "/")
 	}
 	return lines[0], rel, true
+}
+
+// WorkingTreeFiles lists the files of the working tree at path, relative to it with forward
+// slashes: tracked files and untracked ones that are not ignored, `git ls-files -co
+// --exclude-standard`. An error where path is in no work tree or git cannot run.
+func WorkingTreeFiles(ctx context.Context, path string) ([]string, error) {
+	out, err := exec.CommandContext(ctx, "git", "-C", path, "ls-files", "-co", "--exclude-standard", "-z").Output() // #nosec G204 -- the descriptor's own repository path
+	if err != nil {
+		return nil, err
+	}
+	var files []string
+	for _, rel := range strings.Split(string(out), "\x00") {
+		if rel != "" {
+			files = append(files, rel)
+		}
+	}
+	return files, nil
 }
 
 // CheckoutWorkingTree copies a local checkout. Including uncommitted work, into a temporary
@@ -514,15 +561,12 @@ func CheckoutWorkingTree(ctx context.Context, path string, scope Scope) (Tree, f
 	}
 	cleanup := func() { _ = os.RemoveAll(dir) }
 
-	out, err := exec.CommandContext(ctx, "git", "-C", path, "ls-files", "-co", "--exclude-standard", "-z").Output() // #nosec G204 -- the descriptor's own repository path
+	files, err := WorkingTreeFiles(ctx, path)
 	if err != nil {
 		cleanup()
 		return Tree{}, nil, fmt.Errorf("list working tree of %s: %w", path, err)
 	}
-	for _, rel := range strings.Split(string(out), "\x00") {
-		if rel == "" {
-			continue
-		}
+	for _, rel := range files {
 		if err := copyInto(dir, path, rel); err != nil {
 			cleanup()
 			return Tree{}, nil, err
@@ -544,7 +588,8 @@ func CheckoutWorkingTree(ctx context.Context, path string, scope Scope) (Tree, f
 		}
 	}
 
-	t := Tree{Dir: dir, Dirty: UncommittedFiles(ctx, path), WorkingTree: true}
+	t := Tree{Dir: dir, WorkingTree: true}
+	t.Dirty, t.DirtyUnread = UncommittedFiles(ctx, path)
 	// The commit the tree sits on, kept plain. Rendering marks it as dirty; storing a "+" in the
 	// value would make it something no consumer could compare against a real revision.
 	if head, err := exec.CommandContext(ctx, "git", "-C", path, "rev-parse", "HEAD").Output(); err == nil { // #nosec G204 -- the descriptor's own repository path
@@ -696,6 +741,12 @@ func ResolveRevision(ctx context.Context, url, revision string) (string, error) 
 		return got, nil
 	}
 
+	return resolveServed(ctx, url, revision)
+}
+
+// resolveServed asks the repository at url which commit revision names, as `git ls-remote` lists
+// what a clone could ask it for.
+func resolveServed(ctx context.Context, url, revision string) (string, error) {
 	args := []string{"ls-remote", "--quiet", url}
 	if revision != "" {
 		// A pattern matches a ref's name and never its peeled line, so the commit an annotated tag

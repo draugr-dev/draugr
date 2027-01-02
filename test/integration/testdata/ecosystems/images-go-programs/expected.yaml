@@ -1,0 +1,49 @@
+# An image holding two Go programs, which Draugr takes out of the image's layer and reads with
+# govulncheck. `reader` contains one of golang.org/x/text's vulnerable functions and not the other,
+# so one of its findings stays undecided and the other is unreachable. `parser` is stripped of its
+# symbol table, so nothing can be said of what it contains.
+#
+# Scanned without --offline, under which no layer is fetched. The registry is the sealed server.
+init:
+  controls: [sast, sca, secrets]
+  components:
+    - name: images-go-programs
+      repositories: ["."]
+
+sealed:
+  withoutOffline: true
+
+programs:
+  - scenario: go-module
+    path: usr/local/bin/reader
+  - scenario: go-nested
+    path: usr/local/bin/parser
+    stripped: true
+
+requests:
+  - GET /v2/images-go-programs/manifests/1.0
+  - GET /v2/images-go-programs/blobs/
+
+findings:
+  - control: images
+    tool: trivy
+    rule: CVE-2021-38561
+    location: 127.0.0.1:18080/images-go-programs:1.0
+    package: gobinary golang.org/x/text v0.3.6
+    reachability: unknown
+  - control: images
+    tool: trivy
+    rule: CVE-2022-32149
+    location: 127.0.0.1:18080/images-go-programs:1.0
+    package: gobinary golang.org/x/text v0.3.6
+    reachability: unreachable
+  - control: images
+    tool: trivy
+    rule: CVE-2020-36067
+    location: 127.0.0.1:18080/images-go-programs:1.0
+    package: gobinary github.com/tidwall/gjson v1.6.5
+    reachability: unknown
+
+# init reads the repository, which names no image, so its descriptor scans none.
+initScan:
+  unreported: [CVE-2021-38561, CVE-2022-32149, CVE-2020-36067]

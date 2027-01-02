@@ -124,7 +124,8 @@ Both rows are one credential, moved from `config.go` to `settings.go`, and a gat
 
 Whatever is in `head` and not in `base` is **new**; in `base` and not in `head` is **fixed**; in
 both at the same priority band is **unchanged**, and in both at another band is
-[**reranked**](#reranked-findings).
+[**reranked**](#reranked-findings). The exception is a
+[higher-ranked copy in another file](#reranked-findings), which is new.
 
 Three more, for the findings somebody decided about rather than changed:
 
@@ -201,6 +202,12 @@ _Gate: fails on any P1 this change introduces._
 somebody would do. `--top` caps the listing, and is `0` by default because a diff is already only
 what one change did.
 
+`--view verdict` leaves the table out: the comment is the verdict, the gate and the count of new,
+fixed and unchanged findings in each band, and names no finding. Use it where people other than the
+ones who fix the findings can read the pull request, as on a public repository, and upload the
+SARIF to code scanning for the list. See
+[the verdict view of a diff](../reference/cli.md#the-verdict-view-of-a-diff).
+
 ### Objects in a check
 
 A check that lists the objects failing it, such as a `kubernetes` check naming every pod that runs
@@ -257,8 +264,15 @@ names that scanner and the table has no Scanner column, in the console and in th
 ### Moved findings
 
 A moved finding is one that changed component and nothing else. The gate does not read moved
-findings, as it does not read accepted ones, so a pull request that divides a repository into
-components passes a gate on new findings whatever backlog the repository carries.
+findings, as it does not read accepted ones, so a pull request that only renames a component with
+repositories passes a gate on new findings, whatever backlog they carry. Renaming a component that
+declares no repository fails it until the pipeline trusts the change.
+
+A pull request that splits a component with `paths` fails the gate until the pipeline
+[trusts the change](#when-a-pull-request-changes-its-own-descriptor). A split can leave files that no
+component reads, and Draugr does not work out whether the parts add up to what the old component
+read. A component added to read the rest, with an `ignore` entry for each of the others, does not
+change the verdict. The findings are still listed as moved.
 
 A move lists one row per pair of components, with how many findings moved and how their priorities
 changed. A finding whose priority changed is listed again on its own row, because the component it
@@ -268,38 +282,39 @@ the pull request to check. Here one component, `shop`, is split into `api`, `che
 
 ```console
 $ draugr diff out-base/results.sarif out-head/results.sarif --fail-on-new P1
-DRAUGR DIFF  pass  45 moved  0 unchanged
+DRAUGR DIFF  FAIL  1 control narrowed  37 moved  0 unchanged
 
- moved  20 P1 24 P2 1 P3 0 P4
+ moved  21 P1 15 P2 1 P3 0 P4
 
 Gate: fails on any P1 this change introduces.
+This change alters what sca reads on shop (paths no longer reading all of the repository), so what it adds there may not have been looked for.
+If this change is intended, add --trust-descriptor-change 7ee2bdf34405c219 to the pipeline file in this pull request; it trusts this change only, not a later edit.
 
-Nothing is new or fixed.
+Nothing is new where this change still scans.
 
-MOVED  45
+MOVED  37
   From  To          Findings  Priority
-  shop  api         32        unchanged
-  shop  checkout    6         4 P1 → P2
-  shop  storefront  7         2 P1 → P2
+  shop  api         30        unchanged
+  shop  checkout    5         5 P1 → P2
+  shop  storefront  2         unchanged
 
-PRIORITY CHANGED  6, by priority
-  Priority  Severity  Rule            Scanner  Component          Location
-  P1 → P2   high      CVE-2020-14040  trivy    shop → checkout    checkout/go.mod:5
+PRIORITY CHANGED  5, by priority
+  Priority  Severity  Rule            Scanner  Component        Location
+  P1 → P2   high      CVE-2020-14040  trivy    shop → checkout  checkout/go.mod:5
             possibility to trigger an infinite loop in encoding/unicode could lead to crash
-  P1 → P2   high      CVE-2021-38561  trivy    shop → checkout    checkout/go.mod:5
+  P1 → P2   high      CVE-2021-38561  trivy    shop → checkout  checkout/go.mod:5
             golang: out-of-bounds read in golang.org/x/text/language leads to DoS
-  P1 → P2   high      CVE-2022-32149  trivy    shop → checkout    checkout/go.mod:5
+  P1 → P2   high      CVE-2022-32149  trivy    shop → checkout  checkout/go.mod:5
             golang: golang.org/x/text/language: ParseAcceptLanguage takes a long time to parse complex tags
-  P1 → P2   high      CVE-2026-56852  trivy    shop → checkout    checkout/go.mod:5
+  P1 → P2   high      CVE-2026-56851  trivy    shop → checkout  checkout/go.mod:5
+            Denial of Service via out-of-bounds slice error in Nickname profile
+  P1 → P2   high      CVE-2026-56852  trivy    shop → checkout  checkout/go.mod:5
             Denial of Service via invalid UTF-8 input
-  P1 → P2   high      NSWG-ECO-328    trivy    shop → storefront  web/package-lock.json:12
-            Cross-Site Scripting (XSS)
-  P1 → P2   high      NSWG-ECO-329    trivy    shop → storefront  web/package-lock.json:12
-            XSS via improper selector detection
 
 TRY
   --view compact     one line each, to see how much there is
   --format markdown  the comment a pull request gets
+draugr: differential gate: this change alters what sca reads on shop (paths no longer reading all of the repository)
 ```
 
 `checkout` declares `exposure: internal`, so its findings rank lower than they did under `shop`,
@@ -313,6 +328,12 @@ A reranked finding is one in both scans and excused in neither, in the same comp
 priority band changed. Declaring a component's `exposure` and `criticality`, a new exploitation
 signal and a reachability verdict all do it. Reranked findings are not counted as unchanged, and the
 gate does not read them, since nobody introduced them.
+
+A flaw that several scanners report, or that one package has in several files of a component, is one
+finding, listed under the copy that ranks highest. When a change adds it to another file, at a higher
+band or severity than every copy `base` counted, the finding is **new** and the gate reads it. A
+second scanner's report in a file where `base` already had the flaw is never new: it is reranked if
+the band changes, and unchanged otherwise.
 
 The headline says how many were raised and how many lowered. The `RERANKED` table lists each finding
 with the band it had and the band it has, raised ones first. Here the `worker` and `platform` components
@@ -358,6 +379,8 @@ when the id was too long for its column and moved there:
   at P4.
 - `↓ unimportant to Debian`: Debian's security tracker rates the CVE unimportant for the image's
   release, which holds the band at P4.
+- `↓ write access only`: a workflow shell injection whose step inserts only values people with write
+  access set, which holds the band at P4.
 - `↑ floor`: the control holds the band up whatever the component declares, or `↑ converter <name>`
   where a declared converter does.
 - `↑ minimum severity high`: the control's minimum severity raised the scanner's rating.
@@ -378,6 +401,46 @@ column where a row has its own. `--format json` lists each finding under `rerank
 had in `base` (`fromPriority`), which way it went (`direction`) and what changed (`changed`, each
 with its `input`, the `from` and `to` values the scans recorded and the console's `text`), counted
 in the summary's `reranked`, `raised` and `lowered`.
+
+### Known flaws in more files
+
+A pull request can add a dependency with a known flaw to one lockfile while another in the same
+component, such as an example app's, already holds it. Within a component that flaw is one finding
+however many files hold it, so a second copy that ranks no higher is not new and passes the gate. The
+`IN MORE FILES` table names the file it was added to:
+
+```console
+$ draugr diff out-base/results.sarif out-head/results.sarif --fail-on-new P3
+DRAUGR DIFF  pass  2 unchanged
+
+ unchanged  0 P1 2 P2 0 P3 0 P4
+
+Gate: fails on any P3 this change introduces.
+
+Nothing is new or fixed.
+
+IN MORE FILES  2 findings, by priority
+  The base already has each of these in another file, so none is new.
+
+  Priority  Severity  Rule            Package       Added in
+  P2        medium    CVE-2020-11022  jquery 3.4.1  package-lock.json
+            already in examples/package-lock.json
+  P2        medium    CVE-2020-11023  jquery 3.4.1  package-lock.json
+            already in examples/package-lock.json
+
+TRY
+  --view compact     one line each, to see how much there is
+  --format markdown  the comment a pull request gets
+```
+
+An added copy at a higher band or severity than every copy `base` counted is
+[**new**](#reranked-findings) instead, and the gate reads it. Renaming a lockfile adds no row, since
+the flaw is in as many files as before. Renaming the file a finding is listed under still reads as
+[new and fixed](#what-counts-as-the-same-finding), and a gate on new findings reads it.
+
+`--top` caps the rows, `--view compact` drops the line naming the files that already had the flaw,
+and `--view verdict` leaves the table out. `--format markdown` carries the table under `### In more files`. `--format json` lists each
+finding under `inMoreFiles`, with every file in `addedFiles` and `baseFiles`.
 
 ### Where the base comes from
 
@@ -446,9 +509,9 @@ shorter `paths` does, so it fails the gate like a control turned off, until the 
 change. Turning on one more scanner, a block that sets only `enabled: true`, passes.
 
 The same holds for a file outside the descriptor that can set a finding aside or change what a
-scanner finds: a VEX document the descriptor names, a `.trivyignore`, `.gitleaksignore`,
-`.semgrepignore` or `.gitleaks.toml` at the root of a scanned repository, a `.semgrepignore` in any
-of its directories, or a ruleset a setting names, edited in place. A pull request that adds one or
+scanner finds: a VEX document the descriptor names, a ruleset a setting names, edited in place, or one
+of the [files recorded for each scanner](../reference/cli.md#files-recorded-for-each-scanner), such as
+`.trivyignore`. A pull request that adds one or
 edits one fails until the pipeline trusts it, and the run names it: `This change adds
 .gitleaksignore, which can set findings aside or change what a scanner finds, so the gate fails
 until the pipeline trusts this change.`, and its first line counts it, `1 file needs trust`. A
@@ -551,9 +614,11 @@ Pin the version in both places if you take this route:
 and re-scan the base whenever you move it. The cache above avoids the whole question, which is why
 it is the one to reach for first.
 
-A stored base from 0.189.3 or earlier also recorded no `.semgrepignore` below a checkout's root, so
-the comparison reads that file at the commit the base was scanned at. A shallow clone, which is what
-`actions/checkout` makes by default, does not hold that commit, and a nested `.semgrepignore` is then
+A stored base from 0.209.0 or earlier did not record every one of [those
+files](../reference/cli.md#files-recorded-for-each-scanner), so the comparison reads a missing one at the
+commit the base was scanned at. A file an image scan read from the working directory has no commit to read
+it at, and is held until the base is scanned again. A shallow clone, which is what
+`actions/checkout` makes by default, does not hold the commit, and the file is then
 held as though the pull request added it. The run prints the command that fetches the one commit it
 needs, `git fetch --no-tags --depth 1 origin <commit>`. Scanning the base again with the new release
 settles it too. The action and the GitLab and Azure templates scan both sides with one release, so
@@ -603,6 +668,10 @@ writes no `config.gate.failOnNew`, and a diff with no threshold fails on nothing
 would do rather than listing every finding. GitLab's template takes `DRAUGR_DIFF_VIEW`, and Azure's
 takes `diffView`. It belongs in the template because which shape a team wants is a property of how
 they review rather than of the change.
+
+The GitHub Action posts this comment on a public repository by default, and `log: findings` lists
+the findings instead; see
+[what a public repository's log shows](github-action.md#what-a-public-repositorys-log-shows).
 
 See the [GitHub Action guide](github-action.md) for all inputs and modes. The rest of this page
 covers running `draugr diff` directly, for other CI systems, or to understand what the action does

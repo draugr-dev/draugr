@@ -97,6 +97,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "python",
+              "fixedRelease": "5.4",
               "fixedVersion": "5.4",
               "name": "pyyaml",
               "purl": "pkg:pypi/pyyaml@5.3.1",
@@ -138,6 +139,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "python",
+              "fixedRelease": "5.4",
               "fixedVersion": "5.4",
               "name": "pyyaml",
               "purl": "pkg:pypi/pyyaml@5.3.1",
@@ -178,6 +180,7 @@
             "fingerprint": "<cleared>",
             "package": {
               "ecosystem": "python",
+              "fixedRelease": "0.12.3",
               "fixedVersion": "0.12.3",
               "name": "flask",
               "purl": "pkg:pypi/flask@0.12.2",

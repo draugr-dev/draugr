@@ -1,0 +1,24 @@
+# An exclusion that names a folder, beside the same vulnerable package in the repository's own
+# lockfile. One flaw in one package is counted once across files, so this holds that the decision
+# about examples/ stays there: the root lockfile's finding arrives active.
+init:
+  controls: [sca, secrets, sast]
+  components:
+    - name: js-npm-example-excluded
+      repositories: ["."]
+
+initScan:
+  skip: the exclusion is the subject, and init writes none
+
+findings:
+  - control: sca
+    tool: trivy
+    rule: CVE-2021-44906
+    location: package-lock.json:15
+    package: npm minimist 1.2.5
+  - control: sca
+    tool: trivy
+    rule: CVE-2021-44906
+    location: examples/demo/package-lock.json:15
+    package: npm minimist 1.2.5
+    suppressed: saga

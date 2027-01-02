@@ -84,6 +84,14 @@ const (
 )
 
 func (r consoleReporter) Render(w io.Writer, d Data) error {
+	if d.View == ViewVerdict {
+		col := tui.For(w)
+		if r.paint != nil {
+			col = *r.paint
+		}
+		renderVerdict(w, col, d)
+		return nil
+	}
 	if d.judgedOnChange() {
 		return renderChange(w, d)
 	}
@@ -308,13 +316,12 @@ func (r consoleReporter) Render(w io.Writer, d Data) error {
 		// that created something in a cluster owes a record of it whatever the verdict.
 		// "No findings ✓" after a control that didn't run would be the same false reassurance
 		// the ERROR row exists to prevent.
-		if len(errored) > 0 {
-			_, _ = fmt.Fprintln(w, col.Paint(cDim, noFindingsWithErrors))
-		} else if line, tick := cleanRunLine(d); tick {
-			_, _ = fmt.Fprintln(w, col.Paint(cPass, line))
-		} else {
-			_, _ = fmt.Fprintln(w, col.Paint(cDim, line))
+		line, tick := emptyLine(s, d)
+		style := cDim
+		if tick {
+			style = cPass
 		}
+		_, _ = fmt.Fprintln(w, col.Paint(style, line))
 		_, _ = fmt.Fprintln(w)
 		// A clean run still did whatever it did and still produced whatever it produced, and all of
 		// it is worth saying: an SBOM nobody is told about is one nobody uses, a scan that created
@@ -518,12 +525,9 @@ func gateFailingFirst(fs []finding) ([]finding, bool) {
 // from a table that otherwise looks like any other scanner's dump.
 func fixFirstHeading(col tui.Painter, s summary, shown, total int) string {
 	filter := ""
-	if s.minPriority != "" {
+	if band := narrowedTo(s); band != "" {
 		// Say what was filtered, or a short list reads as a contradiction of the counts above.
-		filter = fmt.Sprintf(", %s and above", strings.ToUpper(s.minPriority))
-		if s.hidden > 0 {
-			filter += "; " + english.Count(s.hidden, "lower-priority finding") + " hidden"
-		}
+		filter = ", " + band
 	}
 	// The order is no longer priority alone where findings under docs, examples or tests are listed
 	// after the rest, and a heading claiming it is would be contradicted by the first P1 below a P3.
@@ -804,6 +808,7 @@ func lastKinds(fs []finding) []string {
 		{aside: sarif.AsideTooling, word: "developer tools"},
 		{aside: sarif.AsidePinned, word: "pinned actions"},
 		{aside: sarif.AsideKernelHeaders, word: "kernel headers"},
+		{aside: sarif.AsideWriteAccess, word: "write-access-only workflow steps"},
 		{nonShipping: "docs", word: "docs"},
 		{nonShipping: "example", word: "examples"},
 		{nonShipping: "test", word: "tests"},
@@ -832,8 +837,27 @@ func asideNote(aside string) string {
 		return "pinned by actions.lock"
 	case sarif.AsideKernelHeaders:
 		return "kernel headers: no kernel code in this package"
+	case sarif.AsideWriteAccess:
+		return "values set only with write access"
 	}
 	return aside
+}
+
+// writeAccessNote names the values a workflow step inserts into its script, for the line under a row
+// marked `↓ write access only`: "only people with write access set github.event_name,
+// inputs.version". "" for every other finding, a finding that kept its band among them.
+func writeAccessNote(f finding) string {
+	if f.aside != sarif.AsideWriteAccess || f.writeAccess == nil || len(f.writeAccess.Values) == 0 {
+		return ""
+	}
+	return "only people with write access set " + strings.Join(f.writeAccess.Values, ", ")
+}
+
+// heldAsWriteAccess reports whether the band was held at P4 because only people with write access
+// set the values the finding's workflow step inserts. Not where it was at P4 already, which nothing
+// moved.
+func heldAsWriteAccess(f finding) bool {
+	return f.priorityCap == scanpolicy.WriteAccessCap
 }
 
 // kernelHeadersNote names the kernel headers package and the kernel source a scanner matched the
@@ -1047,14 +1071,16 @@ func reasoning(col tui.Painter, f finding) []notePart {
 	for _, note := range []string{
 		moreFilesNote(f),
 		ratingNote(f.rating),
+		distroRatingNote(f),
 		converterRaised(f),
 		converterSet(f.converter),
 		// Ahead of the call path. Every finding it lowers is reachable, since a finding is never
 		// lowered twice, and a long path would push the reason for its mark past the terminal's edge.
 		shippedEvidence(f.shipped),
 		kernelHeadersNote(f),
-		distroStatement(f),
+		writeAccessNote(f),
 		reachabilityPath(f.reachability),
+		undecidedReason(f.reachability),
 		notBuiltEvidence(f.reachability),
 		unreachableCredit(f.reachability),
 		unreachableStanding(f.reachability),
@@ -1120,6 +1146,48 @@ func ratingNote(r *sarif.Rating) string {
 		return ""
 	}
 	return r.Detail
+}
+
+// distroRatingNote is the distribution's own rating beside the higher score, "Ubuntu rates this flaw
+// low; NVD scores it 9.8", or "" where the distribution gave none or agrees. It never says the score
+// set the priority, which a signal or a cap can move away from it.
+//
+// The console leaves the distribution's page to the HTML report and report.json, because a line this
+// long is cut at the terminal's edge.
+//
+// Where the run read the distribution's own tracker, its word and release stand in place of the
+// scanner's translation of them: "Debian rates it unimportant for trixie; NVD scores it 9.8".
+func distroRatingNote(f finding) string {
+	r, stated := f.distroRating, distroStatement(f)
+	if r == nil {
+		return stated
+	}
+	note := r.Distro + " rates this flaw " + string(r.Severity)
+	if r.Distro == "Debian" && r.Severity == sarif.SeverityLow {
+		// Trivy gives "low" for Debian's "unimportant" and for the "low" of its older entries alike
+		// (severityFromUrgency, pkg/vulnsrc/debian/debian.go in trivy-db), and does not say which it
+		// read. "Unimportant" says the flaw does not affect the package Debian built or is no problem
+		// in practice, so both words are given and neither is chosen.
+		note = "Debian marks this flaw unimportant or low"
+	}
+	if stated != "" {
+		note = stated
+	}
+	if r.ScoreSource != "" {
+		note += fmt.Sprintf("; %s scores it %.1f", r.ScoreSource, r.Score)
+	}
+	return note
+}
+
+// distroRatingURL is the distribution's page for the flaw, or "" where there is none to open.
+func distroRatingURL(f finding) string {
+	if u := distroURL(f); u != "" {
+		return u
+	}
+	if f.distroRating == nil {
+		return ""
+	}
+	return f.distroRating.URL
 }
 
 // blobLinker turns a finding's location into a URL somebody can open.
@@ -1278,6 +1346,7 @@ const (
 	movePinned        = "pinned"
 	moveKernelHeaders = "kernel-headers"
 	moveDebian        = "debian-unimportant"
+	moveWriteAccess   = "write-access"
 	moveMinimum       = "minimum"
 	moveHistory       = "history"
 	moveListed        = "listed"
@@ -1305,6 +1374,7 @@ var consoleMarks = []movement{
 	{key: moveNotShipped, glyph: "↓", label: "not shipped", style: cInfo},
 	{key: moveKernelHeaders, glyph: "↓", label: "kernel headers", style: cInfo},
 	{key: moveDebian, glyph: "↓", label: "unimportant to Debian", style: cInfo},
+	{key: moveWriteAccess, glyph: "↓", label: "write access only", style: cInfo},
 	{key: movePinned, glyph: "↓", label: "pinned", style: cInfo},
 	{key: moveMinimum, glyph: "↑", label: "minimum", style: cHigh},
 	{key: moveHistory, glyph: "↩", label: "history", style: cAccent},
@@ -1357,8 +1427,10 @@ func marks(f finding) []movement {
 	unreachable := loweredAsUnreachable(f)
 	// A kernel headers match held at P4 counts as lowered too: whatever raised the kernel advisory's
 	// severity, the band beside the mark is the cap's, and `↑ KEV` beside a P4 would name a raise the
-	// row does not show. So does a flaw Debian rates unimportant, for the same reason.
-	lowered := unreachable || loweredAsNotShipped(f) || heldAsKernelHeaders(f) || heldAsDebianUnimportant(f)
+	// row does not show. A write-access-only finding held at P4 is lowered for the same reason, and so
+	// is a flaw Debian rates unimportant.
+	lowered := unreachable || loweredAsNotShipped(f) || heldAsKernelHeaders(f) || heldAsWriteAccess(f) ||
+		heldAsDebianUnimportant(f)
 	if e := f.escalation; e != nil && !lowered {
 		out = append(out, escalationMark(e))
 	}
@@ -1385,6 +1457,9 @@ func marks(f finding) []movement {
 	case heldAsKernelHeaders(f):
 		// Held at P4 because the package holds the kernel's headers and none of its code.
 		out = append(out, consoleMark(moveKernelHeaders, ""))
+	case heldAsWriteAccess(f):
+		// Held at P4 because only people with write access set the values the workflow step inserts.
+		out = append(out, consoleMark(moveWriteAccess, ""))
 	case heldAsDebianUnimportant(f):
 		// Held at P4 because Debian's security tracker rates the flaw unimportant for the release,
 		// which in its words means the flaw does not affect the package Debian built.
@@ -2212,7 +2287,9 @@ func sbomLine(docs []sbom.Document) string {
 }
 
 // coverageNotes are the lines under the band counts saying the run covered less than all of it: a
-// scope narrowed to some components or controls, and scan errors the run accepted.
+// scope narrowed to some components or controls, scan errors the run accepted, and, on a run that
+// passes, how much it left unread, since a finding there would have been missed. A run that fails
+// already asks to be read on.
 //
 // Under the counts rather than beside the verdict. The title line is the verdict, what was scanned
 // and how long it took, and stays that way; the first line under the counts is still the next
@@ -2244,6 +2321,11 @@ func coverageNotes(d Data) []string {
 			out = append(out, "Partial: the run accepted its scan errors.")
 		}
 	}
+	if d.Verdict.Verdict != norn.Fail {
+		if note := unreadCounted(d.Run.Inputs); note != "" {
+			out = append(out, "Partial: "+note+".")
+		}
+	}
 	return out
 }
 
@@ -2268,6 +2350,9 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 		// Everything found belongs to somebody else. Saying "no findings" would be false and
 		// saying nothing would be worse, so say exactly that.
 		writeWrapped(w, col, cDim, "", externalLine(external))
+		if band := narrowedTo(s); band != "" {
+			writeWrapped(w, col, cDim, "", band)
+		}
 		_, _ = fmt.Fprintln(w)
 		return 0
 	}
@@ -2292,6 +2377,10 @@ func writeActions(w io.Writer, col tui.Painter, s summary, d Data, limit int) (l
 		writeHeadline(w, col, heading(col, "What to do"), cDim, total, 2)
 	} else {
 		_, _ = fmt.Fprintf(w, "%s\n", heading(col, "What to do"))
+	}
+	// An upgrade here clears only what is listed, so a reader has to know when more is not.
+	if band := narrowedTo(s); band != "" {
+		writeWrapped(w, col, cDim, "  ", band)
 	}
 	// Said once for the run, under the count that sets checks apart, because it is the same for
 	// every check: a check that finds nothing wrong leaves the code as it is, and the finding returns
@@ -2947,10 +3036,21 @@ func lapses(expires string) string {
 // a package the scanners never reported is the common case, and the name is what a reader compares
 // against their own inventory.
 func claimSummary(c vex.Claim) string {
-	if c.PURL == "" {
-		return c.Vulnerability
+	if c.Unidentified {
+		return c.Vulnerability + " · names no package URL"
 	}
-	return c.Vulnerability + " · " + c.PURL
+	about := c.Vulnerability
+	if c.PURL != "" {
+		about += " · " + c.PURL
+	}
+	if c.NeedsVersion() {
+		return about + " · a fixed statement needs a version"
+	}
+	// A product's own IRI or a CPE is an id OpenVEX allows, and no finding is named by one.
+	if c.PURL != "" && !strings.HasPrefix(c.PURL, "pkg:") {
+		return about + " · not a package URL"
+	}
+	return about
 }
 
 // checkEnding says what ends an action that asks the reader to check something, when the check
