@@ -243,9 +243,10 @@ reusable workflow nothing in the repository calls; a caller passing a value Drau
 one that calls a workflow of the same file name in another repository, which may be this one; a
 workflow in the repository that does not parse; a flagged line outside a `run:` block; and a file in
 a subdirectory of `.github/workflows` or a composite action, whose inputs come from whatever calls
-it. `report.json` records the values under `writeAccess.values` on a lowered finding, and on every
-other finding of the rule the reason under `writeAccess.notLowered`, such as
-`the step inserts github.head_ref`. Where that reason is a workflow somebody else can start, giving
+it. `results.sarif` records the values under `draugr/writeAccess.values` on a lowered finding, and on
+every other finding of the rule the reason under `draugr/writeAccess.notLowered`, such as
+`the step inserts github.head_ref`. `report.json` has them as `writeAccess` when `--min-priority`
+lists the finding. Where that reason is a workflow somebody else can start, giving
 its jobs `permissions: { contents: read }`, or what they need, is the change that lets the finding
 rank lower, and limits that workflow's token whatever Draugr reports.
 
