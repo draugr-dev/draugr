@@ -1,0 +1,36 @@
+class Draugr < Formula
+  desc "Run security scanners from one file and rank what they find"
+  homepage "https://draugr.dev"
+  license "Apache-2.0"
+
+  on_macos do
+    on_arm do
+      url "https://github.com/draugr-dev/draugr/releases/download/v__VERSION__/draugr___VERSION___darwin_arm64.tar.gz"
+      sha256 "__SHA256_darwin_arm64__"
+    end
+    on_intel do
+      url "https://github.com/draugr-dev/draugr/releases/download/v__VERSION__/draugr___VERSION___darwin_amd64.tar.gz"
+      sha256 "__SHA256_darwin_amd64__"
+    end
+  end
+
+  on_linux do
+    on_arm do
+      url "https://github.com/draugr-dev/draugr/releases/download/v__VERSION__/draugr___VERSION___linux_arm64.tar.gz"
+      sha256 "__SHA256_linux_arm64__"
+    end
+    on_intel do
+      url "https://github.com/draugr-dev/draugr/releases/download/v__VERSION__/draugr___VERSION___linux_amd64.tar.gz"
+      sha256 "__SHA256_linux_amd64__"
+    end
+  end
+
+  def install
+    bin.install "draugr"
+    generate_completions_from_executable(bin/"draugr", "completion")
+  end
+
+  test do
+    assert_match version.to_s, shell_output("#{bin}/draugr version")
+  end
+end

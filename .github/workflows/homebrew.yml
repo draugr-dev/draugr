@@ -1,0 +1,114 @@
+# The Homebrew formula, installed by Homebrew on a Mac.
+#
+# The formula is rendered from the newest release's checksums.txt, as a release renders it, and put in
+# a tap on the runner, so nothing here reads or changes the published one. Nothing but Homebrew can say
+# whether a formula installs, and the layout `self-update` and `doctor` recognize is Homebrew's own.
+#
+# The Mac starts only for a change to the formula, to how Draugr updates itself, or to this file. The
+# job that decides runs on every pull request and every merge queue entry.
+name: Homebrew
+
+on:
+  pull_request:
+  merge_group:
+    types: [checks_requested]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  # The patch ci.yml pins, for the reason given there.
+  GO_VERSION: "1.27.5"
+  HOMEBREW_NO_ANALYTICS: "1"
+  HOMEBREW_NO_INSTALL_CLEANUP: "1"
+
+jobs:
+  changes:
+    name: Detect Homebrew changes
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    outputs:
+      run: ${{ steps.needed.outputs.run }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Decide whether the diff reaches the formula
+        id: needed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.merge_group.base_sha }}
+        run: |
+          set -euo pipefail
+          run=true
+          if [ -n "$BASE" ]; then
+            changed=$(git diff --name-only "$BASE" HEAD -- \
+              contrib/homebrew internal/selfupdate internal/cli/selfupdate.go internal/cli/doctor.go \
+              .github/workflows/homebrew.yml)
+            [ -n "$changed" ] || run=false
+          fi
+          echo "run=$run" | tee -a "$GITHUB_OUTPUT"
+
+  formula:
+    name: Homebrew formula (macOS)
+    needs: changes
+    if: needs.changes.outputs.run == 'true'
+    runs-on: macos-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version: ${{ env.GO_VERSION }}
+          check-latest: true
+      - name: Render the formula into a tap on this runner
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          brew update --quiet
+          brew --version
+          tag=$(gh release view --repo "$GITHUB_REPOSITORY" --json tagName --jq .tagName)
+          gh release download "$tag" --repo "$GITHUB_REPOSITORY" --pattern checksums.txt --dir "$RUNNER_TEMP"
+          brew tap-new --no-git draugr-dev/tap
+          ./contrib/homebrew/render-formula.sh "$tag" "$RUNNER_TEMP/checksums.txt" \
+            > "$(brew --repository draugr-dev/tap)/Formula/draugr.rb"
+          brew trust --formula draugr-dev/tap/draugr
+      - name: Hold it to Homebrew's own style and audit
+        run: |
+          set -euo pipefail
+          brew style --formula draugr-dev/tap/draugr
+          brew audit --strict --online --formula draugr-dev/tap/draugr
+      - name: Install it and run its test
+        run: |
+          set -euo pipefail
+          brew install draugr-dev/tap/draugr
+          brew test draugr-dev/tap/draugr
+          test -s "$(brew --prefix)/share/zsh/site-functions/_draugr"
+      # The published binary may be older than this change, so this tree's build takes its place in the
+      # directory Homebrew made, and is run through the link Homebrew put on PATH.
+      - name: self-update and doctor name brew
+        run: |
+          set -euo pipefail
+          make build
+          installed=$(brew --prefix)/bin/draugr
+          keg=$(cd "$(brew --prefix draugr-dev/tap/draugr)" && pwd -P)
+          install -m 755 bin/draugr "$keg/bin/draugr"
+          before=$(shasum -a 256 "$keg/bin/draugr")
+          if out=$("$installed" self-update -y 2>&1); then
+            echo "::error::self-update replaced a binary Homebrew installed"
+            exit 1
+          fi
+          echo "$out"
+          [[ "$out" == *"brew upgrade draugr"* ]]
+          [ "$before" = "$(shasum -a 256 "$keg/bin/draugr")" ]
+          out=$("$installed" self-update --check)
+          echo "$out"
+          [[ "$out" == *"brew upgrade draugr"* ]]
+          out=$("$installed" doctor 2>&1 || true)
+          [[ "$out" == *"brew upgrade draugr"* ]]

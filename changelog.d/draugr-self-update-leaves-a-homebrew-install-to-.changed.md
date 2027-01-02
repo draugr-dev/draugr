@@ -1,0 +1,1 @@
+- **`draugr self-update` leaves a Homebrew install to Homebrew.** It changes nothing there and names `brew upgrade draugr`, as do `self-update --check` and `draugr doctor`.

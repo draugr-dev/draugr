@@ -3290,6 +3290,9 @@ Update the running `draugr` binary in place to the latest published release (or 
 wherever it is on `PATH`. On a terminal it asks for confirmation first; without one it proceeds.
 Refused under `--offline`, `--check` included.
 
+Where Homebrew installed `draugr`, it changes nothing and exits 1 with the command to run, `brew
+upgrade draugr`. `--check` and `draugr doctor` name that command too.
+
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--version` | latest | Target release to install (e.g. `0.16.0` or `v0.16.0`) |
