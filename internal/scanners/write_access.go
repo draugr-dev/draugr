@@ -1,6 +1,7 @@
 package scanners
 
 import (
+	"maps"
 	"os"
 	"path"
 	"path/filepath"
@@ -50,7 +51,8 @@ var dispatchPattern = regexp.MustCompile(`gh\s+workflow\s+run|createWorkflowDisp
 // A value qualifies where it is the event's name or the kind of ref, which GitHub sets from a
 // fixed list, or an input of the workflow that only such people choose: the workflow is dispatched
 // by hand, which needs write access, or it is a reusable workflow every caller in the repository
-// passes such a value. Nothing is marked in a repository one of whose workflows dispatches
+// passes such a value, in a repository whose workflows show that no run somebody else can start is
+// able to dispatch one: see outsiderDispatch. Nothing is marked in a repository one of whose workflows dispatches
 // workflows, because GitHub runs a dispatched workflow even when the GITHUB_TOKEN of a run a pull
 // request started sends the dispatch, with inputs that run chose.
 //
@@ -95,6 +97,10 @@ type workflowRepo struct {
 	// dispatcher is the workflow that dispatches workflows, "" for none, once dispatchRead is set.
 	dispatchRead bool
 	dispatcher   string
+	// outsider is the workflow run somebody without write access can start that may dispatch a
+	// workflow, and why, "" for none, once outsiderRead is set.
+	outsiderRead bool
+	outsider     string
 }
 
 // workflowDoc is one workflow file as read: its text, and its YAML where it parses.
@@ -203,6 +209,9 @@ func (w *workflowRepo) read(uri string, line int) ([]string, string) {
 		return nil, why
 	}
 	if len(inputs) > 0 {
+		if why := w.outsiderDispatch(); why != "" {
+			return nil, why
+		}
 		if why := w.inputsSet(uri, inputs, 0, map[string]bool{}); why != "" {
 			return nil, why
 		}
@@ -232,6 +241,139 @@ func (w *workflowRepo) dispatches() string {
 		}
 	}
 	return w.dispatcher
+}
+
+// insiderEvents are the events that only somebody with write access starts a run on. GitHub's pages,
+// read on 2027-01-01, are the source where one is named:
+//
+//   - push, create, delete, merge_group, workflow_dispatch and release each take write access; the
+//     last two are in "Manually running a workflow" and "Repository roles for an organization"
+//   - schedule is started by GitHub, from the default branch
+//   - workflow_call runs within its caller's run, with the token and the secrets the caller gives it
+//
+// pull_request is left out. "The GITHUB_TOKEN has read-only permissions in pull requests from forked
+// repositories" says nothing of one from a branch of this repository, which a member of its
+// organization may open and somebody with the triage role may label, without write access.
+//
+// An event missing here is held to mayDispatch, so one GitHub adds later is too.
+var insiderEvents = map[string]bool{
+	"push": true, "create": true, "delete": true, "release": true, "merge_group": true,
+	"workflow_dispatch": true, "schedule": true, "workflow_call": true,
+}
+
+// outsiderDispatch is "" where the workflows show that no run somebody without write access can
+// start is able to dispatch a workflow, and so to choose its inputs, or otherwise the first that may.
+//
+// Dispatching one takes a token with `actions: write`. A run on an event outside insiderEvents may
+// hold one unless each of its jobs is given permissions without it, and no secret, which may be a
+// token of its own. The commands a run starts are not searched for a dispatch: one may be in a
+// script, a tool or another repository's action, and not finding it would not show there is none.
+func (w *workflowRepo) outsiderDispatch() string {
+	if !w.outsiderRead {
+		w.outsiderRead = true
+		w.outsider = w.findOutsiderDispatch()
+	}
+	return w.outsider
+}
+
+func (w *workflowRepo) findOutsiderDispatch() string {
+	files, ok := w.workflows()
+	if !ok {
+		return "the workflows in " + workflowsDir + " cannot be listed"
+	}
+	for _, f := range files {
+		doc := w.workflow(f)
+		if doc.why != "" {
+			return "a workflow in this repository does not parse: " + f
+		}
+		triggers, ok := triggersOf(doc.root)
+		if !ok {
+			return f + " has no on: triggers Draugr can read"
+		}
+		for _, event := range slices.Sorted(maps.Keys(triggers)) {
+			if insiderEvents[event] {
+				continue
+			}
+			if why := mayDispatch(doc); why != "" {
+				return "people without write access can start " + f + " through " + event + ", and " + why
+			}
+		}
+	}
+	return ""
+}
+
+// ownToken is a read of the GITHUB_TOKEN from the secrets, which the job's permissions limit.
+var ownToken = regexp.MustCompile(`secrets\.github_token\b`)
+
+// mayDispatch is why a run of the workflow may reach a token that dispatches workflows, or "" where
+// its file shows that it does not. A workflow it calls gets no more than it holds: "the GITHUB_TOKEN
+// permissions passed from the caller workflow can be only downgraded", and "the caller workflow must
+// still pass the secret", an environment's included.
+//
+// Every key and value is searched for the secrets as parsed, so neither an escape nor the case of a
+// context's name hides one.
+func mayDispatch(doc *workflowDoc) string {
+	for _, n := range doc.nodes {
+		if n.Kind != yaml.ScalarNode {
+			continue
+		}
+		switch v := strings.ToLower(n.Value); {
+		case strings.Contains(ownToken.ReplaceAllString(v, ""), "secrets"):
+			return "it reads a secret, which may be a token that dispatches workflows"
+		case v == "cache-mode":
+			// "Explicitly declaring cache-mode: write or cache-mode: write-only on low-trust triggers can
+			// bypass the secure default read-only cache restriction": what it saves, a run with a writable
+			// token may restore.
+			return "it sets cache-mode, which may let it write a cache other runs restore"
+		case v == "<<":
+			return "it merges one mapping into another, which Draugr does not follow"
+		}
+	}
+	jobs := mapValue(doc.root, "jobs")
+	if jobs == nil || jobs.Kind != yaml.MappingNode || len(jobs.Content) == 0 {
+		return "it has no jobs Draugr can read"
+	}
+	for i := 1; i < len(jobs.Content); i += 2 {
+		permissions := mapValue(resolve(jobs.Content[i]), "permissions")
+		if permissions == nil {
+			permissions = mapValue(doc.root, "permissions")
+		}
+		if why := permissionsDispatch(permissions); why != "" {
+			return "its job " + resolve(jobs.Content[i-1]).Value + " " + why
+		}
+	}
+	return ""
+}
+
+// harmlessScopes are the permissions that give a token no way to dispatch a workflow, whatever their
+// access. `actions` does, and `id-token` can be traded outside GitHub for a credential nothing in the
+// file names. A scope missing here keeps the band unless it is read or none.
+var harmlessScopes = map[string]bool{
+	"artifact-metadata": true, "attestations": true, "checks": true, "code-quality": true, "contents": true,
+	"copilot-requests": true, "deployments": true, "discussions": true, "issues": true, "models": true,
+	"packages": true, "pages": true, "pull-requests": true, "repository-projects": true,
+	"security-events": true, "statuses": true, "vulnerability-alerts": true,
+}
+
+// permissionsDispatch is why a job given permissions may dispatch a workflow, or "" where it may not.
+// "If you specify the access for any of these permissions, all of those that are not specified are
+// set to none", so a mapping that leaves `actions` out denies it.
+func permissionsDispatch(permissions *yaml.Node) string {
+	switch {
+	case permissions == nil:
+		return "sets no permissions, so its token may have actions: write"
+	case permissions.Kind == yaml.ScalarNode && permissions.Value == "read-all":
+		return ""
+	case permissions.Kind != yaml.MappingNode:
+		return "sets permissions that may include actions: write"
+	}
+	for i := 0; i+1 < len(permissions.Content); i += 2 {
+		name, access := resolve(permissions.Content[i]).Value, resolve(permissions.Content[i+1]).Value
+		if access != "read" && access != "none" && !harmlessScopes[strings.ToLower(name)] {
+			return "has " + name + ": " + access
+		}
+	}
+	return ""
 }
 
 // inputsSet is "" where only people with write access set each of the inputs names of the
@@ -505,7 +647,7 @@ func triggersOf(root *yaml.Node) (map[string]bool, bool) {
 		}
 	case yaml.MappingNode:
 		for i := 0; i < len(on.Content); i += 2 {
-			out[on.Content[i].Value] = true
+			out[resolve(on.Content[i]).Value] = true
 		}
 	default:
 		return nil, false

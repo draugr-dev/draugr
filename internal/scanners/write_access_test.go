@@ -313,3 +313,61 @@ func TestWriteAccessValueTakesLiteralFallbacks(t *testing.T) {
 		}
 	}
 }
+
+// A dispatch input is lowered only where every workflow that somebody without write access can start
+// shows that its run cannot dispatch one: permissions on each job that leave out actions: write, and
+// no secret of its own. What the run does is not read, so a dispatch hidden in a script changes nothing.
+func TestAWorkflowOthersCanStartKeepsADispatchInputsRank(t *testing.T) {
+	const wf, other = ".github/workflows/release.yml", ".github/workflows/other.yml"
+	started := func(on, rest string) string {
+		return "on: " + on + "\n" + rest
+	}
+	const job = "jobs:\n  j:\n    steps:\n      - run: ./ci/bot.sh\n"
+	const readOnly = "permissions:\n  contents: read\n" + job
+	for name, c := range map[string]struct{ other, why string }{
+		"no permissions":     {started("pull_request_target", job), "can start " + other + " through pull_request_target, and its job j sets no permissions"},
+		"issue_comment":      {started("issue_comment", job), "through issue_comment"},
+		"workflow_run":       {started("{ workflow_run: { workflows: [CI] } }", job), "through workflow_run"},
+		"review":             {started("[push, pull_request_review]", job), "through pull_request_review"},
+		"unknown event":      {started("some_new_event", job), "through some_new_event"},
+		"write-all":          {started("issues", "permissions: write-all\n"+job), "may include actions: write"},
+		"empty":              {started("issues", "permissions:\n"+job), "may include actions: write"},
+		"actions":            {started("issues", "permissions: { Actions: write }\n"+job), "its job j has Actions: write"},
+		"actions expression": {started("issues", "permissions: { actions: \"${{ vars.A }}\" }\n"+job), "its job j has actions: ${{ vars.A }}"},
+		"id-token":           {started("issues", "permissions: { id-token: write }\n"+job), "its job j has id-token: write"},
+		"one job of two":     {started("issues", readOnly+"  k:\n    permissions: { actions: write }\n    steps: []\n"), "its job k has actions: write"},
+		"secret":             {started("issues", readOnly+"    env: { T: \"${{ secrets.BOT }}\" }\n"), "it reads a secret"},
+		"secret by prefix":   {started("issues", readOnly+"    env: { T: \"${{ secrets.GITHUB_TOKEN_X }}\" }\n"), "it reads a secret"},
+		"secret by index":    {started("issues", readOnly+"    env: { T: \"${{ SECRETS['BOT'] }}\" }\n"), "it reads a secret"},
+		"inherited":          {started("issues", "permissions: {}\njobs:\n  j:\n    uses: a/b/.github/workflows/c.yml@v1\n    secrets: inherit\n"), "it reads a secret"},
+		"secret escaped":     {started("issues", readOnly+"    env: { T: \"${{ \\x73ecrets.BOT }}\" }\n"), "it reads a secret"},
+		"merge key":          {started("issues", "x: &x { permissions: write-all }\npermissions: {}\njobs:\n  j:\n    <<: *x\n"), "it merges one mapping into another"},
+		"alias key":          {started("issues", "name: &a actions\npermissions: { *a : write }\n"+job), "its job j has actions: write"},
+		"alias trigger":      {"name: &push issue_comment\non: { *push : {} }\n" + job, "through issue_comment"},
+		"unknown scope":      {started("issues", "permissions: { workflows: write }\n"+job), "its job j has workflows: write"},
+		"cache-mode":         {started("pull_request_target", "cache-mode: write\n"+readOnly), "it sets cache-mode"},
+		"pull request":       {started("pull_request", job), "through pull_request, and its job j sets no permissions"},
+		"no jobs":            {started("issues", "permissions: {}\n"), "no jobs Draugr can read"},
+		"no triggers":        {job, other + " has no on: triggers Draugr can read"},
+		"unparsed":           {"on: push\njobs: [\n", "a workflow in this repository does not parse: " + other},
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantKept(t, markOne(t, map[string]string{wf: releaseWorkflow, other: c.other}, wf, 13, nil), c.why)
+		})
+	}
+	for name, o := range map[string]string{
+		"workflow permissions": started("pull_request_target", readOnly+"    env: { T: \"${{ secrets.GITHUB_TOKEN }}\" }\n"),
+		"job permissions":      started("issues", "jobs:\n  j:\n    permissions: { issues: write, actions: read, id-token: none }\n    steps: []\n"),
+		"pull request":         started("[push, pull_request]", readOnly),
+		"none":                 started("issue_comment", "permissions: {}\n"+job),
+		"read-all":             started("workflow_run", "permissions: read-all\n"+job),
+		"insider events":       started("[push, create, delete, release, merge_group, schedule, workflow_dispatch, workflow_call]", job),
+	} {
+		t.Run(name, func(t *testing.T) {
+			wantLowered(t, markOne(t, map[string]string{wf: releaseWorkflow, other: o}, wf, 13, nil), "github.event_name", "inputs.version")
+		})
+	}
+	// A step that inserts no input does not turn on who can dispatch one.
+	files := map[string]string{other: started("issues", job), ".github/workflows/t.yml": "on: push\njobs:\n  t:\n    steps:\n      - run: echo ${{ github.ref_type }}\n"}
+	wantLowered(t, markOne(t, files, ".github/workflows/t.yml", 5, nil), "github.ref_type")
+}

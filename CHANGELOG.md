@@ -36,6 +36,10 @@ _Nothing yet._
 
 - **A scan with your own Sigstore trust root no longer fetches the public one.** With `config.controls.provenance.trustRoot` set, a runner with no egress waited on that fetch. `draugr doctor` now fails when the file is missing or is not a trusted root, and it and `draugr scan` name the setting and the file.
 
+### Security
+
+- **A shell injection through a workflow input no longer ranks P4 where someone without write access may be able to set that input.** Affected: 0.206.0 to 0.211.1. Scan `main` again and fix what reopens. `writeAccess.notLowered` in `report.json` names the workflow and why, such as missing `permissions`.
+
 ## [0.211.1] - 2027-01-01
 
 ### Fixed

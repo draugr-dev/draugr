@@ -6,7 +6,7 @@
 <rect x="82.4" y="59.0" width="48.3" height="18.0" rx="3" fill="rgb(229,83,75)"/>
 <text x="82.4" y="72.0" fill="rgb(18,6,5)" xml:space="preserve"> FAIL </text>
 <text x="146.8" y="72.0" fill="#e6e8ea" font-weight="600" xml:space="preserve">draugr-demo 1.0</text>
-<text x="283.7" y="72.0" fill="rgb(120,131,141)" xml:space="preserve">6.459s</text>
+<text x="283.7" y="72.0" fill="rgb(120,131,141)" xml:space="preserve">6.86s</text>
 <rect x="26.1" y="99.0" width="56.4" height="18.0" rx="3" fill="rgb(229,83,75)"/>
 <text x="26.1" y="112.0" fill="rgb(18,6,5)" xml:space="preserve"> 27 P1 </text>
 <rect x="90.5" y="99.0" width="56.4" height="18.0" rx="3" fill="rgb(232,184,75)"/>
