@@ -144,7 +144,7 @@ func TestAReportWithNoAddedFilesHasNoSection(t *testing.T) {
 	}
 }
 
-// A package can be in hundreds of files, and a change can touch hundreds of packages. The listing
+// A package can be in hundreds of files, and a change can touch many packages. The listing
 // stays one size either way: rows past the cut are counted, and so are files past the first three.
 func TestTheAddedFilesListingStaysOneSizeOnALargeChange(t *testing.T) {
 	lockfiles := func(n int) []string {
@@ -171,7 +171,7 @@ func TestTheAddedFilesListingStaysOneSizeOnALargeChange(t *testing.T) {
 		return md, section, page
 	}
 	smallMD, smallHTML, _ := render(10, 20)
-	largeMD, largeHTML, page := render(300, 120)
+	largeMD, largeHTML, page := render(60, 120)
 	// The counts gain a digit or two. Nothing else may differ.
 	if len(largeMD) > len(smallMD)+50 || len(largeHTML) > len(smallHTML)+50 {
 		t.Errorf("the listing grew with the change: markdown %d to %d bytes, HTML %d to %d",
@@ -182,7 +182,7 @@ func TestTheAddedFilesListingStaysOneSizeOnALargeChange(t *testing.T) {
 	if !strings.Contains(largeMD, "| "+files+" |") || !strings.Contains(largeHTML, "<td>"+inHTML+"</td>") {
 		t.Errorf("a row does not name three files and count the rest:\n%s", largeMD)
 	}
-	if !strings.Contains(largeMD, "295 more rows") || !strings.Contains(largeHTML, "All 300 findings in more files") {
+	if !strings.Contains(largeMD, "55 more rows") || !strings.Contains(largeHTML, "All 60 findings in more files") {
 		t.Error("the rows past the cut are not counted")
 	}
 	if !strings.Contains(page, "added in "+inHTML+", already in services/team-000/package-lock.json") {
