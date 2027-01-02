@@ -14,6 +14,7 @@ import (
 	"os"
 	"path/filepath"
 	"runtime"
+	"strings"
 	"testing"
 
 	"github.com/draugr-dev/draugr/internal/standin"
@@ -325,5 +326,96 @@ func TestReplaceBinaryError(t *testing.T) {
 	bad := filepath.Join(t.TempDir(), "no-such-dir", "draugr")
 	if err := replaceBinary(bad, []byte("x")); err == nil {
 		t.Fatal("expected an error when the destination directory is invalid")
+	}
+}
+
+// An update that cannot finish leaves the binary somebody is running as it was.
+func TestAFailedUpdateLeavesTheBinaryAlone(t *testing.T) {
+	archive := makeTarGz(t, binName(), []byte("new"))
+	other := makeTarGz(t, "README.md", []byte("no binary here"))
+	if runtime.GOOS == "windows" {
+		archive, other = makeZip(t, binName(), []byte("new")), makeZip(t, "README.md", []byte("no binary here"))
+	}
+	unreachable := func(t *testing.T) {
+		srv := httptest.NewServer(http.NotFoundHandler())
+		srv.Close()
+		orig := githubBase
+		githubBase = srv.URL
+		t.Cleanup(func() { githubBase = orig })
+	}
+	for name, tc := range map[string]struct {
+		version string
+		setup   func(t *testing.T)
+		want    string
+	}{
+		"no answer for the latest release": {"", unreachable, "resolve latest version"},
+		"no answer for the archive":        {"9.9.9", unreachable, "download draugr_9.9.9"},
+		"no checksums": {"9.9.9", func(t *testing.T) {
+			srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+				if filepath.Base(r.URL.Path) == "checksums.txt" {
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				_, _ = w.Write(archive)
+			}))
+			t.Cleanup(srv.Close)
+			orig := githubBase
+			githubBase = srv.URL
+			t.Cleanup(func() { githubBase = orig })
+		}, "download checksums"},
+		"an archive without the binary": {"9.9.9", func(t *testing.T) { releaseServer(t, "9.9.9", other, false) }, "extract " + binName()},
+		"a folder that takes no file": {"9.9.9", func(t *testing.T) {
+			releaseServer(t, "9.9.9", archive, false)
+			exe, err := resolveExe()
+			if err != nil {
+				t.Fatal(err)
+			}
+			if runtime.GOOS == "windows" || os.Geteuid() == 0 {
+				t.Skip("permissions do not stop this user")
+			}
+			if err := os.Chmod(filepath.Dir(exe), 0o500); err != nil { // #nosec G302 -- a folder, made read-only
+				t.Fatal(err)
+			}
+			t.Cleanup(func() { _ = os.Chmod(filepath.Dir(exe), 0o700) }) // #nosec G302 -- a folder, restored
+		}, "replace binary"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			stubCosign(t, false, nil)
+			exe := withExe(t)
+			tc.setup(t)
+			_, err := Update(context.Background(), Options{Version: tc.version})
+			if err == nil || !strings.Contains(err.Error(), tc.want) {
+				t.Errorf("err = %v, want one naming %q", err, tc.want)
+			}
+			if got, err := os.ReadFile(exe); err != nil || string(got) != "old" { // #nosec G304 -- this test's file
+				t.Errorf("the binary reads %q, %v; want it unchanged", got, err)
+			}
+		})
+	}
+}
+
+// An archive cut short is refused, whichever part of it is missing.
+func TestExtractTarGzCutShort(t *testing.T) {
+	var whole bytes.Buffer
+	gz := gzip.NewWriter(&whole)
+	_, _ = gz.Write(bytes.Repeat([]byte("x"), 700)) // longer than a header, and not one
+	_ = gz.Close()
+	if _, err := extractTarGz(whole.Bytes(), "draugr"); err == nil {
+		t.Error("read a binary out of something that is not an archive")
+	}
+}
+
+// A signature cosign refuses is an error that carries cosign's own words.
+func TestRunCosignReportsWhatCosignSaid(t *testing.T) {
+	if runtime.GOOS == "windows" {
+		t.Skip("the stand-in is a shell script")
+	}
+	cosign := filepath.Join(t.TempDir(), "cosign")
+	standin.Write(t, cosign, []byte("#!/bin/sh\n[ \"$1\" = good ] && exit 0\necho no matching signatures >&2\nexit 1\n"), 0o755)
+	if err := runCosign(context.Background(), cosign, []string{"good"}); err != nil {
+		t.Errorf("a signature cosign accepts: %v", err)
+	}
+	if err := runCosign(context.Background(), cosign, []string{"bad"}); err == nil || !strings.Contains(err.Error(), "no matching signatures") {
+		t.Errorf("err = %v, want what cosign printed", err)
 	}
 }
