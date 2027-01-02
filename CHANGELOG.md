@@ -12,6 +12,28 @@ and move it under a version on release.
 
 _Nothing yet._
 
+## [0.214.0] - 2027-01-02
+
+### Added
+
+- **Install Draugr with Homebrew.** `brew install draugr-dev/tap/draugr` works on macOS and Linux, and `brew upgrade draugr` updates it.
+
+### Changed
+
+- **Semgrep leaves fewer files unfinished on 2, 8 or 16 CPUs.** A Semgrep run on its own now uses half of them. On one machine, scans of two services took 21% to 54% less time, and a small project saw no real difference. A scan can list a finding Semgrep missed before, so a gate can see one more.
+
+- **The image you build from the Docker recipe holds 131 Debian packages instead of 490.** npm was there only to install retire.js, and is now removed in the step that does it. Build it again to get the smaller image.
+
+### Fixed
+
+- **A broken template in the descriptor is found before the scan.** `draugr doctor` checks each template `config.publishers` renders, and `draugr scan` refuses a missing or broken one before any scanner runs. A scan that fails its gate and its template now names both.
+
+### Security
+
+- **A folder a pull request commits can no longer be read by git as a repository of its own.** There it ran commands on the runner, or chose the commit scanned. Affected: up to 0.213.0, where `working-directory` in the GitHub Action or a repository `url` names a subfolder. Look for pull requests that added a `HEAD` file below the root.
+
+- **The gate on new findings no longer reads reports or cached results a pull request commits.** Affected: up to 0.213.0, in the GitHub Action, the GitLab template, and scans whose cache folder is in the repository. Update pinned Actions and templates, then scan `main` again. A head scan that writes no report now fails the Action.
+
 ## [0.213.0] - 2027-01-02
 
 ### Changed
@@ -8306,7 +8328,8 @@ First public preview of Draugr.
 - **Early preview** — the CLI and the Saga schema may change before 1.0.
 - Requires **Trivy** on your `PATH` (and `git` for repository scans).
 
-[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.213.0...HEAD
+[Unreleased]: https://github.com/draugr-dev/draugr/compare/v0.214.0...HEAD
+[0.214.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.214.0
 [0.213.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.213.0
 [0.212.0]: https://github.com/draugr-dev/draugr/releases/tag/v0.212.0
 [0.211.1]: https://github.com/draugr-dev/draugr/releases/tag/v0.211.1

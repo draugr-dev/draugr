@@ -1,1 +1,0 @@
-- **A folder a pull request commits can no longer be read by git as a repository of its own.** There it ran commands on the runner, or chose the commit scanned. Affected: up to 0.213.0, where `working-directory` in the GitHub Action or a repository `url` names a subfolder. Look for pull requests that added a `HEAD` file below the root.

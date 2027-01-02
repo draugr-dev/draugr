@@ -1,1 +1,0 @@
-- **The gate on new findings no longer reads reports or cached results a pull request commits.** Affected: up to 0.213.0, in the GitHub Action, the GitLab template, and scans whose cache folder is in the repository. Update pinned Actions and templates, then scan `main` again. A head scan that writes no report now fails the Action.
