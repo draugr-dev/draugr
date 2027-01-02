@@ -250,7 +250,8 @@ func loadAndWarn(path string) ([]string, error) {
 	}
 	warnings := append(res.Model.ExcludeWarnings(filepath.Dir(path)), res.Model.ClusterWarnings()...)
 	warnings = append(warnings, res.Model.AccountWarnings()...)
-	return append(warnings, descriptorWarnings(builtins.Registry(), res.Model)...), nil
+	warnings = append(warnings, descriptorWarnings(builtins.Registry(), res.Model)...)
+	return append(warnings, scannersOffWarnings(builtins.Registry(), res.Model)...), nil
 }
 
 // descriptorWarnings collects what a valid descriptor should write differently: a value YAML reads
@@ -272,6 +273,27 @@ func descriptorWarnings(reg *engine.Registry, model *saga.Model) []string {
 		_, ok := reg.Scanner(name)
 		return ok
 	})...)
+}
+
+// scannersOffWarnings names each control that is on for a component while the scanner that would check
+// something it declares is off. For `validate` alone: a scan reports the same as a caveat, beside the
+// verdict it qualifies.
+//
+// Nothing under config.detect, where the repositories' files turn scanners on and the descriptor does
+// not say which.
+func scannersOffWarnings(reg *engine.Registry, model *saga.Model) []string {
+	if model == nil || model.Config.Detect {
+		return nil
+	}
+	var out []string
+	for _, u := range engine.New(reg).Unserved(*model) {
+		var what []string
+		if !u.Whole || u.Required != "" {
+			what = u.Names()
+		}
+		out = append(out, controllers.ScannersOffWarning(u.Control, u.Component, u.Scanners, what, u.Required))
+	}
+	return out
 }
 
 // writeDescriptorWarnings writes them to w a line each, before a scan, where w is stderr so a

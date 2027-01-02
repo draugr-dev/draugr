@@ -523,6 +523,10 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		eopts = append(eopts, engine.WithCache(c))
 	}
 	eopts = append(eopts, opts.limits.Options()...)
+	if detected != nil {
+		// Each is a caveat of its own already, naming the files it would have read.
+		eopts = append(eopts, engine.WithScannersOff(detected.turnedOff))
+	}
 	// Drawn on stderr so a report on stdout stays a report, and only for somebody watching one.
 	progress := newProgressLine(os.Stderr, opts)
 	if progress != nil {

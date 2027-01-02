@@ -185,9 +185,9 @@ const cacheTipThreshold = 60 * time.Second
 // For `doctor`, which answers "is this set up" and where a declared surface nothing examines is
 // part of the answer. A scan reports the same facts through the report itself, beside the verdict
 // they qualify.
-func printUncoveredSurfaceNote(w io.Writer, model *saga.Model) {
+func printUncoveredSurfaceNote(w io.Writer, model *saga.Model, unserved []engine.Unserved) {
 	gaps := surfaces.Gaps(model)
-	if len(gaps) == 0 {
+	if len(gaps) == 0 && len(unserved) == 0 {
 		return
 	}
 	col := tui.For(w)
@@ -195,11 +195,28 @@ func printUncoveredSurfaceNote(w io.Writer, model *saga.Model) {
 	// The same columns the scan report uses, and for the same reason: a surface is the reader's
 	// own word and a control is Draugr's, they are spelled alike for most of these rows, and a
 	// header is what says which is which. Two spellings of one block would be worse than either.
-	t := tui.NewTable(col, report.UncoveredColumns()...).Indent("  ")
-	for _, g := range gaps {
-		t.Row(tui.Styled(tui.StyleStrong, g.Component),
-			tui.Styled(tui.StyleStrong, g.Surface),
-			tui.Styled(tui.StyleMuted, strings.Join(g.Controls, ", ")))
+	if len(gaps) > 0 {
+		t := tui.NewTable(col, report.UncoveredColumns()...).Indent("  ")
+		for _, g := range gaps {
+			t.Row(tui.Styled(tui.StyleStrong, g.Component),
+				tui.Styled(tui.StyleStrong, g.Surface),
+				tui.Styled(tui.StyleMuted, strings.Join(g.Controls, ", ")))
+		}
+		t.Render(w)
+	}
+	if len(unserved) == 0 {
+		return
+	}
+	if len(gaps) > 0 {
+		_, _ = fmt.Fprintln(w)
+	}
+	// A table of its own, because here the control is on and a scanner is what is off.
+	t := tui.NewTable(col, "Component", "Not checked", "Why").Indent("  ")
+	for _, u := range unserved {
+		for _, what := range u.What() {
+			t.Row(tui.Styled(tui.StyleStrong, u.Component), tui.Styled(tui.StyleStrong, what),
+				tui.Styled(tui.StyleMuted, u.Reason()))
+		}
 	}
 	t.Render(w)
 }

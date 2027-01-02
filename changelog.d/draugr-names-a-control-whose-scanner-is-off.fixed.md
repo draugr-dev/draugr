@@ -1,0 +1,1 @@
+- **Draugr names a control whose scanner is off.** `validate`, `doctor` and the scan name a control that is on with no scanner on, and an image `provenance` skips because `cosign` or `notation` is off. Its coverage counts that image, and `unmatched: fail` fails an image without a signer while `cosign` is off. `failOnCaveats: [not-checked]` fails on the rest.

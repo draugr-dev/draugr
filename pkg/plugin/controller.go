@@ -166,6 +166,25 @@ type NonShippingMarker interface {
 	MarksNonShipping()
 }
 
+// CheckRequirer is an optional interface a Controller may implement where its settings can demand that
+// a target is checked, as provenance's `unmatched: fail` demands a signer for every image.
+//
+// The engine asks it about each target the control plans no job for because the descriptor turned the
+// scanner off. The answer completes a sentence, "not checked: cosign is off and …", and fails the
+// control. Empty where the target may go unchecked, which the run reports as a caveat.
+type CheckRequirer interface {
+	RequiresCheck(model saga.Model, comp *saga.Component, target Target) string
+}
+
+// UncheckedAggregator is an optional interface a Controller may implement where its account of a run
+// counts the targets it covered, so the count can include the ones no scanner looked at.
+//
+// The engine calls it in place of Aggregate, with how many targets the control planned no job for
+// because the descriptor turned the scanner off.
+type UncheckedAggregator interface {
+	AggregateUnchecked(results []sarif.Report, unchecked int) (ControlResult, error)
+}
+
 // ScanJob is a unit of scan work produced by a controller's Plan.
 type ScanJob struct {
 	Scanner  string

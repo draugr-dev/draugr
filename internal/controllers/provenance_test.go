@@ -721,3 +721,17 @@ func TestASignerDeclaredOnceIsRefusedOnce(t *testing.T) {
 		t.Errorf("problems = %v, want the signer refused once", problems)
 	}
 }
+
+// An image whose verifier is off counts in the coverage, so the line does not read as whole.
+func TestProvenanceCoverageCountsImagesNotLookedAt(t *testing.T) {
+	report := sarif.Report{Provenance: []sarif.Provenance{{Tool: "notation", Fields: []sarif.Field{{Key: "signer", Value: "acme"}}}}}
+	for unchecked, want := range map[int]string{0: "1 of 1 image checked", 1: "1 of 2 images checked, 1 with verifier off"} {
+		res, err := Provenance{}.AggregateUnchecked([]sarif.Report{report}, unchecked)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got := res.Report.Provenance[0].Fields[0].Value; got != want {
+			t.Errorf("coverage = %q, want %q", got, want)
+		}
+	}
+}

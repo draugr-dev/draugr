@@ -458,6 +458,19 @@ CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that d
     hosts  controls off: dast, headers, tls
 ```
 
+**So is a scanner the descriptor turns off.** The row names what went unchecked, the control or a
+single image, and the scanner that is off:
+
+```
+CAVEATS  do not fail the run · config.gate.failOnCaveats lists the kinds that do
+  not-checked · worker
+    sca                   no scanner on · trivy-fs off
+    ghcr.io/acme/job:1.4  provenance skips it · cosign off
+```
+
+An [import](saga-schema.md#componentsimports) for the control in that component counts as a scanner. A scan with
+nothing left to run fails.
+
 A caveat fails the run only when `--fail-on-caveats` or
 [`config.gate.failOnCaveats`](saga-schema.md#configgate) lists its kind.
 
@@ -2115,6 +2128,7 @@ With a descriptor, it **exits non-zero** when:
   one;
 - a publisher's [`template`](saga-schema.md) is missing or does not parse, which stops the scan too;
 - the scan would refuse a scanner because nobody accepted its [effects](#effects);
+- `provenance.unmatched: fail` applies to an image no signer covers, and `cosign` is off;
 - under `--policy`, the organization's [policy](#policy) would refuse or fail the scan;
 - a `draugr-api` publisher has an endpoint with neither a token nor a
   [login](#draugr-login-server), or a token without an endpoint, or a `tokenEnv` that
@@ -2380,15 +2394,26 @@ NOT CHECKED
   api        images   images
 ```
 
+A second table lists each control that is on while the scanner it needs is off:
+
+```
+NOT CHECKED
+  Component  Not checked  Why
+  api        sca          no scanner on · trivy-fs off
+```
+
+`draugr validate` warns about the same controls.
+
 The list is **reported, not failed**, unless `--fail-on-uncovered` is passed or
-`config.gate.failOnCaveats` lists `not-checked`. A missing tool is reported first. After it, an
+`config.gate.failOnCaveats` lists `not-checked`. An image that `provenance.unmatched: fail` applies to
+while `cosign` is off fails doctor without either. A missing tool is reported first. After it, an
 `UNTRACKED` block names any component no issue publisher selects.
 
 | Flag | Default | Description |
 |------|---------|-------------|
 | `--json` | `false` | Emit the report as JSON instead of tables. A tool not at the version Draugr tests carries `testedVersion`; a tool not at its configured pin carries `pinnedVersion` and `pinnedIn`, the file that pins it, in its place. `govulncheck` carries `buildGo`, the Go it was built with, and `testedGo` where that Go is older than the one Draugr builds it with |
 | `--allow-effects` | - | Count these scanner effects as accepted, as the same flag on [`draugr scan`](#scanners-that-do-more-than-read) does |
-| `--fail-on-uncovered` | `false` | Exit non-zero when the descriptor declares a surface no enabled control looks at. Also the behavior when [`config.gate.failOnCaveats`](saga-schema.md#configgate) lists `not-checked` |
+| `--fail-on-uncovered` | `false` | Exit non-zero when anything is listed under `NOT CHECKED`. Also the behavior when [`config.gate.failOnCaveats`](saga-schema.md#configgate) lists `not-checked` |
 | `--strict` | `false` | Exit non-zero when a tool is not at its configured pin, or not the version Draugr tests where it has none, or is a `govulncheck` built with an older Go than Draugr builds it with, with or without a descriptor. With one, a missing tool's message comes first |
 | `--policy` | `false` | Ask the `draugr-api` server for the organization's policy, sending the token. Exit non-zero when it could not be checked, as well as when a scan would be refused or fail by it |
 | `--offline` | `false` | Make no network call: skips the release check, the policy check, remote fragments and every target check that needs the network. `DRAUGR_NO_UPDATE_CHECK=1` skips only the release check |
@@ -2397,7 +2422,7 @@ The list is **reported, not failed**, unless `--fail-on-uncovered` is passed or
 | `--labels`, `--exposure`, `--criticality` | - | Select components as [`draugr scan`](#draugr-scan-sagayaml--dir) does |
 
 The JSON's top-level fields are `draugr`, `descriptor`, `toolsDir`, `tools`, `missing`, `targets`,
-`policy`, `data` and `uncoveredSurfaces`. `toolsDir` is the directory looked in before `PATH`, the
+`policy`, `data`, `uncoveredSurfaces` and `notChecked`, the controls and targets whose scanner is off. `toolsDir` is the directory looked in before `PATH`, the
 one the `TOOLS` heading names, which is `~/.draugr/bin` or `bin/` under [`DRAUGR_HOME`](#environment).
 `missing` counts each required tool that is absent or has no data. An optional tool that is absent
 is listed and not counted. A tool with no data carries the hint for getting it. A tool that cannot

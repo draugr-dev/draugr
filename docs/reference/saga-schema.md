@@ -853,8 +853,13 @@ rejected, whatever shape its value has.
 **Options for a non-default scanner that no block enables draw a warning.** Such a block is valid,
 since a project may set a scanner's options that one component turns on, but where no block in the
 descriptor says `enabled: true` the scanner never runs, and `draugr validate` and `draugr scan` name
-the block. A block that says `enabled: false` is a decision and draws nothing, and neither does a
+the block. A block that says `enabled: false` is a decision and draws no such warning, and neither does a
 descriptor that sets `detect`, where the repositories' files decide which of these scanners run.
+
+**A control that is on with no scanner on is named.** With `sca: {enabled: true, trivyFs: {enabled:
+false}}` and no other `sca` scanner on, nothing checks the dependencies. `draugr validate` and
+`draugr doctor` say so, and the scan lists it as a [`not-checked`](#configgate) caveat. To stop the
+control for a component, set `sca: {enabled: false}` on it.
 
 **`enabled` is `true` or `false`**, under a control and under a scanner. `yes`, `1` and a quoted
 `"true"` are rejected.
@@ -2107,7 +2112,7 @@ in what the run covered, listed under **Caveats** in the report:
 
 | kind | means |
 |---|---|
-| `not-checked` | a part of the component the run did not examine: a surface it declares that no enabled control looks at (for a host, `headers` or `tls`; `dast` leaves both to them), or a file that needs a scanner this machine cannot run, where [`config.detect`](#configdetect) turned the scanner on or the scan has no descriptor |
+| `not-checked` | a part of the component the run did not examine: a surface it declares that no enabled control looks at (for a host, `headers` or `tls`; `dast` leaves both to them), a control or a target whose scanner the descriptor turns off, or a file that needs a scanner this machine cannot run, where [`config.detect`](#configdetect) turned the scanner on or the scan has no descriptor |
 | `not-measured` | a scanner that cannot honor a component's scope, so it did not run for that component |
 | `unread-files` | a file whose contents no scanner read in full, in a repository that was read: a dependency file, a Terraform file calling a module that was not loaded or not evaluated, a Helm chart that was not rendered, a file the secrets scan skipped, a source file Semgrep skipped or did not finish, a `go.mod` gosec found no Go package in, a Go file whose compile error made gosec skip rules, or an image whose operating system the scanner does not support |
 | `unread-checks` | a check the scan could not evaluate, or could evaluate only in part: a cloud check whose read was denied, a CIS Kubernetes check whose audit read nothing on the node `kube-bench-job` ran it on, or an HTTP header check on an endpoint that answered with a non-2xx status |

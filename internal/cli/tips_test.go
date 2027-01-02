@@ -62,7 +62,7 @@ func TestSurfaceNoteCountsEveryControlThatLooksAtAHost(t *testing.T) {
 	// question from what is looking at their service.
 	model := &saga.Model{Components: []saga.Component{{Name: "web", Hosts: []saga.Host{{URL: "h"}}}}}
 	var out bytes.Buffer
-	printUncoveredSurfaceNote(&out, model)
+	printUncoveredSurfaceNote(&out, model, nil)
 	// The three are listed rather than counted and listed. A count beside the thing it counts is
 	// the same number twice, and the list is what a reader acts on.
 	for _, want := range []string{"Component  Surface  Controls off", "web        hosts    dast, headers, tls"} {
@@ -77,7 +77,7 @@ func TestSurfaceNoteOmitsDastWithoutHosts(t *testing.T) {
 	// would have examined anything.
 	model := &saga.Model{Components: []saga.Component{{Name: "svc", Images: []saga.Image{{Image: "i"}}}}}
 	var out bytes.Buffer
-	printUncoveredSurfaceNote(&out, model)
+	printUncoveredSurfaceNote(&out, model, nil)
 	if strings.Contains(out.String(), "dast") {
 		t.Errorf("no hosts declared, so dast is not the reader's question:\n%s", out.String())
 	}
@@ -89,7 +89,7 @@ func TestSurfaceNoteSaysNothingWhenCovered(t *testing.T) {
 		Components: []saga.Component{{Name: "web", Hosts: []saga.Host{{URL: "h"}}}},
 	}
 	var out bytes.Buffer
-	printUncoveredSurfaceNote(&out, model)
+	printUncoveredSurfaceNote(&out, model, nil)
 	if out.Len() != 0 {
 		t.Errorf("everything covered, so no note and no dast clause:\n%s", out.String())
 	}

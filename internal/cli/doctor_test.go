@@ -11,6 +11,8 @@ import (
 	"github.com/draugr-dev/draugr/internal/builtins"
 	"github.com/draugr-dev/draugr/internal/netpolicy"
 	"github.com/draugr-dev/draugr/internal/tools"
+	"github.com/draugr-dev/draugr/pkg/engine"
+	"github.com/draugr-dev/draugr/pkg/saga"
 )
 
 const doctorSagaRepoAndImage = `project: app
@@ -847,5 +849,90 @@ func TestDoctorSaysWhenProwlerIsNotTheTablesRelease(t *testing.T) {
 		if costs := strings.Contains(out, "without what Prowler added since"); costs != (name == "newer") {
 			t.Errorf("%s: names the cost of matching = %v:\n%s", name, costs, out)
 		}
+	}
+}
+
+// A control that is on with its scanner off checks nothing, so validate, doctor and its JSON each
+// name it, and the gate that fails a scan on not-checked fails the preflight too.
+func TestAControlWithItsScannerOffIsNamedBeforeTheScan(t *testing.T) {
+	body := func(config string) string {
+		return writeSaga(t, "project: s\nconfig:\n"+config+"  controls:\n    secrets: {enabled: true}\n"+
+			"    sca: {enabled: true, trivyFs: {enabled: false}}\n"+
+			"components:\n  - name: a\n    repositories: [{url: https://example.test/a.git}]\n")
+	}
+	doctor := func(path string, run doctorRun) (string, error) {
+		var out bytes.Buffer
+		err := runDoctor(context.Background(), &out, builtins.Registry(), path, run, fakeDetect("gitleaks", "git"), nil)
+		return out.String(), err
+	}
+	plain := body("")
+
+	var out bytes.Buffer
+	if err := runValidate([]string{plain}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if want := "! sca is on for a and checks nothing, because sca.trivyFs is off."; !strings.Contains(out.String(), want) {
+		t.Errorf("validate never said %q:\n%s", want, out.String())
+	}
+	// The repository's files turn scanners on there, and the descriptor does not say which.
+	out.Reset()
+	if err := runValidate([]string{body("  detect: true\n")}, &out); err != nil {
+		t.Fatal(err)
+	}
+	if strings.Contains(out.String(), "checks nothing") {
+		t.Errorf("validate judged a descriptor config.detect completes:\n%s", out.String())
+	}
+
+	said, err := doctor(plain, doctorRun{})
+	if err != nil {
+		t.Errorf("reported, not failed, by default: %v", err)
+	}
+	if want := "a          sca          no scanner on · trivy-fs off"; !strings.Contains(said, want) {
+		t.Errorf("doctor never said %q:\n%s", want, said)
+	}
+	if said, _ := doctor(plain, doctorRun{json: true}); !strings.Contains(said, `"a: sca: no scanner on · trivy-fs off"`) {
+		t.Errorf("the JSON leaves it out:\n%s", said)
+	}
+	for name, try := range map[string]func() (string, error){
+		"--fail-on-uncovered": func() (string, error) { return doctor(plain, doctorRun{failOnUncovered: true}) },
+		"the gate":            func() (string, error) { return doctor(body("  gate: {failOnCaveats: [not-checked]}\n"), doctorRun{}) },
+	} {
+		if _, err := try(); err == nil || err.Error() != "1 gap under NOT CHECKED" {
+			t.Errorf("%s: error = %v", name, err)
+		}
+	}
+}
+
+// A scan of this descriptor would fail, so doctor does, whatever flags it was given. The image a
+// signer covers is a row beside it.
+func TestDoctorFailsWhereTheSignerPolicyNeedsAScannerThatIsOff(t *testing.T) {
+	path := writeSaga(t, `project: s
+config:
+  controls:
+    provenance:
+      enabled: true
+      unmatched: fail
+      cosign: {enabled: false}
+      notation: {enabled: false}
+      signers:
+        - {name: acme, images: ["*/signed:*"], x509: {trustStore: root.pem, subject: "C=US, ST=WA, O=Acme, CN=release"}}
+components:
+  - name: a
+    images: [{image: "r.test/signed:1"}, {image: "r.test/other:1"}]
+`)
+	var out bytes.Buffer
+	err := runDoctor(context.Background(), &out, builtins.Registry(), path, doctorRun{}, fakeDetect("git"), nil)
+	if want := "provenance fails for r.test/other:1 in a: provenance.cosign is off and no signer covers this image, which provenance.unmatched: fail does not allow. Turn provenance.cosign on, or declare a signer for the image."; err == nil || err.Error() != want {
+		t.Errorf("error = %v, want %q", err, want)
+	}
+}
+
+// Two tables under one heading where a surface has no control and a control has no scanner.
+func TestSurfaceNoteKeepsTheTwoKindsOfGapApart(t *testing.T) {
+	model := &saga.Model{Components: []saga.Component{{Name: "web", Hosts: []saga.Host{{URL: "h"}}}}}
+	var out bytes.Buffer
+	printUncoveredSurfaceNote(&out, model, []engine.Unserved{{Component: "web", Control: "sca", Scanners: []string{"trivy-fs"}, Whole: true}})
+	if got := out.String(); strings.Count(got, "NOT CHECKED") != 1 || !strings.Contains(got, "Controls off") || !strings.Contains(got, "Why") {
+		t.Errorf("got:\n%s", got)
 	}
 }
