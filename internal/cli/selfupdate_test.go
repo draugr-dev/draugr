@@ -138,3 +138,33 @@ func TestSelfUpdateSuccess(t *testing.T) {
 		t.Errorf("unexpected success output:\n%s", s)
 	}
 }
+
+// Homebrew records the version it installed, so the binary is its to replace.
+func TestSelfUpdateLeavesAHomebrewInstallAlone(t *testing.T) {
+	orig := updateCommand
+	updateCommand = func() (string, bool) { return "brew upgrade draugr", true }
+	t.Cleanup(func() { updateCommand = orig })
+	stubLatest(t, "9.9.9", nil)
+	origRun := selfUpdateRun
+	selfUpdateRun = func(context.Context, selfupdate.Options) (selfupdate.Result, error) {
+		t.Error("the binary was replaced")
+		return selfupdate.Result{}, nil
+	}
+	t.Cleanup(func() { selfUpdateRun = origRun })
+
+	for _, opts := range []selfUpdateOptions{{yes: true}, {yes: true, version: "9.9.9"}} {
+		err := runSelfUpdate(context.Background(), io.Discard, strings.NewReader(""), opts)
+		if err == nil || !strings.Contains(err.Error(), "'brew upgrade draugr'") {
+			t.Errorf("%+v: err = %v, want the brew command", opts, err)
+		}
+	}
+
+	var out bytes.Buffer
+	if err := runSelfUpdate(context.Background(), &out, strings.NewReader(""), selfUpdateOptions{check: true}); err != nil {
+		t.Fatal(err)
+	}
+	writeDraugrLine(&out, draugrReport{Version: "1.0.0", Latest: "9.9.9", UpdateAvailable: true})
+	if got := out.String(); strings.Count(got, "'brew upgrade draugr'") != 2 || strings.Contains(got, "self-update") {
+		t.Errorf("--check and doctor should both name brew:\n%s", got)
+	}
+}

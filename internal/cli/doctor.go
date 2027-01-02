@@ -930,9 +930,10 @@ func writeDraugrLine(w io.Writer, r draugrReport) {
 		_, _ = fmt.Fprintf(w, "Draugr      %s\n\n", displayVersion(r.Version))
 	case r.UpdateAvailable:
 		col := tui.For(w)
+		command, _ := updateCommand()
 		_, _ = fmt.Fprintf(w, "Draugr      %s  %s\n\n", displayVersion(r.Version),
-			col.Paint(tui.StyleAccent, fmt.Sprintf("(latest: %s. Run 'draugr self-update')",
-				displayVersion(r.Latest))))
+			col.Paint(tui.StyleAccent, fmt.Sprintf("(latest: %s. Run '%s')",
+				displayVersion(r.Latest), command)))
 	default:
 		_, _ = fmt.Fprintf(w, "Draugr      %s  %s\n\n", displayVersion(r.Version),
 			tui.For(w).Paint(tui.StyleMuted, "(up to date)"))

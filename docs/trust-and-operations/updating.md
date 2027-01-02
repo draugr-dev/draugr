@@ -18,7 +18,8 @@ fetch happens, and `draugr doctor` prints the hosts.
 `draugr self-update` replaces the running binary in place with the latest published release (or
 a specific `--version`), verified against the release's **SHA-256 checksums** (mandatory) and
 its keyless **cosign** signature (when the `cosign` CLI is present). It replaces the binary you are
-actually running, so you are never left with a second copy or an older one earlier on your `PATH`.
+actually running, so you are never left with a second copy or an older one earlier on your `PATH`. Homebrew keeps track
+of what it installed, so there `self-update` changes nothing and names `brew upgrade draugr` instead.
 
 | Flag | Default | Description |
 |------|---------|-------------|

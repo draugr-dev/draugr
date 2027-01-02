@@ -23,6 +23,7 @@ type selfUpdateOptions struct {
 var (
 	selfUpdateLatest = selfupdate.LatestVersion
 	selfUpdateRun    = selfupdate.Update
+	updateCommand    = selfupdate.UpdateCommand
 )
 
 func newSelfUpdateCommand() *cobra.Command {
@@ -33,6 +34,7 @@ func newSelfUpdateCommand() *cobra.Command {
 		Long: "Update the running draugr binary in place to the latest published release (or a\n" +
 			"specific --version), verified against the release's SHA-256 checksums and, when the\n" +
 			"cosign CLI is present, its keyless signature.\n\n" +
+			"Where Homebrew installed draugr, it changes nothing and names the brew command to run.\n\n" +
 			"For CI, pin a released version instead of self-updating.",
 		Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
@@ -52,6 +54,7 @@ func runSelfUpdate(ctx context.Context, w io.Writer, in io.Reader, opts selfUpda
 		return netpolicy.Refuse("self-update", selfupdate.ReleaseURL)
 	}
 	cur := selfupdate.CurrentVersion()
+	command, homebrew := updateCommand()
 
 	// --check: report current vs latest, change nothing.
 	if opts.check {
@@ -63,9 +66,13 @@ func runSelfUpdate(ctx context.Context, w io.Writer, in io.Reader, opts selfUpda
 		if cur == latest {
 			_, _ = fmt.Fprintln(w, "draugr is up to date.")
 		} else {
-			_, _ = fmt.Fprintln(w, "an update is available. Run 'draugr self-update'.")
+			_, _ = fmt.Fprintf(w, "an update is available. Run '%s'.\n", command)
 		}
 		return nil
+	}
+
+	if homebrew {
+		return fmt.Errorf("this draugr was installed with Homebrew, which keeps track of its version. Run '%s' to update it", command)
 	}
 
 	// Resolve the target for the confirmation message.
