@@ -1386,7 +1386,7 @@ type DiffInput struct {
 	// FailOnNew mirrors the flag CI uses, so an assistant can ask the question the pipeline
 	// will ask rather than a different one.
 	FailOnNew string `json:"failOnNew,omitempty" jsonschema:"the threshold CI passes to draugr diff --fail-on-new: a priority band (P1-P4), which folds in the component's declared exposure and criticality, or a severity (critical, high, medium, low), compared with each new finding's rankedSeverity. Pass it whenever CI has one; without it only the gate the base scan recorded applies"`
-	Limit     int    `json:"limit,omitempty" jsonschema:"maximum new findings to return; defaults to 20"`
+	Limit     int    `json:"limit,omitempty" jsonschema:"maximum findings to return in each list; defaults to 20"`
 }
 
 // DiffOutput says what a change introduced and what it resolved.
@@ -1399,12 +1399,16 @@ type DiffOutput struct {
 	// change did nothing.
 	RerankedCount int `json:"rerankedCount,omitempty" jsonschema:"findings in both scans, in the same component, whose priority band changed (declared exposure or criticality, an exploitation signal, a reachability verdict); neither new nor fixed, and no gate reads them"`
 	RaisedCount   int `json:"raisedCount,omitempty" jsonschema:"of rerankedCount, the findings the head ranks more urgent than the base did"`
+	// InMoreFilesCount is reported because such a flaw is in neither NewCount nor FixedCount, and a
+	// change that only adds a second copy of a vulnerable package would read as having done nothing.
+	InMoreFilesCount int `json:"inMoreFilesCount,omitempty" jsonschema:"findings in both scans that the change put in another file too, as adding a vulnerable package to a second lockfile does; not new, and no gate reads them"`
 	// New is what the change introduced, most urgent first, carrying the same remediation and
 	// package detail a summary does.
 	New []Finding `json:"new,omitempty"`
 	// Fixed is named rather than only counted, because it is the half of a change worth saying
 	// out loud and an assistant summarizing a diff has nothing else to praise.
-	Fixed []Finding `json:"fixed,omitempty"`
+	Fixed       []Finding     `json:"fixed,omitempty"`
+	InMoreFiles []InMoreFiles `json:"inMoreFiles,omitempty" jsonschema:"the findings inMoreFilesCount counts, most urgent first, with the files the change put each in"`
 	// NotComparedCount and Excused are what a count of new and fixed findings leaves out, and a
 	// change that hides a finding shows up in one of them.
 	NotComparedCount int       `json:"notComparedCount,omitempty" jsonschema:"findings in base that head did not look for, because the change turned off or narrowed their control, or it could not run; they are not fixed"`
@@ -1417,6 +1421,13 @@ type DiffOutput struct {
 	Notes       []string `json:"comparisonNotes,omitempty" jsonschema:"notes on the comparison: where the base's gate or descriptor overrides the change's, controls that could not run or read every file, and uncommitted files that were not compared"`
 	GateApplied string   `json:"gateApplied,omitempty" jsonschema:"the threshold for new findings: failOnNew, or the gate the base scan recorded when failOnNew was not given"`
 	Note        string   `json:"note,omitempty"`
+}
+
+// InMoreFiles is a flaw the base already counted that the change put in another file.
+type InMoreFiles struct {
+	Finding    Finding  `json:"finding"`
+	AddedFiles []string `json:"addedFiles" jsonschema:"the files only the head scan has it in"`
+	BaseFiles  []string `json:"baseFiles" jsonschema:"every file the base scan had it in"`
 }
 
 // DiffReportsTool compares two scans and reports what the change introduced.
@@ -1472,7 +1483,7 @@ func DiffReportsTool(ctx context.Context, _ *mcp.CallToolRequest, in DiffInput) 
 
 	out := DiffOutput{NewCount: len(res.New), FixedCount: len(res.Fixed), MovedCount: len(res.Moved),
 		RerankedCount: len(res.Reranked), NotComparedCount: len(res.Held.Unscanned) + len(res.NotCompared),
-		ExcusedCount: len(res.Held.SelfAccepted)}
+		ExcusedCount: len(res.Held.SelfAccepted), InMoreFilesCount: len(res.InMoreFiles)}
 	for _, r := range res.Reranked {
 		if r.Raised() {
 			out.RaisedCount++
@@ -1482,6 +1493,10 @@ func DiffReportsTool(ctx context.Context, _ *mcp.CallToolRequest, in DiffInput) 
 	out.Fixed = findingsFrom(rules, res.Fixed, limit)
 	for _, f := range res.Held.SelfAccepted[:min(limit, len(res.Held.SelfAccepted))] {
 		out.Excused = append(out.Excused, findingFrom(rules, f))
+	}
+	for _, m := range res.InMoreFiles[:min(limit, len(res.InMoreFiles))] {
+		out.InMoreFiles = append(out.InMoreFiles, InMoreFiles{
+			Finding: findingFrom(rules, m.Result), AddedFiles: m.Added, BaseFiles: m.Base})
 	}
 	if res.Gate.Stated() || failure != nil {
 		fails := failure != nil

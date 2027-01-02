@@ -51,6 +51,16 @@ type ChangeStates struct {
 	RerankedFrom []string
 	// Unchanged count in both scans at one band, and StillAccepted were excused in both.
 	Unchanged, StillAccepted []sarif.Result
+	// InMoreFiles are the flaws among Unchanged and Reranked that the head has in more files than the
+	// base did, most urgent first. Each is in its own state as well, and none is new.
+	InMoreFiles []MoreFiles
+}
+
+// MoreFiles is a flaw the base already counted that the change put in another file.
+type MoreFiles struct {
+	sarif.Result
+	// Added are the files only the head has the flaw in, and Base every file the base had it in.
+	Added, Base []string
 }
 
 // Changed reports whether anything changed against the base.

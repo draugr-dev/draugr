@@ -38,6 +38,7 @@ type htmlView struct {
 	// judged on its change. The header names it beside the verdict, because that verdict is about
 	// the change and every count around it is about the whole run.
 	Change         *changeView
+	MoreFilesTitle string
 	Release        string
 	Prioritized    bool
 	P1, P2, P3, P4 int
@@ -539,6 +540,11 @@ type htmlFinding struct {
 	// Change is "new" for a finding the run's base did not have and "unchanged" for one it did, on a
 	// run judged on its change, and empty on any other run.
 	Change string
+	// AddedIn is the files the change put this finding in and the ones that already had it, where the
+	// base had it in others. Empty on any other finding.
+	AddedIn string
+	// MoreKey is the row of the Change section that counts this finding, where AddedIn is set.
+	MoreKey string
 	// Accepted is why an accepted finding was set aside and until when, on a run judged on its
 	// change, where a reviewer is being asked to approve the acceptance.
 	Accepted string
@@ -668,6 +674,7 @@ func (htmlReporter) Render(w io.Writer, d Data) error {
 	}
 	if d.Gate.judgesChange() {
 		view.Change = changeViewFor(d, s.prioritized)
+		view.MoreFilesTitle = moreFilesTitle
 	}
 	// Controls that produced no report at all have no verdict entry. Omitting them is how a
 	// run that could not check something reads as a run that checked it and found nothing.
@@ -684,11 +691,16 @@ func (htmlReporter) Render(w io.Writer, d Data) error {
 	introduced := map[string]bool{}
 	changes := map[string]int{}
 	var stateOf map[string]string
+	inMore := map[string]MoreFiles{}
 	if d.Gate.judgesChange() {
 		for _, r := range d.Gate.New.Introduced {
 			introduced[r.Fingerprint()] = true
 		}
-		stateOf = headStates(statesOf(d))
+		states := statesOf(d)
+		stateOf = headStates(states)
+		for _, m := range states.InMoreFiles {
+			inMore[m.Fingerprint()] = m
+		}
 	}
 	for _, f := range s.findings {
 		hf := toHTMLFinding(f)
@@ -698,6 +710,10 @@ func (htmlReporter) Render(w io.Writer, d Data) error {
 				hf.Change = st
 			}
 			changes[hf.Change]++
+			if m, ok := inMore[f.fingerprint]; ok {
+				hf.AddedIn, hf.MoreKey = addedIn(m), moreFilesKey(m)
+				hf.Search += " " + strings.ToLower(hf.AddedIn)
+			}
 		}
 		view.Findings = append(view.Findings, hf)
 		prio[hf.Priority]++
@@ -2407,6 +2423,13 @@ the component is, so the same issue ranks differently on a public API than on an
 </div>{{end}}
 </div>
 <p class="note">{{if .ActionsMore}}{{plural .ActionsMore "more action"}}. {{end}}Every action this change touches, in What to do:{{if .OnNew}} <a class="chg-go" href="#findings-h" data-state="new" data-view="work" data-title="new since {{.Base}}">{{plural .OnNew "action"}} on new findings</a>{{end}}{{if and .OnNew .OnUnaccepted}}<span class="faint"> · </span>{{end}}{{if .OnUnaccepted}} <a class="chg-go" href="#findings-h" data-state="unaccepted" data-view="work" data-title="unaccepted since {{.Base}}">{{plural .OnUnaccepted "action"}} on unaccepted ones</a>{{end}}</p>{{end}}
+{{with .InMoreFiles}}{{if .N}}<h3 class="sub-h">{{$.MoreFilesTitle}}</h3>
+<p class="note">The gate on new findings does not count these: <code>{{$.Change.Base}}</code> already has the same flaws, in the files under Already in.</p>
+<table class="provenance more-files">
+<thead><tr><th scope="col">Package</th>{{if .Component}}<th scope="col">Component</th>{{end}}<th scope="col">Added in</th><th scope="col">Already in</th><th scope="col" colspan="2">Findings</th></tr></thead>
+{{$many := .Component}}{{range .Rows}}<tr><td>{{.Name}}</td>{{if $many}}<td>{{.Component}}</td>{{end}}<td>{{.Added}}</td><td>{{.Base}}</td><td><a class="chg-go" href="#findings-h" data-state="more" data-more="{{.Key}}" data-title="{{.Name}} in more files since {{$.Change.Base}}">{{.N}}</a></td><td>{{template "statechips" .Bands}}</td></tr>{{end}}
+</table>
+{{if .More}}<p class="note">{{plural .More "more package"}}. <a class="chg-go" href="#findings-h" data-state="more" data-title="in more files since {{$.Change.Base}}">All {{.N}} findings</a></p>{{end}}{{end}}{{end}}
 {{if .Controls}}<h3 class="sub-h">Where</h3>
 <table class="provenance change">
 <thead><tr><th scope="col">Control</th><th scope="col">Gate</th>{{range .Cols}}<th scope="col">{{index $.StateMarks .}} {{.}}</th>{{end}}</tr></thead>
@@ -2618,12 +2641,12 @@ prints each scanner's full output.</p>
 {{if .Findings}}
 {{template "listbar"}}
 <div class="rows" id="findings">
-{{range .Findings}}<div class="f" data-p="{{.Priority}}" data-s="{{.Severity}}" data-movement="{{.Movement}}"{{with .Change}} data-change="{{.}}"{{end}} data-sig="{{.Signals}}" data-c="{{.Control}}" data-m="{{.Component}}" data-fix="{{.FixKind}}" data-sc="{{.Tool}}" data-a="{{.ActionKey}}" data-q="{{.Search}}">
+{{range .Findings}}<div class="f" data-p="{{.Priority}}" data-s="{{.Severity}}" data-movement="{{.Movement}}"{{with .Change}} data-change="{{.}}"{{end}}{{if .AddedIn}} data-more="{{.MoreKey}}"{{end}} data-sig="{{.Signals}}" data-c="{{.Control}}" data-m="{{.Component}}" data-fix="{{.FixKind}}" data-sc="{{.Tool}}" data-a="{{.ActionKey}}" data-q="{{.Search}}">
   <span class="chips"><span class="pri {{.Priority}}{{if eq .Change "fixed"}} gone{{end}}">{{.Priority}}</span><span class="sevchip {{.SevClass}}">{{.Severity}}</span></span>
   <div class="what">
     {{if .Full}}<details class="more"><summary class="rule">{{template "rule" .}}<span class="hint" aria-hidden="true">more</span></summary><p class="full">{{.Full}}</p></details>
     {{- else}}<div class="rule">{{template "rule" .}}</div>{{end}}
-    <div class="sub">{{if and .Change (ne .Change "unchanged")}}<span class="moved{{if or (eq .Change "new") (eq .Change "unaccepted")}} up{{end}}"><span class="g">{{index $.StateMarks .Change}}</span>{{.Change}}</span>{{end}}{{if .MovedLabel}}<span class="moved {{.MovedDir}}"><span class="g">{{.MovedGlyph}}</span>{{.MovedLabel}}</span>{{end}}{{if .Component}}<span class="lbl">component</span> {{.Component}}<span class="faint"> · </span>{{end}}{{if .Location}}{{.Location}}<span class="faint"> · </span>{{end}}{{if .NonShipping}}{{.NonShipping}}<span class="faint"> · </span>{{end}}{{if .Aside}}{{.Aside}}<span class="faint"> · </span>{{end}}{{if .Platforms}}{{.Platforms}}<span class="faint"> · </span>{{end}}{{if .Shipped}}{{.Shipped}}<span class="faint"> · </span>{{end}}{{if .KernelHeaders}}{{.KernelHeaders}}<span class="faint"> · </span>{{end}}{{if .Distro}}{{if .DistroURL}}<a href="{{.DistroURL}}" target="_blank" rel="noopener noreferrer">{{.Distro}}</a>{{else}}{{.Distro}}{{end}}<span class="faint"> · </span>{{end}}{{if .WriteAccess}}{{.WriteAccess}}<span class="faint"> · </span>{{end}}<span class="lbl">scanner</span> {{.Tool}}<span class="faint"> · </span><span class="lbl">fix</span> {{.Fix}}</div>
+    <div class="sub">{{if and .Change (ne .Change "unchanged")}}<span class="moved{{if or (eq .Change "new") (eq .Change "unaccepted")}} up{{end}}"><span class="g">{{index $.StateMarks .Change}}</span>{{.Change}}</span>{{end}}{{if .MovedLabel}}<span class="moved {{.MovedDir}}"><span class="g">{{.MovedGlyph}}</span>{{.MovedLabel}}</span>{{end}}{{if .Component}}<span class="lbl">component</span> {{.Component}}<span class="faint"> · </span>{{end}}{{if .Location}}{{.Location}}<span class="faint"> · </span>{{end}}{{if .AddedIn}}{{.AddedIn}}<span class="faint"> · </span>{{end}}{{if .NonShipping}}{{.NonShipping}}<span class="faint"> · </span>{{end}}{{if .Aside}}{{.Aside}}<span class="faint"> · </span>{{end}}{{if .Platforms}}{{.Platforms}}<span class="faint"> · </span>{{end}}{{if .Shipped}}{{.Shipped}}<span class="faint"> · </span>{{end}}{{if .KernelHeaders}}{{.KernelHeaders}}<span class="faint"> · </span>{{end}}{{if .Distro}}{{if .DistroURL}}<a href="{{.DistroURL}}" target="_blank" rel="noopener noreferrer">{{.Distro}}</a>{{else}}{{.Distro}}{{end}}<span class="faint"> · </span>{{end}}{{if .WriteAccess}}{{.WriteAccess}}<span class="faint"> · </span>{{end}}<span class="lbl">scanner</span> {{.Tool}}<span class="faint"> · </span><span class="lbl">fix</span> {{.Fix}}</div>
     {{with .Accepted}}<div class="sub"><span class="lbl">accepted</span> {{.}}</div>{{end}}
   </div>
 </div>{{end}}
@@ -3329,9 +3352,9 @@ lists the other fields.</p>
   function inSignal(r) { return !sig.key || (" " + (r.d.sig || "") + " ").indexOf(" " + sig.key + " ") >= 0; }
   // The same for a link from the Change section: the findings in one state against the base, of one
   // action or of all of them.
-  var chg = { state: "", a: "", c: "", m: "", title: "" };
+  var chg = { state: "", a: "", c: "", m: "", more: "", title: "" };
   function inChange(r) {
-    return !chg.state || (r.d.change === chg.state && (!chg.a || r.d.a === chg.a) &&
+    return !chg.state || ((chg.state === "more" ? r.d.more !== undefined && (!chg.more || r.d.more === chg.more) : r.d.change === chg.state) && (!chg.a || r.d.a === chg.a) &&
       (!chg.c || r.d.c === chg.c) && (!chg.m || r.d.m === chg.m));
   }
   // A finding the change fixed or accepted is not one the run counts, so it is listed only when
@@ -3402,6 +3425,7 @@ lists the other fields.</p>
       chg.a = el.dataset.a || "";
       chg.c = el.dataset.c || "";
       chg.m = el.dataset.m || "";
+      chg.more = el.dataset.more || "";
       chg.title = el.dataset.title || "";
       showView(el.dataset.view || "all");
       findings.reset();
@@ -3448,11 +3472,11 @@ lists the other fields.</p>
     keep: function (r) { return (!act.key || r.d.a === act.key) && inSignal(r) && inChange(r) && counts(r); },
     narrowed: function () { return act.key || sig.key || chg.state; },
     tokens: function (token) {
-      if (chg.state) token(chg.a ? chg.state + " · " + chg.title.toLowerCase() : chg.title, "Show every finding again", function () { chg.state = chg.a = chg.c = chg.m = chg.title = ""; });
+      if (chg.state) token(chg.a ? chg.state + " · " + chg.title.toLowerCase() : chg.title, "Show every finding again", function () { chg.state = chg.a = chg.c = chg.m = chg.more = chg.title = ""; });
       if (sig.key) token(sig.title, "Show every finding again", function () { sig.key = sig.title = ""; });
       if (act.key) token(act.title.toLowerCase(), "Show every finding again", function () { act.key = act.title = ""; });
     },
-    clear: function () { act.key = act.title = sig.key = sig.title = chg.state = chg.a = chg.c = chg.m = chg.title = ""; },
+    clear: function () { act.key = act.title = sig.key = sig.title = chg.state = chg.a = chg.c = chg.m = chg.more = chg.title = ""; },
     // Under a narrowing each action says how many of its findings are left, and one with none
     // left goes. A search that names the action keeps all of its findings.
     paint: function () {

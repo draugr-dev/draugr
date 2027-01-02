@@ -43,6 +43,9 @@ func (v ScanView) States() fixlist.ChangeStates {
 		out.Reranked = append(out.Reranked, rr.Result)
 		out.RerankedFrom = append(out.RerankedFrom, rr.From)
 	}
+	for _, m := range r.InMoreFiles {
+		out.InMoreFiles = append(out.InMoreFiles, fixlist.MoreFiles{Result: m.Result, Added: m.Added, Base: m.Base})
+	}
 	return out
 }
 

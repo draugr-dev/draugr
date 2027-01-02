@@ -1206,6 +1206,45 @@ func TestDiffCountsAFindingThatChangedBandAsReranked(t *testing.T) {
 	}
 }
 
+// TestDiffNamesTheFileAKnownFlawWasAddedTo. The change introduces nothing and passes the gate, so an
+// assistant given the new and fixed findings alone would say it did nothing. limit caps the list and
+// not the count.
+func TestDiffNamesTheFileAKnownFlawWasAddedTo(t *testing.T) {
+	in := func(rule, file string) sarif.Result {
+		return sarif.Result{RuleID: rule, Tool: "trivy", Level: sarif.LevelError, Component: "web", Priority: "P2",
+			Repository: "repo", Location: sarif.Location{URI: file},
+			Package: &sarif.Package{Name: "jquery", Version: "3.4.1", FixedVersion: "3.5.0"}}
+	}
+	// both is the flaw counted once, in the first file, with its copy in the second.
+	both := func(rule, file, other string) []sarif.Result {
+		counted, second := in(rule, file), in(rule, other)
+		counted.Correlation = &sarif.Correlation{AlsoFoundBy: []sarif.Observation{{Tool: "trivy", RuleID: rule, Location: other}}}
+		second.Correlation = &sarif.Correlation{CountedUnder: "trivy"}
+		return []sarif.Result{counted, second}
+	}
+	const docs, app = "docs/package-lock.json", "package-lock.json"
+	input := DiffInput{
+		BasePath:  writeSARIF(t, sarif.Report{Results: []sarif.Result{in("CVE-1", docs), in("CVE-2", docs)}}),
+		HeadPath:  writeSARIF(t, sarif.Report{Results: slices.Concat(both("CVE-1", docs, app), both("CVE-2", docs, app))}),
+		FailOnNew: "P2",
+	}
+	for limit, listed := range map[int]int{0: 2, 1: 1} {
+		input.Limit = limit
+		_, out, err := DiffReportsTool(context.Background(), nil, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.NewCount != 0 || !passes(out) || out.InMoreFilesCount != 2 || len(out.InMoreFiles) != listed {
+			t.Fatalf("limit %d: want nothing new, a pass and %d of 2 in more files, got %+v", limit, listed, out)
+		}
+		m := out.InMoreFiles[0]
+		if m.Finding.RuleID != "CVE-1" || m.Finding.Package != "jquery" ||
+			!slices.Equal(m.AddedFiles, []string{app}) || !slices.Equal(m.BaseFiles, []string{docs}) {
+			t.Errorf("limit %d: the finding and its files did not come back: %+v", limit, m)
+		}
+	}
+}
+
 // TestDiffGateAnswersTheQuestionCIWillAsk, rather than a different one: a change that introduces
 // only a low finding does not fail a gate set to high, and saying otherwise trains people to
 // ignore the answer.

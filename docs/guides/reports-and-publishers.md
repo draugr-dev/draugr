@@ -924,7 +924,10 @@ the base and counting again), accepted (excused since the base) and fixed, then 
 another priority band than in the base), unchanged and still accepted. The `?` beside them says what each state means. Each count is a way to its findings
 in Findings, still accepted to the Accepted section. Under them are the five most urgent actions the
 change asks for, with a link to all of them in What to do, and the controls and components the change
-touched, each cell a way to its findings. The tab also says when a caveat fails the run as well.
+touched, each cell a way to its findings. A [known flaw the change adds to another
+file](pr-diff.md#known-flaws-in-more-files) is not new, so the tab lists those apart: a row for each
+package, with the files it was added in, the files that already had it, and its findings. In Findings,
+each of them names the same files. The tab also says when a caveat fails the run as well.
 
 Every other count in the report, the header's bands, Controls and Components included, is of the
 whole run, as on any report. In Findings, the new findings come first and then the unaccepted ones,

@@ -160,6 +160,8 @@ type changeView struct {
 	// Listed are the accepted and fixed findings. No other section lists them as the change's: an
 	// excused finding sits among every other excused one, and a fixed one is in the head nowhere.
 	Listed []changeList
+	// InMoreFiles are the flaws the base already had that the change put in another file.
+	InMoreFiles moreFilesView
 	// Cols are the changed states the controls and components tables count, those with a finding.
 	Cols []string
 	// Controls and Components are the rows the change touched, in the report's own order.
@@ -189,6 +191,79 @@ type changeList struct {
 // changedRow is one listed finding.
 type changedRow struct {
 	Priority, RuleID, Message, Component, Location string
+}
+
+// moreFilesView is the flaws the base already had that the change put in another file, a row for each
+// package and the files it is in: the package is what the change added, and one can hold dozens of flaws.
+type moreFilesView struct {
+	// N counts the findings, and More the packages past the rows shown.
+	N, More int
+	Rows    []moreFilesRow
+	// Component says the rows name more than one component, so the tables need the column.
+	Component bool
+}
+
+// moreFilesRow is one package the change put in another file.
+type moreFilesRow struct {
+	// Key tells the row's findings apart in the Findings list, which its count narrows to.
+	Key             string
+	Name, Component string
+	// Added is the files the change put it in, and Base the files that already had it.
+	Added, Base string
+	N           int
+	Bands       []htmlChip
+}
+
+// moreFilesTitle heads the flaws the change put in another file.
+const moreFilesTitle = "Known flaws this change adds to more files"
+
+// moreFilesKey is the same for the findings one row counts: one package, in one component, in the
+// same files. A flaw with no package stands under its rule.
+func moreFilesKey(m MoreFiles) string {
+	return strings.Join([]string{moreFilesName(m), m.Component, strings.Join(m.Added, ","), strings.Join(m.Base, ",")}, "|")
+}
+
+func moreFilesName(m MoreFiles) string {
+	if m.Package == nil || m.Package.Name == "" {
+		return m.RuleID
+	}
+	return strings.TrimSpace(m.Package.Name + " " + m.Package.Version)
+}
+
+// moreFilesViewOf groups the flaws the change put in another file, which come most urgent first, so
+// the package holding the most urgent one leads. cells draws a row's counts by band.
+func moreFilesViewOf(ms []MoreFiles, cells func([]sarif.Result) []htmlChip) moreFilesView {
+	v := moreFilesView{N: len(ms)}
+	byKey := map[string][]sarif.Result{}
+	var order []MoreFiles
+	for _, m := range ms {
+		k := moreFilesKey(m)
+		if _, ok := byKey[k]; !ok {
+			order = append(order, m)
+		}
+		byKey[k] = append(byKey[k], m.Result)
+		v.Component = v.Component || m.Component != ms[0].Component
+	}
+	if len(order) > changeActionCap {
+		v.More = len(order) - changeActionCap
+		order = order[:changeActionCap]
+	}
+	for _, m := range order {
+		k := moreFilesKey(m)
+		v.Rows = append(v.Rows, moreFilesRow{Key: k, Name: moreFilesName(m), Component: dash(m.Component),
+			Added: strings.Join(m.Added, ", "), Base: strings.Join(m.Base, ", "), N: len(byKey[k]), Bands: cells(byKey[k])})
+	}
+	return v
+}
+
+// addedIn is the files as a finding's own row says them. The row already names the file the finding is
+// listed under, so where that is the one file the change put it in, the row says "here".
+func addedIn(m MoreFiles) string {
+	where := "in " + strings.Join(m.Added, ", ")
+	if len(m.Added) == 1 && m.Added[0] == m.Location.URI {
+		where = "here"
+	}
+	return "added " + where + ", already in " + strings.Join(m.Base, ", ")
 }
 
 // changeRow is one control or component the change touched, with a cell for each of Cols.
@@ -281,6 +356,10 @@ func changeViewFor(d Data, prioritized bool) *changeView {
 		}
 		c.Listed = append(c.Listed, l)
 	}
+
+	c.InMoreFiles = moreFilesViewOf(states.InMoreFiles, func(fs []sarif.Result) []htmlChip {
+		return cells(fs, stateUnchanged)
+	})
 
 	changed := []struct {
 		key string
@@ -447,6 +526,7 @@ func writeChangeSection(w io.Writer, c *changeView) {
 		}
 		_, _ = fmt.Fprintln(w)
 	}
+	writeMarkdownMoreFiles(w, c.InMoreFiles, c.Base)
 	table := func(kind string, rows []changeRow) {
 		if len(rows) == 0 {
 			return
@@ -473,6 +553,30 @@ func writeChangeSection(w io.Writer, c *changeView) {
 	table("Control", c.Controls)
 	table("Component", c.Components)
 	_, _ = fmt.Fprintln(w, "_Everything below is of the whole run._")
+	_, _ = fmt.Fprintln(w)
+}
+
+// writeMarkdownMoreFiles lists the packages the change put in another file, with the files on each side.
+func writeMarkdownMoreFiles(w io.Writer, v moreFilesView, base string) {
+	if v.N == 0 {
+		return
+	}
+	_, _ = fmt.Fprintf(w, "**%s**\n\nThe gate on new findings does not count these: `%s` already has the same flaws, in the files under Already in.\n\n",
+		moreFilesTitle, base)
+	component, sep := "", ""
+	if v.Component {
+		component, sep = " Component |", "---|"
+	}
+	_, _ = fmt.Fprintf(w, "| Package |%s Added in | Already in | Findings | By band |\n|---|%s---|---|---:|---|\n", component, sep)
+	for _, r := range v.Rows {
+		if v.Component {
+			component = " " + r.Component + " |"
+		}
+		_, _ = fmt.Fprintf(w, "| %s |%s %s | %s | %d | %s |\n", r.Name, component, r.Added, r.Base, r.N, nonZeroChipText(r.Bands))
+	}
+	if v.More > 0 {
+		_, _ = fmt.Fprintf(w, "\n_…and %s, in the HTML report's Findings_\n", english.Count(v.More, "more package"))
+	}
 	_, _ = fmt.Fprintln(w)
 }
 

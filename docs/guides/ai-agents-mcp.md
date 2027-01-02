@@ -376,6 +376,11 @@ control, adds an ignore file, or its scan could not run a scanner. A new finding
 excludes comes back in `excused`, and the gate counts it. Findings the head scan did not look for are
 in `notComparedCount`, not among the fixed.
 
+A change can also add a package with a known flaw to one more file. That flaw is not new and the gate
+does not read it, so it comes back in `inMoreFiles`, with the files the change added it to in
+`addedFiles` and the ones that already had it in `baseFiles`. `inMoreFilesCount` counts every one,
+and `limit` caps how many each list returns.
+
 The tool reads no descriptor, so pass the threshold CI uses. A gate or a
 [`failOnCaveats`](../reference/saga-schema.md#configgate) that only the change's descriptor sets is
 not applied, and `comparisonNotes` lists any uncommitted files.
