@@ -40,11 +40,21 @@ none of the kernel's code. Where the
 headers package built from a source of its own name keeps its band.
 [Kernel headers](../../docs/concepts/prioritization.md#kernel-headers) says why.
 
+**A Debian package finding names the source package it is built from**, with its version, as
+`package.source` and `package.sourceVersion` in SARIF, where they differ from the package's own.
+With [`config.exploitability.debianTracker`](../../docs/reference/saga-schema.md#configexploitability)
+set, a CVE Debian's security tracker rates unimportant for that source, release and version is held
+at P4 and marked `↓ unimportant to Debian`, as
+[Flaws Debian rates unimportant](../../docs/concepts/prioritization.md#flaws-debian-rates-unimportant)
+describes.
+
 **A distribution's lower rating is shown beside the score.** For an operating system package, Draugr
 ranks by the highest CVSS score Trivy reports, and the distribution may rate the same flaw lower for
 the package it built. The finding then says so, such as `Ubuntu rates this flaw low; Red Hat scores it
 9.8`. For Debian it says `unimportant or low`: Trivy reports both of Debian's words as low, and
 `unimportant` means the flaw does not affect the package Debian built, or is no problem in practice.
+Where the run read Debian's tracker, it gives Debian's own word and release instead, such as `Debian
+rates it unimportant for trixie; NVD scores it 9.8`.
 The HTML report links to the distribution's page for the CVE, where Draugr knows one. A package
 with no fix shows the rating on its action too. The priority doesn't change.
 

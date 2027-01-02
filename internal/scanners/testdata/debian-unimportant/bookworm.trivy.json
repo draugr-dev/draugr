@@ -1,0 +1,53 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "example.test/app-bookworm:1",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {"Family": "debian", "Name": "12.12"},
+    "DiffIDs": ["sha256:2222222222222222222222222222222222222222222222222222222222222222"],
+    "ImageConfig": {"history": [{"created_by": "# debian.sh --arch 'amd64' out/ 'bookworm'"}]}
+  },
+  "Results": [
+    {
+      "Target": "example.test/app-bookworm:1 (debian 12.12)",
+      "Class": "os-pkgs",
+      "Type": "debian",
+      "Packages": [
+        {
+          "Name": "openssh-server", "Version": "9.2p1", "Release": "2+deb12u10", "Epoch": 1,
+          "SrcName": "openssh", "SrcVersion": "9.2p1", "SrcRelease": "2+deb12u10", "SrcEpoch": 1,
+          "Identifier": {"PURL": "pkg:deb/debian/openssh-server@9.2p1-2%2Bdeb12u10?arch=amd64&distro=debian-12.12&epoch=1", "UID": "b1"}
+        },
+        {
+          "Name": "libtiff6", "Version": "4.5.0", "Release": "6+deb12u3",
+          "SrcName": "tiff", "SrcVersion": "4.5.0", "SrcRelease": "6+deb12u3",
+          "Identifier": {"PURL": "pkg:deb/debian/libtiff6@4.5.0-6%2Bdeb12u3?arch=amd64&distro=debian-12.12", "UID": "b2"}
+        }
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-123158",
+          "PkgName": "openssh-server",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/openssh-server@9.2p1-2%2Bdeb12u10?arch=amd64&distro=debian-12.12&epoch=1", "UID": "b1"},
+          "InstalledVersion": "1:9.2p1-2+deb12u10",
+          "Status": "affected",
+          "Layer": {"DiffID": "sha256:2222222222222222222222222222222222222222222222222222222222222222"},
+          "Title": "openssh: password authentication bypass with musl libc and no PAM",
+          "Severity": "LOW",
+          "CVSS": {"redhat": {"V3Score": 9.8}}
+        },
+        {
+          "VulnerabilityID": "CVE-2026-200003",
+          "PkgName": "libtiff6",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/libtiff6@4.5.0-6%2Bdeb12u3?arch=amd64&distro=debian-12.12", "UID": "b2"},
+          "InstalledVersion": "4.5.0-6+deb12u3",
+          "Status": "affected",
+          "Layer": {"DiffID": "sha256:2222222222222222222222222222222222222222222222222222222222222222"},
+          "Title": "libtiff: flaw in a tool Debian does not ship, at a version the tracker does not list",
+          "Severity": "HIGH",
+          "CVSS": {"nvd": {"V3Score": 8.8}}
+        }
+      ]
+    }
+  ]
+}

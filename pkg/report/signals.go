@@ -192,6 +192,15 @@ var signalKinds = []signalKind{
 		did: kernelHeadersDid,
 	},
 	{
+		// Named as the mark names it. A published statement, Debian's, about the package Debian built.
+		name: "unimportant to Debian",
+		moves: func(Data) signalMove {
+			return signalMove{Change: "priority to P4",
+				Condition: "for a Debian package's CVE that Debian's security tracker rates unimportant for the image's release"}
+		},
+		did: debianDid,
+	},
+	{
 		// Named as the mark names it, and listed for the reason kernel headers is.
 		name: "write access only",
 		moves: func(Data) signalMove {
@@ -200,6 +209,31 @@ var signalKinds = []signalKind{
 		},
 		did: writeAccessDid,
 	},
+}
+
+// debianDid is how many findings Debian's security tracker held at P4, listed whenever the run read
+// the tracker, or, where the run was asked to read it and could not, that it was not read and why. No
+// row where the run was not asked to read it.
+func debianDid(d Data, s summary) ([]didLine, []string) {
+	c, asked := consultedEntry(d, exploit.DatasetDebianTracker)
+	switch {
+	case !asked:
+		return nil, nil
+	case c.Failed != "":
+		return []didLine{{text: "not read · " + c.Failed, unread: true}}, nil
+	}
+	count := english.Count(s.debianUnimportant, "finding") + " at P4"
+	return []didLine{{text: count, links: []signalLink{{Text: count, Key: signalKeyDebian, Title: "rated unimportant by Debian, at P4"}}}}, nil
+}
+
+// consultedEntry is the run's consulted entry for a dataset, and whether it has one.
+func consultedEntry(d Data, signal string) (sarif.Consulted, bool) {
+	for _, c := range d.Run.Consulted {
+		if c.Signal == signal {
+			return c, true
+		}
+	}
+	return sarif.Consulted{}, false
 }
 
 // writeAccessDid is how many findings are workflow shell injections whose step inserts only values
@@ -687,6 +721,8 @@ const (
 	signalKeyNotShipped = "not-shipped"
 	// signalKeyKernelHeaders is a kernel advisory on a kernel headers package, at P4.
 	signalKeyKernelHeaders = "kernel-headers"
+	// signalKeyDebian is a finding Debian's security tracker held at P4.
+	signalKeyDebian = "debian-unimportant"
 	// signalKeyWriteAccess is a workflow shell injection only people with write access reach, at P4.
 	signalKeyWriteAccess = "write-access"
 )
@@ -725,6 +761,9 @@ func signalKeys(f finding) []string {
 	}
 	if f.aside == sarif.AsideKernelHeaders {
 		keys = append(keys, signalKeyKernelHeaders)
+	}
+	if heldAsDebianUnimportant(f) {
+		keys = append(keys, signalKeyDebian)
 	}
 	if f.aside == sarif.AsideWriteAccess {
 		keys = append(keys, signalKeyWriteAccess)

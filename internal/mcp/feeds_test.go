@@ -189,3 +189,30 @@ func TestFeedsStatusToolReportsAnUnlocatableCache(t *testing.T) {
 		t.Error("want the cache-location error returned")
 	}
 }
+
+// A feed a descriptor has to ask for is listed once it is cached, with what its own staleness does. It
+// is never reported missing, since nothing may have asked for it.
+func TestFeedsStatusListsAnOptionalFeedOnceCached(t *testing.T) {
+	dir, now := t.TempDir(), time.Now()
+	npm := feeds.AdvisoryNames()[0]
+	seedFeed(t, dir, feeds.DebianTracker, now, 72*time.Hour)
+	seedFeed(t, dir, npm, now, time.Hour)
+	seedFeed(t, dir, feeds.KEV, now, 72*time.Hour)
+	seedFeed(t, dir, feeds.EPSS, now, 72*time.Hour)
+	seedFeed(t, dir, feeds.GoVulnDB, now, time.Hour)
+
+	out := FeedsStatus(dir, now)
+	if got := feedByName(t, out, feeds.DebianTracker); !got.Stale || !strings.Contains(got.IfStale, "lowers no Debian finding") {
+		t.Errorf("the stale tracker reads %+v", got)
+	}
+	if got := feedByName(t, out, npm); got.Stale || !strings.Contains(got.IfStale, "names none") {
+		t.Errorf("the advisories read %+v", got)
+	}
+	if len(out.Missing) != 0 {
+		t.Errorf("missing = %v, want none", out.Missing)
+	}
+	// Three feeds, as many as the command fetches with no arguments, and not the same three.
+	if out.Next != "draugr feeds update kev epss debian-tracker" {
+		t.Errorf("next = %q", out.Next)
+	}
+}

@@ -22,6 +22,7 @@ import (
 	"net/http"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"time"
 
@@ -42,6 +43,19 @@ const (
 
 // Names lists every known feed, in the order commands should present them.
 func Names() []Name { return []Name{KEV, EPSS, GoVulnDB} }
+
+// Listed are the feeds a status reports on: every feed a scan can read without being asked, and each
+// one a descriptor has to ask for, the OSV.dev advisories and Debian's tracker, that is cached or that
+// asked names. One nothing asked for is left out, as nothing reads it.
+func Listed(cached map[Name]Record, asked ...Name) []Name {
+	out := Names()
+	for _, n := range append(AdvisoryNames(), DebianTracker) {
+		if _, ok := cached[n]; ok || slices.Contains(asked, n) {
+			out = append(out, n)
+		}
+	}
+	return out
+}
 
 // maxFeedBytes caps a download, and separately what an archive may expand to. EPSS is the
 // largest download at roughly 250k rows, and the Go vulnerability database unpacks to about
@@ -69,8 +83,12 @@ type source struct {
 	check func(path string) error
 	// index, when set, reads the downloaded archive at path and returns what the cache keeps in
 	// its place. The archive is written to a temporary file rather than held in memory, and only
-	// the index is kept.
-	index      func(path string) ([]byte, error)
+	// the index is kept. It is given the fetch's context and client for a feed whose index needs a
+	// second, smaller download.
+	index func(ctx context.Context, client *http.Client, path string) ([]byte, error)
+	// acceptGzip asks the upstream for a gzip-compressed body, which an indexed feed's reader then
+	// decompresses where the upstream sent one.
+	acceptGzip bool
 	describe   string
 	publisher  string
 	licenseURL string
@@ -176,7 +194,7 @@ func Load(dir string) map[Name]Record {
 func Fetch(ctx context.Context, dir string, n Name, client *http.Client) (Record, error) {
 	src, ok := sources[n]
 	if !ok {
-		return Record{}, fmt.Errorf("unknown feed %q; known feeds are %s", n, list(append(Names(), AdvisoryNames()...)))
+		return Record{}, fmt.Errorf("unknown feed %q; known feeds are %s", n, list(append(append(Names(), AdvisoryNames()...), DebianTracker)))
 	}
 	if client == nil {
 		client = &http.Client{Timeout: 3 * time.Minute}

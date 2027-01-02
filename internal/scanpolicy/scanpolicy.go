@@ -31,6 +31,10 @@ const PinnedCap = "pinned to a commit by .github/workflows/actions.lock"
 // as the report prints it.
 const KernelHeadersCap = "kernel headers, which hold no kernel code"
 
+// DebianUnimportantCap is the reason a Debian package's finding is held at P4 because Debian's
+// security tracker rates its CVE unimportant for the release, as the report prints it.
+const DebianUnimportantCap = "rated unimportant by Debian's security tracker for this release"
+
 // WriteAccessCap is the reason a GitHub Actions shell-injection finding whose step inserts only
 // values people with write access set is held at P4, as the report prints it.
 const WriteAccessCap = "only people with write access set the values the step inserts"
@@ -147,17 +151,22 @@ func PrioritizerWith(expl *exploit.Source, health *dephealth.Source) engine.Prio
 				sev, shippedAs = lowered, lowered
 			}
 		}
+		// Debian's own statement about the package it built, read last because it decides the band
+		// whatever moved the severity: see bandOf. Recorded on the copy ranked, so bandOf and a report
+		// read back with RankUnder hold the band for the same reason.
+		res.DistroStatement = expl.DistroStatement(res)
 		band, floorReason, capped := bandOf(matrices, control, exposure, criticality, sev, res)
 		return engine.Priority{
-			Cap:           capped,
-			Band:          string(band),
-			Escalation:    esc,
-			Exploited:     exploited,
-			CVELookup:     lookup,
-			Floor:         floorReason,
-			RankedAs:      rankedAs,
-			ShippedAs:     shippedAs,
-			SeverityFloor: held,
+			DistroStatement: res.DistroStatement,
+			Cap:             capped,
+			Band:            string(band),
+			Escalation:      esc,
+			Exploited:       exploited,
+			CVELookup:       lookup,
+			Floor:           floorReason,
+			RankedAs:        rankedAs,
+			ShippedAs:       shippedAs,
+			SeverityFloor:   held,
 		}
 	}
 }
@@ -188,6 +197,14 @@ func bandOf(matrices prioritization.Matrices, control string, exposure saga.Expo
 	// counted and listed, so the reader sees it was judged and why.
 	if res.Aside == sarif.AsideKernelHeaders && band.Rank() > prioritization.P4.Rank() {
 		band, capped = prioritization.P4, KernelHeadersCap
+	}
+	// A Debian package's flaw that Debian's security tracker rates unimportant for the image's release
+	// is held at P4 the same way, KEV and EPSS included. The tracker's statement is that the flaw does
+	// not affect the package Debian built for that release, which is the package in the image, while
+	// exploitation data describes the builds that hold the flaw. Still counted and listed, with the
+	// tracker's page, so a reader can check the rating.
+	if res.DistroStatement != nil && band.Rank() > prioritization.P4.Rank() {
+		band, capped = prioritization.P4, DebianUnimportantCap
 	}
 	// A shell injection in a workflow step whose every inserted value is the event's name, the kind
 	// of ref, or an input only somebody with write access chooses is held at P4: whoever could inject

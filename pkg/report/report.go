@@ -15,6 +15,7 @@ import (
 
 	"github.com/draugr-dev/draugr/internal/english"
 	"github.com/draugr-dev/draugr/internal/nonshipping"
+	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/ci"
 	"github.com/draugr-dev/draugr/pkg/engine"
 	"github.com/draugr-dev/draugr/pkg/exploit"
@@ -862,6 +863,9 @@ type finding struct {
 	// priorityCap is why the band was held below what severity and context gave
 	// (sarif.Result.PriorityCap), empty where nothing held it down.
 	priorityCap string
+	// distroStatement is the distribution's statement about the flaw in the package it built
+	// (sarif.Result.DistroStatement), nil where the run read none.
+	distroStatement *sarif.DistroStatement
 	// scanner is the name the HTML report gives the scanner behind the finding (scannerShown), where
 	// tool is the name the tool gives itself and stays the finding's identity.
 	scanner string
@@ -1051,6 +1055,10 @@ type summary struct {
 	// package through its kernel source (sarif.AsideKernelHeaders), each ranked P4. Counted over every
 	// finding, for the reason bySignal is.
 	kernelHeaders int
+	// debianUnimportant is how many findings Debian's security tracker held at P4 by rating their CVE
+	// unimportant for the release (scanpolicy.DebianUnimportantCap). Counted over every finding, for
+	// the reason bySignal is.
+	debianUnimportant int
 	// writeAccess is how many findings are workflow shell injections whose step inserts only values
 	// people with write access set (sarif.AsideWriteAccess), each ranked P4. Counted over every
 	// finding, for the reason bySignal is.
@@ -1250,6 +1258,9 @@ func summarize(d Data) summary {
 			if res.Aside == sarif.AsideKernelHeaders {
 				s.kernelHeaders++
 			}
+			if res.PriorityCap == scanpolicy.DebianUnimportantCap {
+				s.debianUnimportant++
+			}
 			if res.Aside == sarif.AsideWriteAccess {
 				s.writeAccess++
 			}
@@ -1352,6 +1363,7 @@ func findingOf(control string, rep sarif.Report, res sarif.Result) finding {
 		priorityFloor:   res.PriorityFloor,
 		converter:       res.Converter,
 		priorityCap:     res.PriorityCap,
+		distroStatement: res.DistroStatement,
 		severityFloor:   res.SeverityFloor,
 		historical:      res.Historical,
 		nonShipping:     res.NonShipping,

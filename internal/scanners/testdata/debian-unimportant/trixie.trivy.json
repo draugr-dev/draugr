@@ -1,0 +1,86 @@
+{
+  "SchemaVersion": 2,
+  "ArtifactName": "example.test/app-trixie:1",
+  "ArtifactType": "container_image",
+  "Metadata": {
+    "OS": {"Family": "debian", "Name": "13.8"},
+    "DiffIDs": ["sha256:1111111111111111111111111111111111111111111111111111111111111111"],
+    "ImageConfig": {"history": [{"created_by": "# debian.sh --arch 'amd64' out/ 'trixie'"}]}
+  },
+  "Results": [
+    {
+      "Target": "example.test/app-trixie:1 (debian 13.8)",
+      "Class": "os-pkgs",
+      "Type": "debian",
+      "Packages": [
+        {
+          "Name": "openssh-client", "Version": "10.0p1", "Release": "7+deb13u4", "Epoch": 1,
+          "SrcName": "openssh", "SrcVersion": "10.0p1", "SrcRelease": "7+deb13u4", "SrcEpoch": 1,
+          "Identifier": {"PURL": "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4?arch=amd64&distro=debian-13.8&epoch=1", "UID": "a1"}
+        },
+        {
+          "Name": "libncursesw6", "Version": "6.5+20250216", "Release": "2",
+          "SrcName": "ncurses", "SrcVersion": "6.5+20250216", "SrcRelease": "2",
+          "Identifier": {"PURL": "pkg:deb/debian/libncursesw6@6.5%2B20250216-2?arch=amd64&distro=debian-13.8", "UID": "a2"}
+        }
+      ],
+      "Vulnerabilities": [
+        {
+          "VulnerabilityID": "CVE-2026-123158",
+          "PkgName": "openssh-client",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4?arch=amd64&distro=debian-13.8&epoch=1", "UID": "a1"},
+          "InstalledVersion": "1:10.0p1-7+deb13u4",
+          "Status": "affected",
+          "Layer": {"DiffID": "sha256:1111111111111111111111111111111111111111111111111111111111111111"},
+          "Title": "openssh: password authentication bypass with musl libc and no PAM",
+          "Severity": "LOW",
+          "CVSS": {"redhat": {"V3Score": 9.8}}
+        },
+        {
+          "VulnerabilityID": "CVE-2026-200002",
+          "PkgName": "openssh-client",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4?arch=amd64&distro=debian-13.8&epoch=1", "UID": "a1"},
+          "InstalledVersion": "1:10.0p1-7+deb13u4",
+          "Status": "affected",
+          "Layer": {"DiffID": "sha256:1111111111111111111111111111111111111111111111111111111111111111"},
+          "Title": "openssh: flaw in a file Debian does not build",
+          "Severity": "LOW",
+          "CVSS": {"nvd": {"V3Score": 8.8}}
+        },
+        {
+          "VulnerabilityID": "CVE-2026-200004",
+          "PkgName": "openssh-client",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4?arch=amd64&distro=debian-13.8&epoch=1", "UID": "a1"},
+          "InstalledVersion": "1:10.0p1-7+deb13u4",
+          "Status": "affected",
+          "Layer": {"DiffID": "sha256:1111111111111111111111111111111111111111111111111111111111111111"},
+          "Title": "openssh: flaw that only matters on another platform",
+          "Severity": "MEDIUM",
+          "CVSS": {"nvd": {"V3Score": 7.5}}
+        },
+        {
+          "VulnerabilityID": "CVE-2026-200001",
+          "PkgName": "openssh-client",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/openssh-client@10.0p1-7%2Bdeb13u4?arch=amd64&distro=debian-13.8&epoch=1", "UID": "a1"},
+          "InstalledVersion": "1:10.0p1-7+deb13u4",
+          "Status": "affected",
+          "Layer": {"DiffID": "sha256:1111111111111111111111111111111111111111111111111111111111111111"},
+          "Title": "openssh: a flaw the tracker has not rated yet",
+          "Severity": "HIGH",
+          "CVSS": {"nvd": {"V3Score": 8.1}}
+        },
+        {
+          "VulnerabilityID": "CVE-2025-69720",
+          "PkgName": "libncursesw6",
+          "PkgIdentifier": {"PURL": "pkg:deb/debian/libncursesw6@6.5%2B20250216-2?arch=amd64&distro=debian-13.8", "UID": "a2"},
+          "InstalledVersion": "6.5+20250216-2",
+          "Status": "affected",
+          "Layer": {"DiffID": "sha256:1111111111111111111111111111111111111111111111111111111111111111"},
+          "Title": "ncurses: Buffer overflow vulnerability may lead to arbitrary code execution.",
+          "Severity": "HIGH",
+          "CVSS": {"nvd": {"V3Score": 7.8}}
+        }
+      ]
+    }
+  ]
+}

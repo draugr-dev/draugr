@@ -151,8 +151,9 @@ var openStrings = map[string]string{
 
 	// A keyword or a path. The keywords are in `examples`, which offers them without rejecting
 	// the path, and an enum here would reject every real file.
-	"$defs.exploitabilityConfig.properties.kev":  `"cache", "auto", or a path`,
-	"$defs.exploitabilityConfig.properties.epss": `"cache", "auto", or a path`,
+	"$defs.exploitabilityConfig.properties.kev":           `"cache", "auto", or a path`,
+	"$defs.exploitabilityConfig.properties.epss":          `"cache", "auto", or a path`,
+	"$defs.exploitabilityConfig.properties.debianTracker": `"cache", "auto", or a path`,
 
 	// Credentials are never in the descriptor; these name the variable holding one, and the name
 	// is the author's choice.

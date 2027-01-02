@@ -151,6 +151,9 @@ type Priority struct {
 	// Cap explains a band held below what the severity and context gave, as sarif.Result.PriorityCap
 	// records it. Empty when nothing held it down.
 	Cap string
+	// DistroStatement is the distribution's statement that held the band, as sarif.Result.DistroStatement
+	// records it. Nil where none applied.
+	DistroStatement *sarif.DistroStatement
 }
 
 // Option configures an Engine.
@@ -2338,6 +2341,7 @@ func (e *Engine) stampJobFields(report sarif.Report, pj PlannedJob) sarif.Report
 			out.Results[i].CVELookup = p.CVELookup
 			out.Results[i].PriorityFloor = p.Floor
 			out.Results[i].PriorityCap = p.Cap
+			out.Results[i].DistroStatement = p.DistroStatement
 			out.Results[i].SeverityFloor = p.SeverityFloor
 		}
 	}
@@ -3205,6 +3209,7 @@ func (e *Engine) reband(res *sarif.Result, control string, model saga.Model) {
 	res.CVELookup = p.CVELookup
 	res.PriorityFloor = p.Floor
 	res.PriorityCap = p.Cap
+	res.DistroStatement = p.DistroStatement
 	res.SeverityFloor = p.SeverityFloor
 	if res.Reachability != nil {
 		res.Reachability.RankedAs = p.RankedAs

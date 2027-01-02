@@ -1,0 +1,60 @@
+{
+  "matches": [
+    {
+      "vulnerability": {
+        "id": "CVE-2026-123158",
+        "dataSource": "https://security-tracker.debian.org/tracker/CVE-2026-123158",
+        "namespace": "debian:distro:debian:13",
+        "severity": "Negligible",
+        "urls": [],
+        "cvss": [],
+        "fix": {"versions": [], "state": "not-fixed"}
+      },
+      "relatedVulnerabilities": [
+        {
+          "id": "CVE-2026-123158",
+          "namespace": "nvd:cpe",
+          "severity": "Critical",
+          "cvss": [{"metrics": {"baseScore": 9.8}}]
+        }
+      ],
+      "matchDetails": [
+        {"type": "exact-indirect-match", "matcher": "dpkg-matcher", "searchedBy": {"package": {"name": "openssh"}}}
+      ],
+      "artifact": {
+        "name": "openssh-client",
+        "version": "1:10.0p1-7+deb13u4",
+        "type": "deb",
+        "purl": "pkg:deb/debian/openssh-client@1%3A10.0p1-7%2Bdeb13u4?arch=amd64&distro=debian-13.8&upstream=openssh",
+        "upstreams": [{"name": "openssh"}],
+        "locations": [{"path": "/var/lib/dpkg/status.d/openssh-client", "accessPath": "/var/lib/dpkg/status.d/openssh-client"}]
+      }
+    },
+    {
+      "vulnerability": {
+        "id": "CVE-2025-69720",
+        "dataSource": "https://security-tracker.debian.org/tracker/CVE-2025-69720",
+        "namespace": "debian:distro:debian:13",
+        "severity": "High",
+        "urls": [],
+        "cvss": [{"metrics": {"baseScore": 7.8}}],
+        "fix": {"versions": [], "state": "wont-fix"}
+      },
+      "matchDetails": [
+        {"type": "exact-indirect-match", "matcher": "dpkg-matcher", "searchedBy": {"package": {"name": "ncurses"}}}
+      ],
+      "artifact": {
+        "name": "libncursesw6",
+        "version": "6.5+20250216-2",
+        "type": "deb",
+        "purl": "pkg:deb/debian/libncursesw6@6.5%2B20250216-2?arch=amd64&distro=debian-13.8&upstream=ncurses",
+        "upstreams": [{"name": "ncurses"}],
+        "locations": [{"path": "/var/lib/dpkg/status.d/libncursesw6", "accessPath": "/var/lib/dpkg/status.d/libncursesw6"}]
+      }
+    }
+  ],
+  "ignoredMatches": [],
+  "source": {"type": "image", "target": {"userInput": "example.test/app-trixie:1"}},
+  "distro": {"name": "debian", "version": "13.8"},
+  "descriptor": {"name": "grype", "version": "0.121.0"}
+}

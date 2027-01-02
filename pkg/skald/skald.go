@@ -293,6 +293,10 @@ type findingReport struct {
 	// Exploited names the catalog of observed exploitation that lists this finding, whether or not
 	// the listing raised its severity. The action that clears it ranks first in its band on it.
 	Exploited *sarif.Match `json:"exploited,omitempty"`
+	// DistroStatement is the distribution's own rating of the flaw for the package it built, where the
+	// run read one and it holds the band: Debian's security tracker rating the CVE unimportant for the
+	// release, with the tracker's page for it. Absent where the run read no such rating.
+	DistroStatement *sarif.DistroStatement `json:"distroStatement,omitempty"`
 	// CVELookup is the CVE an advisory database lists for a finding that named none, and the record
 	// that lists it, so a consumer can tell a CVE the scanner stated from one Draugr looked up.
 	CVELookup *sarif.CVELookup `json:"cveLookup,omitempty"`
@@ -1507,42 +1511,43 @@ func toFinding(control string, res sarif.Result) findingReport {
 		loc = fmt.Sprintf("%s:%d", loc, res.Location.StartLine)
 	}
 	return findingReport{
-		Suppressed:    suppressionOf(res),
-		Priority:      res.Priority,
-		Level:         string(res.Level),
-		Score:         res.Score,
-		Control:       control,
-		Tool:          res.Tool,
-		Scanner:       res.Scanner,
-		RuleID:        res.RuleID,
-		Message:       res.Message,
-		Location:      loc,
-		NoLocation:    loc == "",
-		Fingerprint:   res.Fingerprint(),
-		Escalation:    res.Escalation,
-		Exploited:     res.Exploited,
-		CVELookup:     res.CVELookup,
-		Reachability:  res.Reachability,
-		Shipped:       res.Shipped,
-		Rating:        res.Rating,
-		DistroRating:  res.DistroRating,
-		SeverityFloor: res.SeverityFloor,
-		PriorityCap:   res.PriorityCap,
-		Historical:    res.Historical,
-		Dev:           res.Package != nil && res.Package.Dev,
-		Provided:      res.Package != nil && res.Package.Provided,
-		CPEMatch:      res.Package != nil && res.Package.CPEMatch,
-		Own:           res.Package != nil && res.Package.Own,
-		FixedRelease:  fixedReleaseOf(res),
-		NonShipping:   res.NonShipping,
-		Aside:         res.Aside,
-		WriteAccess:   res.WriteAccess,
-		Platforms:     res.Platforms,
-		Undecided:     res.Undecided,
-		PrivilegeDrop: res.PrivilegeDrop,
-		BaseUser:      res.BaseUser,
-		CWE:           res.CWE,
-		Converter:     res.Converter,
+		Suppressed:      suppressionOf(res),
+		Priority:        res.Priority,
+		Level:           string(res.Level),
+		Score:           res.Score,
+		Control:         control,
+		Tool:            res.Tool,
+		Scanner:         res.Scanner,
+		RuleID:          res.RuleID,
+		Message:         res.Message,
+		Location:        loc,
+		NoLocation:      loc == "",
+		Fingerprint:     res.Fingerprint(),
+		Escalation:      res.Escalation,
+		Exploited:       res.Exploited,
+		CVELookup:       res.CVELookup,
+		Reachability:    res.Reachability,
+		Shipped:         res.Shipped,
+		Rating:          res.Rating,
+		DistroRating:    res.DistroRating,
+		SeverityFloor:   res.SeverityFloor,
+		PriorityCap:     res.PriorityCap,
+		Historical:      res.Historical,
+		Dev:             res.Package != nil && res.Package.Dev,
+		Provided:        res.Package != nil && res.Package.Provided,
+		CPEMatch:        res.Package != nil && res.Package.CPEMatch,
+		Own:             res.Package != nil && res.Package.Own,
+		FixedRelease:    fixedReleaseOf(res),
+		NonShipping:     res.NonShipping,
+		Aside:           res.Aside,
+		WriteAccess:     res.WriteAccess,
+		Platforms:       res.Platforms,
+		Undecided:       res.Undecided,
+		PrivilegeDrop:   res.PrivilegeDrop,
+		BaseUser:        res.BaseUser,
+		CWE:             res.CWE,
+		Converter:       res.Converter,
+		DistroStatement: res.DistroStatement,
 	}
 }
 

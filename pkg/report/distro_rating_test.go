@@ -66,3 +66,26 @@ func TestOnlyDebiansLowIsGivenAsTwoWords(t *testing.T) {
 		}
 	}
 }
+
+// Debian's tracker gives the word and the release, so they replace the two words Trivy's "low" can
+// stand for, with the tracker's page. Ubuntu's rating is its own, and the tracker says nothing of it.
+func TestDebiansOwnWordReplacesTheScannersTranslation(t *testing.T) {
+	stated := &sarif.DistroStatement{Distro: "debian", Release: "trixie", Urgency: "unimportant", URL: "https://tracker.example/CVE-1"}
+	rated := &sarif.DistroRating{Distro: "Debian", Severity: sarif.SeverityLow, ScoreSource: "NVD", Score: 9.8, URL: "https://scanner.example/CVE-1"}
+	for _, c := range []struct {
+		name, note, url string
+		f               finding
+	}{
+		{"both", "Debian rates it unimportant for trixie; NVD scores it 9.8", stated.URL, finding{distroRating: rated, distroStatement: stated}},
+		{"the tracker alone", "Debian rates it unimportant for trixie", stated.URL, finding{distroStatement: stated}},
+		{"the scanner alone", "Debian marks this flaw unimportant or low; NVD scores it 9.8", rated.URL, finding{distroRating: rated}},
+		{"Ubuntu", "Ubuntu rates this flaw low", "", finding{distroRating: &sarif.DistroRating{Distro: "Ubuntu", Severity: sarif.SeverityLow}}},
+	} {
+		if got := distroRatingNote(c.f); got != c.note {
+			t.Errorf("%s: note %q, want %q", c.name, got, c.note)
+		}
+		if got := toHTMLFinding(c.f); got.Distro != c.note || got.DistroURL != c.url {
+			t.Errorf("%s: the HTML report says %q and links %q, want %q and %q", c.name, got.Distro, got.DistroURL, c.note, c.url)
+		}
+	}
+}

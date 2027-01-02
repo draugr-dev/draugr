@@ -1415,6 +1415,7 @@ var movementMenu = []struct{ key, label string }{
 	{moveNotShipped, "lowered as not shipped"},
 	{movePinned, "held at P3, pinned by actions.lock"},
 	{moveKernelHeaders, "held at P4, kernel headers with no kernel code"},
+	{moveDebian, "held at P4, rated unimportant by Debian"},
 	{moveWriteAccess, "held at P4, write access only"},
 	{moveMinimum, "raised to a minimum severity"},
 	{moveUntouched, "ranked from severity alone"},

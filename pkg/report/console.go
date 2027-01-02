@@ -876,6 +876,40 @@ func heldAsKernelHeaders(f finding) bool {
 	return f.priorityCap == scanpolicy.KernelHeadersCap
 }
 
+// heldAsDebianUnimportant reports whether the band was held at P4 because Debian's security tracker
+// rates the finding's CVE unimportant for the release. Not where it was at P4 already.
+func heldAsDebianUnimportant(f finding) bool {
+	return f.priorityCap == scanpolicy.DebianUnimportantCap
+}
+
+// distroStatement is the distribution's statement about the finding, "Debian rates it unimportant
+// for trixie", on the line under the row and as the HTML report links it, and distroURL the
+// tracker's page it links to, where the reasoning behind the rating is kept. The console leaves the
+// link to the HTML report and report.json: the line it would go on is cut at the terminal's edge,
+// and the row's rule id already names the CVE the page is for. Both "" where the run read none.
+func distroStatement(f finding) string {
+	r := f.distroStatement
+	if r == nil {
+		return ""
+	}
+	return distroName(r.Distro) + " rates it " + r.Urgency + " for " + r.Release
+}
+
+func distroURL(f finding) string {
+	if f.distroStatement == nil {
+		return ""
+	}
+	return f.distroStatement.URL
+}
+
+// distroName is a distribution as a sentence names it.
+func distroName(d string) string {
+	if d == "debian" {
+		return "Debian"
+	}
+	return d
+}
+
 // nonShippingNote counts the counted findings under docs, examples or tests, in the words their
 // suppression gives as its reason where a setting sets them aside, or "" for none. Where every one of
 // them is in a test, of n, it says test files, which a Go test file outside a test directory is too.
@@ -1120,10 +1154,13 @@ func ratingNote(r *sarif.Rating) string {
 //
 // The console leaves the distribution's page to the HTML report and report.json, because a line this
 // long is cut at the terminal's edge.
+//
+// Where the run read the distribution's own tracker, its word and release stand in place of the
+// scanner's translation of them: "Debian rates it unimportant for trixie; NVD scores it 9.8".
 func distroRatingNote(f finding) string {
-	r := f.distroRating
+	r, stated := f.distroRating, distroStatement(f)
 	if r == nil {
-		return ""
+		return stated
 	}
 	note := r.Distro + " rates this flaw " + string(r.Severity)
 	if r.Distro == "Debian" && r.Severity == sarif.SeverityLow {
@@ -1133,6 +1170,9 @@ func distroRatingNote(f finding) string {
 		// in practice, so both words are given and neither is chosen.
 		note = "Debian marks this flaw unimportant or low"
 	}
+	if stated != "" {
+		note = stated
+	}
 	if r.ScoreSource != "" {
 		note += fmt.Sprintf("; %s scores it %.1f", r.ScoreSource, r.Score)
 	}
@@ -1141,6 +1181,9 @@ func distroRatingNote(f finding) string {
 
 // distroRatingURL is the distribution's page for the flaw, or "" where there is none to open.
 func distroRatingURL(f finding) string {
+	if u := distroURL(f); u != "" {
+		return u
+	}
 	if f.distroRating == nil {
 		return ""
 	}
@@ -1302,6 +1345,7 @@ const (
 	moveNotShipped    = "not-shipped"
 	movePinned        = "pinned"
 	moveKernelHeaders = "kernel-headers"
+	moveDebian        = "debian-unimportant"
 	moveWriteAccess   = "write-access"
 	moveMinimum       = "minimum"
 	moveHistory       = "history"
@@ -1329,6 +1373,7 @@ var consoleMarks = []movement{
 	{key: moveUnreachable, glyph: "↓", label: "unreachable", style: cInfo},
 	{key: moveNotShipped, glyph: "↓", label: "not shipped", style: cInfo},
 	{key: moveKernelHeaders, glyph: "↓", label: "kernel headers", style: cInfo},
+	{key: moveDebian, glyph: "↓", label: "unimportant to Debian", style: cInfo},
 	{key: moveWriteAccess, glyph: "↓", label: "write access only", style: cInfo},
 	{key: movePinned, glyph: "↓", label: "pinned", style: cInfo},
 	{key: moveMinimum, glyph: "↑", label: "minimum", style: cHigh},
@@ -1382,8 +1427,10 @@ func marks(f finding) []movement {
 	unreachable := loweredAsUnreachable(f)
 	// A kernel headers match held at P4 counts as lowered too: whatever raised the kernel advisory's
 	// severity, the band beside the mark is the cap's, and `↑ KEV` beside a P4 would name a raise the
-	// row does not show. A write-access-only finding held at P4 is lowered for the same reason.
-	lowered := unreachable || loweredAsNotShipped(f) || heldAsKernelHeaders(f) || heldAsWriteAccess(f)
+	// row does not show. A write-access-only finding held at P4 is lowered for the same reason, and so
+	// is a flaw Debian rates unimportant.
+	lowered := unreachable || loweredAsNotShipped(f) || heldAsKernelHeaders(f) || heldAsWriteAccess(f) ||
+		heldAsDebianUnimportant(f)
 	if e := f.escalation; e != nil && !lowered {
 		out = append(out, escalationMark(e))
 	}
@@ -1406,13 +1453,18 @@ func marks(f finding) []movement {
 	if loweredAsNotShipped(f) {
 		out = append(out, consoleMark(moveNotShipped, ""))
 	}
-	// Held at P4 because the package holds the kernel's headers and none of its code.
-	if heldAsKernelHeaders(f) {
+	switch {
+	case heldAsKernelHeaders(f):
+		// Held at P4 because the package holds the kernel's headers and none of its code.
 		out = append(out, consoleMark(moveKernelHeaders, ""))
-	} else if heldAsWriteAccess(f) {
+	case heldAsWriteAccess(f):
 		// Held at P4 because only people with write access set the values the workflow step inserts.
 		out = append(out, consoleMark(moveWriteAccess, ""))
-	} else if f.priorityCap != "" {
+	case heldAsDebianUnimportant(f):
+		// Held at P4 because Debian's security tracker rates the flaw unimportant for the release,
+		// which in its words means the flaw does not affect the package Debian built.
+		out = append(out, consoleMark(moveDebian, ""))
+	case f.priorityCap != "":
 		// Held at P3 because the repository's lockfile pins the reference the finding is about.
 		out = append(out, consoleMark(movePinned, ""))
 	}
