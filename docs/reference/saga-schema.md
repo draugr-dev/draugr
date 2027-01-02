@@ -1784,9 +1784,9 @@ Two things follow that are worth knowing when reading a build log:
 
 - **A re-run that produced the same findings uploads nothing.** The server addresses evidence by its
   content, so it can say it already holds it.
-- **A retried job does not become a second run.** The run is keyed on the CI job id where the
-  platform provides one, GitHub Actions, GitLab CI, Azure Pipelines, CircleCI and Buildkite, and
-  on the digest of the report where nothing does.
+- **Each scan is a run of its own, and a request sent again is not.** The `Idempotency-Key` is the CI
+  run or job id with a digest of the report, or the digest alone outside CI. Two jobs of one pipeline
+  run each leave a run, and so does a job you re-run.
 
 With neither the URL nor the token set, the publisher **skips**, so the same descriptor a pipeline
 uses still runs on a developer's machine. Setting one without the other is an error: a scan that
