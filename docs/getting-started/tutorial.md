@@ -17,7 +17,7 @@ vulnerable shop, in four steps:
 
 Video: [Draugr: from a first scan to a pull-request gate](https://youtu.be/TamJZNOjIag) (3:50).
 
-Every block of output comes from Draugr 0.211.1 on demo commit `58685aad`, run on 2027-01-01. A
+Every block of output comes from Draugr 0.212.0 on demo commit `58685aad`, run on 2027-01-01. A
 newer release or commit prints different counts, and so can a later day, because the scanners read
 advisory databases that change over time, and because the exclusions in the demo's descriptor expire,
 both on 2027-07-01. A line reading `…` stands for lines cut from the output.
@@ -28,14 +28,14 @@ both on 2027-07-01. A line reading `…` stands for lines cut from the output.
 
 ## 1. Scan with nothing declared
 
-Install Draugr 0.211.1 into `~/.local/bin`, which [install](install.md) covers in full, and check
+Install Draugr 0.212.0 into `~/.local/bin`, which [install](install.md) covers in full, and check
 the version.
 
 ```console
-$ curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.211.1 sh
+$ curl -fsSL https://draugr.dev/install.sh | DRAUGR_VERSION=v0.212.0 sh
 …
 $ draugr version
-draugr 0.211.1 (commit …)
+draugr 0.212.0 (commit …)
 ```
 
 Clone the demo at the commit this page was written against.
@@ -72,7 +72,7 @@ The demo is deliberately vulnerable, so this scan fails. That is the expected re
 ```console
 $ draugr scan .
 …
-DRAUGR  FAIL  draugr-demo  15.196s
+DRAUGR  FAIL  draugr-demo  14.549s
 
  38 P1 28 P2 22 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
@@ -178,7 +178,7 @@ still written.
 ```console
 $ draugr scan --no-publish --report sarif -o before
 …
-DRAUGR  FAIL  draugr-demo 1.0  12.151s
+DRAUGR  FAIL  draugr-demo 1.0  11.399s
 
  342 P1 777 P2 264 P3 0 P4
  No component declares exposure or criticality, so every one is read as public and critical.
@@ -220,7 +220,7 @@ Scan again.
 ```console
 $ draugr scan --no-publish --report sarif -o after --top 1
 …
-DRAUGR  FAIL  draugr-demo 1.0  11.467s
+DRAUGR  FAIL  draugr-demo 1.0  10.87s
 
  334 P1 770 P2 261 P3 18 P4
 …
