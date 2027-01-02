@@ -440,6 +440,11 @@ the flaw is in as many files as before. Renaming the file a finding is listed un
 and `--view verdict` leaves the table out. `--format markdown` carries the table under `### In more files`. `--format json` lists each
 finding under `inMoreFiles`, with every file in `addedFiles` and `baseFiles`.
 
+The [HTML and markdown reports](reports-and-publishers.md) of a scan judged on its change list these
+flaws by package, under **Known flaws in more files**. They show the five most urgent rows and count
+the rest, and a cell names three files and counts the others, as `+12`. `--format json` is where every
+file is listed.
+
 ### Where the base comes from
 
 | | How | What it costs |

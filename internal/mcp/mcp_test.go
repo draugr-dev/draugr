@@ -3,6 +3,7 @@ package mcp
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"reflect"
@@ -1203,6 +1204,79 @@ func TestDiffCountsAFindingThatChangedBandAsReranked(t *testing.T) {
 	}
 	if out.NewCount != 0 || out.FixedCount != 0 || out.RerankedCount != 2 || out.RaisedCount != 1 || !passes(out) {
 		t.Errorf("want two reranked findings, one raised, and no gate failure, got %+v", out)
+	}
+}
+
+// TestDiffNamesTheFileAKnownFlawWasAddedTo. The change introduces nothing and passes the gate, so an
+// assistant given the new and fixed findings alone would say it did nothing. limit caps the list and
+// not the count.
+func TestDiffNamesTheFileAKnownFlawWasAddedTo(t *testing.T) {
+	in := func(rule, file string) sarif.Result {
+		return sarif.Result{RuleID: rule, Tool: "trivy", Level: sarif.LevelError, Component: "web", Priority: "P2",
+			Repository: "repo", Location: sarif.Location{URI: file},
+			Package: &sarif.Package{Name: "jquery", Version: "3.4.1", FixedVersion: "3.5.0"}}
+	}
+	// both is the flaw counted once, in the first file, with its copy in the second.
+	both := func(rule, file, other string) []sarif.Result {
+		counted, second := in(rule, file), in(rule, other)
+		counted.Correlation = &sarif.Correlation{AlsoFoundBy: []sarif.Observation{{Tool: "trivy", RuleID: rule, Location: other}}}
+		second.Correlation = &sarif.Correlation{CountedUnder: "trivy"}
+		return []sarif.Result{counted, second}
+	}
+	const docs, app = "docs/package-lock.json", "package-lock.json"
+	input := DiffInput{
+		BasePath:  writeSARIF(t, sarif.Report{Results: []sarif.Result{in("CVE-1", docs), in("CVE-2", docs)}}),
+		HeadPath:  writeSARIF(t, sarif.Report{Results: slices.Concat(both("CVE-1", docs, app), both("CVE-2", docs, app))}),
+		FailOnNew: "P2",
+	}
+	for limit, listed := range map[int]int{0: 2, 1: 1} {
+		input.Limit = limit
+		_, out, err := DiffReportsTool(context.Background(), nil, input)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if out.NewCount != 0 || !passes(out) || out.InMoreFilesCount != 2 || len(out.InMoreFiles) != listed {
+			t.Fatalf("limit %d: want nothing new, a pass and %d of 2 in more files, got %+v", limit, listed, out)
+		}
+		m := out.InMoreFiles[0]
+		if m.Finding.RuleID != "CVE-1" || m.Finding.Package != "jquery" ||
+			!slices.Equal(m.AddedFiles, []string{app}) || !slices.Equal(m.BaseFiles, []string{docs}) {
+			t.Errorf("limit %d: the finding and its files did not come back: %+v", limit, m)
+		}
+	}
+}
+
+// A package can be in hundreds of lockfiles, and an answer that named them all would fill the
+// assistant's context. Each list stops at the limit, and its count says how many there are.
+func TestDiffCutsTheFilesOfAFlawAtTheLimit(t *testing.T) {
+	in := func(file string) sarif.Result {
+		return sarif.Result{RuleID: "CVE-1", Tool: "trivy", Level: sarif.LevelError, Component: "web", Priority: "P2",
+			Repository: "repo", Location: sarif.Location{URI: file}, Package: &sarif.Package{Name: "jquery", Version: "3.4.1"}}
+	}
+	held := func(n int) []sarif.Result {
+		out := []sarif.Result{in("team-000/package-lock.json")}
+		out[0].Correlation = &sarif.Correlation{}
+		for i := 1; i < n; i++ {
+			c := in(fmt.Sprintf("team-%03d/package-lock.json", i))
+			c.Correlation = &sarif.Correlation{CountedUnder: "trivy"}
+			out[0].Correlation.AlsoFoundBy = append(out[0].Correlation.AlsoFoundBy,
+				sarif.Observation{Tool: "trivy", RuleID: "CVE-1", Location: c.Location.URI})
+			out = append(out, c)
+		}
+		return out
+	}
+	_, out, err := DiffReportsTool(context.Background(), nil, DiffInput{Limit: 5,
+		BasePath: writeSARIF(t, sarif.Report{Results: held(100)}), HeadPath: writeSARIF(t, sarif.Report{Results: held(300)})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(out.InMoreFiles) != 1 {
+		t.Fatalf("want the one flaw, got %+v", out.InMoreFiles)
+	}
+	m := out.InMoreFiles[0]
+	if len(m.AddedFiles) != 5 || m.AddedFilesCount != 200 || len(m.BaseFiles) != 5 || m.BaseFilesCount != 100 {
+		t.Errorf("want 5 of 200 added files and 5 of 100 base files, got %d of %d and %d of %d",
+			len(m.AddedFiles), m.AddedFilesCount, len(m.BaseFiles), m.BaseFilesCount)
 	}
 }
 

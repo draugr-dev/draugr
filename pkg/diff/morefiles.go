@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/draugr-dev/draugr/internal/english"
+	fixlist "github.com/draugr-dev/draugr/pkg/report"
 	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/tui"
 )
@@ -44,7 +45,7 @@ func inMoreFiles(base, head, known []sarif.Result) []InMoreFiles {
 			continue
 		}
 		before, after := map[string]bool{}, map[string]bool{}
-		for _, c := range copies {
+		for _, c := range oneOfEachName(head, copies) {
 			collectFiles(before, base, inBase, head[c])
 			collectFiles(after, head, inHead, head[c])
 		}
@@ -77,6 +78,29 @@ func inMoreFiles(base, head, known []sarif.Result) []InMoreFiles {
 	return out
 }
 
+// oneOfEachName is the first of copies to go by each name. Copies with one name find the same files, so
+// looking up every copy would take the square of the number of files for the same answer.
+func oneOfEachName(rs []sarif.Result, copies []int) []int {
+	seen := map[string]bool{}
+	var out []int
+	for _, c := range copies {
+		if k := flawName(rs[c]); !seen[k] {
+			seen[k] = true
+			out = append(out, c)
+		}
+	}
+	return out
+}
+
+// flawName is what collectFiles reads of a finding: two findings with one name find the same files.
+func flawName(r sarif.Result) string {
+	pkg := "-"
+	if r.Package != nil {
+		pkg = "+" + r.Package.Name
+	}
+	return strings.Join([]string{r.Reporter(), r.RuleID, r.Component, r.Image, sarif.RepositoryIdentity(r.Repository), pkg}, "\x00")
+}
+
 // collectFiles adds to files each file where rs, indexed by rule, has the flaw under res's name.
 func collectFiles(files map[string]bool, rs []sarif.Result, inRule map[string][]int, res sarif.Result) {
 	for _, i := range inRule[res.RuleID] {
@@ -97,17 +121,6 @@ func sortedNames(set map[string]bool) []string {
 
 // moreFilesNote says why the findings under the heading are not new.
 const moreFilesNote = "The base already has each of these in another file, so none is new"
-
-// filesNamed is how many files a row names before it counts the rest. The JSON lists every one.
-const filesNamed = 3
-
-// fileList is the files as one cell, "a, b, c +2".
-func fileList(files []string) string {
-	if len(files) <= filesNamed {
-		return strings.Join(files, ", ")
-	}
-	return fmt.Sprintf("%s +%d", strings.Join(files[:filesNamed], ", "), len(files)-filesNamed)
-}
 
 // capMoreFiles applies --top to the rows, and says what the heading should read: a count of findings,
 // since a bare number after the title reads as a count of files.
@@ -163,12 +176,12 @@ func writeMoreFiles(w io.Writer, col tui.Painter, r Result, opts Options, first 
 		if withComponent {
 			cells = append(cells, tui.PlainCell(dash(m.Component)))
 		}
-		cells = append(cells, tui.PlainCell(fileList(m.Added)))
+		cells = append(cells, tui.PlainCell(fixlist.FileList(m.Added)))
 		if opts.View == ViewCompact {
 			t.Row(cells...)
 			continue
 		}
-		t.RowWithNotes([]string{"already in " + fileList(m.Base)}, cells...)
+		t.RowWithNotes([]string{"already in " + fixlist.FileList(m.Base)}, cells...)
 	}
 	t.Render(w)
 	if len(shown) < len(r.InMoreFiles) {
@@ -202,7 +215,7 @@ func writeMarkdownMoreFiles(w io.Writer, r Result, opts Options) {
 			component = " " + dash(m.Component) + " |"
 		}
 		_, _ = fmt.Fprintf(w, "| %s | %s | %s | %s |%s %s | %s |\n", dash(m.Priority), m.RankedSeverity(), id,
-			cell(dash(packageName(m.Result))), component, cell(fileList(m.Added)), cell(fileList(m.Base)))
+			cell(dash(packageName(m.Result))), component, cell(fixlist.FileList(m.Added)), cell(fixlist.FileList(m.Base)))
 	}
 	if len(shown) < len(r.InMoreFiles) {
 		_, _ = fmt.Fprintf(w, "\n_…and %d not listed._\n", len(r.InMoreFiles)-len(shown))
