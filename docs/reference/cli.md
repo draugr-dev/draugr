@@ -2111,6 +2111,7 @@ With a descriptor, it **exits non-zero** when:
   `govulndb` copy that is too old or fails its checks;
 - a target check fails, or a Sigstore `trustRoot` file the scan verifies against is missing or is not
   one;
+- a publisher's [`template`](saga-schema.md) is missing or does not parse, which stops the scan too;
 - the scan would refuse a scanner because nobody accepted its [effects](#effects);
 - under `--policy`, the organization's [policy](#policy) would refuse or fail the scan;
 - a `draugr-api` publisher has an endpoint with neither a token nor a

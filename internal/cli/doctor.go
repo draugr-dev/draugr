@@ -260,6 +260,9 @@ func runDoctor(
 		checks = append(checkTargets(ctx, jobs, run), checkTrustRoots(jobs)...)
 		effects = plannedEffects(reg, jobs, model, run.allowEffects)
 	}
+	if model != nil {
+		checks = append(checks, checkReportTemplates(model.Config.Publishers)...)
+	}
 
 	// The organization's policy, from the server the descriptor publishes to. Judged on the
 	// descriptor as the scan would send it, with the machine's configured defaults merged under it.

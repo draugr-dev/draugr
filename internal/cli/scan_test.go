@@ -15,6 +15,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/draugr-dev/draugr/internal/preflight"
 	"github.com/draugr-dev/draugr/internal/scanpolicy"
 	"github.com/draugr-dev/draugr/pkg/config"
 	"github.com/draugr-dev/draugr/pkg/engine"
@@ -305,6 +306,50 @@ func TestRunScanWritesItsReportsWhenTheTemplateFailsToRender(t *testing.T) {
 	}
 	if _, err := os.Stat(filepath.Join(out, "results.sarif")); err != nil || buf.Len() > 0 {
 		t.Errorf("results.sarif: %v; stdout: %q", err, buf.String())
+	}
+}
+
+// A failed gate is what the reader has to act on, so a template that fails beside it is named second.
+func TestRunScanNamesAFailedGateBesideAFailedTemplate(t *testing.T) {
+	err := runScan(context.Background(), writeSaga(t, sagaWithImage),
+		scanOptions{failOn: "error", format: "template", template: "{{.Nope}}"}, fakeRegistry(sarif.LevelError), io.Discard)
+	if err == nil || !strings.HasPrefix(err.Error(), "policy verdict: fail") || !strings.Contains(err.Error(), "can't evaluate field Nope") {
+		t.Errorf("err = %v, want the verdict and then the template", err)
+	}
+}
+
+// Each broken template is named before a scanner runs, and doctor names the same ones. validate opens
+// no file the descriptor names, so it passes.
+func TestABrokenPublisherTemplateIsFoundBeforeTheScan(t *testing.T) {
+	good := filepath.Join(t.TempDir(), "good.tmpl")
+	if err := os.WriteFile(good, []byte("{{.Verdict}}"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out := filepath.Join(t.TempDir(), "out")
+	path := writeSaga(t, strings.Replace(sagaWithImage, "config:\n", "config:\n  publishers:\n"+
+		"    - {kind: file, dir: "+out+", reports: [{format: template, templateFile: missing.tmpl}, {format: template, templateFile: "+good+"}]}\n"+
+		"    - {kind: file, dir: "+out+"-2, reports: [{format: json}, {format: template, template: '{{.Open'}]}\n", 1))
+
+	err := runScan(context.Background(), path, scanOptions{failOn: "error"}, fakeRegistry(sarif.LevelNote), io.Discard)
+	for _, want := range []string{"no scanner ran", "missing.tmpl", "config.publishers[1].reports[1]"} {
+		if err == nil || !strings.Contains(err.Error(), want) {
+			t.Errorf("err = %v, want it to name %q", err, want)
+		}
+	}
+	if err != nil && strings.Contains(err.Error(), good) {
+		t.Errorf("a template that parses is refused: %v", err)
+	}
+	if err := runScan(context.Background(), path, scanOptions{failOn: "error", noPublish: true}, fakeRegistry(sarif.LevelNote), io.Discard); err != nil {
+		t.Errorf("--no-publish renders none of them: %v", err)
+	}
+
+	model, err := saga.LoadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	checks := checkReportTemplates(model.Config.Publishers)
+	if len(checks) != 3 || preflight.FailedCount(checks) != 2 {
+		t.Errorf("doctor's checks = %+v, want three with two failed", checks)
 	}
 }
 

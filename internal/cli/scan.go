@@ -421,6 +421,9 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 				return fmt.Errorf("no scanner ran: %w", err)
 			}
 		}
+		if err := refuseBrokenTemplates(deliver); err != nil {
+			return fmt.Errorf("no scanner ran: %w", err)
+		}
 	}
 	// The organization's policy, before any tool runs, so a refused run costs nothing. Asked where
 	// the run will be published, or where --policy demands it: a scan with --no-publish, the diff
@@ -775,8 +778,12 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	if !opts.noPublish {
 		publishErr = errors.Join(publishErr, publish.Run(ctx, publish.ExceptAPI(model.Config.Publishers), data))
 	}
-	if renderErr != nil {
-		return alsoPublish(renderErr, publishErr)
+	// What the run came to, with the template and the publishers that failed beside it.
+	also := func(outcome error) error {
+		if renderErr != nil {
+			outcome = fmt.Errorf("%w (the template also failed: %w)", outcome, renderErr)
+		}
+		return alsoPublish(outcome, publishErr)
 	}
 
 	if incomplete {
@@ -788,7 +795,7 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 		if gateFails && !opts.noGate {
 			gate = againstBase.failure(compared, orgPolicy)
 		}
-		return alsoPublish(incompleteError(gate, unwaived, waived, failedCaveats, caveatSetting, opts.allowScanErrors), publishErr)
+		return also(incompleteError(gate, unwaived, waived, failedCaveats, caveatSetting, opts.allowScanErrors))
 	}
 	// --no-gate suppresses the *verdict's* exit code only. A scan that could not run still fails,
 	// above: the flag says "I am producing a report to compare later, and the comparison is the
@@ -799,12 +806,15 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	// the organization's policy beside it where that failed too. report.json states the whole run's
 	// outcome either way.
 	if verdict.Verdict == norn.Fail && !opts.noGate {
-		return alsoPublish(againstBase.failure(compared, orgPolicy), publishErr)
+		return also(againstBase.failure(compared, orgPolicy))
 	}
 	if opts.requirePolicy {
 		if err := requireRunPolicy(orgPolicy, opts.policyWait); err != nil {
-			return alsoPublish(err, publishErr)
+			return also(err)
 		}
+	}
+	if renderErr != nil {
+		return alsoPublish(renderErr, publishErr)
 	}
 	// A failed delivery and a failed gate look the same in a checks list, so the message says which
 	// this is. Under --no-gate the verdict may still be a fail, and then it claims no pass.
