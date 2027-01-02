@@ -16,27 +16,25 @@ _Nothing yet._
 
 ### Added
 
-- **`draugr diff` names the file when a change adds a package with a known flaw to one more file.** The flaw still counts as unchanged and still passes a gate on new findings. An `IN MORE FILES` table now lists it, in the terminal, the pull request comment and the JSON, with the files that already had it.
+- **Draugr names the file when a change adds a known flaw to one more file.** Unless it ranks higher there, it is not new and passes a gate on new findings. `draugr diff` lists it under `IN MORE FILES`, as do pull request comments, JSON, `diff_reports`, and the HTML and markdown reports of a scan gated against a `--base`.
 
-- **Keep the result cache on GitLab and Azure.** The GitLab template takes `DRAUGR_CACHE_DIR` and `DRAUGR_CACHE_READ_ONLY`, and the Azure template `cacheDir` and `cacheReadOnly`. The caching guide's snippets use them, and keep a fresh copy of Trivy's database on Azure.
-
-- **The HTML and markdown reports name the file when a change adds a known flaw to one more file.** A scan judged on its change lists each such package with the files it was added in and the files that already had it. `diff_reports` gives your assistant the same in `inMoreFiles`. A gate on new findings still passes them.
+- **Keep the result cache on GitLab and Azure.** Update your copy of the template, or the version your `include:` names, and add a GitLab `cache:` key or an Azure `Cache@2` task. Then set `DRAUGR_CACHE_DIR`, or `cacheDir` on Azure. The [caching guide](https://draugr.dev/docs/latest/guides/caching-and-performance/#on-gitlab-and-azure) shows both, and how to make a build's cache read-only.
 
 ### Changed
 
 - **A `fixed` VEX statement that lists no products no longer excuses anything.** It excused that vulnerability in every package, without saying which versions hold the fix, so those findings reopen. It is listed under **Unmatched** as `a fixed statement needs a version`. Ask the supplier to add the package URL with its version.
 
-- **`draugr doctor` fails on an effect nobody accepted.** It lists what the descriptor's scan does besides reading, and fails where the scan would refuse a scanner because its `mutate` or `privilege` effect is not in `config.allowEffects`. Pass doctor the `--allow-effects` you pass to the scan.
+- **`draugr doctor` fails where the scan would refuse a scanner over what it does.** It lists what the descriptor's scanners do besides reading, and fails on a `mutate` or `privilege` effect you have not accepted. Accept it in `config.allowEffects`, or pass doctor the `--allow-effects` you pass to the scan.
 
-- **More of a supplier's VEX statements apply.** One whose package URL has no version covers every version, and aliases and `identifiers.purl` are read too. After upgrading, open findings can become excused, and excused ones can reopen where a newly matched `affected` or `under_investigation` statement covers them.
+- **More of a supplier's VEX statements apply.** A package URL with no version now covers every version, except with status `fixed`. Vulnerability `aliases` and `identifiers.purl` are read too. Open findings can become excused, and excused ones can reopen under a newly matched `affected` or `under_investigation` statement. The HTML report marks an excuse that covers every version.
 
 ### Fixed
 
-- **Every job of a pipeline run leaves its run on a Draugr server.** On GitHub Actions, Azure Pipelines, CircleCI and Buildkite, a second job that scanned another part of the project was answered with the first job's run, and its findings were lost. A request sent again is still one run.
+- **Each job in a pipeline gets its own run on a Draugr server.** On GitHub Actions, Azure Pipelines, CircleCI and Buildkite, a second job that scanned another part of the project was answered with the first job's run, and its findings were lost. Upgrade, then run the pipeline again to record them.
 
 - **The Docker image fetches only the feeds a scan reads.** A network that cannot reach a feed's host no longer stops a scan that does not read it. Build the image again with `--no-cache` to get this. Where the image cannot tell which feeds are read, it fetches KEV, EPSS and the Go database, and says why.
 
-- **Your own Sigstore trust root is used alone.** A scan with `config.controls.provenance.trustRoot` set no longer tries to fetch the public one, which made a runner with no egress wait. `draugr doctor` and `draugr scan` name the setting and the file when it is missing or is not a trusted root.
+- **A scan with your own Sigstore trust root no longer fetches the public one.** With `config.controls.provenance.trustRoot` set, a runner with no egress waited on that fetch. `draugr doctor` now fails when the file is missing or is not a trusted root, and it and `draugr scan` name the setting and the file.
 
 ## [0.211.1] - 2027-01-01
 

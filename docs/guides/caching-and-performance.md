@@ -196,7 +196,7 @@ draugr:
 ```
 
 `when: always` saves both after a job whose gate failed, where GitLab otherwise saves a cache only when
-the job succeeds. The `DRAUGR_CACHE_` variables need a template from a release after v0.211.0: an
+the job succeeds. The `DRAUGR_CACHE_` variables need the template from v0.212.0 or later: an
 earlier one ignores them, and the scan caches nothing.
 
 GitLab caches paths inside the project directory only, which is why `TRIVY_CACHE_DIR` moves the
