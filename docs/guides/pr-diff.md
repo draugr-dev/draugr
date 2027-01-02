@@ -463,9 +463,13 @@ the next section, because the answer is usually not the artifact.
 
 A descriptor may refer to the commit or the branch a job runs for, such as `${{ GITHUB_SHA }}`. The
 three templates give each scan the commit it reads in those variables, so the base's scan reads the
-base. A variable your pipeline sets itself, such as `IMAGE_TAG`, has one value for both scans. An image
-named by it is then the same image in both, and its findings read as already there. Scan that
-image in a job of its own with `config.gate.failOn`, or compare two reports you made with each tag.
+base. The branch variables hold that commit too, so a descriptor that uses a branch's name to tag an
+image or to pick another repository's revision finds no such tag or revision in the base's scan. Name
+those with a variable of your own.
+
+A variable your pipeline sets itself, such as `IMAGE_TAG`, has one value for both scans. An image or a
+repository `revision` named by it is then the same in both, and its findings read as already there. Scan
+it in a job of its own with `config.gate.failOn`, or compare two reports you made with each value.
 
 ### When the base has no descriptor
 

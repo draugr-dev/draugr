@@ -539,6 +539,28 @@ runs:
         # there read as new here, which can pass or fail the gate for the wrong change. So when the
         # checkout is that merge, its first parent is the base. A checkout of the head itself, or a
         # merge queue entry, keeps the event's base.
+        # Whether git, asked from a folder, answers from the checkout. Git takes any folder holding HEAD,
+        # objects and refs for a repository, and runs the hooks and commands its config names. A pull
+        # request can commit such a folder, so this looks for one before git is run, in each folder up to
+        # the checkout's own .git. commondir names another folder to read objects and refs from.
+        asks_the_checkout() {
+          local dir
+          dir=$(cd -P -- "$1" 2>/dev/null && pwd -P) || return 1
+          while [ ! -e "$dir/.git" ]; do
+            if [ -e "$dir/HEAD" ] || [ -L "$dir/HEAD" ]; then
+              if [ -e "$dir/commondir" ] || { [ -e "$dir/objects" ] && [ -e "$dir/refs" ]; }; then
+                return 1
+              fi
+            fi
+            [ "$dir" != / ] || return 0
+            dir=$(dirname -- "$dir")
+          done
+        }
+        if ! asks_the_checkout .; then
+          echo "::error::$PWD, or a folder above it, holds files that make git read it as a repository of its own, so the checkout cannot be read from here. Rename its HEAD file."
+          exit 1
+        fi
+
         base_sha="$BASE_SHA"
         if [ -n "${PR_HEAD_SHA:-}" ] && parents=$(git rev-list --parents -n 1 HEAD 2>/dev/null); then
           read -r _ first_parent second_parent more_parents <<<"$parents"
@@ -577,7 +599,9 @@ runs:
           parent="${at:-/}"
           at="${at}/${part}"
           [ -L "$at" ] || continue
-          if untracked=$(git -C "$parent" ls-files --others -- ":(literal)${part}" 2>/dev/null); then
+          if ! asks_the_checkout "$parent"; then
+            refuse=1
+          elif untracked=$(git -C "$parent" ls-files --others -- ":(literal)${part}" 2>/dev/null); then
             [ -n "$untracked" ] && continue
             refuse=1
           else

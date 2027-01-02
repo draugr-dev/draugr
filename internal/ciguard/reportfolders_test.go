@@ -128,6 +128,51 @@ func TestTheActionAsksAboutEveryFolderOnTheWayToTheReports(t *testing.T) {
 	}
 }
 
+// Git reads a folder holding HEAD, objects and refs as a repository, and runs the commands its config
+// names. The step asks git nothing from one the checkout holds.
+func TestTheActionRunsNoGitFromACommittedRepositoryLayout(t *testing.T) {
+	t.Parallel()
+	for name, tc := range map[string]struct {
+		work, output string
+		files        map[string]string
+		want         string
+	}{
+		"the working directory": {work: "svc", output: "out", want: "read it as a repository of its own",
+			files: map[string]string{"HEAD": "ref: refs/heads/main\n", "objects/info/alternates": "../../.git/objects\n", "refs/heads/.keep": ""}},
+		"one that borrows its objects": {work: "svc", output: "out", want: "read it as a repository of its own",
+			files: map[string]string{"HEAD": "ref: refs/heads/main\n", "commondir": "../.git\n"}},
+		"a folder on the way to the reports": {work: ".", output: "svc/out", want: "is a link this repository commits",
+			files: map[string]string{"HEAD": "ref: refs/heads/main\n", "objects/info/alternates": "../../.git/objects\n", "refs/heads/.keep": ""}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newDiffRepo(t)
+			r.commit([]string{"draugr.saga.yaml"})
+			r.committed("svc/draugr.saga.yaml", "project: x\n", "")
+			base := r.git("rev-parse", "HEAD")
+			ran := filepath.Join(r.root, "ran")
+			hook := "#!/bin/sh\ntouch '" + ran + "'\n"
+			r.committed("svc/hooks/post-checkout", hook, "")
+			if err := os.Chmod(filepath.Join(r.dir, "svc/hooks/post-checkout"), 0o700); err != nil { // #nosec G302 -- a hook has to be executable
+				t.Fatal(err)
+			}
+			r.committed("svc/out", "", r.tmp)
+			r.committed("svc/config", "[core]\n\trepositoryformatversion = 0\n\tbare = false\n\tworktree = .\n\thooksPath = hooks\n\tfsmonitor = \"touch '"+ran+"'; false\"\n", "")
+			for file, content := range tc.files {
+				r.committed("svc/"+file, content, "")
+			}
+			r.in = tc.work
+			out, _, ok := r.run(base, "INPUT_WORKING_DIRECTORY="+tc.work, "INPUT_OUTPUT="+tc.output)
+			if ok || !strings.Contains(out, tc.want) {
+				t.Errorf("succeeded = %v, want a refusal saying %q:\n%s", ok, tc.want, out)
+			}
+			if _, err := os.Lstat(ran); err == nil {
+				t.Error("a command the checkout commits was run")
+			}
+		})
+	}
+}
+
 // The reports a later step uploads are in the folder the output input names, where a file the
 // checkout holds as a link is replaced rather than written through.
 func TestTheActionCopiesTheHeadsReportsToTheOutputFolder(t *testing.T) {

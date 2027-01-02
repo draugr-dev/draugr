@@ -33,6 +33,9 @@ func MakeOutputDir(ctx context.Context, dir string) error {
 		if info, err := os.Lstat(at); err != nil || info.Mode()&os.ModeSymlink == 0 {
 			continue
 		}
+		if err := RefuseCommittedRepository(ctx, parent); err != nil {
+			return fmt.Errorf("%s is a link, so reports are not written through it: %w", at, err)
+		}
 		out, err := exec.CommandContext(ctx, "git", "-C", parent, "ls-files", "--others", "--", ":(literal)"+part).Output() // #nosec G204 -- a path the operator named
 		if (err == nil && len(out) == 0) || (err != nil && insideRepository(ctx, parent)) {
 			return fmt.Errorf("%s is a link this repository commits, or git could not say that it does not, so reports are not written through it: name another folder", at)
@@ -47,14 +50,17 @@ func MakeOutputDir(ctx context.Context, dir string) error {
 // files, and one that does not exist yet holds none.
 //
 // The folder is judged where its links lead, so a link to a committed folder is that folder, and
-// without regard to case, since a disk may open it under another spelling. The files that only keep an empty folder in a
-// repository are no result, and are let through.
+// without regard to case, since a disk may open it under another spelling. The files that only keep an
+// empty folder in a repository are no result, and are let through.
 func RefuseCommitted(ctx context.Context, dir string) error {
 	at, err := filepath.EvalSymlinks(dir)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil
 	}
 	if err != nil {
+		return err
+	}
+	if err := RefuseCommittedRepository(ctx, at); err != nil {
 		return err
 	}
 	prefix, err := exec.CommandContext(ctx, "git", "-C", at, "rev-parse", "--show-prefix").Output() // #nosec G204 -- a path the operator named

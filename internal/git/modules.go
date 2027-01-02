@@ -32,6 +32,9 @@ func ModuleRoots(ctx context.Context, url, revision string, workingTree bool, ma
 	if len(keep) == 0 || manifest == "" || !IsLocalPath(url) {
 		return nil, nil
 	}
+	if err := RefuseCommittedRepository(ctx, url); err != nil {
+		return nil, err
+	}
 	var cmd *exec.Cmd
 	if workingTree {
 		// #nosec G204 -- the descriptor's own repository path
