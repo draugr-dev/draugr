@@ -331,7 +331,7 @@ func TestABrokenPublisherTemplateIsFoundBeforeTheScan(t *testing.T) {
 		"    - {kind: file, dir: "+out+"-2, reports: [{format: json}, {format: template, template: '{{.Open'}]}\n", 1))
 
 	err := runScan(context.Background(), path, scanOptions{failOn: "error"}, fakeRegistry(sarif.LevelNote), io.Discard)
-	for _, want := range []string{"no scanner ran", "missing.tmpl", "config.publishers[1].reports[1]"} {
+	for _, want := range []string{"no scanner ran", "config.publishers[0].reports[0] (missing.tmpl)", "config.publishers[1].reports[1]"} {
 		if err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("err = %v, want it to name %q", err, want)
 		}

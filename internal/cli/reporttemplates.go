@@ -10,7 +10,7 @@ import (
 )
 
 // checkReportTemplates reads and parses each template the publishers render, and returns a check for
-// each. The target is the template's file, or its place in the descriptor where it is written there.
+// each. The target is the report's place in the descriptor, with the template's file where it has one.
 //
 // `validate` does not ask, because it checks the descriptor and opens no file the descriptor names.
 func checkReportTemplates(publishers []saga.PublisherConfig) []preflight.Check {
@@ -20,9 +20,10 @@ func checkReportTemplates(publishers []saga.PublisherConfig) []preflight.Check {
 			if r.Format != "template" {
 				continue
 			}
-			c := preflight.Check{Kind: "template", Target: r.TemplateFile, Status: preflight.Passed, Detail: "parses"}
-			if c.Target == "" {
-				c.Target = fmt.Sprintf("config.publishers[%d].reports[%d]", i, j)
+			c := preflight.Check{Kind: "template", Status: preflight.Passed, Detail: "parses"}
+			c.Target = fmt.Sprintf("config.publishers[%d].reports[%d]", i, j)
+			if r.TemplateFile != "" {
+				c.Target += " (" + r.TemplateFile + ")"
 			}
 			if err := report.CheckTemplate(r); err != nil {
 				c.Status, c.Detail = preflight.Failed, err.Error()
