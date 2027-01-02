@@ -70,12 +70,16 @@ RUN draugr tools install -y syft
 RUN draugr tools install -y trivy
 RUN draugr tools install -y semgrep && rm -rf /home/draugr/.cache/pip
 
-# retire.js needs Node.
+# retire.js runs on Node, and needs npm only to be installed. Debian's npm brings in hundreds of
+# packages, so it is added and removed in one step, which leaves them out of the image.
 USER 0
 RUN apt-get update && apt-get install -y --no-install-recommends nodejs npm \
- && rm -rf /var/lib/apt/lists/*
+ && setpriv --reuid=1000 --regid=1000 --init-groups \
+      env HOME=/home/draugr draugr tools install -y retire \
+ && apt-get purge -y --auto-remove npm \
+ && rm -rf /var/lib/apt/lists/* /home/draugr/.npm \
+ && retire --version
 USER 1000
-RUN draugr tools install -y retire && rm -rf /home/draugr/.npm
 
 # govulncheck needs the Go toolchain.
 COPY --from=go /usr/local/go /usr/local/go
