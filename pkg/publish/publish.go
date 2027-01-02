@@ -218,6 +218,35 @@ func Run(ctx context.Context, publishers []saga.PublisherConfig, data report.Dat
 	return deliverAll(ctx, publishers, data, deliverTo)
 }
 
+// logHeld says that offline kept a delivery on this machine.
+func logHeld(where, hint string) {
+	slog.Warn("not delivered: offline", "to", where, "because", netpolicy.Because(), "hint", hint)
+}
+
+// Deliver sends artifacts a command rendered itself to one publisher, as `draugr diff --publish` does.
+//
+// Offline holds it, as it holds a descriptor's. A publisher with nothing to do here says so whether or
+// not this is CI, because somebody asked for this delivery by name, and a job whose variables are
+// missing would otherwise read as one that posted.
+func Deliver(ctx context.Context, cfg saga.PublisherConfig, artifacts []report.Artifact) error {
+	deliver, held := HeldOffline([]saga.PublisherConfig{cfg})
+	for _, where := range held {
+		logHeld(where, "run online to deliver it")
+	}
+	if len(deliver) == 0 {
+		return nil
+	}
+	p, err := For(cfg)
+	if err != nil {
+		return err
+	}
+	if skip, ok := p.(skipPublisher); ok {
+		slog.InfoContext(ctx, "not delivered", "to", skip.kind, "because", skip.reason)
+		return nil
+	}
+	return p.Publish(ctx, artifacts)
+}
+
 // sender hands one built publisher what was rendered for it.
 type sender func(ctx context.Context, p Publisher, data report.Data, artifacts []report.Artifact) error
 
@@ -226,8 +255,7 @@ type sender func(ctx context.Context, p Publisher, data report.Data, artifacts [
 func deliverAll(ctx context.Context, publishers []saga.PublisherConfig, data report.Data, send sender) error {
 	publishers, held := HeldOffline(publishers)
 	for _, where := range held {
-		slog.Warn("not delivered: offline", "to", where, "because", netpolicy.Because(),
-			"hint", "scan online to deliver it, or add a file publisher to keep the reports for later")
+		logHeld(where, "scan online to deliver it, or add a file publisher to keep the reports for later")
 	}
 	if len(publishers) == 0 {
 		return nil

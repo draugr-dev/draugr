@@ -138,7 +138,38 @@ func newRootCommand() *cobra.Command {
 	// Cobra's default template prints "draugr version X". Overriding it means the flag and the
 	// subcommand produce the same bytes, so a script that parses one parses the other.
 	cmd.SetVersionTemplate(version.String() + "\n")
+	// Cobra adds `completion` as it runs. Added here, it is held to the same rule as Draugr's own.
+	cmd.InitDefaultCompletionCmd()
+	refuseUnknownSubcommands(cmd)
 	return cmd
+}
+
+// refuseUnknownSubcommands makes every command that only groups others fail on a name it does not have,
+// listing the ones it does. Given no name it still prints its help.
+//
+// Cobra answers an unknown name under such a command with the help text and exit code 0, so
+// `draugr completion "$shell" > file` in an install script leaves help where the script should be and
+// reports success.
+func refuseUnknownSubcommands(cmd *cobra.Command) {
+	for _, c := range cmd.Commands() {
+		refuseUnknownSubcommands(c)
+	}
+	if cmd.Runnable() || !cmd.HasParent() {
+		return
+	}
+	cmd.Args = func(cmd *cobra.Command, args []string) error {
+		if len(args) == 0 {
+			return nil
+		}
+		var names []string
+		for _, c := range cmd.Commands() {
+			if c.IsAvailableCommand() {
+				names = append(names, c.Name())
+			}
+		}
+		return fmt.Errorf("unknown command %q for %q; use one of: %s", args[0], cmd.CommandPath(), strings.Join(names, ", "))
+	}
+	cmd.RunE = func(cmd *cobra.Command, _ []string) error { return cmd.Help() }
 }
 
 // Execute builds and runs the root command using the process arguments, wiring telemetry and

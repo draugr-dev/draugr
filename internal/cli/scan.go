@@ -207,7 +207,7 @@ func newScanCommand() *cobra.Command {
 		"accept scanner effects for this run ("+saga.EffectKindList()+"); config.allowEffects is the reviewed equivalent")
 	cmd.Flags().StringVar(&opts.kevFile, "kev", "", "CISA KEV catalog: a file path, or `auto`/`cache` to read ~/.draugr/feeds. A CVE on it is escalated to critical")
 	cmd.Flags().StringVar(&opts.epssFile, "epss", "", "FIRST EPSS scores: a file path, or `auto`/`cache` to read ~/.draugr/feeds. A CVE at/above --epss-threshold is bumped one level")
-	cmd.Flags().Float64Var(&opts.epssThreshold, "epss-threshold", exploitdata.DefaultThreshold, "EPSS probability (0-1) that triggers a severity bump")
+	cmd.Flags().Float64Var(&opts.epssThreshold, "epss-threshold", exploitdata.DefaultThreshold, "EPSS probability (0-1) that triggers a severity bump; 0 turns EPSS off")
 	cmd.Flags().IntVarP(&opts.limits.Jobs, scanpolicy.JobsFlag, "j", 0,
 		"max scan jobs to run in parallel (0 = auto, one per CPU or per 2 GiB of memory, whichever is fewer); reported as stats.concurrency (also scan.jobs in draugr.config.yaml)")
 	cmd.Flags().BoolVar(&opts.limits.LimitToolThreads, scanpolicy.LimitToolThreadsFlag, false,
@@ -354,6 +354,12 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	minPriority, err := validatePriority("--min-priority", opts.minPriority)
 	if err != nil {
 		return err
+	}
+	if err := checkTemplateFlags(opts); err != nil {
+		return err
+	}
+	if t := opts.epssThreshold; opts.setFlags["epss-threshold"] && !(t >= 0 && t <= 1) { // false for NaN too
+		return fmt.Errorf("--epss-threshold is %v, but EPSS is a probability (0–1)", t)
 	}
 	if opts.artifactMinPriority, err = validatePriority("--artifact-min-priority", opts.artifactMinPriority); err != nil {
 		return err
@@ -732,13 +738,14 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 			data.Publishing = append(data.Publishing, publish.Destination(cfg))
 		}
 	}
+	// A template can parse and still fail on what it names. Held until the reports are written and
+	// delivered, which do not depend on it, so the scan need not run again for them.
+	var renderErr error
 	if format == "template" {
 		art, err := report.Build(saga.ReportConfig{
 			Format: "template", Template: opts.template, TemplateFile: opts.templateFile,
 		}, data)
-		if err != nil {
-			return err
-		}
+		renderErr = err
 		if _, err := w.Write(art.Bytes); err != nil {
 			return err
 		}
@@ -767,6 +774,9 @@ func runScan(ctx context.Context, target string, opts scanOptions, reg *engine.R
 	// upload.
 	if !opts.noPublish {
 		publishErr = errors.Join(publishErr, publish.Run(ctx, publish.ExceptAPI(model.Config.Publishers), data))
+	}
+	if renderErr != nil {
+		return alsoPublish(renderErr, publishErr)
 	}
 
 	if incomplete {
@@ -815,6 +825,34 @@ func alsoPublish(outcome, publishErr error) error {
 		return outcome
 	}
 	return fmt.Errorf("%w (publishing also failed: %w)", outcome, publishErr)
+}
+
+// checkTemplateFlags refuses a template that cannot be rendered, and one nothing would read, before any
+// scanner runs.
+func checkTemplateFlags(opts scanOptions) error {
+	const inline, file = "--template", "--template-file"
+	if opts.format != "template" {
+		for _, f := range []struct{ flag, value string }{{inline, opts.template}, {file, opts.templateFile}} {
+			if f.value != "" {
+				return fmt.Errorf("%s does nothing without --format template; add that, or remove %s", f.flag, f.flag)
+			}
+		}
+		return nil
+	}
+	switch {
+	case opts.template == "" && opts.templateFile == "":
+		return fmt.Errorf("--format template needs %s or %s", inline, file)
+	case opts.template != "" && opts.templateFile != "":
+		return fmt.Errorf("give %s or %s, not both", inline, file)
+	}
+	flag := inline
+	if opts.templateFile != "" {
+		flag = file
+	}
+	if err := report.CheckTemplate(saga.ReportConfig{Template: opts.template, TemplateFile: opts.templateFile}); err != nil {
+		return fmt.Errorf("%s: %w", flag, err)
+	}
+	return nil
 }
 
 // resolveView settles what the report shows, folding in the two flags --view replaces.

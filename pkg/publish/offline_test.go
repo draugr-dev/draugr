@@ -13,6 +13,7 @@ import (
 	"testing"
 
 	"github.com/draugr-dev/draugr/internal/netpolicy"
+	"github.com/draugr-dev/draugr/pkg/report"
 	"github.com/draugr-dev/draugr/pkg/saga"
 )
 
@@ -69,5 +70,51 @@ func TestHeldOffline(t *testing.T) {
 	kept, held := HeldOffline(publishers)
 	if len(kept) != 1 || kept[0].Kind != "file" || !slices.Equal(held, []string{"azure-work-item: acme/api"}) {
 		t.Errorf("offline: kept %v, held %v", kept, held)
+	}
+}
+
+// What a command delivers by itself is held offline as a descriptor's publisher is, and where there is
+// nothing to deliver to, that is said on a laptop as well as in CI.
+func TestDeliverHoldsOfflineAndSaysWhatItSkipped(t *testing.T) {
+	asked := 0
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		asked++
+		_, _ = w.Write([]byte("[]"))
+	}))
+	defer srv.Close()
+	t.Setenv("CI", "")
+	t.Setenv("GITHUB_TOKEN", "x")
+	t.Setenv("GITHUB_API_URL", srv.URL)
+	t.Setenv("GITHUB_REPOSITORY", "acme/api")
+	t.Setenv("GITHUB_REF", "refs/pull/4/merge")
+	deliver := func() string {
+		var logs bytes.Buffer
+		prev := slog.Default()
+		slog.SetDefault(slog.New(slog.NewTextHandler(&logs, nil)))
+		defer slog.SetDefault(prev)
+		if err := Deliver(context.Background(), saga.PublisherConfig{Kind: "github-pr-comment"},
+			[]report.Artifact{{Format: "markdown", Bytes: []byte("x")}}); err != nil {
+			t.Fatal(err)
+		}
+		return logs.String()
+	}
+
+	t.Setenv("GITHUB_ACTIONS", "true")
+	netpolicy.SetOffline(true)
+	t.Cleanup(func() { netpolicy.SetOffline(false) })
+	if got := deliver(); asked != 0 || !strings.Contains(got, "not delivered: offline") || !strings.Contains(got, "to=github-pr-comment") {
+		t.Errorf("offline: asked %d times, logged:\n%s", asked, got)
+	}
+	netpolicy.SetOffline(false)
+	if got := deliver(); asked == 0 || strings.Contains(got, "not delivered") {
+		t.Errorf("online: asked %d times, logged:\n%s", asked, got)
+	}
+	t.Setenv("GITHUB_ACTIONS", "")
+	t.Setenv("GITHUB_REF", "")
+	if got := deliver(); !strings.Contains(got, "not delivered") || !strings.Contains(got, reasonNotGitHubActions) {
+		t.Errorf("outside CI, logged:\n%s", got)
+	}
+	if err := Deliver(context.Background(), saga.PublisherConfig{Kind: "pigeon"}, nil); err == nil {
+		t.Error("an unknown kind was delivered")
 	}
 }

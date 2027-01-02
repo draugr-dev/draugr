@@ -269,7 +269,7 @@ func diffPublisherKind() string {
 }
 
 // publishDiff renders the diff as markdown and delivers it as a sticky pull-request comment on
-// whichever CI system is running it. Outside a pull request the publisher no-ops.
+// whichever CI system is running it. Outside a pull request, and offline, it posts nothing and says so.
 func publishDiff(ctx context.Context, result diff.Result, opts diff.Options) error {
 	var md bytes.Buffer
 	if err := diff.Render(&md, "markdown", result, opts); err != nil {
@@ -278,13 +278,9 @@ func publishDiff(ctx context.Context, result diff.Result, opts diff.Options) err
 	// A distinct marker from the Saga's own PR-comment publisher. A pipeline running both, a full
 	// report and the delta this pull request introduced. Wants two comments, and sharing the
 	// default meant the second silently replaced the first.
-	pub, err := publish.For(saga.PublisherConfig{
+	return publish.Deliver(ctx, saga.PublisherConfig{
 		Kind: diffPublisherKind(), Marker: publish.DiffMarker,
-	})
-	if err != nil {
-		return err
-	}
-	return pub.Publish(ctx, []report.Artifact{{
+	}, []report.Artifact{{
 		Format:      "markdown",
 		Filename:    "draugr-diff.md",
 		ContentType: "text/markdown",

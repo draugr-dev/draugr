@@ -1,0 +1,1 @@
+- **Two scans of one commit list findings in the same order.** `results.sarif` followed the order a scanner finished its files in, so two reports of an unchanged commit differed.
