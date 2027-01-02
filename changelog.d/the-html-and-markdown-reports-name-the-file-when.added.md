@@ -1,1 +1,0 @@
-- **The HTML and markdown reports name the file when a change adds a known flaw to one more file.** A scan judged on its change lists each such package with the files it was added in and the files that already had it. `diff_reports` gives your assistant the same in `inMoreFiles`. A gate on new findings still passes them.

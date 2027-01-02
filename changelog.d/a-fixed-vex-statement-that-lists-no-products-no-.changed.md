@@ -1,1 +1,0 @@
-- **A `fixed` VEX statement that lists no products no longer excuses anything.** It excused that vulnerability in every package, without saying which versions hold the fix, so those findings reopen. It is listed under **Unmatched** as `a fixed statement needs a version`. Ask the supplier to add the package URL with its version.

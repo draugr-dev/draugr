@@ -1,1 +1,0 @@
-- **More of a supplier's VEX statements apply.** One whose package URL has no version covers every version, and aliases and `identifiers.purl` are read too. After upgrading, open findings can become excused, and excused ones can reopen where a newly matched `affected` or `under_investigation` statement covers them.

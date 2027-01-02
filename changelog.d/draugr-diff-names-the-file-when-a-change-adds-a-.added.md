@@ -1,1 +1,0 @@
-- **`draugr diff` names the file when a change adds a package with a known flaw to one more file.** The flaw still counts as unchanged and still passes a gate on new findings. An `IN MORE FILES` table now lists it, in the terminal, the pull request comment and the JSON, with the files that already had it.
