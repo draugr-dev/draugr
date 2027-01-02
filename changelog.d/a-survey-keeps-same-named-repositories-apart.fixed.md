@@ -1,0 +1,1 @@
+- **A survey keeps same-named repositories apart.** `draugr survey gitlab projects` and `draugr survey azure repos` no longer put two repositories named `api` in one component, with one exposure for both. Each is its own component, named with its subgroup or project, such as `one/api` and `two/api`.

@@ -1907,7 +1907,7 @@ project's repositories; without it, the whole organization's.
 draugr survey azure repos --org my-org --project Platform -o draugr.saga.yaml
 ```
 
-**`--namespace` may be repeated, and each one becomes its own component** with its own proposed
+**With `k8s images`, each `--namespace` becomes its own component** with its own proposed
 exposure:
 
 ```bash
@@ -1917,6 +1917,8 @@ draugr survey k8s images --namespace payments,checkout -o draugr.saga.yaml   # e
 
 With no `--namespace`, every namespace is described, each as its own component with its own
 images and proposed exposure. `--namespace` limits which namespaces are described.
+
+`k8s cluster` puts every named namespace on one component.
 
 **It says what it wrote.** A survey that writes a file reports the path and what is now in it, on
 stderr so a descriptor sent to stdout stays a descriptor:

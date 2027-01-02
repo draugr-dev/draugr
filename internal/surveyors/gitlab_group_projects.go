@@ -98,7 +98,8 @@ func (g GitLabGroupProjects) Survey(ctx context.Context, scope plugin.SurveyScop
 			"group", group, "projects", len(projects))
 	}
 
-	frag := saga.Fragment{}
+	var kept []glProject
+	var paths []string
 	for _, p := range projects {
 		// An archived project is read-only and usually nobody's to fix; an empty one has nothing to
 		// scan and would fail the clone. Both are skipped and counted rather than dropped in
@@ -109,8 +110,15 @@ func (g GitLabGroupProjects) Survey(ctx context.Context, scope plugin.SurveyScop
 				"reason", skipReason(p))
 			continue
 		}
+		kept = append(kept, p)
+		paths = append(paths, p.PathNamespace)
+	}
+
+	frag := saga.Fragment{}
+	names := ComponentNames(paths)
+	for i, p := range kept {
 		frag.Components = append(frag.Components, saga.Component{
-			Name: p.Path,
+			Name: names[i],
 			Repositories: []saga.Repository{
 				{URL: p.HTTPURL, Revision: p.DefaultBranch},
 			},
