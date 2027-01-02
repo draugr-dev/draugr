@@ -1,1 +1,0 @@
-- **`draugr diff --publish` posts nothing under `--offline`.** It sent the pull-request comment anyway, where `draugr scan` holds it back. It now logs `not delivered: offline`, and says so as well where it finds no pull request to post to.

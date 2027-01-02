@@ -1,1 +1,0 @@
-- **A survey keeps your comments.** `draugr survey … -o <file>` into a file that exists adds what it found and keeps your comments, including the reasons beside proposed exposures.

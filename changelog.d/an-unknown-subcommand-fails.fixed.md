@@ -1,1 +1,0 @@
-- **An unknown subcommand fails.** `draugr completion tcsh` printed help and exited 0, so an install script saved help text as its completion script. It now exits 1 and lists the shells. `draugr tools`, `feeds` and `config` do the same.
