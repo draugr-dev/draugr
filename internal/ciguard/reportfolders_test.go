@@ -4,6 +4,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 
@@ -116,6 +117,85 @@ func TestTheGitLabJobComparesOnlyTheReportsItsScansWrote(t *testing.T) {
 	r.commit([]string{"draugr.saga.yaml"})
 	r.committed("draugr-base-out", "", "draugr-out")
 	r.committed("draugr-out", "", "elsewhere")
+	if out, ok := r.runGitLab(base); !ok {
+		t.Fatalf("the script failed:\n%s", out)
+	}
+	diffs, _ := os.ReadFile(r.log) // #nosec G304 -- written by the stub under t.TempDir()
+	fields := strings.Fields(string(diffs))
+	if len(fields) < 3 || !strings.HasPrefix(fields[1], r.tmp) || !strings.HasPrefix(fields[2], r.tmp) || fields[1] == fields[2] {
+		t.Errorf("the diff does not read two reports outside the checkout: %s", diffs)
+	}
+	if info, err := os.Lstat(filepath.Join(r.dir, "draugr-out")); err != nil || !info.IsDir() {
+		t.Errorf("draugr-out is not a folder of this run's reports: %v", err)
+	}
+}
+
+// A head scan that could not run a control stops the job, and what it did write is still there for the
+// job's artifacts.
+func TestTheGitLabJobKeepsTheReportsOfAScanThatStopsIt(t *testing.T) {
+	t.Parallel()
+	r := newDiffRepo(t)
+	base := r.commit([]string{"draugr.saga.yaml"})
+	r.commit([]string{"draugr.saga.yaml"})
+	out, ok := r.runGitLab(base, "STUB_SCAN_EXIT=3")
+	if ok {
+		t.Errorf("the job passed a scan that failed:\n%s", out)
+	}
+	if _, err := os.Stat(filepath.Join(r.dir, "draugr-out", "results.sarif")); err != nil {
+		t.Errorf("the head's report is not among the artifacts: %v", err)
+	}
+}
+
+// Each scan is told the commit and the branch it reads, which a descriptor may refer to.
+func TestEachScanIsGivenItsOwnCommit(t *testing.T) {
+	t.Parallel()
+	for name, run := range map[string]func(r *diffRepo, base string, env ...string) bool{
+		"the action": func(r *diffRepo, base string, env ...string) bool {
+			_, _, ok := r.run(base, env...)
+			return ok
+		},
+		"GitLab": func(r *diffRepo, base string, env ...string) bool {
+			_, ok := r.runGitLab(base, env...)
+			return ok
+		},
+	} {
+		t.Run(name, func(t *testing.T) {
+			t.Parallel()
+			r := newDiffRepo(t)
+			base := r.commit([]string{"draugr.saga.yaml"})
+			head := r.commit([]string{"draugr.saga.yaml", "added"})
+			log := filepath.Join(r.root, "env.log")
+			if !run(r, base, "STUB_SCAN_ENV="+log, "GITHUB_SHA="+head, "GITHUB_REF_NAME=1/merge", "GITHUB_BASE_REF=main",
+				"CI_COMMIT_SHA="+head, "CI_COMMIT_REF_NAME=topic", "CI_MERGE_REQUEST_TARGET_BRANCH_NAME=main") {
+				t.Fatal("the step failed")
+			}
+			b, _ := os.ReadFile(log) // #nosec G304 -- written by the stub under t.TempDir()
+			want := head + " " + head + " 1/merge " + head + " topic\n" + base + " " + base + " main " + head + " topic\n"
+			if name == "GitLab" {
+				want = head + " " + head + " 1/merge " + head + " topic\n" + base + " " + head + " 1/merge " + base + " main\n"
+			}
+			if string(b) != want {
+				t.Errorf("the scans were given\n%swant\n%s", b, want)
+			}
+		})
+	}
+}
+
+// Azure's base scan is told the commit checked out for it, before the head is checked out again.
+func TestTheAzureTemplateGivesTheBaseScanItsOwnCommit(t *testing.T) {
+	t.Parallel()
+	script := azureScript(t, "Gate on new findings", map[string]string{"Pipeline.Workspace": "ws"})
+	base := regexp.MustCompile(`base_commit=\$\(git rev-parse HEAD\)\s+BUILD_SOURCEVERSION="\$base_commit" ` +
+		`BUILD_SOURCEBRANCHNAME="\$\{SYSTEM_PULLREQUEST_TARGETBRANCH##\*/\}"[\s\\]+draugr scan [^\n]*draugr-base"`)
+	if !base.MatchString(script) {
+		t.Error("the base scan is not given the base's own commit and branch")
+	}
+}
+
+// runGitLab runs the GitLab template's job at the repository's HEAD, for a merge request onto base.
+func (r *diffRepo) runGitLab(base string, env ...string) (out string, ok bool) {
+	t := r.t
+	t.Helper()
 	r.git("remote", "add", "origin", r.dir)
 	// The script puts $HOME's own folders first on PATH.
 	home := filepath.Join(r.root, "home")
@@ -130,15 +210,7 @@ func TestTheGitLabJobComparesOnlyTheReportsItsScansWrote(t *testing.T) {
 	cmd.Env = append(os.Environ(), "HOME="+home, "STUB_LOG="+r.log, "STUB_SCANS="+r.scans, "TMPDIR="+r.tmp,
 		"CI_PROJECT_DIR="+r.dir, "CI_MERGE_REQUEST_IID=1", "CI_MERGE_REQUEST_DIFF_BASE_SHA="+base,
 		"DRAUGR_BASE_WORKTREE="+filepath.Join(r.root, "base"), "DRAUGR_SAGA=draugr.saga.yaml")
-	if b, err := cmd.CombinedOutput(); err != nil {
-		t.Fatalf("the script failed: %v\n%s", err, b)
-	}
-	diffs, _ := os.ReadFile(r.log) // #nosec G304 -- written by the stub under t.TempDir()
-	fields := strings.Fields(string(diffs))
-	if len(fields) < 3 || !strings.HasPrefix(fields[1], r.tmp) || !strings.HasPrefix(fields[2], r.tmp) || fields[1] == fields[2] {
-		t.Errorf("the diff does not read two reports outside the checkout: %s", diffs)
-	}
-	if info, err := os.Lstat(filepath.Join(r.dir, "draugr-out")); err != nil || !info.IsDir() {
-		t.Errorf("draugr-out is not a folder of this run's reports: %v", err)
-	}
+	cmd.Env = append(cmd.Env, env...)
+	b, err := cmd.CombinedOutput()
+	return string(b), err == nil
 }

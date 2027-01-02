@@ -47,13 +47,15 @@ case "$1" in
     fi
     [ -z "$STUB_SCAN_ARGS" ] || echo "${*:2}" >> "$STUB_SCAN_ARGS"
     case " ${*:2} " in *" --view verdict "*) ;; *) echo "  P1  high  draugr-fixture-eval  app/server.js:3" ;; esac
+    [ -z "$STUB_SCAN_ENV" ] || echo "$(git rev-parse HEAD) $GITHUB_SHA $GITHUB_REF_NAME $CI_COMMIT_SHA $CI_COMMIT_REF_NAME" >> "$STUB_SCAN_ENV"
     saga="$2"; shift 2; out=""
     while [ $# -gt 0 ]; do [ "$1" = "-o" ] && out="$2"; shift; done
     [ -e "$saga" ] || { echo "no descriptor at $saga" >&2; exit 1; }
     [ -z "$STUB_SCANS" ] || git rev-parse HEAD >> "$STUB_SCANS"
     if grep acceptedBy "$saga" >/dev/null; then echo "acceptedBy was removed" >&2; exit 1; fi
     mkdir -p "$out"; echo '{"version":"2.1.0","runs":[]}' > "$out/results.sarif"
-    [ -z "$STUB_SCAN_ERRORS" ] || echo '{"controls":[{"control":"sast","scanErrors":["segfault"]}]}' > "$out/report.json" ;;
+    [ -z "$STUB_SCAN_ERRORS" ] || echo '{"controls":[{"control":"sast","scanErrors":["segfault"]}]}' > "$out/report.json"
+    exit "${STUB_SCAN_EXIT:-0}" ;;
   diff)
     if [ "$2" = "--help" ]; then exec "$0" help; fi
     echo "diff ${*:2}" >> "$STUB_LOG"
@@ -173,7 +175,8 @@ func (r *diffRepo) run(base string, env ...string) (out, diffs string, ok bool) 
 		"INPUT_CACHE_DIR=", "CACHE_READ_ONLY=", "INPUT_ARGS=", "INPUT_FAIL_ON_NEW=P1",
 		"INPUT_FAIL_ON_NEW_PRIORITY=", "INPUT_DIFF_VIEW=", "INPUT_CODE_SCANNING=new",
 		"INPUT_CODE_SCANNING_MIN_PRIORITY=", "GITHUB_OUTPUT="+filepath.Join(r.root, "github-output"),
-		"GITHUB_SERVER_URL=https://github.com", "GITHUB_REPOSITORY=acme/shop")
+		"GITHUB_SERVER_URL=https://github.com", "GITHUB_REPOSITORY=acme/shop",
+		"GITHUB_WORKSPACE="+r.dir)
 	cmd.Env = append(cmd.Env, env...)
 	b, err := cmd.CombinedOutput()
 	d, _ := os.ReadFile(r.log) // #nosec G304 -- written by the stub under t.TempDir()

@@ -140,12 +140,19 @@ draugr:
       # checkout holds whatever the merge request commits, folders with these names included. The
       # head's reports are then copied to draugr-out, which the job's artifacts are taken from.
       reports_dir=$(mktemp -d)
+      head_status=0
       rm -rf draugr-out
 
       # --no-gate on both scans: the descriptor's own verdict is about the branch as a whole, and
       # the question a merge request asks is what *this change* added. `draugr diff` is the gate.
-      draugr scan "${DRAUGR_SAGA}" -o "${reports_dir}/head" --report "${reports}" --no-publish --no-gate "${cache[@]}"
-      cp -R "${reports_dir}/head" draugr-out
+      draugr scan "${DRAUGR_SAGA}" -o "${reports_dir}/head" --report "${reports}" --no-publish --no-gate "${cache[@]}" || head_status=$?
+      # Copied before the job stops on a control that could not run, which is when a reviewer needs them.
+      if [ -d "${reports_dir}/head" ]; then
+        cp -R "${reports_dir}/head" draugr-out
+      fi
+      if [ "$head_status" -ne 0 ]; then
+        exit "$head_status"
+      fi
 
       git worktree add --detach "${DRAUGR_BASE_WORKTREE}" "${base}"
       # Scanned from inside the worktree, not by pointing at the descriptor in it. A component's
@@ -178,7 +185,9 @@ draugr:
           echo "This Draugr release refuses the merge base's ${DRAUGR_SAGA}, so the merge base is scanned with this merge request's copy, whose config.gate.failOnNew then stands for the merge base's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
           cp "${DRAUGR_SAGA}" "${DRAUGR_BASE_WORKTREE}/${DRAUGR_SAGA}"
         fi
-        ( cd "${DRAUGR_BASE_WORKTREE}" && draugr scan "${DRAUGR_SAGA}" \
+        # A descriptor may name the commit or the branch the job runs for, and each scan is given its own.
+        ( cd "${DRAUGR_BASE_WORKTREE}" && CI_COMMIT_SHA="${base}" \
+            CI_COMMIT_REF_NAME="${CI_MERGE_REQUEST_TARGET_BRANCH_NAME:-$base}" draugr scan "${DRAUGR_SAGA}" \
             -o "${reports_dir}/base" --no-publish --no-gate "${cache[@]}" )
       fi
 

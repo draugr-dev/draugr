@@ -68,7 +68,7 @@ func TestMakeOutputDirRefusesALinkTheRepositoryCommits(t *testing.T) {
 func TestRefuseCommitted(t *testing.T) {
 	dir, outside := t.TempDir(), t.TempDir()
 	t.Chdir(dir)
-	for _, f := range []string{"committed/entry", "mixed/entry", "mixed/restored", "restored/entry"} {
+	for _, f := range []string{"committed/entry", "mixed/entry", "mixed/restored", "restored/entry", "kept/.gitkeep", "kept/restored"} {
 		if err := os.MkdirAll(filepath.Dir(f), 0o750); err != nil {
 			t.Fatal(err)
 		}
@@ -79,7 +79,7 @@ func TestRefuseCommitted(t *testing.T) {
 	if err := os.Symlink("committed", "link"); err != nil {
 		t.Fatal(err)
 	}
-	for _, args := range [][]string{{"init", "-q"}, {"add", "committed", "mixed/entry", "link"}} {
+	for _, args := range [][]string{{"init", "-q"}, {"add", "committed", "mixed/entry", "link", "kept/.gitkeep"}} {
 		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil { // #nosec G204 -- the test's own arguments
 			t.Fatalf("%v: %s", err, out)
 		}
@@ -89,7 +89,7 @@ func TestRefuseCommitted(t *testing.T) {
 			t.Errorf("%s: %v, want a refusal naming a committed file", refused, err)
 		}
 	}
-	for _, trusted := range []string{"restored", "not-made-yet", outside} {
+	for _, trusted := range []string{"restored", "kept", "not-made-yet", outside} {
 		if err := RefuseCommitted(t.Context(), trusted); err != nil {
 			t.Errorf("%s: %v", trusted, err)
 		}
@@ -106,5 +106,45 @@ func TestRefuseCommitted(t *testing.T) {
 	}
 	if err := RefuseCommitted(t.Context(), "restored"); err == nil {
 		t.Error("a folder of a repository git does not recognize was trusted")
+	}
+}
+
+// A disk that ignores case opens one name through a link committed under another, which git's own
+// lookup does not find. Stood in for here by a link whose committed name differs in case.
+func TestACommittedLinkIsFoundWhateverItsCase(t *testing.T) {
+	dir, outside := t.TempDir(), t.TempDir()
+	t.Chdir(dir)
+	if err := os.Mkdir("svc", 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.Symlink(outside, "Reports"); err != nil {
+		t.Fatal(err)
+	}
+	for _, args := range [][]string{{"init", "-q"}, {"add", "Reports"}} {
+		if out, err := exec.Command("git", args...).CombinedOutput(); err != nil { // #nosec G204 -- the test's own arguments
+			t.Fatalf("%v: %s", err, out)
+		}
+	}
+	if _, err := os.Lstat("reports"); err != nil {
+		if err := os.Symlink(outside, "reports"); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := MakeOutputDir(t.Context(), "reports"); err == nil {
+		t.Error("reports was made through a link committed as Reports")
+	}
+	// From a folder beside it, by a whole path and by one that climbs.
+	t.Chdir("svc")
+	for _, refused := range []string{filepath.Join(dir, "Reports", "x"), filepath.Join("..", "Reports")} {
+		if err := MakeOutputDir(t.Context(), refused); err == nil {
+			t.Errorf("%s was made through a committed link", refused)
+		}
+	}
+	// A repository git cannot read does not clear the link.
+	if err := os.WriteFile(filepath.Join(dir, ".git", "index"), []byte("not an index"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if err := MakeOutputDir(t.Context(), filepath.Join(dir, "Reports")); err == nil {
+		t.Error("a link git could not answer for was followed")
 	}
 }

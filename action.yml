@@ -556,21 +556,39 @@ runs:
         head_out="${RUNNER_TEMP}/draugr-head"
         rm -rf -- "$base_out" "$head_out"
         # The head's reports are then copied to `output`, where the `sarif` and `report` step outputs
-        # point and a later step uploads from. A link the repository commits on the way there is
-        # refused, since the pull request would choose where the copies land.
+        # point and a later step uploads from. A link on the way there is refused unless git says the
+        # repository does not hold it, since the pull request would otherwise choose where the copies
+        # land. Asked without regard to case, because a macOS or Windows disk opens `reports` through a
+        # committed `Reports`, and every folder of the path is asked about, working-directory's included.
         out_dir="${INPUT_OUTPUT:-draugr-out}"
-        out_rel="${out_dir#"$PWD"/}"
-        if [ "${out_rel#/}" = "$out_rel" ]; then
-          at=""
-          IFS=/ read -ra out_parts <<<"$out_rel"
-          for part in "${out_parts[@]}"; do
-            at="${at:+$at/}${part:-.}"
-            if [ -L "$at" ] && git -C "$(dirname "$at")" ls-files --error-unmatch -- "$(basename "$at")" >/dev/null 2>&1; then
-              echo "::error::${at} is a link this repository commits, so reports are not written through it. Name another folder in the output input, or remove the link."
-              exit 1
-            fi
-          done
+        workspace="${GITHUB_WORKSPACE:-$PWD}"
+        case "$out_dir" in
+          /* | [A-Za-z]:*) out_path="$out_dir" ;;
+          *) out_path="${workspace}/${INPUT_WORKING_DIRECTORY:-.}/${out_dir}" ;;
+        esac
+        if command -v cygpath >/dev/null 2>&1; then
+          out_path=$(cygpath -u "$out_path")
+          workspace=$(cygpath -u "$workspace")
         fi
+        at=""
+        IFS=/ read -ra out_parts <<<"$out_path"
+        for part in "${out_parts[@]}"; do
+          [ -n "$part" ] || continue
+          parent="${at:-/}"
+          at="${at}/${part}"
+          [ -L "$at" ] || continue
+          held=""
+          if tracked=$(git -C "$parent" ls-files -- ":(icase,literal)${part}" 2>/dev/null); then
+            held="$tracked"
+          else
+            # Git could not say. Above the workspace a link is the runner's own.
+            case "$at" in "$workspace"/*) held="$at" ;; esac
+          fi
+          if [ -n "$held" ]; then
+            echo "::error::${at} is a link this repository commits, or git could not say that it does not, so reports are not written through it. Name another folder in the output input, or remove the link."
+            exit 1
+          fi
+        done
         rm -f -- "$out_dir"/{results,code-scanning,results-new}.sarif "$out_dir/report.json"
 
         # The descriptor, as a scan resolves it: a file as given, a directory by the one descriptor
@@ -686,9 +704,11 @@ runs:
             echo "::warning::This Draugr release refuses the base commit's ${saga}, so the base is scanned with this pull request's copy, whose config.gate.failOnNew then stands for the base's. Refusal: $(printf '%s\n' "$refusal" | sed -n 1p)"
             cp "$saga" "$worktree/$wd/$saga"
           fi
-          # GITHUB_SHA names the commit each scan reads, so a descriptor that refers to it describes
-          # the base here and the head above.
-          ( cd "$worktree/$wd" && GITHUB_SHA="$base_sha" draugr scan "$saga" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
+          # A descriptor may name the commit or the branch the job runs for, and each scan is given its
+          # own, so the base's describes the base.
+          rm -rf -- "$base_out"
+          ( cd "$worktree/$wd" && GITHUB_SHA="$base_sha" GITHUB_REF="refs/heads/${GITHUB_BASE_REF:-$base_sha}" \
+              GITHUB_REF_NAME="${GITHUB_BASE_REF:-$base_sha}" draugr scan "$saga" -o "$base_out" "${scan_common[@]}" >"$scan_console" ) || true
         fi
         git worktree remove --force "$worktree" 2>/dev/null || true
 
