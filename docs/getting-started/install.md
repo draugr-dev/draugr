@@ -54,9 +54,27 @@ curl -fsSL https://draugr.dev/install.sh \
 
 Already have a draugr binary? Update it in place with `draugr self-update`.
 
+## With Homebrew
+
+On macOS or Linux:
+
+```bash
+brew install draugr-dev/tap/draugr
+```
+
+This installs shell completions too. Installing by the full name also [trusts that formula, and nothing
+else in the tap](https://docs.brew.sh/Tap-Trust), which Homebrew 6 and later requires.
+
+Homebrew installs the same archive the release publishes and checks it against the SHA-256 in the
+formula. Draugr's release workflow takes that SHA-256 from `checksums.txt` after verifying its cosign
+signature.
+
+Update with `brew upgrade draugr`. On a Homebrew install, `draugr self-update` changes nothing and
+names that command.
+
 ## From a release, by hand
 
-The same thing without the script. Grabs the **latest** release, no version to look up:
+What the install script does, by hand. Grabs the **latest** release, no version to look up:
 
 ```bash
 tag=$(curl -fsSLI -o /dev/null -w '%{url_effective}' \
