@@ -24,6 +24,9 @@ draugr survey gitlab projects --group acme -o draugr.saga.yaml
 stopped at the top level would return a fraction of it and say nothing about the rest, so the
 descriptor would look like the whole organization while describing one floor of it.
 
+**A component is named after its project.** Where two projects share a name, the subgroups that tell
+them apart come first: `acme/one/api` and `acme/two/api` become `one/api` and `two/api`.
+
 **Archived and empty projects are skipped, and reported.** An archived project is read-only and
 usually nobody's to fix; an empty one has no commits and would fail the clone. Each is logged with
 the reason, because a component absent for a good reason still looks like one that was missed.

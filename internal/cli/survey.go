@@ -5,8 +5,10 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	neturl "net/url"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/spf13/cobra"
@@ -17,6 +19,7 @@ import (
 	"github.com/draugr-dev/draugr/internal/surveyors"
 	"github.com/draugr-dev/draugr/pkg/plugin"
 	"github.com/draugr-dev/draugr/pkg/saga"
+	"github.com/draugr-dev/draugr/pkg/sarif"
 	"github.com/draugr-dev/draugr/pkg/surveyor"
 )
 
@@ -38,6 +41,11 @@ type surveyOptions struct {
 // costs a retype rather than a survey.
 func (o surveyOptions) check(cmd *cobra.Command) error {
 	if !o.fragment {
+		if o.name != "" {
+			if err := saga.CheckProjectName(o.name); err != nil {
+				return fmt.Errorf("--name %q: %w", o.name, err)
+			}
+		}
 		return nil
 	}
 	if o.output != "" && !IsFragmentFile(filepath.Base(o.output)) {
@@ -181,8 +189,8 @@ func newSurveyK8sCommand(opts *surveyOptions) *cobra.Command {
 			"audits it. Separate from `k8s images`: those are the application, this is what it\n" +
 			"runs on, and they will differ in criticality.\n\n" +
 			"With --namespace, the component owns that namespace rather than the whole cluster.\n" +
-			"Repeat it for several, and each becomes its own component, they are audited\n" +
-			"separately because they are usually owned separately.\n\n" +
+			"Repeat it for several, and the one component owns them all. For a component each, with\n" +
+			"its own exposure and criticality, add one per namespace in the descriptor.\n\n" +
 			"exposure and criticality are left unset, they are judgements no cluster holds; run\n" +
 			"`draugr classify` for those.",
 		Args: cobra.NoArgs,
@@ -363,7 +371,7 @@ func runSurvey(ctx context.Context, opts surveyOptions, requests []surveyor.Requ
 		return surveyIntoFragment(opts, frag, stdout)
 	}
 
-	model, err := baseModel(opts)
+	model, declared, err := baseModel(opts)
 	if err != nil {
 		return err
 	}
@@ -371,12 +379,17 @@ func runSurvey(ctx context.Context, opts surveyOptions, requests []surveyor.Requ
 	// left to notice. Somebody who passed --namespace is entitled to know it did not reach the
 	// descriptor, even though keeping the wider scope was the right call.
 	merged := opts.mergesInto()
+	before, err := saga.Marshal(&model)
+	if err != nil {
+		return err
+	}
+	adding, unproposed := withoutProposals(withoutListed(frag, model.Components), model.Components, declared)
 	narrowed := saga.NarrowsScope(&model, frag)
 	// Same reason, for the same kind of message: a merge keeps the exposure already in the
 	// descriptor, so afterwards a proposal that was discarded is indistinguishable from one that
 	// landed. Only the ones that landed are worth asking anyone to confirm.
 	settled := classifiedComponents(model.Components)
-	surveyor.Apply(&model, frag)
+	surveyor.Apply(&model, adding)
 	reportNarrowed(narrowed)
 	if added := surfaces.EnableControls(&model, frag.Components); len(added) > 0 {
 		// To stderr, so a descriptor written to stdout stays a descriptor.
@@ -384,7 +397,10 @@ func runSurvey(ctx context.Context, opts surveyOptions, requests []surveyor.Requ
 	}
 	// stderr for the same reason. Also after the merge, so it describes the file rather than the
 	// survey, a proposal the merge declined to apply is not a proposal anyone has to act on.
-	if note := proposedExposureNote(proposedExposures(frag, settled)); note != "" {
+	if note := proposedExposureNote(proposedExposures(adding, settled)); note != "" {
+		_, _ = fmt.Fprintln(os.Stderr, note)
+	}
+	for _, note := range unproposed {
 		_, _ = fmt.Fprintln(os.Stderr, note)
 	}
 	if note := adoptedSignerNote(frag); note != "" {
@@ -402,13 +418,18 @@ func runSurvey(ctx context.Context, opts surveyOptions, requests []surveyor.Requ
 	// Filtered by the same rule the note uses: a component whose exposure the descriptor already
 	// carried keeps its own value, and commenting that would describe somebody's decision as a
 	// guess.
-	if out, err = saga.AnnotateExposures(out, proposedReasons(frag, settled)); err != nil {
+	if out, err = saga.AnnotateExposures(out, proposedReasons(adding, settled)); err != nil {
 		return err
 	}
 	if out, err = saga.AnnotateSigners(out, frag.SignerReasons); err != nil {
 		return err
 	}
 	if opts.output != "" {
+		if merged {
+			if out, err = additionsTo(opts.output, before, out); err != nil {
+				return err
+			}
+		}
 		if err := os.WriteFile(opts.output, out, 0o600); err != nil {
 			return err
 		}
@@ -442,9 +463,14 @@ func surveyIntoFragment(opts surveyOptions, frag saga.Fragment, stdout io.Writer
 		return err
 	}
 	merged := opts.mergesInto()
+	before, err := saga.Marshal(&base)
+	if err != nil {
+		return err
+	}
 	narrowed := saga.NarrowsScopeIn(base.Components, frag)
 	settled := classifiedComponents(base.Components)
-	for _, c := range frag.Components {
+	adding := withoutListed(frag, base.Components)
+	for _, c := range adding.Components {
 		base.Components = saga.UpsertComponent(base.Components, c)
 	}
 	saga.AppendFragmentControls(&base.Config, frag.Config.Controls)
@@ -454,7 +480,7 @@ func surveyIntoFragment(opts surveyOptions, frag saga.Fragment, stdout io.Writer
 	// deciding policy for the descriptor that includes it.
 	slog.Info("no controls enabled",
 		"reason", "a fragment describes a surface; the descriptor that includes it decides what runs")
-	if note := proposedExposureNote(proposedExposures(frag, settled)); note != "" {
+	if note := proposedExposureNote(proposedExposures(adding, settled)); note != "" {
 		_, _ = fmt.Fprintln(os.Stderr, note)
 	}
 	if note := adoptedSignerNote(frag); note != "" {
@@ -465,13 +491,18 @@ func surveyIntoFragment(opts surveyOptions, frag saga.Fragment, stdout io.Writer
 	if err != nil {
 		return err
 	}
-	if out, err = saga.AnnotateExposures(out, proposedReasons(frag, settled)); err != nil {
+	if out, err = saga.AnnotateExposures(out, proposedReasons(adding, settled)); err != nil {
 		return err
 	}
 	if out, err = saga.AnnotateSigners(out, frag.SignerReasons); err != nil {
 		return err
 	}
 	if opts.output != "" {
+		if merged {
+			if out, err = additionsTo(opts.output, before, out); err != nil {
+				return err
+			}
+		}
 		if err := os.WriteFile(opts.output, out, 0o600); err != nil {
 			return err
 		}
@@ -493,6 +524,111 @@ func baseFragment(opts surveyOptions) (saga.Fragment, error) {
 		return saga.Fragment{}, err
 	}
 	return saga.LoadFragment(data, opts.output)
+}
+
+// additionsTo is the file at path with what a survey added written into it, and everything else in it
+// left as it is. before and after are the descriptor rendered either side of the survey's merge.
+func additionsTo(path string, before, after []byte) ([]byte, error) {
+	data, err := os.ReadFile(path) // #nosec G304 -- operator-provided path, by design
+	if err != nil {
+		return nil, err
+	}
+	out, err := saga.WriteAdditions(data, before, after)
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", path, err)
+	}
+	return out, nil
+}
+
+// withoutListed is what a survey found, less each repository the descriptor already lists, and less a
+// component that leaves with nothing.
+//
+// Under any component and at any revision: somebody who renamed the component, split it in two or
+// pinned a release branch has said how that repository is scanned, and adding it again scans it twice.
+// A fragment's merge has no such rule, because two documents naming two revisions of one repository can
+// both mean it.
+//
+// What is left is named apart from a component holding another repository, so surveying a second group
+// with an `api` of its own does not put both under one exposure.
+func withoutListed(frag saga.Fragment, components []saga.Component) saga.Fragment {
+	listed, holding := map[string]bool{}, map[string]bool{}
+	taken := map[string]bool{}
+	for _, c := range components {
+		taken[c.Name] = true
+		holding[c.Name] = len(c.Repositories) > 0
+		for _, r := range c.Repositories {
+			listed[sarif.RepositoryIdentity(r.URL)] = true
+		}
+	}
+	if len(listed) == 0 {
+		return frag
+	}
+	kept := make([]saga.Component, 0, len(frag.Components))
+	for _, c := range frag.Components {
+		repos := slices.DeleteFunc(slices.Clone(c.Repositories), func(r saga.Repository) bool {
+			return listed[sarif.RepositoryIdentity(r.URL)]
+		})
+		if len(repos) == 0 && len(c.Repositories) > 0 &&
+			len(c.Images)+len(c.Hosts)+len(c.Kubernetes)+len(c.Cloud) == 0 {
+			continue
+		}
+		c.Repositories = repos
+		if len(repos) > 0 && holding[c.Name] {
+			c.Name = nameApart(c.Name, repos[0].URL, taken)
+		}
+		taken[c.Name] = true
+		kept = append(kept, c)
+	}
+	frag.Components = kept
+	return frag
+}
+
+// nameApart names a repository's component with as many of the folders above it as make a name nothing
+// else has, or name where its whole address does not.
+func nameApart(name, url string, taken map[string]bool) string {
+	_, address, ok := strings.Cut(sarif.RepositoryIdentity(url), "://")
+	if !ok {
+		return name
+	}
+	// Azure DevOps puts `_git` between a project and its repositories, and it is part of neither's name.
+	parts := slices.DeleteFunc(strings.Split(address, "/"), func(s string) bool { return s == "_git" })
+	// A project may have a space in its name, which its address spells %20. Each part is decoded after the
+	// split, so an encoded slash stays inside the folder it belongs to.
+	for i, p := range parts {
+		if plain, err := neturl.PathUnescape(p); err == nil {
+			parts[i] = plain
+		}
+	}
+	for i := len(parts) - 2; i >= 0; i-- {
+		if longer := strings.Join(parts[i:], "/"); !taken[longer] {
+			return longer
+		}
+	}
+	return name
+}
+
+// withoutProposals is what a survey found, less the classification it proposes for a component a
+// fragment declares, and a line for each exposure left out.
+//
+// The descriptor's value wins over a fragment's, so a proposal written there would overrule whatever
+// the fragment's owner decides later, and the scan would rank their findings on a guess.
+func withoutProposals(frag saga.Fragment, components []saga.Component, declared map[string]string) (saga.Fragment, []string) {
+	settled := classifiedComponents(components)
+	var notes []string
+	kept := slices.Clone(frag.Components)
+	for i, c := range kept {
+		source, ok := declared[c.Name]
+		if !ok {
+			continue
+		}
+		if c.Exposure != "" && !settled[c.Name] {
+			notes = append(notes, fmt.Sprintf("no exposure written for %s: %s declares that component and sets none. Cluster topology suggests %s; set it in that file",
+				c.Name, source, c.Exposure))
+		}
+		kept[i].Exposure, kept[i].Criticality, kept[i].BuiltBy = "", "", ""
+	}
+	frag.Components = kept
+	return frag, notes
 }
 
 // reportNarrowed says which --namespace values the merge declined to apply.
@@ -626,20 +762,21 @@ func (o surveyOptions) mergesInto() bool {
 }
 
 // baseModel returns the model to add to: the existing Saga at --output, unless --replace says to
-// start again or there is nothing there yet.
+// start again or there is nothing there yet. It also returns the fragment that declares each
+// component a fragment does.
 //
 // Loaded as written, never with config.detect applied: the model is written back to the file, and
 // the controls detect turns on are read off the repositories on every run, so writing them down
 // would freeze today's list into a descriptor that asked for it to follow the files.
-func baseModel(opts surveyOptions) (saga.Model, error) {
+func baseModel(opts surveyOptions) (saga.Model, map[string]string, error) {
 	if opts.mergesInto() {
 		res, err := loadWritten(context.Background(), opts.output, false)
 		if err != nil {
-			return saga.Model{}, err
+			return saga.Model{}, nil, err
 		}
-		return *res.Model, nil
+		return *res.Model, res.Declared, nil
 	}
-	return saga.Model{Project: opts.name, Release: saga.Release{Version: opts.version}}, nil
+	return saga.Model{Project: opts.name, Release: saga.Release{Version: opts.version}}, nil, nil
 }
 
 func fileExists(path string) bool {

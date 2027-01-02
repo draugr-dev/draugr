@@ -127,7 +127,8 @@ func (a AzureDevOpsRepos) Survey(ctx context.Context, scope plugin.SurveyScope) 
 			"scope", ref, "repositories", len(repos))
 	}
 
-	frag := saga.Fragment{}
+	var kept []adoRepo
+	var paths []string
 	for _, r := range repos {
 		// A disabled repository cannot be cloned; one with no commits has nothing to scan and the
 		// clone would fail. Both are skipped and counted rather than dropped in silence, because a
@@ -136,8 +137,15 @@ func (a AzureDevOpsRepos) Survey(ctx context.Context, scope plugin.SurveyScope) 
 			slog.Info("skipping repository", "repository", r.Project.Name+"/"+r.Name, "reason", reason)
 			continue
 		}
+		kept = append(kept, r)
+		paths = append(paths, r.Project.Name+"/"+r.Name)
+	}
+
+	frag := saga.Fragment{}
+	names := ComponentNames(paths)
+	for i, r := range kept {
 		frag.Components = append(frag.Components, saga.Component{
-			Name: r.Name,
+			Name: names[i],
 			Repositories: []saga.Repository{
 				{URL: r.RemoteURL, Revision: shortBranch(r.DefaultBranch)},
 			},

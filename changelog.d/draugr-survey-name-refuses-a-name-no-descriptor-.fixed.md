@@ -1,0 +1,1 @@
+- **`draugr survey --name` refuses a name no descriptor may have.** A name such as `Shop` was written and then refused by every other command. It is now refused before the survey connects to anything.

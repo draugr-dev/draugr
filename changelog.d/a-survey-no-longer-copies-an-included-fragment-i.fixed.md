@@ -1,0 +1,1 @@
+- **A survey no longer copies an included fragment into the descriptor.** `draugr survey … -o <descriptor>` wrote every fragment's components into the descriptor, whose values win, so a later change to a fragment's `exposure` or `criticality` was ignored. If you surveyed into a descriptor with `fragments:`, delete what it copied from them.

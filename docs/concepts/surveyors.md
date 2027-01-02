@@ -42,10 +42,9 @@ draugr survey k8s cluster --context prod -o draugr.saga.yaml
 draugr survey k8s images --namespace payments --namespace checkout -o draugr.saga.yaml
 ```
 
-**A namespace is a component.** `--namespace` repeats, and each one is surveyed on its own terms:
+**In `k8s images`, a namespace is a component.** `--namespace` repeats, and each one is surveyed on its own terms:
 its component is named after it, and its exposure is proposed from its own topology. Naming none
-discovers the whole cluster as a single component with no exposure proposed, because one exposure
-covering everything running anywhere in a cluster would not mean anything.
+surveys every namespace in the cluster the same way.
 
 `k8s images` and `k8s cluster` read the same cluster but describe different things, and are
 deliberately separate: the images are the application, the cluster is what it runs on, and they
@@ -59,14 +58,27 @@ component would surprise anyone reading the command that produced the descriptor
 ## Merging, not overwriting
 
 A survey folds discovered components into the Saga already at `--output` instead of replacing
-it, and that is the default rather than a flag. It is what makes discovery repeatable: the
-classifications, exclusions and
-per-component overrides you added by hand are preserved, and whatever has appeared in the
-environment since the last run is added alongside them. Pass `--replace` when you do want to
-start again.
+it, and that is the default rather than a flag. It is what makes discovery repeatable: whatever has
+appeared in the environment since the last run is added, and the rest of the file stays as you wrote
+it, comments included. Where an addition has no line of its own, such as to a list written `[a, b]`,
+the file is reformatted and keeps its comments. Pass `--replace` when you do want to start again,
+which loses everything you added by hand.
 
-Without it, `survey` writes a fresh descriptor. Right for the first run, and a way to lose
-hand-written context on every one after that.
+**A repository already listed is left alone.** It counts as listed under any component, at any
+`revision`, and with or without `.git` at the end of its `url`, so a repository you renamed the
+component of or pinned to a release branch is not added a second time.
+
+**Two repositories with one name are two components**, so each has its own exposure and criticality. A
+new repository whose name is taken is named with its group or project too, such as `two/api`. When one
+survey finds both, both are: `one/api` and `two/api`.
+
+**An included fragment stays in its own file.** When the descriptor has
+[`fragments:`](../reference/saga-schema.md#fragments), a survey reads them to know what is already
+described, and copies nothing from them. If it finds something new for a component a fragment
+declares, such as another image, the descriptor gets an entry with that component's name and the
+image alone. It writes no `exposure` there, because the descriptor's value wins over the fragment's.
+Where neither file sets one, it prints the exposure it would have proposed and the fragment to set it
+in.
 
 ## What `k8s-images` records beyond the image
 
