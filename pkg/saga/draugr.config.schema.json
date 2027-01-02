@@ -721,7 +721,7 @@
                 }
               ],
               "default": "lower",
-              "description": "How a GitHub Actions run-shell-injection finding is ranked where only people with write access to the repository set every value its step inserts: the event's name, the kind of ref, and inputs of a workflow dispatched by hand.",
+              "description": "How a GitHub Actions run-shell-injection finding is ranked where only people with write access to the repository set every value its step inserts.",
               "type": "string"
             }
           },

@@ -1,0 +1,1 @@
+- **More shell injections that only people with write access can exploit now rank P4**: in composite actions under `.github/actions/`, through matrix values a job writes out, and, in repositories whose workflows dispatch others, in steps that insert no dispatch input. To keep their band, set `config.controls.sast.semgrep.writeAccessInputs: report`.

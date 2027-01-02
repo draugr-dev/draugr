@@ -44,7 +44,7 @@ const semgrepConfigSchema = `{
         { "const": "lower", "description": "Rank such a finding P4 and mark it write access only. The default." },
         { "const": "report", "description": "Keep the band its severity gives." }
       ],
-      "description": "How a GitHub Actions run-shell-injection finding is ranked where only people with write access to the repository set every value its step inserts: the event's name, the kind of ref, and inputs of a workflow dispatched by hand."
+      "description": "How a GitHub Actions run-shell-injection finding is ranked where only people with write access to the repository set every value its step inserts."
     }
   }
 }`

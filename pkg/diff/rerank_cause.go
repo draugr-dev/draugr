@@ -91,7 +91,7 @@ func causes(was, now sarif.Result, withClass bool) []Cause {
 }
 
 // capLabel is the mark a recorded cap reason prints under: `kernel headers` for a kernel advisory
-// on a kernel headers package, held at P4, `write access only` for a workflow shell injection whose
+// on a kernel headers package, held at P4, `write access only` for a GitHub Actions shell injection whose
 // values only people with write access set, held at P4, and `pinned` for every other, an action the
 // lockfile pins.
 func capLabel(reason string) string {

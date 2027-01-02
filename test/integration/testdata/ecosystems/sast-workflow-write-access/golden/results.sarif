@@ -51,6 +51,45 @@
             {
               "physicalLocation": {
                 "artifactLocation": {
+                  "uri": ".github/actions/compat/action.yml",
+                  "uriBaseId": "%SRCROOT%"
+                },
+                "region": {
+                  "startLine": 9
+                }
+              }
+            }
+          ],
+          "message": {
+            "text": "a run step inserts a ${{ }} expression into the shell script it runs"
+          },
+          "partialFingerprints": {
+            "primaryLocationLineHash/v1": "<cleared>"
+          },
+          "properties": {
+            "aside": "write-access",
+            "component": "sast-workflow-write-access",
+            "control": "sast",
+            "draugr/writeAccess": {
+              "values": [
+                "inputs.version"
+              ]
+            },
+            "fingerprint": "<cleared>",
+            "priority": "P4",
+            "priorityCap": "only people with write access set the values the step inserts",
+            "repository": "./sast-workflow-write-access",
+            "scanner": "semgrep",
+            "tool": "Semgrep OSS"
+          },
+          "ruleId": "draugr-fixture-run-shell-injection"
+        },
+        {
+          "level": "error",
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
                   "uri": ".github/workflows/pr.yml",
                   "uriBaseId": "%SRCROOT%"
                 },

@@ -138,7 +138,7 @@ The table lists every mark a finding can carry, signals and other inputs alike.
 | `↓ not shipped` | no Go binary in the component's images, built from the finding's `go.mod`, installs its version | down one level | `ships: images` on the component | after every scanner finishes |
 | `↓ pinned` | `.github/workflows/actions.lock` pins the action reference to a commit | holds the band at P3 | an `actions.lock` in the repository | as the finding is ranked |
 | `↓ kernel headers` | a scanner matched a kernel advisory to a kernel headers package in an image, such as `linux-libc-dev`, through the kernel source it is built from | holds the band at P4 | always on, see [Kernel headers](#kernel-headers) | as the finding is ranked |
-| `↓ write access only` | a workflow shell injection whose step inserts only values people with write access to the repository set | holds the band at P4 | on by default, `config.controls.sast.semgrep.writeAccessInputs`, see [Write access only](#write-access-only) | as `semgrep` reports it |
+| `↓ write access only` | a GitHub Actions shell injection whose step inserts only values people with write access to the repository set | holds the band at P4 | on by default, `config.controls.sast.semgrep.writeAccessInputs`, see [Write access only](#write-access-only) | as `semgrep` reports it |
 | `↑ floor` | a leaked credential, ranked at C1 whatever its component declares | nothing; the tier moves | always on, see [Context floor](#context-floor) | as the finding is ranked |
 | `↑ minimum` | a leaked credential, held at high whatever its scanner rated it | up to the control's minimum severity | always on, see [Where severity comes from](#where-severity-comes-from) | as the finding is ranked |
 | `↩ history` | the finding describes a commit rather than the current tree, so its path may be gone | nothing | `history: true` under `config.secrets.gitleaks` | as `gitleaks` reports it |
@@ -338,32 +338,41 @@ commands. The rule matches the expression, not who sets its value. When only peo
 access to the repository set every value a step inserts, an injection through it needs that access,
 and anyone with it can already change the workflow itself.
 
-`sast` ranks such a finding P4 and marks it `↓ write access only`. Draugr reads the workflow from the
-same checkout Semgrep scanned and lowers the finding only when all of these hold:
+`sast` ranks such a finding P4 and marks it `↓ write access only`. Draugr reads the workflow, or the
+composite action under `.github/actions/`, from the same checkout Semgrep scanned and lowers the
+finding only when all of these hold:
 
 - Every expression in the flagged step's `run:` block is `github.event_name`, `github.ref_type`,
-  `inputs.<name>` or `github.event.inputs.<name>`, or joins them to quoted strings, numbers,
+  `inputs.<name>`, `github.event.inputs.<name>` or `matrix.<name>`, or joins them to quoted strings, numbers,
   `true`, `false` or `null` with `||` and `&&`, as `inputs.channel || 'dev'` does. GitHub sets the
   first two from a fixed list of values, and its `||` and `&&` give one of their operands, so the
   step inserts one of those values or a value the workflow's author wrote. A function, a comparison
   or an index keeps the band.
-- An input comes from a workflow dispatched by hand (`workflow_dispatch`), which needs write access,
+- A workflow's input comes from a workflow dispatched by hand (`workflow_dispatch`), which needs write access,
   or from a reusable workflow (`workflow_call`) where every caller in the repository's
   `.github/workflows` passes a value that meets these same rules, read up to four callers deep.
   A reusable workflow with no caller in the repository keeps its band.
-- No workflow in the repository dispatches workflows, through `gh workflow run`,
-  `createWorkflowDispatch` or a `/dispatches` endpoint, and none is triggered by
+- An action's input is read from every step in the repository that uses the action, in the same way.
+  Draugr reads only the callers in this repository. A workflow elsewhere that uses the action runs it
+  with its own inputs, in its own repository. An action outside `.github/actions/`, or one that
+  nothing in the repository uses, keeps its band.
+- A matrix value is one the job's `strategy.matrix` writes out, as `go: ["1.26", "1.27"]` does.
+  The band is kept where an expression such as `fromJSON(…)` builds the matrix or that key's list, or
+  appears anywhere in `include`, and for a matrix read inside an action.
+- Where a value comes from an input of a workflow dispatched by hand, however many callers it passes
+  through, no workflow or action in the repository dispatches workflows, through `gh workflow run`,
+  `createWorkflowDispatch` or a `/dispatches` endpoint, and no workflow is triggered by
   `repository_dispatch`. GitHub runs a dispatched workflow even when a run's `GITHUB_TOKEN` sent the
   dispatch, so a workflow a pull request starts could choose the inputs.
-- Where the step inserts an input, no run that people without write access can start is able to
+- Where a value comes from such an input, no run that people without write access can start is able to
   dispatch a workflow. A workflow on an event such as `pull_request`, `pull_request_target`,
   `issue_comment` or `workflow_run` has to give each of its jobs `permissions` without
   `actions: write` or `id-token: write`, and read no secret but `GITHUB_TOKEN`.
   [semgrep](../../internal/scanners/semgrep.md#workflow-shell-injection) lists the events and what
   Draugr cannot see.
 
-Any other expression, such as `github.head_ref`, `env.*` or `steps.*`, a workflow that does not
-parse, a caller Draugr cannot account for, or a flagged line outside a `run:` block keeps the band
+Any other expression, such as `github.head_ref`, `env.*` or `steps.*`, a workflow or action that does
+not parse, a caller Draugr cannot account for, or a flagged line outside a `run:` block keeps the band
 the severity gives.
 
 ```

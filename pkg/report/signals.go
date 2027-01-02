@@ -196,7 +196,7 @@ var signalKinds = []signalKind{
 		name: "write access only",
 		moves: func(Data) signalMove {
 			return signalMove{Change: "priority to P4",
-				Condition: "for a workflow shell injection whose step inserts only values people with write access set"}
+				Condition: "for a GitHub Actions shell injection whose step inserts only values people with write access set"}
 		},
 		did: writeAccessDid,
 	},

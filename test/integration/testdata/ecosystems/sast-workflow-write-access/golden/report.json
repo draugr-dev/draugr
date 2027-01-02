@@ -31,6 +31,33 @@
       "component": "sast-workflow-write-access",
       "control": "sast",
       "findings": "<cleared>",
+      "id": "9e0af47f66804bac",
+      "kind": "code",
+      "locations": [
+        {
+          "kind": "file",
+          "line": 9,
+          "path": ".github/actions/compat/action.yml",
+          "repository": "./sast-workflow-write-access"
+        }
+      ],
+      "priority": "P4",
+      "row": "9e0af47f66804bac",
+      "ruleIds": [
+        "draugr-fixture-run-shell-injection"
+      ],
+      "severity": "high",
+      "summary": "a run step inserts a ${{ }} expression into the shell script it runs",
+      "title": "Fix draugr-fixture-run-shell-injection",
+      "where": [
+        ".github/actions/compat/action.yml:9"
+      ]
+    },
+    {
+      "clears": 1,
+      "component": "sast-workflow-write-access",
+      "control": "sast",
+      "findings": "<cleared>",
       "id": "904c89aec31d80a7",
       "kind": "code",
       "locations": [
@@ -42,6 +69,7 @@
         }
       ],
       "priority": "P4",
+      "row": "9e0af47f66804bac",
       "ruleIds": [
         "draugr-fixture-run-shell-injection"
       ],
@@ -58,13 +86,13 @@
   },
   "controls": [
     {
-      "errors": 2,
+      "errors": 3,
       "highest": "high",
       "highestPriority": "P1",
       "name": "sast",
       "notes": 0,
       "threshold": "",
-      "total": 2,
+      "total": 3,
       "verdict": "fail",
       "warnings": 0
     }
@@ -93,7 +121,7 @@
     "p1": 1,
     "p2": 0,
     "p3": 0,
-    "p4": 1
+    "p4": 2
   },
   "project": "sast-workflow-write-access",
   "release": {

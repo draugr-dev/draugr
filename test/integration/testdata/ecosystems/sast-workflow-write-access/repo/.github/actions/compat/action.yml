@@ -1,0 +1,10 @@
+name: Compatibility
+description: Run the tests on one version
+inputs:
+  version:
+    required: true
+runs:
+  using: composite
+  steps:
+    - run: echo "testing ${{ inputs.version }}"
+      shell: bash

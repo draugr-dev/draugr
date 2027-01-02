@@ -450,7 +450,7 @@ type Result struct {
 	// A converter's properties are trusted because the descriptor declared it, and the stamp is what
 	// lets a reader see which properties rest on that trust rather than on a scanner's own output.
 	Converter *Converter `json:"converter,omitempty"`
-	// WriteAccess is what Draugr read in the workflow of a GitHub Actions shell-injection finding:
+	// WriteAccess is what Draugr read in the workflow or action of a GitHub Actions shell-injection finding:
 	// the values its step inserts into the script where only people with write access to the
 	// repository set each of them, which marks the finding AsideWriteAccess, or why the finding keeps
 	// its band. Nil on every other finding.
@@ -1238,8 +1238,9 @@ const (
 	AsideKernelHeaders = "kernel-headers"
 	// AsideWriteAccess marks a GitHub Actions shell-injection finding whose step inserts into its
 	// script only values that people with write access to the repository set, which
-	// Result.WriteAccess names: the event's name, the kind of ref, and inputs of a workflow
-	// dispatched by hand or called only by workflows that pass such values.
+	// Result.WriteAccess names: the event's name, the kind of ref, a matrix value the job
+	// writes out, and inputs of a workflow dispatched by hand, or of a reusable workflow or local action
+	// whose callers in the repository all pass such values.
 	AsideWriteAccess = "write-access"
 )
 

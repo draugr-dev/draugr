@@ -377,7 +377,7 @@ when the id was too long for its column and moved there:
 - `↓ pinned`: a lockfile pins the reference, which holds the band at P3.
 - `↓ kernel headers`: a kernel advisory matched to a kernel headers package, which holds the band
   at P4.
-- `↓ write access only`: a workflow shell injection whose step inserts only values people with write
+- `↓ write access only`: a GitHub Actions shell injection whose step inserts only values people with write
   access set, which holds the band at P4.
 - `↑ floor`: the control holds the band up whatever the component declares, or `↑ converter <name>`
   where a declared converter does.

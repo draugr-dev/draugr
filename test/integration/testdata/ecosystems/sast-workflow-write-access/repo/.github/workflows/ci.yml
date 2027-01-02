@@ -1,0 +1,15 @@
+name: CI
+on:
+  pull_request:
+jobs:
+  compat:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        version: ["3.12", "3.13"]
+    steps:
+      - uses: ./.github/actions/compat
+        with:
+          version: ${{ matrix.version }}
+permissions:
+  contents: read
