@@ -179,6 +179,15 @@ jobs:
         run: |
           set -euo pipefail
           version="${TAG#v}"
+          # A bundle already attached stays. The registry keeps the checksum it was first given for a
+          # version, and a rebuilt zip has another one, so a client that verifies the download would
+          # refuse it. To replace a broken bundle before it is listed, delete it from the release and
+          # run this again.
+          assets=$(gh release view "$TAG" --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[].name')
+          if grep -qxF "draugr-$version.mcpb" <<<"$assets" && grep -qxF "draugr-$version.mcpb.sha256" <<<"$assets"; then
+            echo "$TAG already has its MCP Bundle."
+            exit 0
+          fi
           ./contrib/mcpb/build.sh "$version" "$RUNNER_TEMP"
           gh release upload "$TAG" \
             "$RUNNER_TEMP/draugr-$version.mcpb" \
