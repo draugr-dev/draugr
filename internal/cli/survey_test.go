@@ -1099,6 +1099,7 @@ func TestASurveyKeepsSameNamedRepositoriesApart(t *testing.T) {
 		"the same again":    {[]saga.Component{{Name: "api", Repositories: repo("https://g/acme/one/api.git")}}, []string{"https://g/acme/one/api.git"}, nil},
 		"renamed":           {[]saga.Component{{Name: "billing", Repositories: repo("https://g/acme/one/api.git")}}, []string{"https://g/acme/one/api.git"}, nil},
 		"azure":             {[]saga.Component{{Name: "api", Repositories: repo("https://dev.azure.com/acme/A/_git/api")}}, []string{"https://dev.azure.com/acme/B/_git/api"}, []string{"B/api"}},
+		"a space":           {[]saga.Component{{Name: "api", Repositories: repo("https://dev.azure.com/acme/Billing/_git/api")}}, []string{"https://dev.azure.com/acme/My%20Shop/_git/api"}, []string{"My Shop/api"}},
 		"the next one up":   {[]saga.Component{{Name: "api", Repositories: repo("https://g/x/one/api")}, {Name: "one/api"}}, []string{"https://g/y/one/api"}, []string{"y/one/api"}},
 		"no repository yet": {[]saga.Component{{Name: "api", Images: []saga.Image{{Image: "reg.example/api:1"}}}, {Name: "web", Repositories: repo("https://g/acme/web")}}, []string{"https://g/acme/one/api.git"}, []string{"api"}},
 		"a folder":          {[]saga.Component{{Name: "api", Repositories: repo("../a/api")}}, []string{"../b/api"}, []string{"api"}},

@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	neturl "net/url"
 	"os"
 	"path/filepath"
 	"slices"
@@ -591,6 +592,13 @@ func nameApart(name, url string, taken map[string]bool) string {
 	}
 	// Azure DevOps puts `_git` between a project and its repositories, and it is part of neither's name.
 	parts := slices.DeleteFunc(strings.Split(address, "/"), func(s string) bool { return s == "_git" })
+	// A project may have a space in its name, which its address spells %20. Each part is decoded after the
+	// split, so an encoded slash stays inside the folder it belongs to.
+	for i, p := range parts {
+		if plain, err := neturl.PathUnescape(p); err == nil {
+			parts[i] = plain
+		}
+	}
 	for i := len(parts) - 2; i >= 0; i-- {
 		if longer := strings.Join(parts[i:], "/"); !taken[longer] {
 			return longer
